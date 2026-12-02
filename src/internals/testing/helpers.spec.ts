@@ -1,6 +1,6 @@
 import { expect, nextFrame } from '@open-wc/testing';
 import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
-import { stub } from 'sinon';
+import { type SinonSpy, stub } from 'sinon';
 import { type CalendarDay, toCalendarDay } from '../date/model.js';
 import { getCenterPoint } from '../utils/dom.js';
 import { toKebabCase } from '../utils/strings.js';
@@ -287,6 +287,20 @@ export function catchListenerErrors(fn: () => void): unknown[] {
   }
 
   return errors;
+}
+
+/**
+ * The name and the detail of each call of a spy on `emitEvent`. With `names`,
+ * only the events of these names.
+ */
+export function emittedEvents(
+  eventSpy: SinonSpy,
+  names?: readonly string[]
+): [string, unknown][] {
+  return eventSpy
+    .getCalls()
+    .filter(({ args }) => !names || names.includes(args[0]))
+    .map(({ args }) => [args[0], args[1]?.detail]);
 }
 
 /** Runs `fn` and returns the number of writes of `attribute` on `element`. */

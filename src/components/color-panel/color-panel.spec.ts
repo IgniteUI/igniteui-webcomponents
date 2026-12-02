@@ -28,6 +28,7 @@ import {
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   axeHiddenLabelOptions,
+  emittedEvents,
   expectCloseTo,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
@@ -143,13 +144,6 @@ function pressOn(swatch: Element, key: string | string[]): void {
   simulateKeyboard(swatch, key);
 }
 
-/** The names and details of the events that `emitEvent` sent. */
-function emitted(eventSpy: SinonSpy): [string, unknown][] {
-  return eventSpy
-    .getCalls()
-    .map((call) => [call.args[0], call.args[1]?.detail]);
-}
-
 function commitText(input: IgcInputComponent, value: string): void {
   input.value = value;
   input.dispatchEvent(
@@ -239,6 +233,43 @@ describe('Color panel', () => {
       });
     });
 
+    it('is a group with a name, and has no role without one', async () => {
+      const root = await fixture<HTMLElement>(
+        html`<div>
+          <span id="surface-label">Surface</span>
+          <igc-color-panel value="#fafafa"></igc-color-panel>
+        </div>`
+      );
+      const named = root.querySelector('igc-color-panel')!;
+      const setName = async (name: string, value: string | null) => {
+        if (value === null) {
+          named.removeAttribute(name);
+        } else {
+          named.setAttribute(name, value);
+        }
+        await elementUpdated(named);
+
+        return [
+          internalsOf(named)?.getARIA('role'),
+          named.getAttribute('role'),
+        ];
+      };
+
+      expect(await setName('aria-label', null)).to.eql([null, null]);
+      expect(await setName('aria-label', 'Surface')).to.eql(['group', 'group']);
+      expect(await setName('aria-label', null)).to.eql([null, null]);
+
+      // A reference to no element names nothing.
+      expect(await setName('aria-labelledby', 'missing')).to.eql([null, null]);
+      expect(await setName('aria-labelledby', 'surface-label')).to.eql([
+        'group',
+        'group',
+      ]);
+
+      await expect(root).to.be.accessible(axeHiddenLabelOptions);
+      await expect(named).shadowDom.to.be.accessible(axeHiddenLabelOptions);
+    });
+
     it('leaves the surface to the popup of the color picker', async () => {
       defineComponents(IgcColorPickerComponent);
 
@@ -281,6 +312,43 @@ describe('Color panel', () => {
       await elementUpdated(panel);
 
       expect(getColorInput(panel).placeholder).to.equal('oklch(l% c h)');
+    });
+
+    it('gives the value in each format with valueAs()', async () => {
+      const formats = ['hex', 'rgb', 'hsl', 'oklch'] as const;
+
+      for (const value of [
+        'oklch(70% 0.1 200)',
+        'rgb(255 0 0 / 0.5)',
+        'color(display-p3 1 0 0)',
+      ]) {
+        panel.value = value;
+        const written: Record<string, string> = {};
+
+        for (const format of formats) {
+          panel.format = format;
+          await elementUpdated(panel);
+          written[format] = panel.value;
+        }
+
+        panel.format = 'hex';
+        await elementUpdated(panel);
+
+        for (const format of formats) {
+          expect(panel.valueAs(format), `${value} ${format}`).to.equal(
+            written[format]
+          );
+        }
+      }
+
+      // The last value is outside sRGB: the rgb format gives its copy.
+      const copy = ColorModel.parse(panel.valueAs('rgb'));
+
+      expect(isInGamut(copy.toRGB(), 'srgb')).to.be.true;
+      expect(panel.valueAs('oklch')).to.not.equal(copy.asString('oklch'));
+
+      panel.value = '';
+      expect(panel.valueAs('oklch')).to.equal('');
     });
 
     it('clears for an invalid color and a color that depends on its context', () => {
@@ -362,20 +430,22 @@ describe('Color panel', () => {
 
       slide(hue, '120');
       slide(hue, '240');
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', '#00ff00'],
         ['igcInput', '#0000ff'],
       ]);
 
       release(hue);
       release(hue);
-      expect(emitted(eventSpy).slice(2)).to.eql([['igcChange', '#0000ff']]);
+      expect(emittedEvents(eventSpy).slice(2)).to.eql([
+        ['igcChange', '#0000ff'],
+      ]);
     });
 
     it('emits igcInput and igcChange for each key on the canvas', () => {
       simulateKeyboard(getCanvas(panel), arrowDown);
 
-      expect(emitted(eventSpy).map(([name]) => name)).to.eql([
+      expect(emittedEvents(eventSpy).map(([name]) => name)).to.eql([
         'igcInput',
         'igcChange',
       ]);
@@ -392,7 +462,7 @@ describe('Color panel', () => {
       await sendMouse({ type: 'move', position: [x + 40, y + 30] });
       await sendMouse({ type: 'move', position: [x + 60, y + 40] });
 
-      const inputs = emitted(eventSpy).length;
+      const inputs = emittedEvents(eventSpy).length;
       expect(inputs).to.be.greaterThan(1);
       expect(eventSpy).not.calledWith('igcChange');
 
@@ -405,11 +475,22 @@ describe('Color panel', () => {
       });
     });
 
-    it('emits only igcChange for a commit of the color text', async () => {
+    it('emits igcInput and igcChange for a commit of the color text', async () => {
       commitText(getColorInput(panel), 'blue');
       await elementUpdated(panel);
 
-      expect(emitted(eventSpy)).to.eql([['igcChange', '#0000ff']]);
+      expect(emittedEvents(eventSpy)).to.eql([
+        ['igcInput', '#0000ff'],
+        ['igcChange', '#0000ff'],
+      ]);
+    });
+
+    it('emits only igcInput for a commit of the same color, as a swatch does', async () => {
+      commitText(getColorInput(panel), 'red');
+      await elementUpdated(panel);
+
+      expect(emittedEvents(eventSpy)).to.eql([['igcInput', '#ff0000']]);
+      expect(getColorInput(panel).value).to.equal('#ff0000');
     });
 
     it('reverts an invalid color text with no events', async () => {
@@ -429,7 +510,7 @@ describe('Color panel', () => {
 
       simulateClick(query<HTMLElement>(panel, '[part="swatch"]'));
 
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', '#00ff00'],
         ['igcChange', '#00ff00'],
       ]);
@@ -450,7 +531,9 @@ describe('Color panel', () => {
         bubbles: true,
         composed: true,
       });
-      expect(emitted(eventSpy)).to.eql([['igcInput', 'rgb(255 0 0 / 0.4)']]);
+      expect(emittedEvents(eventSpy)).to.eql([
+        ['igcInput', 'rgb(255 0 0 / 0.4)'],
+      ]);
 
       alpha.dispatchEvent(
         new CustomEvent('igcChange', {
@@ -459,7 +542,7 @@ describe('Color panel', () => {
           composed: true,
         })
       );
-      expect(emitted(eventSpy).slice(1)).to.eql([
+      expect(emittedEvents(eventSpy).slice(1)).to.eql([
         ['igcChange', 'rgb(255 0 0 / 0.4)'],
       ]);
     });
@@ -473,7 +556,7 @@ describe('Color panel', () => {
 
       simulateKeyboard(getAlphaInput(panel), arrowUp);
 
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', 'rgb(255 0 0 / 0.51)'],
         ['igcChange', 'rgb(255 0 0 / 0.51)'],
       ]);
@@ -554,7 +637,7 @@ describe('Color panel', () => {
       simulateClick(query<HTMLElement>(panel, '[part="eye-dropper"]'));
       await new Promise((resolve) => setTimeout(resolve));
 
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', '#112233'],
         ['igcChange', '#112233'],
       ]);
@@ -1036,7 +1119,7 @@ describe('Color panel', () => {
       simulateClick(children[2]);
 
       expect(panel.value).to.equal('rgb(18 52 86)');
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', 'rgb(18 52 86)'],
         ['igcChange', 'rgb(18 52 86)'],
       ]);
@@ -1063,7 +1146,7 @@ describe('Color panel', () => {
       simulateClick(children[1]);
 
       expect(panel.value).to.equal('#00ff00');
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', '#00ff00'],
         ['igcChange', '#00ff00'],
       ]);
@@ -1074,7 +1157,7 @@ describe('Color panel', () => {
       simulateClick(children[0]);
 
       expect(panel.value).to.equal('');
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', ''],
         ['igcChange', ''],
       ]);
@@ -1209,7 +1292,7 @@ describe('Color panel', () => {
       pressOn(swatches[3], spaceBar);
       expect(panel.value).to.equal('#333333');
 
-      expect(emitted(eventSpy)).to.eql([
+      expect(emittedEvents(eventSpy)).to.eql([
         ['igcInput', '#222222'],
         ['igcChange', '#222222'],
         ['igcInput', '#333333'],
@@ -1522,6 +1605,54 @@ describe('Color panel', () => {
       }
     });
 
+    it('gives the ratio of the readout, not rounded, with contrastRatio', async () => {
+      expect(panel.contrastRatio).to.equal(
+        contrastRatio(ColorModel.parse('#767676'), ColorModel.parse('#ffffff'))
+      );
+      expect(panel.contrastRatio).to.be.closeTo(4.542, 0.001);
+
+      panel.value = 'rgb(0 0 0 / 0.5)';
+      expect(panel.contrastRatio).to.be.closeTo(3.977, 0.001);
+    });
+
+    it('gives a null contrastRatio where the readout is hidden', async () => {
+      panel.style.setProperty('--not-a-color', '12px');
+
+      for (const color of [
+        '',
+        'nope',
+        'var(--undefined)',
+        'var(--not-a-color)',
+      ]) {
+        panel.contrastAgainst = color;
+        expect(panel.contrastRatio, color).to.be.null;
+      }
+
+      panel.contrastAgainst = 'white';
+      panel.value = '';
+      expect(panel.contrastRatio).to.be.null;
+    });
+
+    it('reads a new contrastAgainst before the render', () => {
+      panel.contrastAgainst = '#000000';
+
+      expect(panel.contrastRatio).to.be.closeTo(4.624, 0.001);
+    });
+
+    it('resolves var() again on each read of contrastRatio, and updates the readout', async () => {
+      panel.style.setProperty('--surface', '#ffffff');
+      panel.contrastAgainst = 'var(--surface)';
+      await elementUpdated(panel);
+
+      expect(panel.contrastRatio).to.be.closeTo(4.542, 0.001);
+
+      panel.style.setProperty('--surface', '#000000');
+
+      expect(panel.contrastRatio).to.be.closeTo(4.624, 0.001);
+      await elementUpdated(panel);
+      expect(readout(panel)?.ratio).to.equal('Contrast 4.62:1');
+    });
+
     it('shows the readout at the end of the panel in both views', async () => {
       panel.swatches = ['#00ff00'];
       panel.views = 'gradient swatches';
@@ -1643,7 +1774,7 @@ describe('Color panel', () => {
 
       expect(isInGamut(color.toExtendedRGB(), 'srgb')).to.be.false;
       expectCloseTo(getP3Hsv(), [MAGENTA[0], 100, 100], 1e-9);
-      expect(emitted(eventSpy)).to.eql([['igcInput', value]]);
+      expect(emittedEvents(eventSpy)).to.eql([['igcInput', value]]);
 
       panel.format = 'hex';
       await elementUpdated(panel);

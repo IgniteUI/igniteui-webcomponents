@@ -35,6 +35,7 @@ import {
 } from '#internals/testing/form-testbed.spec.js';
 import {
   axeHiddenLabelOptions,
+  emittedEvents,
   isFocused,
   isUnderPageLayer,
   withDocumentSheets,
@@ -129,6 +130,31 @@ function commitColorInput(input: IgcInputComponent, value: string): void {
       composed: true,
     })
   );
+}
+
+/**
+ * Commits a color in `input` while the focus is in the picker: `igcInput`
+ * comes with the commit, and `igcChange` when the focus leaves.
+ */
+async function expectTypedCommitEvents(
+  picker: IgcColorPickerComponent,
+  input: IgcInputComponent
+): Promise<void> {
+  const eventSpy = spy(picker, 'emitEvent');
+  const valueEvents = () => emittedEvents(eventSpy, ['igcInput', 'igcChange']);
+
+  picker.dispatchEvent(new FocusEvent('focusin', { relatedTarget: null }));
+  commitColorInput(input, '#00ff00');
+  await elementUpdated(picker);
+
+  expect(valueEvents()).to.eql([['igcInput', '#00ff00']]);
+
+  picker.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+
+  expect(valueEvents()).to.eql([
+    ['igcInput', '#00ff00'],
+    ['igcChange', '#00ff00'],
+  ]);
 }
 
 function getHueSlider(picker: IgcColorPickerComponent): HTMLInputElement {
@@ -588,6 +614,56 @@ describe('Color picker', () => {
       await picker.toggle();
       expect(picker.open).to.be.false;
     });
+
+    it('`contrastRatio` gives the ratio of the value, or null without one', async () => {
+      expect(picker.contrastRatio).to.be.null;
+
+      picker.value = '#767676';
+      expect(picker.contrastRatio).to.be.null;
+
+      // Before the render passes it to the popup.
+      picker.contrastAgainst = 'white';
+      expect(picker.contrastRatio).to.be.closeTo(4.542, 0.001);
+
+      await elementUpdated(picker);
+      expect(picker.contrastRatio).to.be.closeTo(4.542, 0.001);
+
+      picker.contrastAgainst = 'nope';
+      expect(picker.contrastRatio).to.be.null;
+    });
+
+    it('`contrastRatio` resolves var() from the closed popup on each read', async () => {
+      picker.value = '#767676';
+      picker.style.setProperty('--surface', '#ffffff');
+      picker.contrastAgainst = 'var(--surface)';
+      await elementUpdated(picker);
+
+      expect(picker.open).to.be.false;
+      expect(picker.contrastRatio).to.be.closeTo(4.542, 0.001);
+
+      picker.style.setProperty('--surface', '#000000');
+      expect(picker.contrastRatio).to.be.closeTo(4.624, 0.001);
+    });
+
+    it('`valueAs()` gives the value in another format', async () => {
+      picker.value = 'color(display-p3 1 0 0)';
+      picker.format = 'oklch';
+      await elementUpdated(picker);
+
+      expect(picker.valueAs('oklch')).to.equal(picker.value);
+
+      const copy = picker.valueAs('hex');
+      picker.format = 'hex';
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal(copy);
+      expect(picker.valueAs('rgb')).to.equal(
+        ColorModel.parse(copy).asString('rgb')
+      );
+
+      picker.value = '';
+      expect(picker.valueAs('hsl')).to.equal('');
+    });
   });
 
   describe('Empty value', () => {
@@ -774,6 +850,10 @@ describe('Color picker', () => {
       await elementUpdated(picker);
 
       expect(picker.value).to.equal('#00ff00');
+    });
+
+    it('emits igcInput for a commit, and igcChange when the focus leaves', async () => {
+      await expectTypedCommitEvents(picker, getColorInput(picker));
     });
 
     it('reverts the input on an invalid color', async () => {
@@ -1841,6 +1921,16 @@ describe('Color picker', () => {
       expect(getPanel(picker).value).to.equal('#0000ff');
     });
 
+    it('measures and converts the value, not the draft', async () => {
+      picker.contrastAgainst = 'white';
+      await pickSwatch(picker, '#000000');
+
+      expect(getPanel(picker).value).to.equal('#000000');
+      expect(picker.valueAs('rgb')).to.equal('rgb(255 0 0)');
+      expect(picker.contrastRatio).to.be.closeTo(3.998, 0.001);
+      expect(getPanel(picker).contrastRatio).to.be.closeTo(21, 1e-9);
+    });
+
     it('restores the initial color from the preview', async () => {
       await pickSwatch(picker, '#00ff00');
 
@@ -2041,6 +2131,10 @@ describe('Color picker', () => {
       await elementUpdated(picker);
 
       expect(picker.value).to.equal('#00ff00');
+    });
+
+    it('emits igcInput for a commit of the anchor input, and igcChange when the focus leaves', async () => {
+      await expectTypedCommitEvents(picker, getInputAnchor());
     });
 
     it('returns to the empty state when the anchor input is cleared', async () => {

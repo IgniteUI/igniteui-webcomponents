@@ -42,6 +42,19 @@ export function contrastRatio(
 }
 
 /**
+ * The contrast ratio that the contrast readout shows, or `null` when the
+ * color or the background is empty.
+ */
+export function measureContrast(
+  color: ColorModel,
+  background: ColorModel
+): number | null {
+  return color.isEmpty || background.isEmpty
+    ? null
+    : contrastRatio(color, background);
+}
+
+/**
  * The text of a contrast ratio, such as "Contrast 4.54:1". The ratio is cut to
  * two decimals, so it never reads as a level that it fails.
  */

@@ -6,6 +6,7 @@ import { ref } from 'lit/directives/ref.js';
 
 import {
   IgcButtonComponent,
+  IgcColorPanelComponent,
   IgcColorPickerComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
@@ -15,7 +16,11 @@ import {
   formSubmitHandler,
 } from './story.js';
 
-defineComponents(IgcColorPickerComponent, IgcButtonComponent);
+defineComponents(
+  IgcColorPickerComponent,
+  IgcColorPanelComponent,
+  IgcButtonComponent
+);
 
 // region default
 const metadata: Meta<IgcColorPickerComponent> = {
@@ -338,27 +343,6 @@ function showValue(picker: IgcColorPickerComponent): void {
   if (output instanceof HTMLOutputElement) {
     output.value = picker.value || '(no color)';
   }
-}
-
-/** The WCAG relative luminance of a `#rrggbb` color. */
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((start) => {
-    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/** The WCAG contrast ratio of two `#rrggbb` colors. */
-function contrastRatio(first: string, second: string): number {
-  const [light, dark] = [luminance(first), luminance(second)].sort(
-    (a, b) => b - a
-  );
-
-  return (light + 0.05) / (dark + 0.05);
 }
 
 export const Default: Story = {
@@ -707,7 +691,7 @@ export const ThemeEditor: Story = {
     docs: {
       description: {
         story:
-          'A theme editor with a live preview. Each picker writes its value to a CSS custom property on `igcInput`, so the preview follows every drag. The editor also checks the WCAG contrast ratio of the text on the surface and of the white button label on the primary color. If a ratio is less than 4.5:1, it calls `setCustomValidity()` and the `custom-error` slot shows the ratio. The message shows when focus leaves the changed picker. The popups of the Primary and Text pickers show the same ratios: `contrast-against` is white for the primary color and `var(--surface)` for the text.',
+          'A theme editor with a live preview. The surface is a color panel. The Primary and Text pickers validate their contrast against the surface value: below 4.5:1, a picker is invalid and its `custom-error` slot shows the ratio. A change of the surface validates both pickers again.',
       },
     },
     actions: { handles: [] },
@@ -715,41 +699,45 @@ export const ThemeEditor: Story = {
   render: () => {
     const minimum = 4.5;
 
-    const check = (
-      picker: IgcColorPickerComponent,
-      background: string,
-      foreground: string
-    ) => {
-      const ratio = contrastRatio(background, foreground);
+    // `contrastRatio` reads `var(--surface)` again, so it sees a new surface.
+    const check = (picker: IgcColorPickerComponent) => {
+      const ratio = picker.contrastRatio;
       const message =
-        ratio < minimum
+        ratio !== null && ratio < minimum
           ? `The contrast ratio is ${ratio.toFixed(2)}:1. WCAG AA requires ${minimum}:1.`
           : '';
 
       picker.setCustomValidity(message);
+      // A surface change can fail a picker that the user has not touched yet.
+      picker.invalid = Boolean(message);
       picker.querySelector('[slot="custom-error"]')!.textContent = message;
     };
 
-    const update = (event: Event) => {
-      const editor = (event.currentTarget as HTMLElement).closest<HTMLElement>(
-        '.theme-editor'
-      )!;
-      const [primary, surface, text] = Array.from(
-        editor.querySelectorAll('igc-color-picker')
-      );
+    const editorOf = (element: Element) =>
+      element.closest<HTMLElement>('.theme-editor')!;
 
-      for (const picker of [primary, surface, text]) {
-        if (picker.value) {
-          editor.style.setProperty(`--${picker.name}`, picker.value);
-        }
+    const setColor = (editor: HTMLElement, name: string, value: string) => {
+      if (value) {
+        editor.style.setProperty(`--${name}`, value);
       }
+    };
 
-      if (primary.value) {
-        check(primary, primary.value, '#ffffff');
-      }
+    const updatePicker = (event: Event) => {
+      const picker = event.currentTarget as IgcColorPickerComponent;
 
-      if (surface.value && text.value) {
-        check(text, surface.value, text.value);
+      setColor(editorOf(picker), picker.name, picker.value);
+      check(picker);
+    };
+
+    // A new surface changes the contrast of every picker.
+    const updateSurface = (event: Event) => {
+      const surface = event.currentTarget as IgcColorPanelComponent;
+      const editor = editorOf(surface);
+
+      setColor(editor, 'surface', surface.value);
+
+      for (const picker of editor.querySelectorAll('igc-color-picker')) {
+        check(picker);
       }
     };
 
@@ -773,6 +761,16 @@ export const ThemeEditor: Story = {
           width: 18rem;
         }
 
+        .theme-editor .surface {
+          display: grid;
+          gap: 0.5rem;
+        }
+
+        .theme-editor .surface p {
+          margin: 0;
+          font-size: 0.875rem;
+        }
+
         .theme-editor .preview {
           width: 20rem;
           padding: 1.5rem;
@@ -793,33 +791,34 @@ export const ThemeEditor: Story = {
           border: none;
           border-radius: 4px;
           background: var(--primary);
-          color: #fff;
+          color: var(--surface);
           font: inherit;
         }
       </style>
 
       <div class="theme-editor">
         <div class="settings">
+          <div class="surface">
+            <span id="theme-editor-surface">Surface</span>
+            <igc-color-panel
+              aria-labelledby="theme-editor-surface"
+              value="#fafafa"
+              .swatches=${['#ffffff', '#fafafa', '#f5f5f5', '#eceff1', '#263238']}
+              @igcInput=${updateSurface}
+            ></igc-color-panel>
+            <p>The card background and the button label.</p>
+          </div>
+
           <igc-color-picker
             name="primary"
             label="Primary"
             value="#3f51b5"
-            contrast-against="white"
+            contrast-against="var(--surface)"
             .swatches=${palette}
-            @igcInput=${update}
+            @igcInput=${updatePicker}
           >
             <p slot="helper-text">Buttons, links and headings.</p>
             <p slot="custom-error"></p>
-          </igc-color-picker>
-
-          <igc-color-picker
-            name="surface"
-            label="Surface"
-            value="#fafafa"
-            .swatches=${['#ffffff', '#fafafa', '#f5f5f5', '#eceff1', '#263238']}
-            @igcInput=${update}
-          >
-            <p slot="helper-text">The card background.</p>
           </igc-color-picker>
 
           <igc-color-picker
@@ -828,7 +827,7 @@ export const ThemeEditor: Story = {
             value="#212121"
             contrast-against="var(--surface)"
             .swatches=${['#000000', '#212121', '#424242', '#757575', '#ffffff']}
-            @igcInput=${update}
+            @igcInput=${updatePicker}
           >
             <p slot="helper-text">The body text on the surface.</p>
             <p slot="custom-error"></p>

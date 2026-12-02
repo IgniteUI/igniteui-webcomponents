@@ -50,6 +50,14 @@ export const swatchKey = Symbol('swatchKey');
  */
 export const swatchColor = Symbol('swatchColor');
 
+/**
+ * Resolves a `contrast-against` value in the context of the panel. A read of
+ * its own value also updates the readout.
+ *
+ * @internal
+ */
+export const resolveContrastBackground = Symbol('resolveContrastBackground');
+
 /** A `var()` reference, the only context that a swatch color resolves. */
 export const VAR_REFERENCE = /\bvar\(/i;
 
@@ -83,6 +91,20 @@ export function parseContextColor(
       ? ColorModel.parse(style.outlineColor)
       : ColorModel.empty();
   });
+}
+
+/**
+ * The color of a `contrast-against` value. A color that depends on its
+ * context, such as a `var()`, resolves from `element`.
+ */
+export function parseContrastBackground(
+  element: HTMLElement,
+  value: string
+): ColorModel {
+  const color = ColorModel.parse(value);
+
+  // The parser rejects the colors that depend on the context.
+  return color.isEmpty && value ? parseContextColor(element, value) : color;
 }
 
 /** The custom state of the selected swatch. */

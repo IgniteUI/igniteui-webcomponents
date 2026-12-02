@@ -14,9 +14,13 @@ import {
   colorPanelContext,
   colorPickerContext,
 } from '#internals/context.js';
+import { resolveNaming } from '#internals/controllers/aria-projection.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addContextProvider } from '#internals/controllers/context-provider.js';
-import { internalsOf } from '#internals/controllers/internals.js';
+import {
+  addInternalsController,
+  internalsOf,
+} from '#internals/controllers/internals.js';
 import {
   addKeybindings,
   arrowDown,
@@ -35,6 +39,7 @@ import {
 } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
+import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { HydrationMixin } from '#internals/mixins/hydration.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
@@ -61,8 +66,8 @@ import {
 } from '../color-picker/color-name.js';
 import {
   CONTRAST_LEVELS,
-  contrastRatio,
   formatContrastRatio,
+  measureContrast,
 } from '../color-picker/contrast.js';
 import type { Gamut } from '../color-picker/converters.js';
 import { pureHueColor } from '../color-picker/gamut.js';
@@ -90,14 +95,15 @@ import IgcColorSwatchComponent from './color-swatch.js';
 import {
   adoptColor,
   panelColor,
+  parseContrastBackground,
   parseViews,
+  resolveContrastBackground,
   resolveSwatch,
   resolveView,
   SWATCH_SELECTED_STATE,
   swatchColor,
   swatchKey,
   syncMarker,
-  parseContextColor,
   VIEWS,
 } from './common.js';
 import { styles } from './themes/color-panel.base.css.js';
@@ -130,6 +136,10 @@ function getEyeDropper(): EyeDropperConstructor | undefined {
   return (globalThis as { EyeDropper?: EyeDropperConstructor }).EyeDropper;
 }
 
+/** Whether a resolved color differs from the last one, as a render needs. */
+const colorChanged = (color: ColorModel, previous?: ColorModel): boolean =>
+  !previous?.equals(color);
+
 /** The vertical distance in pixels within which two swatches share a row. */
 const ROW_TOLERANCE = 1;
 
@@ -159,12 +169,14 @@ const valueControls = `${IgcColorSwatchComponent.tagName}, ${IgcPickerCanvasComp
  * native EyeDropper API, where the browser provides one.
  *
  * The panel is not a form control. The color picker shows it in a popup.
+ * An `aria-label` or `aria-labelledby` attribute makes the panel a group with
+ * that name. Without a name, it has no role.
  *
  * @element igc-color-panel
  *
  * @slot - The color swatches and swatch groups. The panel shows them in its swatch list, after the swatches of `swatches`.
  *
- * @fires igcInput - Emitted when the user changes the color with the canvas, the sliders, the alpha input, a swatch or the eye dropper.
+ * @fires igcInput - Emitted when the user changes the color with the canvas, the sliders, the alpha input, the color text, a swatch or the eye dropper.
  * @fires igcChange - Emitted when the user ends a change of the color: on the release of the canvas or a slider, on each key that moves them, on a commit of the color text or the alpha input, and on a swatch or an eye dropper pick.
  *
  * @csspart base - The wrapper of the panel.
@@ -195,7 +207,9 @@ const valueControls = `${IgcColorSwatchComponent.tagName}, ${IgcPickerCanvasComp
  */
 export default class IgcColorPanelComponent extends HydrationMixin(
   I18nMixin(
-    EventEmitterMixin<IgcColorPanelComponentEventMap>(LitElement),
+    EventEmitterMixin<IgcColorPanelComponentEventMap>(
+      HostAriaMixin(LitElement)
+    ),
     colorPickerI18nConfig
   )
 ) {
@@ -249,10 +263,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   private _hasSlottedSwatches = false;
 
   /** The color of `contrastAgainst`. It is empty when it does not resolve. */
+  @state({ hasChanged: colorChanged })
   private _contrastColor = ColorModel.empty();
-
-  /** Whether `contrastAgainst` depends on its context, such as a `var()`. */
-  private _contrastInContext = false;
 
   @state()
   private _copyStatus: CopyStatus = 'copy';
@@ -398,10 +410,31 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   @property({ attribute: 'contrast-against' })
   public contrastAgainst = '';
 
+  /**
+   * The WCAG 2 contrast ratio of the value over `contrastAgainst`, from 1 to
+   * 21, as the contrast readout shows it, but not rounded. It is `null` when
+   * the value is empty or `contrastAgainst` has no color.
+   *
+   * A color that depends on its context, such as a `var()`, resolves again on
+   * each read.
+   */
+  public get contrastRatio(): number | null {
+    return measureContrast(this._color, this._resolveContrastColor());
+  }
+
   //#endregion
 
   constructor() {
     super();
+
+    // A named panel is a group, as a named range slider is.
+    addInternalsController(this, {
+      reflectRole: true,
+      aria: () => {
+        const { labelledBy, label } = resolveNaming(this, false);
+        return { role: labelledBy || label ? 'group' : null };
+      },
+    });
 
     // A theme can change the `var()` colors.
     addThemingController(this, all, {
@@ -647,11 +680,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       return;
     }
 
-    // A commit of the text, so no `igcInput`.
-    this._color = color;
-    this._markerStale = true;
-    this.requestUpdate();
-    this._endChange();
+    // A commit of the text is one change, as a swatch pick is.
+    this._pickColor(color);
   }
 
   private _handleEyeDropperClick(): void {
@@ -800,23 +830,18 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   /** Reads the colors that depend on the context again. */
   private _refreshContextColors(): void {
-    if (this._contrastInContext) {
-      this._resolveContrastColor();
-    }
-
+    this._resolveContrastColor();
     this._panelContext.refreshSwatches();
   }
 
-  /** Reads the color of `contrastAgainst`, also from the context. */
-  private _resolveContrastColor(): void {
-    const value = this.contrastAgainst ?? '';
-    const color = ColorModel.parse(value);
+  /** Reads the color of `contrastAgainst` again. A new color renders the readout. */
+  private _resolveContrastColor(): ColorModel {
+    this._contrastColor = parseContrastBackground(
+      this,
+      this.contrastAgainst ?? ''
+    );
 
-    // The parser rejects the colors that depend on the context.
-    this._contrastInContext = color.isEmpty && Boolean(value);
-    this._contrastColor = this._contrastInContext
-      ? parseContextColor(this, value)
-      : color;
+    return this._contrastColor;
   }
 
   //#endregion
@@ -984,6 +1009,14 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   }
 
   /** @internal */
+  public [resolveContrastBackground](value: string): ColorModel {
+    // The picker can hold a value that the panel has not taken yet.
+    return value === (this.contrastAgainst ?? '')
+      ? this._resolveContrastColor()
+      : parseContrastBackground(this, value);
+  }
+
+  /** @internal */
   public [adoptColor](color: ColorModel): void {
     if (color.equals(this._color)) return;
 
@@ -1011,6 +1044,19 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
     canvas.x = (across / 100) * rect.width - markerWidth;
     canvas.y = ((100 - up) / 100) * rect.height - markerHeight;
+  }
+
+  //#endregion
+
+  //#region Public API
+
+  /**
+   * The value in another format, by the same rules as `value`. The `hex`,
+   * `rgb` and `hsl` formats give the sRGB copy of a color outside sRGB. An
+   * empty value gives an empty string.
+   */
+  public valueAs(format: ColorFormat): string {
+    return this._color.asString(format);
   }
 
   //#endregion
@@ -1268,12 +1314,15 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   private _renderContrast(): TemplateResult | typeof nothing {
     // The server parses no colors, so the readout waits for the hydration.
-    if (this._hydrating || this._color.isEmpty || this._contrastColor.isEmpty) {
+    const ratio = this._hydrating
+      ? null
+      : measureContrast(this._color, this._contrastColor);
+
+    if (ratio === null) {
       return nothing;
     }
 
     const strings = this.resourceStrings;
-    const ratio = contrastRatio(this._color, this._contrastColor);
 
     return html`
       <div part="contrast">

@@ -67,6 +67,7 @@
 |       8 | 2026-11-24 | The OKLCH area: in the `oklch` format, the area is lightness by chroma and the hue slider is the OKLCH hue |
 |       9 | 2026-12-02 | The new strings come from `igniteui-i18n-core` 2.1; numbered test scenarios, one group per `describe` block |
 |      10 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, and the hex, RGB and HSL formats give its sRGB copy |
+|      11 | 2026-12-02 | `contrastRatio` and `valueAs()`; a commit of the color text emits `igcInput`; a named panel is a `group` |
 
 ## Overview
 
@@ -115,7 +116,8 @@ The `igc-color-panel` must:
   value as selected.
 - show the swatch view, the gradient view or both, as `views` sets.
 - show the WCAG 2 contrast ratio of the value over `contrast-against`, and the AA and AAA levels for normal text,
-  while both colors are set.
+  while both colors are set, and give the ratio as `contrastRatio`.
+- be a `group` with the name of its `aria-label` or `aria-labelledby`.
 
 ## User stories
 
@@ -143,7 +145,10 @@ As a developer, I expect to be able to:
 - show the alpha controls, hide the format select, and provide swatches.
 - group the swatches under labels, use my design tokens as swatch colors, and keep a list of recent colors.
 - offer a swatch-only panel, or both views with a switcher.
-- show the contrast of the color with a background of my design, also a design token.
+- show the contrast of the color with a background of my design, also a design token, and validate the color with
+  that ratio.
+- read the value in one format while the user switches the format of the panel.
+- name the panel, so a screen reader tells which color the controls edit.
 - style each region through its shadow part.
 
 ## Functionality
@@ -178,6 +183,15 @@ string does not carry. A wrapper that writes every property on each render, such
 hue slider. A write of the sRGB copy of a color outside sRGB keeps that color too, as the `hex`, `rgb` or `hsl` format
 writes it, so a wrapper that writes back the value of one of these formats does not drop it, also after a format
 switch.
+
+```js
+// The user switched the panel to the oklch format. Store hex.
+const stored = panel.valueAs('hex');
+```
+
+`valueAs(format)` gives the value in another format, by the same rules as `value`: an empty string for an empty
+value, the alpha when it is below 1, and the sRGB copy of a color outside sRGB in the hex, RGB and HSL formats. So
+`panel.valueAs(panel.format)` is always `panel.value`.
 
 #### The display-p3 area
 
@@ -296,14 +310,15 @@ no `igcChange` there.
 | A key on the hue or alpha slider                    | Each key    | Each key                     |
 | Typing in the alpha input                           | Each edit   | At the commit (blur, Enter)  |
 | <kbd>Arrow Up</kbd> or <kbd>Arrow Down</kbd> in the alpha input | Each key | Each key          |
-| A commit of the color value input (blur, Enter)     | None        | At the commit                |
+| A commit of the color value input (blur, Enter)     | Once        | Once                         |
 | A swatch pick (click, <kbd>Enter</kbd>, <kbd>Space</kbd>) | Once  | Once                         |
 | An eye dropper pick                                 | Once        | Once                         |
 | A format switch                                     | None        | None                         |
 | A view switch                                       | None        | None                         |
 
-A commit of the color value input emits no `igcInput`, as in the color picker. A value from code and a format change
-emit no events.
+A commit of the color value input is one change, as a swatch pick is. It emits `igcInput`, also for the same color in
+another notation, such as `red` over `#ff0000`. It emits `igcChange` only for a new color. Typing emits nothing until
+the commit, because a partial text such as `#12` is no color. A value from code and a format change emit no events.
 
 #### Value text and color names
 
@@ -364,6 +379,15 @@ readout.
 
 The readout follows each change of the color. It has no live region. A server render has no readout; it shows after
 the hydration.
+
+`contrastRatio` gives the same ratio as a number from 1 to 21, not rounded. It is `null` when the value is empty or
+`contrastAgainst` has no color. A color that depends on its context resolves again on each read, so the ratio follows a
+`var()` that changed since the panel last read it, and the readout follows it too. An app validates a color with it:
+
+```js
+const ratio = panel.contrastRatio;
+const fails = ratio !== null && ratio < 4.5;
+```
 
 #### In the color picker
 
@@ -438,18 +462,21 @@ The hue and alpha sliders are native range inputs and keep their keys.
 | views           | views        | No        | `string`                      | `gradient` | The views, a space-separated list of `gradient` and `swatches`. Both show a view switcher.          |
 | activeView      | active-view  | No        | `ColorPanelView`              | `gradient` | The view on screen. The switcher sets it. A view that `views` does not have gives the first view of `views`. |
 | contrastAgainst | contrast-against | No    | `string`                      | `''`    | The background color of the contrast readout, as any CSS color. A color that depends on its context, such as a `var()`, resolves from the component. The readout shows the WCAG 2 contrast ratio of the value over this color, with the AA and AAA levels for normal text. An empty or invalid color hides it. |
+| contrastRatio   | Not set      | No        | `number \| null`              | `null`  | Read-only. The WCAG 2 contrast ratio of the value over `contrastAgainst`, from 1 to 21, not rounded. `null` when the value is empty or `contrastAgainst` has no color. A context color resolves again on each read. |
 | locale          | locale       | No        | `string`                      | Not set | The locale for the resource strings. Falls back to the inherited locale, then the global one.         |
 | resourceStrings | Not set      | No        | `ColorPickerResourceStrings`  | EN      | The texts of the component. The strings that you set replace the strings of the current locale.       |
 
 ### Methods
 
-The panel has no public methods.
+| Name    | Parameters            | Return   | Description                                                                                          |
+| ------- | --------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| valueAs | `format: ColorFormat` | `string` | The value in another format, by the same rules as `value`. The hex, RGB and HSL formats give the sRGB copy of a color outside sRGB. An empty value gives an empty string. |
 
 ### Events
 
 | Name      | Cancellable | Detail   | Description                                                                                         |
 | --------- | ----------- | -------- | --------------------------------------------------------------------------------------------------- |
-| igcInput  | false       | `string` | Emitted when the user changes the color with the canvas, the sliders, the alpha input, a swatch or the eye dropper. |
+| igcInput  | false       | `string` | Emitted when the user changes the color with the canvas, the sliders, the alpha input, the color text, a swatch or the eye dropper. |
 | igcChange | false       | `string` | Emitted when the user ends a change of the color. See [Events](#events-1).                          |
 
 The events of the inner inputs, the format select, the view switcher and the canvas stay inside the panel.
@@ -541,113 +568,120 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 2. The controls render in the `base` part: the canvas, the sliders, the alpha row with `show-alpha`, the format select
    and the swatches.
 3. Alone in the page, the panel paints its own surface. In the popup of the color picker, the popup paints the surface.
+4. The panel is a `group` while `aria-label` or `aria-labelledby` names it, and has no role without a name. A named
+   panel passes the accessibility audit.
 
 ### Value and format
 
-4. `value` takes any CSS color and writes it in the format. In the `oklch` format, the panel writes the color as
+5. `value` takes any CSS color and writes it in the format. In the `oklch` format, the panel writes the color as
    `oklch()` and the color value input hints that notation.
-5. An invalid color and a color that depends on its context clear the value. A write of the same color keeps the hue of
+6. An invalid color and a color that depends on its context clear the value. A write of the same color keeps the hue of
    a gray.
-6. The format select lists the formats with their names from the resource strings.
-7. A value from code and a format switch emit no events.
+7. `valueAs()` gives the value in each format, as `value` gives it in that format, and an empty string for an empty
+   value. The hex, RGB and HSL formats give the sRGB copy of a color outside sRGB.
+8. The format select lists the formats with their names from the resource strings.
+9. A value from code and a format switch emit no events.
 
 ### Events
 
-8. A slider emits `igcInput` while it moves and `igcChange` on its change. Each key on the canvas emits `igcInput` and
-   `igcChange`. A drag emits `igcInput` while it moves and one `igcChange` at its end.
-9. A commit of the color text emits only `igcChange`, and an invalid color text reverts with no events. A swatch emits
-   `igcInput` and `igcChange`.
-10. The alpha input emits `igcInput` while the alpha is typed and `igcChange` on its commit, and each step of the alpha
+10. A slider emits `igcInput` while it moves and `igcChange` on its change. Each key on the canvas emits `igcInput` and
+    `igcChange`. A drag emits `igcInput` while it moves and one `igcChange` at its end.
+11. A commit of the color text emits `igcInput` and `igcChange`, and a commit of the same color emits only `igcInput`, as
+    a swatch pick does. An invalid color text reverts with no events. A swatch emits `igcInput` and `igcChange`.
+12. The alpha input emits `igcInput` while the alpha is typed and `igcChange` on its commit, and each step of the alpha
     keys emits both.
-11. A change that returns to the reported color emits no `igcChange`, and a value from code becomes the reported color.
-12. The events of the inner elements do not leave the panel.
+13. A change that returns to the reported color emits no `igcChange`, and a value from code becomes the reported color.
+14. The events of the inner elements do not leave the panel.
 
 ### Eye dropper
 
-13. A pick emits `igcInput` and `igcChange`.
+15. A pick emits `igcInput` and `igcChange`.
 
 ### Marker
 
-14. The marker moves to a value from code, and takes its place when a hidden panel shows.
+16. The marker moves to a value from code, and takes its place when a hidden panel shows.
 
 ### Value text
 
-15. The hue slider has the angle and the name of the hue, such as "120 degrees, green", and the alpha slider has the
+17. The hue slider has the angle and the name of the hue, such as "120 degrees, green", and the alpha slider has the
     alpha percentage.
-16. The value text of the canvas marker ends with the color name, and an empty value has no color name.
-17. The numbers are in the number format of the locale of the panel, and the words and their order come from the
+18. The value text of the canvas marker ends with the color name, and an empty value has no color name.
+19. The numbers are in the number format of the locale of the panel, and the words and their order come from the
     resource strings.
 
 ### Copy
 
-18. After a copy, the copy button shows the success icon and "Copied" for one second. After a failed copy, and without a
+20. After a copy, the copy button shows the success icon and "Copied" for one second. After a failed copy, and without a
     clipboard, it shows the error icon and "Copy failed".
-19. A second copy restarts the timer, and only the result of the latest copy shows.
-20. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again.
+21. A second copy restarts the timer, and only the result of the latest copy shows.
+22. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again.
 
 ### Swatches
 
-21. The panel passes the accessibility audit with swatch groups.
-22. The swatch children show in a listbox named "Color swatches", and the swatches of the `swatches` property render in
+23. The panel passes the accessibility audit with swatch groups.
+24. The swatch children show in a listbox named "Color swatches", and the swatches of the `swatches` property render in
     front of them. A panel without swatches hides the list.
-23. A swatch is named by its label, else by its color name with the alpha, else "No color". The name takes the words and
+25. A swatch is named by its label, else by its color name with the alpha, else "No color". The name takes the words and
     the locale of the panel, is the color string while the color is invalid, and changes when the color changes. The
     no-color swatch takes the resource strings of the panel. A group is named by its label.
-24. The first swatch that has the color of the value, alpha included, is selected, and a selected swatch of the
+26. The first swatch that has the color of the value, alpha included, is selected, and a selected swatch of the
     `swatches` property has the `selected` part. The no-color swatch is selected while the value is empty.
-25. A `var()` swatch resolves from its context, and again when the panel shows.
-26. A pick of a child swatch emits `igcInput` and `igcChange`, and a pick of the no-color swatch clears the value. A
+27. A `var()` swatch resolves from its context, and again when the panel shows.
+28. A pick of a child swatch emits `igcInput` and `igcChange`, and a pick of the no-color swatch clears the value. A
     pick of a swatch with an invalid color does nothing.
-27. The list follows the swatch children that the app adds and removes.
+29. The list follows the swatch children that the app adds and removes.
 
 ### Swatch keyboard
 
-28. The list has one tab stop: the selected swatch, else the first one. A click moves the tab stop to the clicked
+30. The list has one tab stop: the selected swatch, else the first one. A click moves the tab stop to the clicked
     swatch.
-29. The arrow keys move the focus in reading order, and swap left and right in a right-to-left layout. <kbd>Arrow
+31. The arrow keys move the focus in reading order, and swap left and right in a right-to-left layout. <kbd>Arrow
     Up</kbd> and <kbd>Arrow Down</kbd> move the focus to the previous and next row, also to the nearest swatch of a
     shorter row. <kbd>Home</kbd> and <kbd>End</kbd> move the focus to the first and last swatch.
-30. <kbd>Enter</kbd> and <kbd>Space</kbd> pick the focused swatch as one change. The arrow keys do not pick.
+32. <kbd>Enter</kbd> and <kbd>Space</kbd> pick the focused swatch as one change. The arrow keys do not pick.
 
 ### Views
 
-31. By default, the panel shows the gradient view with the swatch list below it. The panel passes the accessibility
+33. By default, the panel shows the gradient view with the swatch list below it. The panel passes the accessibility
     audit with both views.
-32. With both views, a view switcher shows. The swatch view shows only the swatch list.
-33. A click on the switcher changes the view with no events, and the marker takes its place when the gradient view shows
+34. With both views, a view switcher shows. The swatch view shows only the swatch list.
+35. A click on the switcher changes the view with no events, and the marker takes its place when the gradient view shows
     again.
-34. For a view that `views` does not have, the panel shows the first view of `views`. Unknown tokens are ignored.
+36. For a view that `views` does not have, the panel shows the first view of `views`. Unknown tokens are ignored.
 
 ### Contrast
 
-35. The panel passes the accessibility audit with the contrast readout. Without `contrast-against`, the readout is
+37. The panel passes the accessibility audit with the contrast readout. Without `contrast-against`, the readout is
     hidden.
-36. The readout shows the ratio and the AA and AAA levels for normal text. The `contrast-against` attribute sets it, and
+38. The readout shows the ratio and the AA and AAA levels for normal text. The `contrast-against` attribute sets it, and
     the readout follows the color that the user picks.
-37. The value goes over the color with its alpha, and the color over white with its alpha.
-38. An empty value, an invalid color and a `var()` that is not a color hide the readout.
-39. A color that depends on its context, such as `currentcolor`, `light-dark()` or a `var()`, resolves from the panel. A
+39. The value goes over the color with its alpha, and the color over white with its alpha.
+40. An empty value, an invalid color and a `var()` that is not a color hide the readout.
+41. A color that depends on its context, such as `currentcolor`, `light-dark()` or a `var()`, resolves from the panel. A
     `var()` resolves again when the panel shows and when the theme changes.
-40. The readout is at the end of the panel in both views.
-41. The text comes from the resource strings, and the number format from the locale.
+42. `contrastRatio` gives the ratio of the readout, not rounded, and `null` when the value is empty or `contrast-against`
+    has no color. It reads a new `contrast-against` before the render, and resolves a `var()` again on each read, which
+    also updates the readout.
+43. The readout is at the end of the panel in both views.
+44. The text comes from the resource strings, and the number format from the locale.
 
 ### Display-p3 area
 
-42. The panel passes the accessibility audit in the `oklch` format.
-43. The area is saturation by value in display-p3 at the hue of the color, and the marker is at the display-p3
+45. The panel passes the accessibility audit in the `oklch` format.
+46. The area is saturation by value in display-p3 at the hue of the color, and the marker is at the display-p3
     saturation and value of the color. The hue slider is the display-p3 hue, with the display-p3 hues on its track. In
     the hex format, the area and the hue slider are in sRGB.
-44. The marker is named "Saturation and value", and its value text has the saturation, the value and the color name.
-45. A pick past the gamut edge writes a color outside sRGB with one `igcInput`. The hex format gives its sRGB copy, and a
+47. The marker is named "Saturation and value", and its value text has the saturation, the value and the color name.
+48. A pick past the gamut edge writes a color outside sRGB with one `igcInput`. The hex format gives its sRGB copy, and a
     switch back to the `oklch` format shows the color again, with no events.
-46. A hue move keeps the display-p3 saturation and value. A gray keeps its hue, also on a format switch.
-47. An empty value starts at white, with the hue slider at 0.
-48. The marker and the preview draw a color outside sRGB as given. The color name and the contrast readout measure its
+49. A hue move keeps the display-p3 saturation and value. A gray keeps its hue, also on a format switch.
+50. An empty value starts at white, with the hue slider at 0.
+51. The marker and the preview draw a color outside sRGB as given. The color name and the contrast readout measure its
     sRGB copy.
-49. A write of the sRGB copy keeps a color outside sRGB, also after a format switch, as a framework writes back the
+52. A write of the sRGB copy keeps a color outside sRGB, also after a format switch, as a framework writes back the
     value of the last render, and also an older `hsl` echo. A write of another color replaces it.
-50. A typed color outside sRGB stays: the hex format gives its sRGB copy, and the `oklch` format gives the color.
-51. Only the swatch of the color as given is selected, not a swatch of its sRGB copy. A swatch pick replaces the color,
+53. A typed color outside sRGB stays: the hex format gives its sRGB copy, and the `oklch` format gives the color.
+54. Only the swatch of the color as given is selected, not a swatch of its sRGB copy. A swatch pick replaces the color,
     and the picked color keeps the color of the swatch.
 
 ## Assumptions and limitations
@@ -667,7 +701,6 @@ covers the panel in the popup through the picker. The groups below mirror the `d
   drag or a key there replaces the color.
 - The browser blends the black gradient of the area in its own color space, so a pixel of the display-p3 area can
   differ a little from the HSV of display-p3. The marker, the gamut edge and the value use the exact HSV.
-- The gamut edge and its label use provisional styles until the design team gives tokens for them.
 - The contrast readout gives the WCAG 2 ratio and the levels for normal text only. It has no levels for large text
   (3:1 and 4.5:1), no APCA value and no contrast lines on the canvas.
 - The selected mark of a swatch, the swatch focus ring, the group label, the view switcher and the contrast readout
@@ -680,7 +713,10 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 
 ### ARIA roles and properties
 
-- The host has no role. The controls inside have their own names.
+- The host is a `group` while an `aria-label` or `aria-labelledby` attribute names it, as a named range slider is, so a
+  screen reader tells which color the controls edit. Without a name, as in the popup of the color picker, the host has
+  no role. The role mirrors onto a `role` attribute for tools that read only attributes. The controls inside have
+  their own names.
 - The hue and alpha sliders are native range inputs labelled through `aria-label`. Their `aria-valuetext` gives the
   angle and the hue name, and the alpha percentage.
 - The canvas marker is a `slider` with `aria-valuetext` for both axes and the color name. The gamut edge of the

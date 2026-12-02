@@ -83,6 +83,14 @@ defineComponents(IgcColorPickerComponent);
   from the popup. The readout shows the WCAG 2 contrast ratio of the value
   over this color, with the AA and AAA levels for normal text. An empty or
   invalid color hides it.
+- `contrastRatio`: `number | null`. Read-only. No attribute.
+  The WCAG 2 contrast ratio of the value over `contrastAgainst`, from 1 to
+  21, as the contrast readout shows it, but not rounded. It is `null` when
+  the value is empty or `contrastAgainst` has no color.
+
+  A color that depends on its context, such as a `var()`, resolves from the
+  popup again on each read. In the confirm mode, the ratio is of `value`,
+  not of the draft.
 - `locale`: `string`. Attribute: `locale`.
   The locale of the component. Without it, the component takes its own
   `lang`, else the locale of the nearest ancestor that has a `locale` (a
@@ -132,6 +140,11 @@ defineComponents(IgcColorPickerComponent);
 - `clear(): void`
   Clears the value and the text of the input. As for a value set from code,
   the component emits no events.
+- `valueAs(format: ColorFormat): string`
+  The value in another format, by the same rules as `value`. The `hex`,
+  `rgb` and `hsl` formats give the sRGB copy of a color outside sRGB. An
+  empty value gives an empty string. In the confirm mode, it converts
+  `value`, not the draft.
 - `reportValidity(): boolean`
   Checks validity. As for a native control, an invalid control emits
   `invalid` and takes the focus. It shows its own validation messages, not
@@ -166,7 +179,7 @@ defineComponents(IgcColorPickerComponent);
 - `igcClosed`
   Emitted after the picker dropdown closes on a user action.
 - `igcInput`
-  Emitted when the user changes the color with the canvas, the sliders, the alpha input, a swatch or the eyedropper. In the confirm mode of `selectionCommit`, these changes emit nothing.
+  Emitted when the user changes the color with the canvas, the sliders, the alpha input, the color text, a swatch or the eyedropper. In the confirm mode of `selectionCommit`, the changes in the popup emit nothing.
 - `igcChange`
   Emitted when the focus leaves the component after the user changed the color, and when the user applies the draft of the confirm mode.
 

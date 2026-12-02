@@ -50,6 +50,8 @@ import {
   adoptColor,
   panelColor,
   panelParts,
+  parseContrastBackground,
+  resolveContrastBackground,
   resolveView,
   syncMarker,
 } from '../color-panel/common.js';
@@ -65,6 +67,7 @@ import type {
 } from '../types.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
 import IgcVisuallyHiddenComponent from '../visually-hidden/visually-hidden.js';
+import { measureContrast } from './contrast.js';
 import { colorPickerI18nConfig } from './i18n.js';
 import {
   ColorModel,
@@ -126,7 +129,7 @@ const exportedPanelParts = panelParts.join(', ');
  * @fires igcOpened - Emitted after the picker dropdown opens on a user action.
  * @fires igcClosing - Emitted before the user closes the picker dropdown. Cancelable.
  * @fires igcClosed - Emitted after the picker dropdown closes on a user action.
- * @fires igcInput - Emitted when the user changes the color with the canvas, the sliders, the alpha input, a swatch or the eyedropper. In the confirm mode of `selectionCommit`, these changes emit nothing.
+ * @fires igcInput - Emitted when the user changes the color with the canvas, the sliders, the alpha input, the color text, a swatch or the eyedropper. In the confirm mode of `selectionCommit`, the changes in the popup emit nothing.
  * @fires igcChange - Emitted when the focus leaves the component after the user changed the color, and when the user applies the draft of the confirm mode.
  *
  * @csspart color-picker - The wrapper of the anchor, the label and the helper text.
@@ -440,6 +443,27 @@ export default class IgcColorPickerComponent extends I18nMixin(
   @property({ attribute: 'contrast-against' })
   public contrastAgainst = '';
 
+  /**
+   * The WCAG 2 contrast ratio of the value over `contrastAgainst`, from 1 to
+   * 21, as the contrast readout shows it, but not rounded. It is `null` when
+   * the value is empty or `contrastAgainst` has no color.
+   *
+   * A color that depends on its context, such as a `var()`, resolves from the
+   * popup again on each read. In the confirm mode, the ratio is of `value`,
+   * not of the draft.
+   */
+  public get contrastRatio(): number | null {
+    const panel = this._panelRef.value;
+    const value = this.contrastAgainst ?? '';
+    // Only an open popup shows a readout to update.
+    const background =
+      panel && this.open
+        ? panel[resolveContrastBackground](value)
+        : parseContrastBackground(panel ?? this, value);
+
+    return measureContrast(this._color, background);
+  }
+
   //#endregion
 
   //#region Lifecycle
@@ -556,9 +580,9 @@ export default class IgcColorPickerComponent extends I18nMixin(
       return;
     }
 
+    // A commit of the text is one change, as a swatch pick is.
     this._setColor(color);
-    // A commit of the text input, so no `igcInput`.
-    this._writeFrom('user', () => this._updateColor());
+    this._applyUserColor();
   }
 
   private _handlePanelInput(event: CustomEvent<string>): void {
@@ -698,6 +722,16 @@ export default class IgcColorPickerComponent extends I18nMixin(
    */
   public clear(): void {
     this.value = '';
+  }
+
+  /**
+   * The value in another format, by the same rules as `value`. The `hex`,
+   * `rgb` and `hsl` formats give the sRGB copy of a color outside sRGB. An
+   * empty value gives an empty string. In the confirm mode, it converts
+   * `value`, not the draft.
+   */
+  public valueAs(format: ColorFormat): string {
+    return this._color.asString(format);
   }
 
   //#endregion

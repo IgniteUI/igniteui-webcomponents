@@ -10,6 +10,8 @@ or a named color, pick a swatch, or pick a color from the screen with the
 native EyeDropper API, where the browser provides one.
 
 The panel is not a form control. The color picker shows it in a popup.
+An `aria-label` or `aria-labelledby` attribute makes the panel a group with
+that name. Without a name, it has no role.
 
 ```ts
 import { defineComponents, IgcColorPanelComponent } from 'igniteui-webcomponents';
@@ -62,6 +64,13 @@ defineComponents(IgcColorPanelComponent);
   component. The readout shows the WCAG 2 contrast ratio of the value over
   this color, with the AA and AAA levels for normal text. An empty or
   invalid color hides it.
+- `contrastRatio`: `number | null`. Read-only. No attribute.
+  The WCAG 2 contrast ratio of the value over `contrastAgainst`, from 1 to
+  21, as the contrast readout shows it, but not rounded. It is `null` when
+  the value is empty or `contrastAgainst` has no color.
+
+  A color that depends on its context, such as a `var()`, resolves again on
+  each read.
 - `locale`: `string`. Attribute: `locale`.
   The locale of the component. Without it, the component takes its own
   `lang`, else the locale of the nearest ancestor that has a `locale` (a
@@ -71,10 +80,17 @@ defineComponents(IgcColorPanelComponent);
   strings of the current locale. Reading returns all the strings, with
   your strings over the locale strings.
 
+## Methods
+
+- `valueAs(format: ColorFormat): string`
+  The value in another format, by the same rules as `value`. The `hex`,
+  `rgb` and `hsl` formats give the sRGB copy of a color outside sRGB. An
+  empty value gives an empty string.
+
 ## Events
 
 - `igcInput`
-  Emitted when the user changes the color with the canvas, the sliders, the alpha input, a swatch or the eye dropper.
+  Emitted when the user changes the color with the canvas, the sliders, the alpha input, the color text, a swatch or the eye dropper.
 - `igcChange`
   Emitted when the user ends a change of the color: on the release of the canvas or a slider, on each key that moves them, on a commit of the color text or the alpha input, and on a swatch or an eye dropper pick.
 

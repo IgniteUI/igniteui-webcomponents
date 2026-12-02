@@ -13,9 +13,9 @@
     min-height: rem(230px);
 
     // The gamut edge and its label: white at half opacity, as on any color.
-    // TODO: provisional until the design team gives tokens for them.
     --_gamut-edge-color: rgb(255 255 255 / 50%);
     --_gamut-edge-width: 1px;
+    --_gamut-edge-opacity: 1;
     --_gamut-label-bottom: #{rem(3px)};
     --_gamut-label-gap: #{rem(5px)};
 
@@ -29,6 +29,23 @@
 
 :host([gamut='display-p3']) {
     --_area-space: display-p3;
+}
+
+// A line narrower than 2 device pixels breaks into bright and dim dashes where
+// it runs at a shallow slope. Below 2x, the line is wider and fainter, so it
+// stays even. The label keeps its color.
+@media (resolution < 1.5dppx) {
+    :host {
+        --_gamut-edge-width: 2px;
+        --_gamut-edge-opacity: 60%;
+    }
+}
+
+@media (1.5dppx <= resolution < 2dppx) {
+    :host {
+        --_gamut-edge-width: 1.5px;
+        --_gamut-edge-opacity: 80%;
+    }
 }
 
 svg,
@@ -48,6 +65,7 @@ polyline {
     fill: none;
     stroke: var(--_gamut-edge-color);
     stroke-width: var(--_gamut-edge-width);
+    stroke-opacity: var(--_gamut-edge-opacity);
     vector-effect: non-scaling-stroke;
 }
 
