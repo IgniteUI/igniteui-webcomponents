@@ -17,9 +17,9 @@ import type {
   DateRangeValue,
   PredefinedRangeKey,
 } from './date-range-picker.js';
-import IgcPredefinedRangesAreaComponent, {
-  type RangeSelectEvent,
-} from './predefined-ranges-area.js';
+import { NEW_RANGE_KEYS } from './date-range-picker.utils.spec.js';
+import IgcPredefinedRangesAreaComponent from './predefined-ranges-area.js';
+import type { RangeSelectEvent } from './predefined-ranges.js';
 
 describe('Predefined Area', () => {
   before(() => {
@@ -218,18 +218,6 @@ describe('Predefined Area', () => {
     describe('All built-in ranges', () => {
       let clock: SinonFakeTimers;
 
-      const keys: PredefinedRangeKey[] = [
-        'today',
-        'yesterday',
-        'lastWeek',
-        'lastMonth',
-        'currentQuarter',
-        'lastQuarter',
-        'quarterToDate',
-        'currentYear',
-        'lastYear',
-      ];
-
       const days = (start: Date, end: Date): DateRangeValue => ({ start, end });
 
       beforeEach(async () => {
@@ -239,7 +227,7 @@ describe('Predefined Area', () => {
           toFake: ['Date'],
         });
         component.usePredefinedRanges = true;
-        component.predefinedRanges = keys;
+        component.predefinedRanges = NEW_RANGE_KEYS;
         await elementUpdated(component);
       });
 
@@ -361,7 +349,7 @@ describe('Predefined Area', () => {
       });
 
       it('shows the new labels of the locale, unless the strings set them', async () => {
-        const labels = keys.map(
+        const labels = NEW_RANGE_KEYS.map(
           (key) => ResourceStringsBG[`date_range_picker_${key}`]
         );
         expect(labels).to.not.include(undefined);

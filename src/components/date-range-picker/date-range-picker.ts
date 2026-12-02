@@ -41,11 +41,12 @@ import IgcDateRangeInputComponent from './date-range-input.js';
 import { DateRangePosition } from './date-range-mask-parser.js';
 import { styles } from './date-range-picker.base.css.js';
 import { dateRangeI18nConfig } from './i18n.js';
-import IgcPredefinedRangesAreaComponent, {
+import IgcPredefinedRangesAreaComponent from './predefined-ranges-area.js';
+import {
   findRangeChip,
   isPredefinedRangeKey,
   type RangeSelectEvent,
-} from './predefined-ranges-area.js';
+} from './predefined-ranges.js';
 import { type RangeEditors, rangeEditors } from './range-editors.js';
 import {
   isSameDays,
@@ -109,7 +110,7 @@ export type { DateRangePickerResourceStringsType } from './i18n.js';
 
 const nextId = createIdGenerator('date-range-picker');
 
-/** The chips check their ranges only while open, so each open checks a relative range against the day. */
+/** The chips check their ranges on each open, so a relative range follows the day. */
 const noConstraints: DateRangeDescriptor[] = [];
 const Slots = setSlots(
   'prefix',
@@ -332,13 +333,18 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     return super._value;
   }
 
-  /** A chip sets its key. The committed dates restore the committed key, as Cancel does; other dates clear it. */
+  /** A chip sets its key. The committed dates bring back the committed key; other dates clear it. */
   protected override set _value(value: DateRangeValue | null) {
     const chipKey = this._chipKey;
+    this._chipKey = undefined;
+
+    if ((chipKey ?? this._rangeKey ?? this._committedRangeKey) === null) {
+      super._value = value;
+      return;
+    }
+
     const previous = this.value;
     const committed = this._committedRange;
-
-    this._chipKey = undefined;
     super._value = value;
 
     const key =
@@ -495,6 +501,7 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
    * Set it to select the range and set its value. A key that no custom range has yet waits for `customRanges`.
    * It is `null` when the user types or draws other dates, and when the value changes to other dates from code.
    * @attr selected-range
+   * @default null
    */
   @property({ attribute: 'selected-range' })
   public set selectedRange(key: string | null) {
@@ -675,8 +682,8 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     const value = range?.getDateRange() ?? null;
     this._rangeKeyPending = key !== null && !range;
 
-    // A framework sets the key on each render. The current or the committed key with its days changes nothing, so a
-    // draft stays. Days, not times: a custom range can end at the current time.
+    // A framework sets the key on each render, so the current or the committed key with its days keeps a draft.
+    // Days, not times: a custom range can end at the current time.
     const keeps = (current: DateRangeValue | null) =>
       !value || isSameDays(value, current);
 
@@ -687,8 +694,9 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
       return;
     }
 
-    if (value && !isSameDays(value, this.value)) {
-      this.value = value;
+    // Another key ends a draft, as a value from code does. The same days keep the times of the value.
+    if (value) {
+      this.value = keeps(this.value) ? this.value : value;
     }
     this._rangeKey = this._committedRangeKey = key;
   }
@@ -697,12 +705,9 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   private _handleRangeSelect({ detail, key }: RangeSelectEvent): void {
     if (this._isClosing) return;
 
+    // The write of the pick takes the key.
     this._chipKey = key;
-    try {
-      this._writeFrom('user', () => this._session.pick(detail));
-    } finally {
-      this._chipKey = undefined;
-    }
+    this._writeFrom('user', () => this._session.pick(detail));
 
     if (this._commitPolicy() === 'at-once' && !this.keepOpenOnSelect) {
       this._hide(true);

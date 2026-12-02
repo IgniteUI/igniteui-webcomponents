@@ -24,7 +24,7 @@ defineComponents(IgcDateRangePickerComponent);
 - `predefinedRanges`: `PredefinedRangeKey[]`. Default: `[ 'last7Days', 'currentMonth', 'last30Days', 'yearToDate', ]`. No attribute.
   The built-in ranges that show while `usePredefinedRanges` is set, in this order.
   The picker skips an unknown key and a repeated key.
-- `selectedRange`: `string | null`. Attribute: `selected-range`.
+- `selectedRange`: `string | null`. Default: `null`. Attribute: `selected-range`.
   The key of the range that set the value: a built-in key, such as `lastQuarter`, also of a range that does not
   show, or the key of a custom range. The chip of the range shows as selected.
   Set it to select the range and set its value. A key that no custom range has yet waits for `customRanges`.

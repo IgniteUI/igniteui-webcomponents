@@ -56,6 +56,7 @@ import {
   getEditors,
   getIcon,
   getInput,
+  NEW_RANGE_KEYS,
   selectDates,
 } from './date-range-picker.utils.spec.js';
 import IgcPredefinedRangesAreaComponent from './predefined-ranges-area.js';
@@ -96,6 +97,19 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       clientY: y - 1,
     });
   };
+
+  const getChips = () =>
+    Array.from(
+      picker.renderRoot
+        .querySelector(IgcPredefinedRangesAreaComponent.tagName)!
+        .renderRoot.querySelectorAll(IgcChipComponent.tagName)
+    );
+
+  // `textContent`, because a closed picker does not render the text.
+  const labelOf = (chip: IgcChipComponent) => chip.textContent.trim();
+
+  const getChip = (label: string) =>
+    getChips().find((chip) => labelOf(chip) === label)!;
 
   describe('Rendering and initialization', () => {
     it('accepts a value and bounds set before the first render', async () => {
@@ -622,48 +636,28 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       });
 
       it('shows the labels of the new built-in ranges in the picker locale and from its strings', async () => {
-        const keys: PredefinedRangeKey[] = [
-          'today',
-          'yesterday',
-          'lastWeek',
-          'lastMonth',
-          'currentQuarter',
-          'lastQuarter',
-          'quarterToDate',
-          'currentYear',
-          'lastYear',
-        ];
-        const labels = keys.map(
+        const labels = NEW_RANGE_KEYS.map(
           (key) => ResourceStringsBG[`date_range_picker_${key}`]
         );
-        const chipLabels = () =>
-          Array.from(
-            picker.renderRoot
-              .querySelector(IgcPredefinedRangesAreaComponent.tagName)!
-              .renderRoot.querySelectorAll(IgcChipComponent.tagName),
-            (chip) => chip.textContent.trim()
-          );
-
         expect(labels).to.not.include(undefined);
 
         registerI18n(ResourceStringsBG, 'bg');
         picker.usePredefinedRanges = true;
-        picker.predefinedRanges = keys;
+        picker.predefinedRanges = NEW_RANGE_KEYS;
         picker.locale = 'bg';
         await elementUpdated(picker);
 
-        expect(chipLabels()).to.eql(labels);
+        expect(getChips().map(labelOf)).to.eql(labels);
 
         picker.resourceStrings = {
-          date_range_picker_lastQuarter: 'Last quarter - localized',
+          date_range_picker_today: 'Today - localized',
         };
         await elementUpdated(picker);
 
-        expect(chipLabels()).to.eql(
-          keys.map((key, index) =>
-            key === 'lastQuarter' ? 'Last quarter - localized' : labels[index]
-          )
-        );
+        expect(getChips().map(labelOf)).to.eql([
+          'Today - localized',
+          ...labels.slice(1),
+        ]);
       });
     });
 
@@ -1535,23 +1529,6 @@ describe('Date range picker - common tests for single and two inputs mode', () =
         clock.restore();
       });
 
-      function getChips() {
-        const area = picker.renderRoot.querySelector(
-          IgcPredefinedRangesAreaComponent.tagName
-        )!;
-
-        return Array.from(
-          area.renderRoot.querySelectorAll(IgcChipComponent.tagName)
-        );
-      }
-
-      // `textContent`, because a closed picker does not render the text.
-      const labelOf = (chip: IgcChipComponent) => chip.textContent.trim();
-
-      function getChip(label: string) {
-        return getChips().find((chip) => labelOf(chip) === label)!;
-      }
-
       function valueEvents(): string[] {
         return eventSpy
           .getCalls()
@@ -1768,6 +1745,30 @@ describe('Date range picker - common tests for single and two inputs mode', () =
         expect(valueEvents()).to.eql(['igcSelectedRangeChange', 'igcChange']);
       });
 
+      it('ends the draft when code sets another key with the same dates, so Cancel keeps it (dialog)', async () => {
+        picker.mode = 'dialog';
+        await clickChip('Sprint');
+
+        picker.selectedRange = 'iteration';
+        await clickCancel();
+
+        expect(picker.selectedRange).to.equal('iteration');
+        expect(picker.value).to.eql(sprint);
+        expect(valueEvents()).to.be.empty;
+      });
+
+      it('ends the draft when code sets another key with the same dates, so Done reports nothing (dialog)', async () => {
+        picker.mode = 'dialog';
+        await clickChip('Sprint');
+
+        picker.selectedRange = 'iteration';
+        await clickDone();
+
+        expect(picker.selectedRange).to.equal('iteration');
+        expect(picker.value).to.eql(sprint);
+        expect(valueEvents()).to.be.empty;
+      });
+
       it('keeps the value when the key is set again and a custom range ends at the current time', () => {
         picker.customRanges = [
           {
@@ -1953,6 +1954,14 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       });
 
       describe('Built-in ranges', () => {
+        it('has the default `predefinedRanges` of the ranges area', () => {
+          const area = document.createElement(
+            IgcPredefinedRangesAreaComponent.tagName
+          );
+
+          expect(picker.predefinedRanges).to.eql(area.predefinedRanges);
+        });
+
         it('shows the ranges of `predefinedRanges` in order, before the custom ranges', async () => {
           expect(picker.predefinedRanges).to.eql([
             'last7Days',
@@ -2299,16 +2308,6 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       expect(picker.value).to.eql(other);
       expect(isUserChange(input())).to.be.false;
     });
-
-    function getChip(label: string): IgcChipComponent {
-      const area = picker.renderRoot.querySelector(
-        IgcPredefinedRangesAreaComponent.tagName
-      )!;
-
-      return Array.from(
-        area.renderRoot.querySelectorAll(IgcChipComponent.tagName)
-      ).find((chip) => chip.textContent.trim() === label)!;
-    }
 
     it('marks the input and the deselected chip as a user change for a range from a chip', async () => {
       picker.usePredefinedRanges = true;

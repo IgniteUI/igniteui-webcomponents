@@ -178,28 +178,12 @@ export function getYearRange(
   return { start, end: start + range - 1 };
 }
 
-function isDateInRange(
-  value: CalendarDay,
-  range: DateRangeDescriptor
-): boolean {
-  // `Weekdays` and `Weekends` ignore `dateRange`.
-  if (range.type === DateRangeType.Weekdays) {
-    return !value.weekend;
-  }
-
-  if (range.type === DateRangeType.Weekends) {
-    return value.weekend;
-  }
-
-  return isSpanInRange(value, value, range);
-}
-
 export function isDateInRanges(
   date: DayParameter,
   ranges: DateRangeDescriptor[]
 ): boolean {
   const value = toCalendarDay(date);
-  return ranges.some((range) => isDateInRange(value, range));
+  return ranges.some((range) => isSpanInRange(value, value, range));
 }
 
 function inOrder<T extends DayParameter>(a: T, b: T): [T, T] {
@@ -212,14 +196,16 @@ function isSpanInRange(
   end: CalendarDay,
   range: DateRangeDescriptor
 ): boolean {
+  // `Weekdays` and `Weekends` ignore `dateRange`.
   if (
     range.type === DateRangeType.Weekdays ||
     range.type === DateRangeType.Weekends
   ) {
+    const weekend = range.type === DateRangeType.Weekends;
     // Any seven days hold both weekdays and weekend days.
     return calendarRange({ start, end, inclusive: true })
       .take(DAYS_IN_WEEK)
-      .some((day) => isDateInRange(day, range));
+      .some((day) => day.weekend === weekend);
   }
 
   if (!range.dateRange?.length) {
@@ -269,7 +255,7 @@ export function getDateRangeLabels(
   const labels = new Set<string>();
 
   for (const range of ranges) {
-    if (range.label && isDateInRange(value, range)) {
+    if (range.label && isSpanInRange(value, value, range)) {
       labels.add(range.label);
     }
   }

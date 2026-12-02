@@ -117,8 +117,10 @@
 |      32 | 2026-11-25 | `name` and `readOnly` update their attributes at once |
 |      33 | 2026-11-25 | The first render shows the slotted content |
 |      34 | 2026-11-27 | The focused single input shows every digit of a year past 9999 or before year 1, for each end; the calendar stays in the years 1 to 9999 |
-|      35 | 2026-11-23 | Range keys: `selectedRange`, `igcSelectedRangeChange`, `getDateRange` and `predefinedRanges` with nine new built-in ranges; a chip whose range breaks the constraints is disabled |
+|      35 | 2026-12-02 | Range keys: `selectedRange`, `igcSelectedRangeChange`, `getDateRange` and `predefinedRanges` with nine new built-in ranges; a chip whose range breaks the constraints is disabled |
 |      36 | 2026-12-02 | A range chip is a user change, as a calendar pick: it animates the inputs and the chips, and marks the picker as touched |
+|      37 | 2026-12-02 | The labels of the new built-in ranges come from `igniteui-i18n-core` 2.1, and the languages of `igniteui-i18n-resources` 2.1 translate them; no English fallback for other locales |
+|      38 | 2026-12-02 | Another key from code with the same dates ends a dialog draft, as a value from code does |
 
 ## Overview
 
@@ -139,9 +141,9 @@ element.
 - **Two value display modes**: a single field with both dates, or two inputs with a separator.
 - **Two presentation modes**: an anchored dropdown or a modal dialog with Done and Cancel actions.
 - **Range selection**: the composed calendar runs in range mode and shows two months by default.
-- **Predefined ranges**: built-in range chips - from today and yesterday to the last quarter and the last year - in
-  the order the application chooses, and application-defined custom ranges, also relative to today. The chip of the range that set the value shows as
-  selected, and `selectedRange` names it.
+- **Predefined ranges**: built-in range chips (from today and yesterday to the last quarter and the last year) in
+  the order the application chooses, and application-defined custom ranges, also relative to today. The chip of the
+  range that set the value shows as selected, and `selectedRange` names it.
 - **Constraint validation**: `required`, `min`, `max` and `disabledDates`, evaluated against both ends of the range.
 - **Locale awareness**: input and display formats, calendar strings, the separator and the action buttons all
   resolve from the active locale.
@@ -528,7 +530,7 @@ mode the dialog stays open.
 
 **The range key.** A chip sets the key with the value: at once in dropdown mode, as a draft in dialog mode, which Done
 and an outside click commit and Cancel, <kbd>Escape</kbd> and disabling restore. When the value changes to other
-dates - a draw in the calendar, a typed date, `clear()`, a form reset or a value from code - the key is `null`. A value
+dates (a draw in the calendar, a typed date, `clear()`, a form reset or a value from code), the key is `null`. A value
 with the same dates keeps the key, and a value with the committed dates, such as the range that Cancel restores,
 brings back the committed key. A key that `hide()` left in the dialog stays a draft, as the range does: after a new open,
 Done reports it and Cancel restores the committed key. In dialog mode, a key change with the same dates, for example
@@ -537,8 +539,8 @@ each click, as a calendar selection does. A value from code is committed at once
 
 Setting the current or the committed key again sets the value again only when its days moved, for example after
 midnight; otherwise it does nothing, also during a draft in the dialog. The days count, not the times, so a custom
-range that ends at the current time keeps its value. A value from code with the committed dates brings back the
-committed key. So a framework that sets `selectedRange` on each render does not reset an edit in progress, but a
+range that ends at the current time keeps its value. Another key ends a draft, as a value from code does, also when
+its days are the same. A value from code with the committed dates brings back the committed key. So a framework that sets `selectedRange` on each render does not reset an edit in progress, but a
 `value` from code ends the draft. Before the first render, a key from code follows the settings set after it, such as
 `weekStart` and `customRanges`. The chip of a key whose days moved stays selected until the application sets the key
 again.
@@ -823,11 +825,12 @@ The focus after the form checks and the `invalid` event rules come from the form
     only `igcSelectedRangeChange`; `selectedRange` from code selects a range, also a hidden built-in one, the chips
     that show come first, and a key waits for `customRanges`; the same key, value and ranges on each render change
     nothing, and setting the draft key again keeps the draft; the same key after midnight moves the dates, and a
-    custom range that ends at the current time keeps its value; a read-only picker disables the chips; a form reset to
-    other dates clears the key.
-12. Built-in ranges - the default and the order of `predefinedRanges` before the custom ranges, `lastWeek` with the
-    `weekStart` of the picker, a built-in range that does not show, a custom range with a built-in key that does not
-    show, and no ranges area without ranges or with unknown keys only.
+    custom range that ends at the current time keeps its value; another key with the same dates ends a draft, so
+    Cancel keeps it and Done reports nothing; a read-only picker disables the chips; a form reset to other dates
+    clears the key.
+12. Built-in ranges - the default of `predefinedRanges`, the same as on the ranges area, and its order before the
+    custom ranges, `lastWeek` with the `weekStart` of the picker, a built-in range that does not show, a custom range
+    with a built-in key that does not show, and no ranges area without ranges or with unknown keys only.
 13. Chip checks - `min`, `max` and `disabledDates` disable the chips whose range fails them, the picker computes the
     ranges for the checks only while it is open, a disabled chip ignores a click, and the picker checks the chips
     again on each open.
