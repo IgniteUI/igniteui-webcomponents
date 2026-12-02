@@ -13,9 +13,6 @@
     // Keeps the z-index of the parts inside the component.
     isolation: isolate;
 
-    // The sign of horizontal offsets: 1 in LTR, -1 in RTL.
-    --dir: 1;
-
     section {
         display: grid;
         grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -95,10 +92,6 @@ igc-button::part(base) {
     min-width: initial;
 }
 
-:host(:dir(rtl)) {
-    --dir: -1;
-}
-
 :host(:not([vertical])) {
     [part~='navigation'] {
         inset-block-start: 50%;
@@ -115,11 +108,6 @@ igc-button::part(base) {
         margin-inline-end: rem(16px);
     }
 
-    [part='navigation next'],
-    [part='navigation previous'] {
-        transform: scaleX(var(--dir)) translateY(-50%);
-    }
-
     [part~='indicators'] {
         inset-inline: 0;
         inset-block-end: 0;
@@ -132,6 +120,10 @@ igc-button::part(base) {
         inset-block-end: unset;
         inset-block-start: 0;
     }
+}
+
+:host(:dir(rtl):not([vertical])) [part~='navigation'] {
+    transform: scaleX(-1) translateY(-50%);
 }
 
 :host([vertical]) {

@@ -31,6 +31,7 @@ import {
   allowMotion,
   finishAnimationsFor,
   getAnimationsFor,
+  isMirrored,
   isUnderPageLayer,
 } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
@@ -1731,12 +1732,8 @@ describe('Carousel', () => {
     const heightOf = (element: Element) =>
       element.getBoundingClientRect().height;
 
-    const isMirrored = (el: IgcCarouselComponent) => {
-      const previous = el.renderRoot.querySelector(
-        '[part="navigation previous"]'
-      )!;
-      return new DOMMatrix(getComputedStyle(previous).transform).a === -1;
-    };
+    const previousOf = (el: IgcCarouselComponent) =>
+      el.renderRoot.querySelector('[part="navigation previous"]')!;
 
     const indicatorsOffset = (el: IgcCarouselComponent) => {
       const box = el.getBoundingClientRect();
@@ -1756,15 +1753,15 @@ describe('Carousel', () => {
       );
       const el = container.querySelector(IgcCarouselComponent.tagName)!;
 
-      expect(isMirrored(el)).to.be.true;
+      expect(isMirrored(previousOf(el))).to.be.true;
       expect(indicatorsOffset(el)).to.equal(0);
 
       container.dir = 'ltr';
-      expect(isMirrored(el)).to.be.false;
+      expect(isMirrored(previousOf(el))).to.be.false;
       expect(indicatorsOffset(el)).to.equal(0);
 
       el.dir = 'rtl';
-      expect(isMirrored(el)).to.be.true;
+      expect(isMirrored(previousOf(el))).to.be.true;
       expect(indicatorsOffset(el)).to.equal(0);
     });
 
@@ -1776,7 +1773,19 @@ describe('Carousel', () => {
       );
       const el = container.querySelector(IgcCarouselComponent.tagName)!;
 
-      expect(isMirrored(el)).to.be.false;
+      expect(isMirrored(previousOf(el))).to.be.false;
+      expect(indicatorsOffset(el)).to.equal(0);
+    });
+
+    it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="auto" style="width: 400px">
+          שלום ${createCarouselComponent()}
+        </div>`
+      );
+      const el = container.querySelector(IgcCarouselComponent.tagName)!;
+
+      expect(isMirrored(previousOf(el))).to.be.true;
       expect(indicatorsOffset(el)).to.equal(0);
     });
 

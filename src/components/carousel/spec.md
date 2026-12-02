@@ -64,7 +64,7 @@
 |       9 | 2026-11-02 | A `focus()` call before the first render applies after the render; `focus()` and `blur()` in the API                                                                                                                                                      |
 |      10 | 2026-11-26 | The first render shows the active slide and the indicators; a hydrated carousel uses the projected indicators |
 |      11 | 2026-11-27 | Test scenarios mirror the `Interactions` and the `Animations, labels and projected indicators` blocks |
-|      12 | 2026-11-26 | The navigation buttons and the indicators follow `dir` on any ancestor |
+|      12 | 2026-12-02 | The navigation buttons and the indicators follow `dir` on any ancestor, also `dir="auto"`; the indicators stay centered |
 
 ## Overview
 
@@ -436,8 +436,8 @@ In a right-to-left context, <kbd>←</kbd> and <kbd>→</kbd> swap their meaning
 
 ### Layout and theming
 
-33. With `dir="rtl"` on the carousel or an ancestor, the navigation buttons are mirrored and the indicators stay
-    centered. A nested `dir="ltr"` keeps them unmirrored.
+33. With `dir="rtl"` on the carousel or an ancestor, or `dir="auto"` on an ancestor with RTL text, the navigation
+    buttons are mirrored and the indicators stay centered. A nested `dir="ltr"` keeps them unmirrored.
 34. The carousel takes the height of its tallest slide, and all its slides get that height.
 35. A `height`, a `max-height` and the height from a flex parent set the height of the carousel. The slides get
     that height, and the indicators stay inside it.
@@ -520,5 +520,5 @@ Already covered by the [relevant section of the specification](#keyboard-interac
 ### Right to Left support
 
 The component works in a Right-to-Left context without additional setup or configuration. The animation, the
-swipe direction, the arrow keys, the navigation buttons and the indicators are mirrored. The direction comes from
-`dir` on the carousel or on any ancestor, such as `<html>`.
+swipe direction, the arrow keys, the navigation buttons and the order of the indicators are mirrored, and the
+indicators stay centered. The direction comes from `dir` on the carousel or on any ancestor, such as `<html>`.

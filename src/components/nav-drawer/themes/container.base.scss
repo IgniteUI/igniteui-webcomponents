@@ -76,12 +76,12 @@ $theme: $base;
 
 :host([position='start']),
 :host(:dir(rtl)[position='end']) {
-    --dir: -1;
+    --_closed-translate: -200% 0;
 }
 
 :host([position='end']),
 :host(:dir(rtl)[position='start']) {
-    --dir: 1;
+    --_closed-translate: 200% 0;
 }
 
 :host([position='top']),
@@ -124,8 +124,6 @@ $theme: $base;
 }
 
 :host(:where([position='start'], [position='end'])) {
-    --_closed-translate: calc(200% * var(--dir)) 0;
-
     [part~='mini'] {
         @starting-style {
             translate: var(--_closed-translate);

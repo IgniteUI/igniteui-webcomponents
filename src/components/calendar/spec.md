@@ -70,7 +70,7 @@
 |       7 | 2026-11-20 | The date properties accept an ISO string with a signed six digit year |
 |       8 | 2026-11-27 | The user stays in the years 1 to 9999: the keys stop, the buttons are disabled at the ends, the dates outside are disabled and the years outside are hidden |
 |       9 | 2026-11-27 | Test scenarios mirror each `describe` block of the six suites: one heading for each block, not for each file |
-|      10 | 2026-11-26 | The navigation buttons follow `dir` on any ancestor, in all browsers |
+|      10 | 2026-12-02 | The navigation buttons follow `dir` on any ancestor, also `dir="auto"`, in all browsers |
 
 ## Overview
 
@@ -493,8 +493,8 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 
 ### Calendar Rendering - RTL
 
-24. Mirrors the navigation buttons with `dir="rtl"` on the calendar or an ancestor, and not inside a nested
-    `dir="ltr"`.
+24. Mirrors the navigation buttons with `dir="rtl"` on the calendar or an ancestor, and with `dir="auto"` on an
+    ancestor with RTL text, and not inside a nested `dir="ltr"`.
 
 ### Calendar interactions - Selection, navigation and disabled dates
 
@@ -603,6 +603,8 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 ### Not covered by the suites
 
 There is no dedicated case for the `resourceStrings` override; the locale group covers the formatting side only.
+
+The suites run only in Chromium. The `dir` mirroring on an ancestor was checked once in Firefox and WebKit.
 
 ## Assumptions and limitations
 

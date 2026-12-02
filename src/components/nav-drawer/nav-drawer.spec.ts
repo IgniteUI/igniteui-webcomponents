@@ -161,7 +161,6 @@ describe('Navigation Drawer', () => {
     });
 
     describe('RTL', () => {
-      // The side that the closed drawer slides out to, from its `translate`.
       const closedSide = (drawer: IgcNavDrawerComponent) => {
         const base = drawer.renderRoot.querySelector('[part="base"]')!;
         const [x] = getComputedStyle(base).translate.split(' ');
@@ -199,6 +198,18 @@ describe('Navigation Drawer', () => {
         const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
 
         expect(closedSide(drawer)).to.equal('left');
+      });
+
+      it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="auto">
+            שלום
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('right');
       });
     });
 
