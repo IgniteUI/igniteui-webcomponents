@@ -158,6 +158,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The validity of a group changes at once when a radio joins or leaves the group, and on a form reset. A radio joins or leaves by `name`, by form owner or by a DOM change. A removed radio has the validity of a group of its own, as a native radio does. Before, the other radios kept the old validity. A group stayed invalid after its required radio left. After a form reset, the validity was correct only after the next render.
   - A checked radio that joins a group, by connect, `name` or form owner, unchecks the other radios of the group, as a native radio does. Before, two radios of the group could stay checked.
   - A radio that its group unchecks stays pristine, so a later `defaultChecked` still sets its checked state, as for a native radio. Before, the first render made the other radios of the group dirty.
+- #### Range slider
+  - `lower` follows `lowerBound` until you set it, as `upper` follows `upperBound`. So the default range covers all of the bounds, also when `lowerBound` is below 0. The removal of the `lower` attribute, or a `null` value, makes `lower` follow `lowerBound` again. Before, `lower` started at 0 and kept its last value after the removal of its attribute. [#2671](https://github.com/IgniteUI/igniteui-webcomponents/issues/2671)
+  - `lower` and `upper` accept `null` and `undefined` in TypeScript.
+  - When a thumb meets an unset thumb on a drag or a key press, the unset thumb stays unset. A `lower` or `upper` that is not a number changes nothing. Before, both set the thumb, so it stopped following its bound.
 - #### Rating
   - A later `defaultValue` no longer replaces a value set from code before the first render.
 - #### Select

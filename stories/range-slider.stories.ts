@@ -40,13 +40,14 @@ const metadata: Meta<IgcRangeSliderComponent> = {
   argTypes: {
     lower: {
       type: 'number',
-      description: 'The current value of the lower thumb.',
+      description:
+        'The current value of the lower thumb. Until it is set, it follows\n`lowerBound`, or the nearest step inside the bounds when `lowerBound` is\noff the steps. The removal of the attribute, or a `null` value, unsets it\nagain.',
       control: 'number',
     },
     upper: {
       type: 'number',
       description:
-        'The current value of the upper thumb. Until it is set, and after the\nattribute is removed, it follows `upperBound`.',
+        'The current value of the upper thumb. Until it is set, it follows\n`upperBound`, or the nearest step inside the bounds when `upperBound` is\noff the steps. The removal of the attribute, or a `null` value, unsets it\nagain.',
       control: 'number',
     },
     thumbLabelLower: {
@@ -184,11 +185,18 @@ const metadata: Meta<IgcRangeSliderComponent> = {
 export default metadata;
 
 interface IgcRangeSliderArgs {
-  /** The current value of the lower thumb. */
+  /**
+   * The current value of the lower thumb. Until it is set, it follows
+   * `lowerBound`, or the nearest step inside the bounds when `lowerBound` is
+   * off the steps. The removal of the attribute, or a `null` value, unsets it
+   * again.
+   */
   lower: number;
   /**
-   * The current value of the upper thumb. Until it is set, and after the
-   * attribute is removed, it follows `upperBound`.
+   * The current value of the upper thumb. Until it is set, it follows
+   * `upperBound`, or the nearest step inside the bounds when `upperBound` is
+   * off the steps. The removal of the attribute, or a `null` value, unsets it
+   * again.
    */
   upper: number;
   /** The accessible name of the lower thumb. */
