@@ -1023,14 +1023,13 @@ export default class IgcComboComponent<
    * @returns Whether a value was selected.
    */
   private _clearSingleSelection(keepText: boolean): boolean {
-    const { value } = this;
-
-    if (isEmpty(value)) {
+    if (isEmpty(this.value)) {
       return false;
     }
 
+    // Without items, so a key that is an object is not read as a record.
     this._applyChange(
-      this._selection.propose(value, 'deselection'),
+      this._selection.propose(undefined, 'deselection'),
       true,
       keepText
     );

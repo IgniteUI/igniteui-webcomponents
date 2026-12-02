@@ -135,7 +135,7 @@
 |      38 | 2026-11-25 | `name` updates its attribute at once |
 |      39 | 2026-11-25 | The first render shows the slotted content |
 |      40 | 2026-11-27 | Test scenarios mirror the spec files: `Enter submission`, `A write of the same value`, `Primitive data` and `One record for each value` headings, `Placeholders and loading` under `Remote data`, one heading for each block of the unit specs |
-|      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
+|      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection, also when a record has a nullish key; the clear icon and typing clear a record whose key is an object; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
 
 ## Overview
 
@@ -907,7 +907,8 @@ the shadow DOM through `getComboDOM()`.
     state (issue 2221). A selection from a search keeps the active option on the selected item. The first match is
     active in the update of the typed text. The list has no active option while an app keeps it closed during
     typing. When the app cancels a pick or a clear after the user types, the input shows the kept selection again.
-    The clear button clears a value that has no record.
+    The clear button clears a value that has no record. The clear button and typing clear a record whose key is
+    an object.
 
 #### Grouping and templates
 
@@ -1199,7 +1200,8 @@ In the Material theme.
     takes its first record. The selected records and the objects that `data` does not hold come last. The pending
     record of a value comes before the committed one, and single selection takes only the first item. With a
     `valueKey`, a selection adds a key without a record after the records, in the order of the call. It adds no key
-    without a `valueKey` and no nullish key. In single selection, a selection of only such keys keeps the selection.
+    without a `valueKey` and no nullish key, also when a record has a nullish key. In single selection, a selection
+    of only such keys keeps the selection.
 
 ### Combo selection - Pending selection
 

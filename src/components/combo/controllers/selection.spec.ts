@@ -206,10 +206,12 @@ describe('Combo selection', () => {
       expect(selection.text).to.equal('Sofia');
     });
 
-    it('selects no key without a valueKey, and no nullish key', () => {
+    it('selects no key without a valueKey, and no nullish key, also when a record has a nullish key', () => {
+      // A record with a nullish key is in the value index under that key.
+      const data = [...cities, { id: null, name: 'Unknown' }];
       const plain = setup({ valueKey: undefined });
-      const keyed = setup();
-      const single = setup({ singleSelect: true });
+      const keyed = setup({ data });
+      const single = setup({ data, singleSelect: true });
 
       plain.selection.apply(plain.selection.propose(42 as never, 'selection'));
       keyed.selection.apply(

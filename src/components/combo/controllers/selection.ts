@@ -249,7 +249,10 @@ export class ComboSelection<T extends object> {
       return singleSelect ? this._selection([], [], true) : this._proposeAll();
     }
 
-    const { records, keys } = this._resolve(named);
+    // A nullish item selects nothing, also when a record has a nullish key.
+    const { records, keys } = this._resolve(
+      named.filter((item) => item != null)
+    );
     return this._selection(records, keys);
   }
 
@@ -726,7 +729,7 @@ export class ComboSelection<T extends object> {
    * Resolves values or objects to records: the first record of each value in
    * `data`, in data-source order, then the selected records and the objects
    * that `data` does not hold. Each value resolves one time. With a
-   * `valueKey`, a non-nullish key without a record goes to `keys`.
+   * `valueKey`, a key without a record goes to `keys`.
    */
   private _resolve(items: Item<T>[]): { records: T[]; keys: ComboValue<T>[] } {
     const { data, valueKey } = this._host;
@@ -753,7 +756,7 @@ export class ComboSelection<T extends object> {
 
       if (record) {
         others.add(record);
-      } else if (valueKey && item != null) {
+      } else if (valueKey) {
         keys.push(value);
       }
     }

@@ -169,9 +169,9 @@ function perform({ host, state, selection }: Harness, step: Op): StepResult {
       selection.resync();
       break;
     case 'clearWhileTyping':
-      // The combo deselects the value, also a value without a record.
+      // The combo deselects all, also a value without a record.
       if (host.singleSelect && state.value.length > 0) {
-        apply(selection.propose(state.value, 'deselection'), true);
+        apply(selection.propose(undefined, 'deselection'), true);
       }
       break;
     case 'data':
