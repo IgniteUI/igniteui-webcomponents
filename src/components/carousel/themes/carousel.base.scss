@@ -92,16 +92,6 @@ igc-button::part(base) {
     min-width: initial;
 }
 
-:host(:not([vertical])),
-:host([dir='rtl'][vertical]) {
-    --dir: #{direction($rtl: false)};
-}
-
-:host([vertical]),
-:host([dir='rtl']:not([vertical])) {
-    --dir: #{direction($rtl: true)};
-}
-
 :host(:not([vertical])) {
     [part~='navigation'] {
         inset-block-start: 50%;
@@ -118,15 +108,11 @@ igc-button::part(base) {
         margin-inline-end: rem(16px);
     }
 
-    [part='navigation next'],
-    [part='navigation previous'] {
-        transform: scaleX(var(--dir)) translateY(-50%);
-    }
-
     [part~='indicators'] {
-        inset-inline-start: 50%;
+        inset-inline: 0;
         inset-block-end: 0;
-        transform: translateX(calc(-50% * var(--dir)));
+        width: fit-content;
+        margin-inline: auto;
     }
 
     [part='indicators start'],
@@ -134,6 +120,10 @@ igc-button::part(base) {
         inset-block-end: unset;
         inset-block-start: 0;
     }
+}
+
+:host(:dir(rtl):not([vertical])) [part~='navigation'] {
+    transform: scaleX(-1) translateY(-50%);
 }
 
 :host([vertical]) {

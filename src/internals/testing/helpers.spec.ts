@@ -178,6 +178,11 @@ export function isUnderPageLayer(element: Element, target: Element): boolean {
   return hit === layer;
 }
 
+/** Returns whether the `transform` of `element` flips it horizontally. */
+export function isMirrored(element: Element): boolean {
+  return new DOMMatrix(getComputedStyle(element).transform).a === -1;
+}
+
 export function isFocused(element?: Element): boolean {
   return element ? element.matches(':focus') : false;
 }
