@@ -65,6 +65,7 @@
 |       6 | 2026-11-23 | The value text of the sliders, color names and the copy feedback |
 |       7 | 2026-11-24 | The contrast readout: `contrast-against`, the WCAG 2 ratio and the AA and AAA levels |
 |       8 | 2026-11-24 | The OKLCH area: in the `oklch` format, the area is lightness by chroma and the hue slider is the OKLCH hue |
+|       9 | 2026-12-02 | The new strings come from `igniteui-i18n-core` 2.1; numbered test scenarios, one group per `describe` block |
 
 ## Overview
 
@@ -385,16 +386,8 @@ The panel uses the strings of the color picker, from the `igniteui-i18n-core` pa
 `resourceStrings` properties. The [color picker localization](../color-picker/spec.md#localization) lists the keys. In
 the color picker, the panel takes the strings of the picker.
 
-The panel uses strings that `igniteui-i18n-core` does not ship yet: `color_picker_no_color` ("No color"),
-`color_picker_swatches` ("Color swatches"), `color_picker_view_gradient` ("Gradient"), `color_picker_view_swatches`
-("Swatches"), the format names `color_picker_format_hex` ("Hex"), `color_picker_format_rgb` ("RGB"),
-`color_picker_format_hsl` ("HSL") and `color_picker_format_oklch` ("OKLCH"), the copy names `color_picker_copied`
-("Copied") and `color_picker_copy_failed` ("Copy failed"), `color_picker_value_with_name` ("{0}, {1}") and the color
-name strings `color_picker_name_*`, and the contrast strings `color_picker_contrast_ratio` ("Contrast {0}:1"),
-`color_picker_contrast_pass` ("{0} pass"), `color_picker_contrast_fail` ("{0} fail"), `color_picker_contrast_aa` ("AA")
-and `color_picker_contrast_aaa` ("AAA"), and the OKLCH area strings `color_picker_canvas_oklch_label` ("Lightness and
-chroma") and `color_picker_canvas_oklch_value` ("Lightness {0}%, chroma {1}"). Until it does, every locale shows the English text, and `resourceStrings` can
-replace them.
+The keys of the swatches, the views, the format names, the copy feedback, the color names, the contrast readout and
+the OKLCH area are new in `igniteui-i18n-core` 2.1, and the languages of `igniteui-i18n-resources` 2.1 translate them.
 
 A color name takes the words of `color_picker_name_*` in the order of `color_picker_name_pattern` ("{0} {1} {2}"):
 `{0}` is the lightness word, `{1}` the chroma word and `{2}` the hue word. A word that a color does not have leaves no
@@ -534,88 +527,117 @@ A labelled group of swatches. It shares its base with `igc-select-group` and `ig
 ## Test scenarios
 
 The panel suite is [`color-panel.spec.ts`](./color-panel.spec.ts). The canvas, the color model, the parser, the
-converters and the property-based tests live with the color picker; see the
-[color picker test scenarios](../color-picker/spec.md#test-scenarios). The color picker suite also covers the panel in
-the popup through the picker. The color name rule has its own suite, `color-name.spec.ts`, with the color picker, and
-so has the contrast ratio, `contrast.spec.ts` and `contrast.property.spec.ts`.
+converters, the color names, the contrast ratio, the OKLCH gamut and the property-based tests live with the color
+picker; see the [color picker test scenarios](../color-picker/spec.md#test-scenarios). The color picker suite also
+covers the panel in the popup through the picker. The groups below mirror the `describe` blocks.
 
 ### Rendering
 
-The a11y audit, the controls in the `base` part, the alpha row, the format select and the swatches, the surface alone
-in the page, and no surface in the color picker popup.
+1. The panel passes the accessibility audit.
+2. The controls render in the `base` part: the canvas, the sliders, the alpha row with `show-alpha`, the format select
+   and the swatches.
+3. Alone in the page, the panel paints its own surface. In the popup of the color picker, the popup paints the surface.
 
 ### Value and format
 
-Any CSS color in the current format, a color and the placeholder in `oklch`, the empty value for an invalid color and a
-context color, the hue of a gray kept for a write of the same color, the format names from the resource strings, and
-no events for a value from code or a format switch.
+4. `value` takes any CSS color and writes it in the format. In the `oklch` format, the panel writes the color as
+   `oklch()` and the color value input hints that notation.
+5. An invalid color and a color that depends on its context clear the value. A write of the same color keeps the hue of
+   a gray.
+6. The format select lists the formats with their names from the resource strings.
+7. A value from code and a format switch emit no events.
 
 ### Events
 
-`igcInput` and `igcChange` for the sliders, the canvas keys, a canvas drag, the color value commit, a swatch, the alpha
-input and its keys; no `igcChange` for a change back to the reported color or to a value from code; the events of the
-inner elements stay inside.
+8. A slider emits `igcInput` while it moves and `igcChange` on its change. Each key on the canvas emits `igcInput` and
+   `igcChange`. A drag emits `igcInput` while it moves and one `igcChange` at its end.
+9. A commit of the color text emits only `igcChange`, and an invalid color text reverts with no events. A swatch emits
+   `igcInput` and `igcChange`.
+10. The alpha input emits `igcInput` while the alpha is typed and `igcChange` on its commit, and each step of the alpha
+    keys emits both.
+11. A change that returns to the reported color emits no `igcChange`, and a value from code becomes the reported color.
+12. The events of the inner elements do not leave the panel.
 
 ### Eye dropper
 
-A pick emits `igcInput` and `igcChange`.
+13. A pick emits `igcInput` and `igcChange`.
 
 ### Marker
 
-The marker moves to a value from code, and takes its place when a hidden panel shows.
+14. The marker moves to a value from code, and takes its place when a hidden panel shows.
 
 ### Value text
 
-The angle and the hue name of the hue slider, the alpha percentage of the alpha slider, the color name in the value text
-of the canvas marker and no name for an empty value, the numbers in the format of the locale, and the words and the
-order from the resource strings.
+15. The hue slider has the angle and the name of the hue, such as "120 degrees, green", and the alpha slider has the
+    alpha percentage.
+16. The value text of the canvas marker ends with the color name, and an empty value has no color name.
+17. The numbers are in the number format of the locale of the panel, and the words and their order come from the
+    resource strings.
 
 ### Copy
 
-The check icon and "Copied" for one second after a copy, the error icon and "Copy failed" after a failure and without a
-clipboard, the a11y audit in both states, the timer restarted by a second copy, only the result of the latest copy, no
-result for a copy that ends after a disconnect, and the copy icon again after a disconnect.
+18. After a copy, the copy button shows the success icon and "Copied" for one second. After a failed copy, and without a
+    clipboard, it shows the error icon and "Copy failed".
+19. A second copy restarts the timer, and only the result of the latest copy shows.
+20. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again.
 
 ### Swatches
 
-The a11y audit with groups, the named listbox, the `swatches` property in front of the children, the names (label,
-color name with alpha, "No color", the words and the locale of the panel, the color string of an invalid color, a new
-name for a new color), the group name, the selected swatch with alpha, only the first of two
-swatches with the same color selected, the `selected` part, the no-color swatch selected while empty, a `var()` swatch
-resolved again when the panel shows, the events of a pick, a pick that clears, invalid colors and `var()` values,
-swatches that the app adds and removes, and no list without swatches.
+21. The panel passes the accessibility audit with swatch groups.
+22. The swatch children show in a listbox named "Color swatches", and the swatches of the `swatches` property render in
+    front of them. A panel without swatches hides the list.
+23. A swatch is named by its label, else by its color name with the alpha, else "No color". The name takes the words and
+    the locale of the panel, is the color string while the color is invalid, and changes when the color changes. The
+    no-color swatch takes the resource strings of the panel. A group is named by its label.
+24. The first swatch that has the color of the value, alpha included, is selected, and a selected swatch of the
+    `swatches` property has the `selected` part. The no-color swatch is selected while the value is empty.
+25. A `var()` swatch resolves from its context, and again when the panel shows.
+26. A pick of a child swatch emits `igcInput` and `igcChange`, and a pick of the no-color swatch clears the value. A
+    pick of a swatch with an invalid color does nothing.
+27. The list follows the swatch children that the app adds and removes.
 
 ### Swatch keyboard
 
-One tab stop, the arrows in reading order with the wrap, the swap in right-to-left, the rows up and down, a shorter
-row, Home and End, Enter and Space as one change, no pick on an arrow, and the tab stop on a clicked swatch.
+28. The list has one tab stop: the selected swatch, else the first one. A click moves the tab stop to the clicked
+    swatch.
+29. The arrow keys move the focus in reading order, and swap left and right in a right-to-left layout. <kbd>Arrow
+    Up</kbd> and <kbd>Arrow Down</kbd> move the focus to the previous and next row, also to the nearest swatch of a
+    shorter row. <kbd>Home</kbd> and <kbd>End</kbd> move the focus to the first and last swatch.
+30. <kbd>Enter</kbd> and <kbd>Space</kbd> pick the focused swatch as one change. The arrow keys do not pick.
 
 ### Views
 
-The a11y audit of both views, the gradient view with the list below it, the switcher for both views, the swatch view, a
-switch with no events, the marker after a switch back, the first view for a view that `views` does not have, and
-unknown tokens.
+31. By default, the panel shows the gradient view with the swatch list below it. The panel passes the accessibility
+    audit with both views.
+32. With both views, a view switcher shows. The swatch view shows only the swatch list.
+33. A click on the switcher changes the view with no events, and the marker takes its place when the gradient view shows
+    again.
+34. For a view that `views` does not have, the panel shows the first view of `views`. Unknown tokens are ignored.
 
 ### Contrast
 
-The a11y audit, no readout without `contrast-against`, the ratio and the AA and AAA marks with their parts, the
-attribute, a color that the user commits, the alpha of the value and of `contrast-against`, no readout for an empty
-value, an invalid color, an undefined `var()` or a `var()` that is not a color, `currentcolor`, `light-dark()` and a
-`var()` resolved from the panel, a `var()` read again when the panel shows and when the theme changes, the readout at
-the end of the panel in both views, and the strings and the number format of the locale. `contrast.spec.ts` covers the
-ratio of known pairs, the alpha of both colors and the cut decimals; `contrast.property.spec.ts` covers the range from
-1 to 21 and the same ratio for both orders of two opaque colors.
+35. The panel passes the accessibility audit with the contrast readout. Without `contrast-against`, the readout is
+    hidden.
+36. The readout shows the ratio and the AA and AAA levels for normal text. The `contrast-against` attribute sets it, and
+    the readout follows the color that the user picks.
+37. The value goes over the color with its alpha, and the color over white with its alpha.
+38. An empty value, an invalid color and a `var()` that is not a color hide the readout.
+39. A color that depends on its context, such as `currentcolor`, `light-dark()` or a `var()`, resolves from the panel. A
+    `var()` resolves again when the panel shows and when the theme changes.
+40. The readout is at the end of the panel in both views.
+41. The text comes from the resource strings, and the number format from the locale.
 
 ### OKLCH area
 
-The a11y audit, the area and the marker at the lightness and chroma of the value, the OKLCH hue on the hue slider with
-its value text, the cusp track and the cusp thumb, and back to HSV in `hex`; the marker name and value text with the
-resource strings and the locale; a pick at the OKLCH hue with one `igcInput`; a pick beyond the gamut edge that keeps
-the lightness, cuts the chroma and stops the marker, and a second one with no event; no event for
-<kbd>Arrow Right</kbd> at the edge; a hue move that cuts the chroma and moves the marker; a gray that keeps its hue;
-the hue of an HSV gray through the cusp on a format switch; and an empty value at white with the hue at 29. The color
-picker suites cover the gamut runs, the blue spike, the cut-back, the cusps, the paint
-(`oklch.spec.ts`, `oklch.property.spec.ts`), the OKLCH space of the model and the canvas of the OKLCH area.
+42. The panel passes the accessibility audit in the `oklch` format.
+43. The area shows lightness by chroma at the OKLCH hue, and the marker is at the lightness and chroma of the value. The
+    hue slider is the OKLCH hue, with the cusps on its track.
+44. The marker is named "Lightness and chroma", and its value text has the lightness and the chroma.
+45. A pick writes the lightness and chroma at the OKLCH hue. A pick beyond the gamut edge keeps the lightness and cuts
+    the chroma, and so does the marker. <kbd>Arrow Right</kbd> at the gamut edge does nothing.
+46. A hue move cuts the chroma to the gamut of the new hue. A gray keeps its hue, and on a format switch a gray takes
+    its hue from HSV through the cusp.
+47. An empty value starts at white, with the hue slider at the OKLCH hue of red.
 
 ## Assumptions and limitations
 

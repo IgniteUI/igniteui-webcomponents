@@ -13,10 +13,22 @@ defineComponents(IgcDateRangePickerComponent);
 
 - `value`: `DateRangeValue | null`. Attribute: `value`.
   The value of the picker: a range with a `start` and an `end` date, or `null` when the range is empty.
+- `defaultValue`: `DateRangeValue | null`. No attribute.
+  The default value of the control. A form reset restores the value to it.
+  While the value is unchanged since the start or the last form reset, a
+  new default also sets the value. The `value` attribute also sets it.
 - `visibleMonths`: `number`. Default: `2`. Attribute: `visible-months`.
   The number of months displayed in the calendar: 1 or 2.
 - `customRanges`: `CustomDateRange[]`. Default: `[]`. No attribute.
   The custom date ranges that the picker shows as chips. A click on a chip selects its range.
+- `predefinedRanges`: `PredefinedRangeKey[]`. Default: `[ 'last7Days', 'currentMonth', 'last30Days', 'yearToDate', ]`. No attribute.
+  The built-in ranges that show while `usePredefinedRanges` is set, in this order.
+  The picker skips an unknown key and a repeated key.
+- `selectedRange`: `string | null`. Default: `null`. Attribute: `selected-range`.
+  The key of the range that set the value: a built-in key, such as `lastQuarter`, also of a range that does not
+  show, or the key of a custom range. The chip of the range shows as selected.
+  Set it to select the range and set its value. A key that no custom range has yet waits for `customRanges`.
+  It is `null` when the user types or draws other dates, and when the value changes to other dates from code.
 - `useTwoInputs`: `boolean`. Default: `false`. Attribute: `use-two-inputs`, reflected.
   Whether the picker shows the start and the end date in two separate inputs.
 - `usePredefinedRanges`: `boolean`. Default: `false`. Attribute: `use-predefined-ranges`, reflected.
@@ -42,13 +54,9 @@ defineComponents(IgcDateRangePickerComponent);
 - `required`: `boolean`. Default: `false`. Attribute: `required`, reflected.
   Whether the control is required. A required control that has no value,
   or is not checked, fails validation.
-- `defaultValue`: `unknown`. No attribute.
-  The default value of the control. A form reset restores the value to it.
-  While the value is unchanged since the start or the last form reset, a
-  new default also sets the value. The `value` attribute also sets it.
 - `name`: `string`. Attribute: `name`, reflected.
   The name of the control, submitted with the form data.
-- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`.
+- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`, reflected.
   Whether the control is disabled. A disabled control is not validated,
   and the form does not submit its value.
 - `invalid`: `boolean`. Default: `false`. Attribute: `invalid`.
@@ -171,6 +179,8 @@ defineComponents(IgcDateRangePickerComponent);
   Emitted when the user commits a change to the value.
 - `igcInput`
   Emitted when the user types in an input.
+- `igcSelectedRangeChange`
+  Emitted before `igcChange` when a commit of the user changes `selectedRange`. In dialog mode, Done commits.
 
 ## Slots
 

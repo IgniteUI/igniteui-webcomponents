@@ -119,7 +119,6 @@ export {
   IgcChatResourceStringEN,
   type IgcChatResourceStrings,
 } from '#internals/i18n/EN/chat.resources.js';
-export type { IgcColorPickerResourceStrings } from './components/color-picker/i18n.js';
 export {
   type ICalendarResourceStrings,
   type ICarouselResourceStrings,
@@ -207,6 +206,8 @@ export type { DatePartDeltas } from './components/date-time-input/date-part.js';
 export type {
   CustomDateRange,
   DateRangeValue,
+  IgcSelectedRangeChangeEventArgs,
+  PredefinedRangeKey,
 } from './components/date-range-picker/date-range-picker.js';
 export type { PopoverPlacement } from './components/popover/popover.js';
 export type { IgcRadioChangeEventArgs } from './components/radio/radio.js';

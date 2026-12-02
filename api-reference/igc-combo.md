@@ -38,7 +38,7 @@ defineComponents(IgcComboComponent);
   to `valueKey`.
 - `groupKey`: `Keys<T> | string | undefined`. Attribute: `group-key`.
   The key in the data source used to group items in the list.
-- `groupSorting`: `'none' | 'asc' | 'desc'`. Default: `'asc'`. Attribute: `group-sorting`.
+- `groupSorting`: `'asc' | 'desc' | 'none'`. Default: `'asc'`. Attribute: `group-sorting`.
   The sort order of the groups, by their group value. With `none`, the
   groups keep the order of the data source.
 - `filteringOptions`: `FilteringOptions<T>`. Attribute: `filtering-options`.
@@ -80,6 +80,10 @@ defineComponents(IgcComboComponent);
 - `value`: `ComboValue<T>[]`. Attribute: `value`.
   The values of the selected items. With a `valueKey`, each value is that
   field of an item. Without it, each value is the item itself.
+- `defaultValue`: `ComboValue<T>[]`. No attribute.
+  The default value of the control. A form reset restores the value to it.
+  While the value is unchanged since the start or the last form reset, a
+  new default also sets the value. The `value` attribute also sets it.
 - `selection`: `T[]`. Read-only. No attribute.
   Returns the current selection as an array of objects as provided in the `data` source.
 - `pendingValue`: `ComboValue<T>[]`. Read-only. No attribute.
@@ -97,13 +101,9 @@ defineComponents(IgcComboComponent);
 - `required`: `boolean`. Default: `false`. Attribute: `required`, reflected.
   Whether the control is required. A required control that has no value,
   or is not checked, fails validation.
-- `defaultValue`: `unknown`. No attribute.
-  The default value of the control. A form reset restores the value to it.
-  While the value is unchanged since the start or the last form reset, a
-  new default also sets the value. The `value` attribute also sets it.
 - `name`: `string`. Attribute: `name`, reflected.
   The name of the control, submitted with the form data.
-- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`.
+- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`, reflected.
   Whether the control is disabled. A disabled control is not validated,
   and the form does not submit its value.
 - `invalid`: `boolean`. Default: `false`. Attribute: `invalid`.
@@ -139,8 +139,10 @@ defineComponents(IgcComboComponent);
 - `select(items?: Item<T> | Item<T>[]): void`
   Selects options in the list by reference or by `valueKey` value. It does
   not emit `igcChange`. An object that `data` does not hold is selected as
-  it is. Without an argument, it selects all the items of `data`, or clears
-  the selection in single selection mode.
+  it is. A `valueKey` value that `data` does not hold goes into `value`, as
+  when you set `value`, and shows when `data` holds its item. Without an
+  argument, it selects all the items of `data`, or clears the selection in
+  single selection mode.
 - `deselect(items?: Item<T> | Item<T>[]): void`
   Deselects options in the list by reference or by `valueKey` value. It
   does not emit `igcChange`. Without an argument, it deselects all items.

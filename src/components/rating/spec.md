@@ -28,14 +28,16 @@
     - [CSS custom states](#css-custom-states)
     - [CSS custom properties](#css-custom-properties)
   - [Test scenarios](#test-scenarios)
-    - [Default](#default)
-    - [Interaction](#interaction)
+    - [Without attributes](#without-attributes)
+      - [Defaults and rendering](#defaults-and-rendering)
+      - [Interaction](#interaction)
     - [Value precision](#value-precision)
     - [Form integration tests](#form-integration-tests)
     - [Default value](#default-value)
     - [Accessibility tests](#accessibility-tests)
     - [Hover](#hover)
     - [Host ARIA](#host-aria)
+    - [Focus](#focus)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -56,6 +58,10 @@
 |       7 | 2026-10-21 | API descriptions aligned with the JSDoc.                                             |
 |       8 | 2026-11-02 | A `focus()` call before the first render applies after the render                    |
 |       9 | 2026-11-18 | A value set from code before the first render makes the rating dirty, so a later `defaultValue` does not replace it |
+|      10 | 2026-11-25 | `disabled` is marked as reflected. `name` and `readOnly` update their attributes at once |
+|      11 | 2026-11-25 | The `defaultValue` row has the JSDoc wording |
+|      12 | 2026-11-25 | The first render shows the slotted content, and draws no default symbols next to projected ones |
+|      13 | 2026-11-27 | Test scenarios mirror the `Without attributes` and `Default value` blocks |
 
 ## Overview
 
@@ -207,9 +213,9 @@ value: `{0}` is replaced with the current value and `{1}` with the maximum.
 | `allowReset`   | `allow-reset`   | yes       | `boolean`             | `false` | Clicking the current value resets it to `0`.                     |
 | `readOnly`     | `readonly`      | yes       | `boolean`             | `false` | Whether the rating is read-only. A read-only rating shows its value but ignores user input. |
 | `name`         | `name`          | yes       | `string`              | —       | The name submitted with the form data.                           |
-| `disabled`     | `disabled`      | no        | `boolean`             | `false` | Whether the control is disabled. A disabled control is not validated, and the form does not submit its value.                             |
+| `disabled`     | `disabled`      | yes       | `boolean`             | `false` | Whether the control is disabled. A disabled control is not validated, and the form does not submit its value.                             |
 | `invalid`      | `invalid`       | no        | `boolean`             | `false` | The invalid visual state of the component.                       |
-| `defaultValue` | —               | —         | `number`              | —       | The value restored on a form reset.                              |
+| `defaultValue` | —               | —         | `number`              | —       | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it. |
 | `form`         | —               | —         | `HTMLFormElement \| null` | —   | The associated form. Read-only.                                  |
 | `validity`     | —               | —         | `ValidityState`       | —       | The validity state of the control. Read-only.                    |
 | `validationMessage` | —          | —         | `string`              | —       | The validation message of the control. Read-only.                |
@@ -282,16 +288,20 @@ Setting `value` from code does not emit `igcChange`, and neither does an interac
 | ------------------ | ---------------- |
 | `Rating component` | `rating.spec.ts` |
 
-### Default
+### Without attributes
+
+The groups follow the nested `describe` blocks of `Without attributes`.
+
+#### Defaults and rendering
 
 1. The component is initialized with its default values and with passed attributes, and passes the accessibility
    audit.
 2. The ARIA attributes are set, and `value-format` is reflected in the announced value text.
 3. A value above `max` is truncated, and an out-of-bounds value is normalized.
 4. The default symbols render, projected symbols render in their place, and `max` follows the number of projected
-   symbols.
+   symbols. With projected symbols, the first render draws no default symbols.
 
-### Interaction
+#### Interaction
 
 5. `stepUp()` and `stepDown()` change the value.
 6. A click sets the value, with a step of `1` and with a fractional one, rounding to the next step.

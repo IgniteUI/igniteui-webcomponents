@@ -33,18 +33,76 @@
     - [CSS custom properties](#css-custom-properties)
     - [CSS custom states](#css-custom-states)
   - [Test scenarios](#test-scenarios)
-    - [Component suite](#component-suite)
-    - [Picker canvas](#picker-canvas)
-    - [Color model and parsing](#color-model-and-parsing)
-    - [Converters](#converters)
+    - [Default](#default)
+    - [ARIA](#aria)
+    - [Localization](#localization-1)
+    - [Scroll strategy](#scroll-strategy)
+    - [API](#api-1)
+    - [Empty value](#empty-value)
+    - [Colors outside the legacy syntax](#colors-outside-the-legacy-syntax)
+    - [Color value input](#color-value-input)
+    - [igcChange](#igcchange)
+    - [Color channels](#color-channels)
+    - [Inner events](#inner-events)
+    - [Swatches](#swatches-1)
+    - [Copy and EyeDropper](#copy-and-eyedropper)
+    - [Open and close](#open-and-close)
+    - [Confirm mode](#confirm-mode-1)
+    - [Input mode](#input-mode)
+    - [Color panel](#color-panel)
+    - [Rendering](#rendering)
+    - [Form associated](#form-associated)
+    - [Touched state](#touched-state)
+    - [defaultValue](#defaultvalue)
+    - [Initial format](#initial-format)
+    - [Value state motion](#value-state-motion)
+    - [Validation](#validation)
+    - [Validation message slots](#validation-message-slots)
+    - [External label association](#external-label-association)
+    - [Default mode trigger](#default-mode-trigger)
+    - [ARIA projection](#aria-projection)
     - [Host ARIA](#host-aria)
     - [Disabled popup](#disabled-popup)
-    - [Value state motion](#value-state-motion)
-    - [Color panel](#color-panel)
-    - [Confirm mode](#confirm-mode-1)
+    - [Picker canvas - Marker and color rendering](#picker-canvas---marker-and-color-rendering)
+    - [Picker canvas - Keyboard interaction](#picker-canvas---keyboard-interaction)
+    - [Picker canvas - OKLCH area](#picker-canvas---oklch-area)
+    - [Picker canvas - Pointer interaction](#picker-canvas---pointer-interaction)
+    - [ColorModel - constructor and factory methods](#colormodel---constructor-and-factory-methods)
+    - [ColorModel - Color string parsing](#colormodel---color-string-parsing)
+    - [ColorModel - RGB property setters](#colormodel---rgb-property-setters)
+    - [ColorModel - HSL property setters](#colormodel---hsl-property-setters)
+    - [ColorModel - HSV property setters](#colormodel---hsv-property-setters)
+    - [ColorModel - alpha property](#colormodel---alpha-property)
+    - [ColorModel - asString](#colormodel---asstring)
+    - [ColorModel - color space conversions](#colormodel---color-space-conversions)
+    - [ColorModel - Extreme values and conversion drift](#colormodel---extreme-values-and-conversion-drift)
+    - [ColorModel - HSL and HSV factories and hex parsing](#colormodel---hsl-and-hsv-factories-and-hex-parsing)
+    - [ColorModel - Clone, equality and tuple methods](#colormodel---clone-equality-and-tuple-methods)
+    - [ColorModel - OKLCH space](#colormodel---oklch-space)
+    - [Color strings - parseColor](#color-strings---parsecolor)
+    - [Color strings - isValidColor](#color-strings---isvalidcolor)
+    - [Color strings - tryParseColor](#color-strings---tryparsecolor)
+    - [Color converters - rgb -> hex](#color-converters---rgb---hex)
+    - [Color converters - rgb -> hsl](#color-converters---rgb---hsl)
+    - [Color converters - rgb -> hsv](#color-converters---rgb---hsv)
+    - [Color converters - rgb -> oklch](#color-converters---rgb---oklch)
+    - [Color converters - hsl -> hsv](#color-converters---hsl---hsv)
+    - [Color converters - hsv -> hsl](#color-converters---hsv---hsl)
+    - [Color converters - hsl -> rgb](#color-converters---hsl---rgb)
+    - [Color converters - hsv -> rgb](#color-converters---hsv---rgb)
+    - [Color converters - Color space round-trips](#color-converters---color-space-round-trips)
+    - [Color properties - Color converters](#color-properties---color-converters)
+    - [Color properties - Color parsing](#color-properties---color-parsing)
+    - [Color properties - Color model](#color-properties---color-model)
     - [Color names](#color-names)
+    - [OKLCH area value text](#oklch-area-value-text)
+    - [Color name properties](#color-name-properties)
     - [Contrast ratio](#contrast-ratio)
+    - [Contrast ratio properties](#contrast-ratio-properties)
     - [OKLCH gamut](#oklch-gamut)
+    - [OKLCH cusps](#oklch-cusps)
+    - [OKLCH area paint](#oklch-area-paint)
+    - [OKLCH gamut properties](#oklch-gamut-properties)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -85,6 +143,9 @@
 |      28 | 2026-11-24 | In input mode, the picker is a block and the text field fills its container, so the clear icon does not change its width |
 |      29 | 2026-11-24 | The contrast readout: `contrast-against` passes to the panel, and the popup shows the WCAG 2 ratio and the AA and AAA levels |
 |      30 | 2026-11-24 | The OKLCH area: in the `oklch` format, the area is lightness by chroma at the OKLCH hue, and the hue slider is the OKLCH hue |
+|      31 | 2026-11-25 | `name` updates its attribute at once |
+|      32 | 2026-11-27 | Test scenarios mirror the `describe` blocks: one group per component block, and `<suite> - <block>` groups for the unit suites |
+|      33 | 2026-12-02 | The new strings come from `igniteui-i18n-core` 2.1; the test scenarios mirror the new `describe` blocks |
 
 ## Overview
 
@@ -496,8 +557,8 @@ Cancel and Apply in the confirm mode.
 | `color_picker_contrast_pass`, `color_picker_contrast_fail` | {0} pass, {0} fail | A level of the contrast readout. `{0}` is the name of the level. |
 | `color_picker_contrast_aa`, `color_picker_contrast_aaa` | AA, AAA                       | The names of the WCAG levels of the contrast readout. |
 
-The keys after `color_picker_value` are not in `igniteui-i18n-core` yet. Until they are, every locale shows the English
-text, and `resourceStrings` can replace them. Color values are locale-independent CSS strings. The value text of the
+The keys after `color_picker_value` are new in `igniteui-i18n-core` 2.1, and the languages of
+`igniteui-i18n-resources` 2.1 translate them. Color values are locale-independent CSS strings. The value text of the
 sliders uses the number format of the locale. The [color panel](../color-panel/spec.md#value-text-and-color-names)
 describes the color names.
 
@@ -667,197 +728,481 @@ The component is covered by twelve suites in this directory, all running in a re
 | Suite | Scope |
 | ----- | ----- |
 | [`color-picker.spec.ts`](./color-picker.spec.ts) | The component. |
-| [`picker-canvas.spec.ts`](./picker-canvas.spec.ts) | The internal gradient canvas. |
-| [`model.spec.ts`](./model.spec.ts) | The color model. |
-| [`common.spec.ts`](./common.spec.ts) | Color string parsing and validation. |
-| [`converters.spec.ts`](./converters.spec.ts) | The color space converters. |
-| [`color-name.spec.ts`](./color-name.spec.ts) | The color name rule. |
+| [`picker-canvas.spec.ts`](./picker-canvas.spec.ts) | The internal gradient canvas: the marker, the keyboard, the OKLCH area and the pointer. |
+| [`model.spec.ts`](./model.spec.ts) | The color model: construction and factory methods, `parse`, the RGB, HSL and HSV setters, the alpha channel, `asString` in each format, the color space conversions, the utility methods, the edge cases and the OKLCH space. |
+| [`common.spec.ts`](./common.spec.ts) | Color string parsing and validation: `parseColor`, `isValidColor` and `tryParseColor`. |
+| [`converters.spec.ts`](./converters.spec.ts) | The conversions between RGB, HSL, HSV, OKLCH and hex, in both directions, including round-trips. |
+| [`color.property.spec.ts`](./color.property.spec.ts) | Property-based (fuzz) tests for the converters, the parser and the model. |
+| [`color-name.spec.ts`](./color-name.spec.ts) | The color name rule and the value text of the OKLCH area. |
 | [`color-name.property.spec.ts`](./color-name.property.spec.ts) | Property-based tests for the color names. |
 | [`contrast.spec.ts`](./contrast.spec.ts) | The contrast ratio and its text. |
 | [`contrast.property.spec.ts`](./contrast.property.spec.ts) | Property-based tests for the contrast ratio. |
 | [`oklch.spec.ts`](./oklch.spec.ts) | The OKLCH gamut, the cusps and the area paint. |
 | [`oklch.property.spec.ts`](./oklch.property.spec.ts) | Property-based tests for the OKLCH gamut and conversion. |
-| [`color.property.spec.ts`](./color.property.spec.ts) | Property-based (fuzz) tests for the converters, the parser and the model. |
 
 The component suite reuses `createFormAssociatedTestBed`, `runValidationContainerTests`,
 `runExternalLabelAssociationTests`, `runAriaProjectionTests` and the `simulate*` helpers from
-[`src/internals/testing`](../../internals/testing). The groups below mirror the `describe` blocks.
+[`src/internals/testing`](../../internals/testing). The groups below mirror the `describe` blocks. A group of a unit
+suite is titled `<suite> - <block>`. The [color panel suite](../color-panel/spec.md#test-scenarios) covers the controls
+of the popup on their own: the value text, the copy feedback, the swatch list, the views, the contrast readout and the
+OKLCH area.
 
-### Component suite
+### Default
 
-1. Default state and rendering. The focus ring of the anchor is painted under an earlier page layer with `z-index: 1`.
-2. ARIA - the anchor semantics, the labels of the sliders and controls, and the described-by relation.
-3. Localization - the English defaults, the strings of `locale`, a global locale change, the input mode prefix and
-   a single override through `resourceStrings`.
-4. Scroll strategy - the `hide`, `scroll` and `close` behaviors of the anchored picker.
-5. API - the public properties and methods.
-6. Empty value - the checkered anchor, the empty serialized value, clearing through the inputs, and a color that
-   depends on its context. Colors outside the legacy syntax - an `oklch()` value in the active format, the gamut
-   clip, a typed `lab()` color, and a typed context color that reverts.
-7. Color value input - typing a color string, reverting an invalid one and clearing on an empty one.
-8. `igcChange` - emitted once when focus leaves the component and the user changed the value. A value set from code
-   while focus is inside emits nothing, and neither does a color that returns to the reported one in another format.
-9. Color channels, including the alpha input.
-10. Inner events - the `igcInput` of the alpha input, the color value input and the input anchor, the open and close
-    events of the format select, and the `igcColorPicked` of the canvas do not reach a listener on the picker.
-11. Swatches - a hidden swatch list by default, rendering the swatches and applying one, a pick by color and not by
-    name. A swatch click while disabled changes nothing.
-12. Copy and eye dropper, in environments with and without platform support. An eye dropper pick that ends after
-    the picker is disabled changes nothing. In the confirm mode, a pick goes into the draft, and a pick that ends
-    after the popup closes changes nothing.
-13. Open and close - the pointer, keyboard and outside-click paths. A closed picker does not cancel <kbd>Escape</kbd>. An
-    <kbd>Escape</kbd> that an IME handles keeps the picker open.
-14. Input mode - the anchor input, its label and its prefix. The clear icon shows only while a color is set and only
-    in input mode; the field fills its container, so the clear icon does not change its width; a click clears with
-    `igcInput`, `igcChange` follows on focus leave, and the focus stays in the text field (a real mouse click); the
-    `clear-icon` slot; no change while disabled; `clear()` clears with no events. The
-    `field` part and the forwarded parts style the text field and not the inputs of the picker.
-15. Rendering of the picker surface rows, and the direction of the slider tracks in LTR and RTL.
-16. Form association, the touched state, `defaultValue`, the initial format, and validation. In input mode, the text
-    input shows the invalid state of the picker at once.
-17. Validation message slots, generated by `runValidationContainerTests`.
-18. External label association and ARIA projection, generated by `runExternalLabelAssociationTests` and
-    `runAriaProjectionTests`.
+1. The picker renders and passes the accessibility audit closed, open, and open with the alpha row.
+2. The focus ring of the anchor is painted under an earlier page layer with `z-index: 1`.
 
-The focus after the form checks and the `invalid` event rules come from the form-associated mixin. The
-[input suite](../input/spec.md#form-validity-checks) covers them.
+### ARIA
 
-### Picker canvas
+3. The open popover is a dialog named "Color picker", and the anchor points at it through `aria-haspopup="dialog"` and
+   `aria-controls`.
+4. Without helper content, the helper text describes the anchor. In button mode, the anchor lists the helper text before
+   the host description, also after the first render.
+5. The anchor reflects the open state through `aria-expanded`.
+6. The canvas marker gets the saturation and value of the current color. Without a value, the canvas paints the hue that
+   the hue slider points at, the alpha ramp and the canvas marker start at white, and the marker starts at the white
+   corner.
+7. The alpha field is a text field that its `<label>` labels, not a `spinbutton`.
 
-19. Rendering of the gradient and the marker, with the marker label, its default value text and the value text that
-    the panel gives it.
-20. Keyboard interaction - the arrow keys move the marker and update the saturation and value. The marker steps in
-    whole percents of the canvas, at any canvas size: 1 % with an arrow, 10 % with <kbd>Shift</kbd> + Arrow, Page Up,
-    Page Down, Home and End. Only the axis that moves snaps. The steps stop at the edges, keep the arrow direction in
-    RTL, and do nothing while the canvas has no size.
-21. Pointer interaction - dragging sets the saturation and value.
+### Localization
 
-### OKLCH area
+8. The labels are the English strings by default, take the strings of `locale`, and follow a change of the global
+   locale.
+9. The prefix button of the input mode and the color value input take their labels from the locale.
+10. `resourceStrings` overrides a single string.
 
-22. The canvas paints the OKLCH area on a canvas in CSS pixels, paints again for a new hue, has no canvas in HSV, and
-    lets a listener of `igcColorPicked` move the marker again.
+### Scroll strategy
 
-### Color model and parsing
+11. With `scroll`, the picker stays open when its container scrolls. With `close`, it closes and emits `igcClosing` and
+    `igcClosed`.
 
-23. `ColorModel` - construction and factory methods, `parse`, the RGB, HSL and HSV setters, the alpha channel,
-    `asString` in each format (`oklch` with its decimals, the hue of a gray and a hue that rounds to 360), the color
-    space conversions, the utility methods and the edge cases.
-24. `parseColor` - hex, rgb/rgba, hsl/hsla and named color parsing, a null context, and the edge cases. The notations
-    outside the legacy syntax give the same sRGB channels in Chromium, Firefox and WebKit, and a color outside the
-    gamut clips. A `color(srgb)` serialization clips and reads `none` as 0, and an unknown serialization is invalid.
-    The colors that depend on their context are invalid, and text that is not a color cannot become one through the
-    relative color conversion.
-25. `isValidColor` - accepting valid strings and rejecting invalid ones and context colors.
+### API
 
-### OKLCH space
+12. `toggle()` opens and closes the picker.
 
-26. The model keeps the OKLCH values, sets the lightness and chroma, cuts a chroma beyond the gamut, cuts the chroma
-    for a hue with less gamut, keeps the OKLCH hue of a gray with the HSV hue of its cusp and the other way, starts an
-    empty color at white with the hue of red, and keeps the hues of a gray in a clone.
+### Empty value
 
-### Converters
+13. The value is empty by default, and the anchor is checkered while the value is empty.
+14. An empty string, `null` and `undefined` revert the value to empty.
+15. A color that depends on its context, such as `currentcolor`, a `var()` or a system color, clears the value.
 
-27. The conversions between RGB, HSL, HSV and hex, in both directions, including round-trips. The saturation stays
-    finite for a tiny saturation at full value. RGB to OKLCH gives the values of the CSS Color 4 sample code, and no
-    chroma for a gray.
+### Colors outside the legacy syntax
 
-### Color properties
+16. An `oklch()` value is written in the active format, and again after a format change.
+17. A color outside the sRGB gamut, such as `color(display-p3 1 0 0)`, clips to it.
+18. A typed `lab()` color commits. A typed color that depends on its context reverts the input to the value.
 
-28. Converters - the exact hex round-trip, the HSL and HSV round-trips, HSL to RGB directly and through HSV, and
-    every converted channel in range, OKLCH included.
-29. Parsing - `parseColor` never throws and returns channels in range. A string that is not a color gives opaque black
-    and an empty model. A `color(srgb)` color reads as whole channels in range, and as the same channels inside the
-    gamut. Any `oklch()`, `lab()` or `color()` color parses into sRGB. A model string in each format parses back to
-    the same color. Any 8-bit color comes back from its `oklch` string, exactly in Firefox and WebKit and within one
-    step in Chromium.
-30. Model - every color space stays in range for any sequence of channel writes, and a clone equals its source.
-31. Color names - every 8-bit color gets a name made of the words of the word set in the order of the pattern, for the
-    word orders of English, French and Japanese, and a color with equal channels is black, white or a gray.
+### Color value input
 
-### Host ARIA
+19. A valid color string commits, an invalid one reverts the input, and an empty one clears the value.
+20. The placeholder hints the notation of the active format: `#rrggbb`, `rgb(r g b)` or `hsl(h s% l%)`.
 
-32. The shared host description suite: the host `aria-describedby` describes the native control after the helper
-    text, and follows a change and a removal.
-33. In button mode, the anchor lists the helper text before the host description, also after the first
-    render.
-34. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
-    the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
-    that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
-    takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
-    `disabled` set does not cancel an earlier call on another element.
+### igcChange
 
-### Disabled popup
+21. `igcChange` is emitted when focus leaves the component and the user changed the value.
+22. A value set from code while focus is inside, an unchanged value, a focus move inside the component or to slotted
+    content, and a change of the format alone emit nothing.
+23. A color change together with a format change emits the value in the new format. A color that returns to the reported
+    one in another format emits nothing.
 
-35. The shared runner `runDisabledPopupTests`, with the anchor as the `aria-expanded` target.
+### Color channels
+
+24. The hue slider and the alpha slider update the color. An alpha slider move that keeps the alpha emits no `igcInput`.
+25. The alpha input updates the alpha and shows it as a percentage. The caret stays in front of the `%` suffix,
+    non-digits are stripped, the value is clamped to 100, and an emptied input reverts on commit. The arrow keys step
+    the alpha, leave the caret in place, stop it at the `%`, and hold at the bounds without a new event.
+26. While `showAlpha` is off, an arrow key on the hue slider is not cancelled.
+27. The hue and alpha sliders follow a color change from elsewhere.
+28. A canvas pick sets the HSV saturation and value and keeps the hue. The canvas marker takes the selected color and
+    stays opaque at any alpha.
+29. The format select changes the format and the color value input.
+
+### Inner events
+
+30. The `igcInput` of the alpha input, the color value input and the input anchor, the open and close events of the
+    format select, and the `igcColorPicked` of the canvas do not reach a listener on the picker.
+
+### Swatches
+
+31. The swatch list is hidden by default. A swatch renders, takes its color name, such as "vibrant red", as its name,
+    and applies its color on click, whatever its `label`.
+32. A swatch click while disabled changes nothing.
+
+### Copy and EyeDropper
+
+33. The copy action writes the value to the clipboard.
+34. Without the `EyeDropper` API, the eye dropper button is disabled. With it, the button picks a color, and a pick that
+    ends after the picker is disabled changes nothing and emits no `igcInput`.
+35. In the confirm mode, a pick goes into the draft, and a pick that ends after the popup closes changes nothing.
+
+### Open and close
+
+36. A click on the anchor opens and closes the picker with the opening and closing events.
+37. <kbd>Escape</kbd> closes the picker and focuses the anchor. A closed picker does not cancel <kbd>Escape</kbd>, and
+    an <kbd>Escape</kbd> that an IME handles keeps the picker open.
+38. <kbd>Alt</kbd> + <kbd>Arrow Down</kbd> opens and <kbd>Alt</kbd> + <kbd>Arrow Up</kbd> closes the picker. A disabled
+    picker ignores the keys.
+
+### Confirm mode
+
+39. The picker passes the accessibility audit in the confirm mode. The footer shows the preview, Cancel and Apply only
+    in the confirm mode, and the content of the `footer` slot in both modes.
+40. A change in the popup is a draft: `value`, the anchor and the initial half of the preview keep the color, the
+    current half shows the draft, and no value event is emitted. The contrast readout shows the contrast of the draft.
+41. Apply writes the draft, emits one `igcChange`, closes the picker and focuses the anchor. An Apply without a change
+    emits nothing.
+42. Cancel, <kbd>Escape</kbd>, <kbd>Alt</kbd> + <kbd>Arrow Up</kbd>, an outside click, a scroll close, `hide()`, `open =
+    false` and disabling drop the draft with no value events. When the app cancels `igcClosing`, Cancel keeps the draft
+    and Apply writes it.
+43. The text field of the input mode shows the value during a draft. An alpha commit goes into the draft.
+44. <kbd>Enter</kbd> on a swatch picks and applies, and <kbd>Space</kbd> only picks. <kbd>Enter</kbd> on the canvas
+    marker and on a slider applies. A typed color commits into the draft, and <kbd>Enter</kbd> in the color value input
+    does not apply.
+45. The initial half of the preview restores the initial color.
+46. A new value from code ends the draft, and the same color keeps it. A format change keeps the draft, and the end of
+    the confirm mode drops it.
+47. The clear icon drops the draft and clears as a user change. A commit of the text field of the input mode drops the
+    draft.
+48. In the immediate mode, <kbd>Enter</kbd> on a slider does not close the picker.
+
+### Input mode
+
+49. The anchor is an input instead of a button, and its swatch preview has the orientation of the button anchor. While
+    empty, the input hints the notation of the active format, and its label stays floated while the picker is open.
+50. The prefix swatch is a keyboard operable button that opens the picker. It carries the open state (the text input
+    does not) and reflects `disabled`.
+51. The anchor input commits a color, returns to the empty state when cleared, and takes the `required` and invalid
+    state of the picker.
+52. The clear icon shows in the suffix only while a color is set, is a button named "Clear color", and does not render
+    in the default mode. The picker fills its container, so the clear icon does not change the width of the text field.
+53. A click on the clear icon clears the value with `igcInput`, `igcChange` follows when the focus leaves, and the focus
+    stays in the text field. A click while disabled changes nothing. The `clear-icon` slot replaces the icon, and
+    `clear()` clears the value and the text with no events.
+54. The text field is the `field` part and forwards `input`, `native-input`, `label`, `prefix` and `suffix`. A rule on
+    these parts styles the text field and not the inputs of the picker.
+
+### Color panel
+
+55. The popup shows the color panel, and the picker forwards the parts of the panel as its own, so a `::part(hue)` rule
+    styles the hue slider of the panel.
+56. The picker passes `format`, `showAlpha`, `hideFormats`, `swatches`, its strings and `contrastAgainst` to the panel.
+    In the `oklch` format, the popup shows the OKLCH area.
+57. The value of the panel equals the value of the picker, also after a format change, and the events of the panel do
+    not leave the picker.
+58. The picker shows its swatch children and swatch groups in the swatch list of the panel. The swatch list is a stop of
+    the focus trap, and a click on a child swatch sets the value with `igcInput`.
+59. The picker passes `views` and `active-view` to the panel, and a click on the view switcher sets the `activeView` of
+    the picker.
+
+### Rendering
+
+60. The label renders only in the default mode with `label` set. The input mode renders no label element.
+61. The button anchor reflects `disabled`. The alpha row renders only with `showAlpha`, and `hideFormats` hides the
+    format select.
+62. The slider tracks run in the direction of the ranges in LTR, and in RTL from an ancestor or from the host `dir`.
+
+### Form associated
+
+63. The picker is form associated, submits nothing without a value, and submits its value under its name.
+64. A form reset clears the value, and in input mode also the anchor input.
+65. In input mode, the anchor input shows the invalid state of the picker at once.
+66. A disabled ancestor disables the picker. The required and custom constraints fail and then pass.
+
+### Touched state
+
+67. Focus that leaves the picker marks it touched. A user change that fails validation shows the invalid styles at once,
+    and a form reset clears them.
+
+### defaultValue
+
+68. The picker starts pristine with its `defaultValue`, submits it, and restores it on a form reset.
+
+### Initial format
+
+69. A `value` attribute before or after the `format` attribute is serialized in the format.
+70. With a `defaultValue` set before the format, the picker stays pristine, submits the value in the format, and
+    restores the value in the format on a form reset.
 
 ### Value state motion
 
 In input mode.
 
-36. A typed color marks the anchor input as a user change.
-37. A value from code right after it ends the user change, so the input shows it at once.
+71. A typed color marks the anchor input as a user change.
+72. A value from code right after it ends the user change, so the input shows it at once.
 
-### Color panel
+### Validation
 
-38. The popup shows the color panel, and the picker forwards the parts of the panel; a `::part(hue)` rule reaches the
-    hue slider of the panel. The picker passes its options, `contrast-against` and strings to the panel, and the value of the panel equals
-    the value of the picker, also after a format change. The events of the panel stay inside the picker. In the
-    `oklch` format, the popup shows the OKLCH area.
-39. The picker shows its swatch children in the swatch list of the panel, the swatch list is a stop of the focus trap,
-    and a click on a child swatch sets the value. The picker passes `views` and `active-view`, and a click on the view
-    switcher sets the `activeView` of the picker.
+73. `required` fails without a value and passes with a `defaultValue`, and the picker stays pristine.
 
-### Confirm mode
+The focus after the form checks and the `invalid` event rules come from the form-associated mixin. The
+[input suite](../input/spec.md#form-validity-checks) covers them.
 
-40. The a11y audit. The footer shows the preview, Cancel and Apply only in the confirm mode, and the `footer` slot
-    content in both modes.
-41. A change in the popup is a draft: `value`, the anchor and the initial half of the preview keep the color, no value
-    event is emitted, and the contrast readout shows the draft. Apply writes the draft, emits one `igcChange`, closes
-    and focuses the anchor; an Apply without a change emits nothing.
-42. Cancel, Escape, Alt + Arrow Up, an outside click, a scroll close, `hide()`, `open = false` and disabling drop
-    the draft with no value events. A canceled `igcClosing` keeps the draft on Cancel, and Apply writes it.
-43. Enter on a swatch picks and applies, and Space only picks. Enter on the canvas marker and on a slider applies.
-    Enter in the color value input commits the text into the draft and does not apply. An alpha commit goes into the
-    draft. In the immediate mode, Enter on a slider does not close.
-44. The initial half of the preview restores the initial color. The text field of the input mode shows the value
-    during a draft. A new value from code ends the draft, and the same color keeps it. A format change keeps the
-    draft. The end of the confirm mode drops the draft. The clear icon drops the draft and clears as a user change,
-    and a commit of the text field of the input mode drops the draft.
+### Validation message slots
+
+74. The `valueMissing`, `customError` and `invalid` slots, generated by `runValidationContainerTests`.
+
+### External label association
+
+Generated by `runExternalLabelAssociationTests` in input mode, with the native input of the anchor.
+
+75. An external `label` bound through `for`, and a `label` wrapping the host, label the native input. A `label` added
+    after the first render labels it from the first focus, and an axe audit passes with only an external `label`.
+76. The host `aria-labelledby` and `aria-label` name the native input, an external `label` wins over `aria-label`, and
+    the name follows a change and a removal of the host attributes.
+
+### Default mode trigger
+
+77. The same shared suite in the default mode, with the trigger button as the control.
+
+### ARIA projection
+
+78. Generated by `runAriaProjectionTests` in input mode: the anchor input takes the host semantics with
+    `aria-haspopup="dialog"`, and the helper text describes it.
+
+### Host ARIA
+
+79. The shared host description suite: the host `aria-describedby` describes the native control after the helper text,
+    and follows a change and a removal.
+80. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses the
+    same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal that
+    lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()` takes the
+    focus at once and `blur()` removes it. A `focus()` call before the render on a component with `disabled` set does
+    not cancel an earlier call on another element.
+
+### Disabled popup
+
+81. The shared runner `runDisabledPopupTests`, with the anchor as the `aria-expanded` target.
+
+### Picker canvas - Marker and color rendering
+
+82. The marker is focusable and is a slider named "Saturation and value", from 0 to 100. `aria-valuenow` is the
+    saturation, and `aria-valuetext` announces both axes. `markerValueText` replaces the value text, as the color panel
+    does to add the color name, and `markerLabel` overrides the name.
+83. `getMarkerDimensions()` returns half the marker size, and zero before the marker renders. `x` and `y` set the marker
+    position.
+84. `currentColor` sets the host color, and `markerColor` fills the marker. Without `markerColor`, the marker has no
+    fill.
+
+### Picker canvas - Keyboard interaction
+
+85. The arrow keys move the marker and emit `igcColorPicked` with whole percentages of the canvas size. At the
+    boundaries, the marker stops and no event is emitted.
+86. The marker steps in whole percents of the canvas, at any canvas size: 1 % with an arrow, 10 % with <kbd>Shift</kbd>
+    + Arrow, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd>. Only the axis that moves
+    snaps. The steps stop at the edges, keep the direction of the arrow in RTL, and do nothing while the canvas has no
+    size.
+
+### Picker canvas - OKLCH area
+
+87. In the OKLCH space, the canvas paints the gamut of the hue on a canvas in CSS pixels, and paints again for a new
+    hue. The HSV space has no canvas.
+88. A listener of `igcColorPicked` can move the marker again.
+
+### Picker canvas - Pointer interaction
+
+89. A pointer down and a pointer move drag the marker. A lost pointer capture ends the drag and focuses the marker, and
+    a pointer down of a button other than the main one does nothing.
+90. `igcColorPicked` does not bubble.
+91. A drag measures the canvas once, not once per move, and a drag after a resize measures it again.
+
+### ColorModel - constructor and factory methods
+
+92. `default()` creates opaque black. `empty()` creates an empty color at the origin of the saturation and value plane.
+    A channel write clears the empty state, a clone keeps it, and an empty color does not equal a color that is not
+    empty.
+93. The constructor takes the RGB channels and an alpha, and clamps the alpha from 0 to 1.
+
+### ColorModel - Color string parsing
+
+94. `parse` reads hex colors (also with alpha), rgb, rgba and named colors. An empty or whitespace string gives an empty
+    color.
+95. `parse` converts a color outside the legacy syntax into sRGB and clips a color outside the gamut. A color that
+    depends on its context gives an empty color.
+
+### ColorModel - RGB property setters
+
+96. Each RGB setter updates its channel, clamps it from 0 to 255, and updates the HSL and HSV values.
+
+### ColorModel - HSL property setters
+
+97. The hue, saturation and lightness setters update their channels and clamp them (hue from 0 to 360, the others from 0
+    to 100), and update the RGB values.
+
+### ColorModel - HSV property setters
+
+98. The value setter updates the value, clamps it from 0 to 100, and updates the RGB and HSL values.
+
+### ColorModel - alpha property
+
+99. `alpha` reads and writes the alpha, clamped from 0 to 1.
+
+### ColorModel - asString
+
+100. The `hex`, `rgb` and `hsl` formats leave out the alpha when it is 1, write it when it is less than 1, and write it
+     on request. The hex format writes black and white, and the rgb and hsl formats round their channels.
+101. The `oklch` format writes the lightness in percent, the chroma and the hue with their decimals, a gray with the hue
+     0, and a hue that rounds to 360 as 0. It writes the alpha when it is less than 1 or on request.
+
+### ColorModel - color space conversions
+
+102. A color stays the same through the conversions between the spaces, and grayscale and pure colors convert correctly.
+
+### ColorModel - Extreme values and conversion drift
+
+103. Black has every channel at 0. White has full RGB channels, no saturation, and full lightness and value. Repeated
+     writes of the HSL channels do not change the serialized strings.
+
+### ColorModel - HSL and HSV factories and hex parsing
+
+104. `fromHSL` and `fromHSV` create colors, also with an alpha, and `fromHSV` wraps a negative or out of range hue.
+105. `parse` reads a hex string with or without a leading hash, with surrounding spaces and in short form. It reads four
+     hex digits as `#RGBA`, and gives an empty color for a string that is not a color.
+
+### ColorModel - Clone, equality and tuple methods
+
+106. `clone()` gives an independent copy, and `equals()` compares the channels and the alpha.
+107. `toRGB()`, `toHSL()` and `toHSV()` return tuples, and a change of the array given to the constructor does not
+     change the color.
+
+### ColorModel - OKLCH space
+
+108. The model keeps the OKLCH lightness, chroma and hue of a color, sets the lightness and chroma and keeps the hue.
+109. A chroma beyond the gamut is cut back to the edge, and the lightness stays. A hue with less gamut cuts the chroma.
+110. A gray keeps its OKLCH hue and gives HSV the hue of its cusp. A gray from HSV gets the OKLCH hue of the cusp of its
+     HSV hue. A clone keeps the hues of a gray.
+111. An empty color starts at white with the OKLCH hue of red.
+
+### Color strings - parseColor
+
+112. A null context, an invalid color and an empty string give opaque black.
+113. A context that serializes a color as 8-digit hex gives its alpha, and a serialization without hex digits gives
+     black. A `color(srgb)` serialization clips and reads `none` as 0, and a serialization in an unknown notation is
+     invalid.
+114. `oklch()`, `oklab()`, `lab()`, `lch()`, `color()`, a relative color and `color-mix()` give the same sRGB channels
+     in Chromium, Firefox and WebKit, and a color outside the gamut clips.
+115. The colors that depend on their context, such as `currentcolor`, `var()`, `light-dark()`, the system colors and a
+     `color-mix()` or relative color of `currentcolor`, are invalid.
+116. Hex colors parse with 6, 3 and 8 digits and without a hash. rgb and rgba (with spaces and a zero alpha), the named
+     colors red, white, black and transparent, and hsl and hsla parse too.
+117. An invalid string and a malformed hex color give opaque black, and the result has a `value` tuple and an `alpha`.
+
+### Color strings - isValidColor
+
+118. Valid hex, rgb, rgba and named colors pass. Invalid colors, empty or whitespace strings and a null context fail.
+
+### Color strings - tryParseColor
+
+119. A valid color parses with one validation (four writes of `fillStyle`). An invalid color, an empty string and a null
+     context give `null`.
+120. Text that is not a color cannot become one through the relative color conversion.
+
+### Color converters - rgb -> hex
+
+121. The primaries and grayscale convert, and out of range channels are rounded and clamped.
+
+### Color converters - rgb -> hsl
+
+122. Known colors convert.
+
+### Color converters - rgb -> hsv
+
+123. Red, green and blue dominant colors convert, and achromatic colors have no hue and no saturation.
+
+### Color converters - rgb -> oklch
+
+124. Known colors give the values of the CSS Color 4 sample code, and achromatic colors have no chroma.
+
+### Color converters - hsl -> hsv
+
+125. Colors at or below 50% lightness and above it convert, and the saturation and value stay in range across the sweep.
+
+### Color converters - hsv -> hsl
+
+126. Known colors convert, and the saturation stays finite for a tiny saturation at full value.
+
+### Color converters - hsl -> rgb
+
+127. Known colors convert, and achromatic colors convert to gray.
+
+### Color converters - hsv -> rgb
+
+128. Known colors convert.
+
+### Color converters - Color space round-trips
+
+129. RGB to HSV to RGB, RGB to HSL to RGB, and HSL to HSV to HSL keep the color across the hue sweep. The HSL and HSV
+     conversions of one color agree on the hue.
+
+### Color properties - Color converters
+
+130. Integer channels round-trip through hex exactly, and colors round-trip through HSL and HSV. HSL converts to the
+     same color directly and through HSV, an HSV hue converts the same after any number of full turns, and every
+     converted channel stays in range.
+
+### Color properties - Color parsing
+
+131. `parseColor` never throws and returns channels in range for any string. A string that is not a color gives opaque
+     black and an empty model. A model string in each format parses back to the same color.
+132. A `color(srgb)` color reads as whole channels in range. Any `oklch()`, `lab()` or `color()` color parses into sRGB.
+133. Any 8-bit color comes back from its `oklch` string, exactly in Firefox and WebKit and within one step in Chromium.
+
+### Color properties - Color model
+
+134. Every color space stays in range for any sequence of channel writes, and a clone equals its source.
 
 ### Color names
 
-45. The grays by lightness, black and white; no lightness word for the pure colors; the lightness compared with the most
-    chromatic color of the hue (navy is "dark blue"); grayish colors; a dark orange as brown and a very light red as
-    pink; and the hue word of the pure color of each HSV hue, for the hue slider.
+135. A color with no hue is black, white or a gray by its lightness. A pure color has no lightness word.
+136. The lightness compares with the most chromatic color of the hue, so navy is "dark blue". A color with little chroma
+     is grayish.
+137. A dark orange is brown, and a very light red is pink.
+138. The hue word of the pure color of each HSV hue names the hue slider value.
 
 ### OKLCH area value text
 
-46. The lightness and the chroma of the OKLCH area in the number format of the locale, also in a locale with other
-    digits.
+139. The lightness and the chroma of the OKLCH area are in the number format of the locale, also in a locale with other
+     digits.
+
+### Color name properties
+
+140. Every 8-bit color gets a name made of the words of the word set in the order of the pattern, for the word orders of
+     English, French and Japanese.
+141. A color with equal channels is black, white or a gray.
 
 ### Contrast ratio
 
-47. The WCAG 2 ratio of known pairs (21:1, 1:1, `#767676` and `#595959` on white); the value over the background and
-    the background over white, each with its alpha; and two decimals at most, cut and not rounded. The property test
-    proves that the ratio is from 1 to 21 and the same for both orders of two opaque colors. The
-    [color panel](../color-panel/spec.md#contrast-1) suite covers the readout, and the picker suite covers the readout
-    of the draft in the confirm mode.
+142. Two opaque colors give the WCAG 2 ratio of known pairs: 21:1, 1:1, and `#767676` and `#595959` on white.
+143. The color goes over the background with its alpha, and the background over white with its alpha.
+144. The ratio text has two decimals at most, cut and not rounded.
+
+The [color panel suite](../color-panel/spec.md#contrast-1) covers the readout, and the [confirm mode](#confirm-mode-1)
+group covers the readout of the draft.
+
+### Contrast ratio properties
+
+145. The ratio is from 1 to 21, and the same for both orders of two opaque colors.
 
 ### OKLCH gamut
 
-48. The in-gamut chroma ranges of a row: one range for most rows, the black-to-blue spike as a range of its own, and
-    only a gray at black and white. The cut-back to the nearest range below, every primary and secondary color kept,
-    and a gray by its chroma. The property tests prove that a cut-back never goes up and stays in sRGB, that every
-    8-bit color keeps its chroma, and that an 8-bit color converts to OKLCH and back.
+146. Most rows have one in-gamut chroma range from gray to the gamut edge. The black-to-blue edge is a spike in a range
+     of its own, and black and white have only a gray.
+147. A chroma in the gamut stays, and a chroma beyond it is cut back to the nearest range below. Every 8-bit primary and
+     secondary color keeps its chroma, and a chroma that rounds to 0 at 5 decimals is a gray.
 
 ### OKLCH cusps
 
-49. The HSV hue of the cusp of an OKLCH hue and back, the cusp of a hue, and the hue slider track of 37 cusp colors.
+148. An OKLCH hue maps to the HSV hue of its cusp and back. The cusp of a hue is its most chromatic sRGB color.
+149. The hue slider track has 37 cusp colors in the direction of the slider.
 
 ### OKLCH area paint
 
-50. The paint is transparent beyond the gamut edge, gives the pixels at the edge a share of the alpha, and paints the
-    blue spike as a line apart from the rest of its row.
+150. The paint covers the gamut and leaves the rest transparent. The pixels at the gamut edge get a share of the alpha.
+151. The blue spike paints as a line apart from the rest of its row.
+
+### OKLCH gamut properties
+
+152. A cut-back never goes up and stays in the sRGB gamut.
+153. Every 8-bit color keeps its chroma, and converts to OKLCH and back.
 
 ## Assumptions and limitations
 

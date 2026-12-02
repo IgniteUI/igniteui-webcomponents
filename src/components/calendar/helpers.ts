@@ -8,6 +8,7 @@ import {
   DAYS_IN_WEEK,
   type DayParameter,
   toCalendarDay,
+  YEAR_RANGE,
 } from '#internals/date/model.js';
 import { getOrCreateForLocale } from '#internals/i18n/locale.js';
 import { firstOf, isEmpty, lastOf } from '#internals/utils/arrays.js';
@@ -27,6 +28,12 @@ import {
 export const MONTHS_PER_ROW = 3;
 export const YEARS_PER_ROW = 3;
 export const YEARS_PER_PAGE = 15;
+
+/** The first and last dates of the year range. */
+export const YEAR_RANGE_DAYS = {
+  first: new CalendarDay({ year: YEAR_RANGE.min, month: 0, date: 1 }),
+  last: new CalendarDay({ year: YEAR_RANGE.max, month: 11, date: 31 }),
+} as const;
 
 const CALENDAR_CELLS = 42; // 6 weeks × 7 days
 const WEEK_DAYS_MAP = {
@@ -127,7 +134,8 @@ export function isDatePartBefore(
   return indexOf(first) < indexOf(second);
 }
 
-const monthIndex = (value: DayParameter) =>
+/** The months from year 0 to the month of `value`. */
+export const monthIndex = (value: DayParameter): number =>
   value instanceof Date
     ? value.getFullYear() * 12 + value.getMonth()
     : value.year * 12 + value.month;
@@ -140,6 +148,14 @@ export function monthOffset(
   return monthIndex(target) - monthIndex(origin);
 }
 
+/** The first day of the week of `day`. `firstWeekDay`: Sunday = 0. */
+export function weekStartOf(
+  day: CalendarDay,
+  firstWeekDay: number
+): CalendarDay {
+  return day.add('day', -modulo(day.day - firstWeekDay, DAYS_IN_WEEK));
+}
+
 /** Yields the days rendered by a single days view - six weeks starting on `firstWeekDay`. */
 export function* generateMonth(
   value: DayParameter,
@@ -147,10 +163,8 @@ export function* generateMonth(
 ): Generator<CalendarDay, void, unknown> {
   const { year, month } = toCalendarDay(value);
 
-  const start = new CalendarDay({ year, month });
-  const offset = modulo(start.day - firstWeekDay, DAYS_IN_WEEK);
   yield* calendarRange({
-    start: start.add('day', -offset),
+    start: weekStartOf(new CalendarDay({ year, month }), firstWeekDay),
     end: CALENDAR_CELLS,
   });
 }
@@ -164,17 +178,34 @@ export function getYearRange(
   return { start, end: start + range - 1 };
 }
 
-function isDateInRange(
-  value: CalendarDay,
+export function isDateInRanges(
+  date: DayParameter,
+  ranges: DateRangeDescriptor[]
+): boolean {
+  const value = toCalendarDay(date);
+  return ranges.some((range) => isSpanInRange(value, value, range));
+}
+
+function inOrder<T extends DayParameter>(a: T, b: T): [T, T] {
+  return CalendarDay.compare(a, b) > 0 ? [b, a] : [a, b];
+}
+
+/** Whether a day from `start` to `end` matches `range`, without a check of each day. */
+function isSpanInRange(
+  start: CalendarDay,
+  end: CalendarDay,
   range: DateRangeDescriptor
 ): boolean {
   // `Weekdays` and `Weekends` ignore `dateRange`.
-  if (range.type === DateRangeType.Weekdays) {
-    return !value.weekend;
-  }
-
-  if (range.type === DateRangeType.Weekends) {
-    return value.weekend;
+  if (
+    range.type === DateRangeType.Weekdays ||
+    range.type === DateRangeType.Weekends
+  ) {
+    const weekend = range.type === DateRangeType.Weekends;
+    // Any seven days hold both weekdays and weekend days.
+    return calendarRange({ start, end, inclusive: true })
+      .take(DAYS_IN_WEEK)
+      .some((day) => day.weekend === weekend);
   }
 
   if (!range.dateRange?.length) {
@@ -185,32 +216,34 @@ function isDateInRange(
 
   switch (range.type) {
     case DateRangeType.After:
-      return value.greaterThan(first);
+      return end.greaterThan(first);
 
     case DateRangeType.Before:
-      return value.lessThan(first);
+      return start.lessThan(first);
 
     case DateRangeType.Between: {
-      const last = lastOf(range.dateRange);
-      return CalendarDay.compare(first, last) > 0
-        ? value.lessThanOrEqual(first) && value.greaterThanOrEqual(last)
-        : value.greaterThanOrEqual(first) && value.lessThanOrEqual(last);
+      const [low, high] = inOrder(first, lastOf(range.dateRange));
+      return start.lessThanOrEqual(high) && end.greaterThanOrEqual(low);
     }
 
     case DateRangeType.Specific:
-      return range.dateRange.some((day) => value.equalTo(day));
+      return range.dateRange.some(
+        (date) => start.lessThanOrEqual(date) && end.greaterThanOrEqual(date)
+      );
 
     default:
       return false;
   }
 }
 
-export function isDateInRanges(
-  date: DayParameter,
+/** Whether a day from `start` to `end`, in either order, is in `ranges`. */
+export function isSpanInRanges(
+  start: DayParameter,
+  end: DayParameter,
   ranges: DateRangeDescriptor[]
 ): boolean {
-  const value = toCalendarDay(date);
-  return ranges.some((range) => isDateInRange(value, range));
+  const [low, high] = inOrder(start, end).map(toCalendarDay);
+  return ranges.some((range) => isSpanInRange(low, high, range));
 }
 
 /** The labels of the descriptors in `ranges` that match `date`, in order and without duplicates. */
@@ -222,7 +255,7 @@ export function getDateRangeLabels(
   const labels = new Set<string>();
 
   for (const range of ranges) {
-    if (range.label && isDateInRange(value, range)) {
+    if (range.label && isSpanInRange(value, value, range)) {
       labels.add(range.label);
     }
   }
@@ -240,4 +273,15 @@ export function createDateConstraints(
     ...(max ? [{ type: DateRangeType.After, dateRange: [max] }] : []),
     ...(disabledDates ?? []),
   ];
+}
+
+/** The disabled dates and the dates outside the year range: the dates the user cannot select. */
+export function unreachableDates(
+  disabledDates?: DateRangeDescriptor[]
+): DateRangeDescriptor[] {
+  return createDateConstraints(
+    YEAR_RANGE_DAYS.first.native,
+    YEAR_RANGE_DAYS.last.native,
+    disabledDates
+  );
 }

@@ -60,9 +60,6 @@ const themeProvider: Decorator = (story, context) => {
         background: ${variant === 'light' ? '#fff' : '#000'};
         color: ${variant === 'light' ? '#000' : '#fff'};
       }
-      #igc-story[dir='rtl'] {
-        --ig-dir: -1;
-      }
       ${context.loaded.theme}
       ${getSize(size)}
     </style>

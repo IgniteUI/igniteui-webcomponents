@@ -11,6 +11,7 @@ import { emulateMedia, resetMouse } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { readFirstUpdate } from '#internals/testing/first-render.spec.js';
 import {
   allowMotion,
   finishAnimationsFor,
@@ -30,7 +31,7 @@ import { isPopoverOpen } from '#internals/utils/dom.js';
 import { configureTheme } from '#theming/config.js';
 import IgcButtonComponent from '../button/button.js';
 import IgcIconComponent from '../icon/icon.js';
-import type IgcNavDrawerItemComponent from './nav-drawer-item.js';
+import IgcNavDrawerItemComponent from './nav-drawer-item.js';
 import IgcNavDrawerComponent from './nav-drawer.js';
 
 describe('Navigation Drawer', () => {
@@ -159,6 +160,59 @@ describe('Navigation Drawer', () => {
       }
     });
 
+    describe('RTL', () => {
+      const closedSide = (drawer: IgcNavDrawerComponent) => {
+        const base = drawer.renderRoot.querySelector('[part="base"]')!;
+        const [x] = getComputedStyle(base).translate.split(' ');
+        return x.startsWith('-') ? 'left' : 'right';
+      };
+
+      it('slides a closed drawer out past its own edge with `dir` on an ancestor', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="rtl">
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+            <igc-nav-drawer position="end"></igc-nav-drawer>
+          </div>
+        `);
+        const [start, end] = container.querySelectorAll(
+          IgcNavDrawerComponent.tagName
+        );
+
+        expect([closedSide(start), closedSide(end)]).to.eql(['right', 'left']);
+
+        container.dir = 'ltr';
+        expect([closedSide(start), closedSide(end)]).to.eql(['left', 'right']);
+
+        start.dir = 'rtl';
+        expect(closedSide(start)).to.equal('right');
+      });
+
+      it('follows a nested `dir="ltr"` inside an RTL ancestor', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="rtl">
+            <div dir="ltr">
+              <igc-nav-drawer position="start"></igc-nav-drawer>
+            </div>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('left');
+      });
+
+      it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="auto">
+            שלום
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('right');
+      });
+    });
+
     it('places fixed content of the mini variant against the viewport', async () => {
       navDrawer = await createNavDrawer(html`
         <igc-nav-drawer>
@@ -203,7 +257,7 @@ describe('Navigation Drawer', () => {
 
       expect(navDrawer.children.item(0)).shadowDom.equal(
         `
-        <div part="base">
+        <div part="base mini">
           <span hidden part="icon">
             <slot name="icon"></slot>
           </span>
@@ -213,6 +267,25 @@ describe('Navigation Drawer', () => {
         </div>
       `
       );
+    });
+
+    it('sets the mini part of an item from its content in the first render', async () => {
+      const firstRenderBaseParts = (content: string) => {
+        const item = document.createElement(IgcNavDrawerItemComponent.tagName);
+        item.innerHTML = content;
+
+        return readFirstUpdate(
+          item,
+          () => item.renderRoot.querySelector('[part~="base"]')!.part.value
+        );
+      };
+
+      expect(
+        await firstRenderBaseParts('<igc-icon slot="icon"></igc-icon>')
+      ).to.equal('base mini');
+      expect(
+        await firstRenderBaseParts('<span slot="content"></span>')
+      ).to.equal('base');
     });
 
     it('initial render of a navbar with mini slot', async () => {

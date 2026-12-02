@@ -19,6 +19,20 @@ import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import type { DateRangeValue } from '../types.js';
 import IgcDateRangeInputComponent from './date-range-input.js';
 import type IgcDateRangePickerComponent from './date-range-picker.js';
+import type { PredefinedRangeKey } from './date-range-picker.js';
+
+/** The built-in ranges after the four default ones. */
+export const NEW_RANGE_KEYS: PredefinedRangeKey[] = [
+  'today',
+  'yesterday',
+  'lastWeek',
+  'lastMonth',
+  'currentQuarter',
+  'lastQuarter',
+  'quarterToDate',
+  'currentYear',
+  'lastYear',
+];
 
 export const selectDates = async (
   startDate: CalendarDay | null,

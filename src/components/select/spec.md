@@ -31,7 +31,9 @@ This directory hosts four public components: [`igc-select`](#igc-select), [`igc-
     - [igc-select-header](#igc-select-header)
   - [Test scenarios](#test-scenarios)
     - [DOM](#dom)
-    - [Initial selection and navigation](#initial-selection-and-navigation)
+    - [Autofocus](#autofocus)
+    - [Initial selection](#initial-selection)
+    - [Navigation from an initial selection](#navigation-from-an-initial-selection)
     - [Selection integrity](#selection-integrity)
     - [Asynchronously rendered items](#asynchronously-rendered-items)
     - [Type-ahead](#type-ahead)
@@ -41,11 +43,14 @@ This directory hosts four public components: [`igc-select`](#igc-select), [`igc-
     - [Groups](#groups)
     - [User interactions](#user-interactions)
     - [Events tests](#events-tests)
+    - [Regressions](#regressions)
     - [Scroll strategy tests](#scroll-strategy-tests)
     - [Form integration tests](#form-integration-tests)
+    - [defaultValue](#defaultvalue)
     - [Validation message slots](#validation-message-slots)
     - [Host ARIA](#host-aria)
     - [Header and footer content](#header-and-footer-content)
+    - [Shift+Tab without header or footer content](#shifttab-without-header-or-footer-content)
     - [Listbox popup rules](#listbox-popup-rules)
     - [Disabled popup](#disabled-popup)
     - [Value state motion](#value-state-motion)
@@ -73,6 +78,11 @@ This directory hosts four public components: [`igc-select`](#igc-select), [`igc-
 |      12 | 2026-11-18 | <kbd>Tab</kbd> keeps an unmatched value; <kbd>Tab</kbd> and <kbd>Escape</kbd> ignore `defaultPrevented` on the select; the shared popup rules suite |
 |      13 | 2026-11-23 | A disabled select stays closed; the shared disabled popup suite |
 |      14 | 2026-11-20 | A selection by the user animates the input; a value that an `igcChange` handler or other code sets shows at once |
+|      15 | 2026-11-25 | `name` updates its attribute at once |
+|      16 | 2026-11-25 | `defaultValue` has the type of `value`, `string \| undefined` |
+|      17 | 2026-11-25 | The display value includes an element with an empty `slot` attribute |
+|      18 | 2026-11-25 | The first render shows the slotted content |
+|      19 | 2026-11-27 | Test scenarios mirror the `Autofocus`, `Navigation from an initial selection`, `Shift+Tab without header or footer content`, `Regressions` and `defaultValue` blocks |
 
 ## Overview
 
@@ -325,7 +335,7 @@ code already called `preventDefault()` on the key.
 | items                  | -                          | No        | `IgcSelectItemComponent[]`          | -              | Read-only. The items of the select component.                   |
 | groups                 | -                          | No        | `IgcSelectGroupComponent[]`         | -              | Read-only. The groups of the select component.                  |
 | selectedItem           | -                          | No        | `IgcSelectItemComponent \| null`    | `null`         | Read-only. The selected item, or `null`.                        |
-| defaultValue           | -                          | No        | `string`                            | -              | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it.     |
+| defaultValue           | -                          | No        | `string \| undefined`               | -              | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it.     |
 | form                   | -                          | No        | `HTMLFormElement \| null`           | -              | Read-only. The form that the control is associated with, or `null`.               |
 | validity               | -                          | No        | `ValidityState`                     | -              | Read-only. The validity state of the control.                   |
 | validationMessage      | -                          | No        | `string`                            | -              | Read-only. The validation message of the control. It is empty when the control is valid.               |
@@ -456,12 +466,18 @@ helpers from [`src/internals/testing`](../../internals/testing). The groups belo
 
 1. The default structure renders the anchor, the label, the toggle icon and the list.
 2. Slotted content - prefix, suffix, header, footer, helper text and the toggle icons - is rendered.
-3. `autofocus` focuses the component on the first render.
-4. In forced colors, the indigo list has one frame: the border, without the theme outline.
+3. In forced colors, the indigo list has one frame: the border, without the theme outline.
 
-### Initial selection and navigation
+### Autofocus
+
+4. `autofocus` focuses the component on the first render, also when it is set as a property before the connection.
+
+### Initial selection
 
 5. An item marked `selected` in markup becomes the initial selection and the only active item.
+
+### Navigation from an initial selection
+
 6. Navigating from an initial selection established through each supported path continues from that item.
 
 ### Selection integrity
@@ -485,7 +501,8 @@ helpers from [`src/internals/testing`](../../internals/testing). The groups belo
 ### Display value
 
 12. The display value is rendered from the selected item, and falls back to the placeholder when nothing is
-    selected.
+    selected. It holds the default slot content of the item, also an element with an empty `slot` attribute, and
+    not the prefix and the suffix.
 
 ### Accessibility semantics
 
@@ -517,7 +534,10 @@ helpers from [`src/internals/testing`](../../internals/testing). The groups belo
 
 23. `igcChange` is emitted on a user-driven selection change.
 24. `igcOpening` and `igcClosing` are emitted and can be canceled; `igcOpened` and `igcClosed` follow the transition.
-25. Issue #1123.
+
+### Regressions
+
+25. Issue #1123: a click on an element inside an item selects that item.
 
 ### Scroll strategy tests
 
@@ -531,19 +551,23 @@ helpers from [`src/internals/testing`](../../internals/testing). The groups belo
 29. Reflects the disabled state of an ancestor `fieldset`.
 30. Fulfils the required and custom constraints. A selection of the user that fails validation shows the invalid
     styles at once, also when the select never had the focus.
-31. `defaultValue` - correct initial state, submission, reset and validation.
+
+### defaultValue
+
+31. With a `defaultValue`, the select starts pristine with that value, submits it, and returns to it on a form reset.
+32. A required select without a value fails the submission, and passes it after `defaultValue` is set.
 
 ### Validation message slots
 
 Generated by `runValidationContainerTests`.
 
-32. The `value-missing`, `custom-error` and `invalid` slots render for their matching state.
+33. The `value-missing`, `custom-error` and `invalid` slots render for their matching state.
 
 ### Host ARIA
 
-33. The shared host description suite: the host `aria-describedby` describes the native control after the helper
+34. The shared host description suite: the host `aria-describedby` describes the native control after the helper
     text, and follows a change and a removal.
-34. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+35. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
     that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
@@ -551,36 +575,39 @@ Generated by `runValidationContainerTests`.
 
 ### Header and footer content
 
-35. The `header` and `footer` slots are outside the listbox, and the accessibility audit passes with focusable
+36. The `header` and `footer` slots are outside the listbox, and the accessibility audit passes with focusable
     content in them.
-36. A text field in the header takes the typed text, the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>, a radio
+37. A text field in the header takes the typed text, the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>, a radio
     group takes the arrow keys, and a button takes <kbd>Space</kbd> and <kbd>Enter</kbd>. The active option does
     not change.
-37. Tab moves from the input through the header content, the active option and the footer content, and Shift+Tab
+38. Tab moves from the input through the header content, the active option and the footer content, and Shift+Tab
     moves back. Tab from the last footer control selects the active option, closes the list and focuses the input.
     Shift+Tab from the input closes the list.
-38. <kbd>Escape</kbd> from the header content closes the list and focuses the input, unless the content handled the
+39. <kbd>Escape</kbd> from the header content closes the list and focuses the input, unless the content handled the
     key.
-39. When the list closes with the focus in the footer, the input gets the focus. A focus outside the list does not
+40. When the list closes with the focus in the footer, the input gets the focus. A focus outside the list does not
     move.
-40. Without focusable header or footer content, Shift+Tab is not bound.
 41. A control inside an option is not a Tab stop.
 42. <kbd>Escape</kbd> is not cancelled while the list is closed.
 43. When the header content closes the list on <kbd>Enter</kbd>, the list stays closed.
 
+### Shift+Tab without header or footer content
+
+44. Without focusable header or footer content, Shift+Tab is not bound.
+
 ### Listbox popup rules
 
-44. The shared runner `runListboxPopupTests`, for a host whose keys work while the list is closed, whose
+45. The shared runner `runListboxPopupTests`, for a host whose keys work while the list is closed, whose
     `value` follows the selection, and that ignores all keys while disabled.
 
 ### Disabled popup
 
-45. The shared runner `runDisabledPopupTests`, with the native input as the `aria-expanded` target.
+46. The shared runner `runDisabledPopupTests`, with the native input as the `aria-expanded` target.
 
 ### Value state motion
 
-46. A click on an item marks the input for a user change.
-47. A value that an `igcChange` handler sets ends that mark, so the input shows it at once.
+47. A click on an item marks the input for a user change.
+48. A value that an `igcChange` handler sets ends that mark, so the input shows it at once.
 
 ## Assumptions and limitations
 

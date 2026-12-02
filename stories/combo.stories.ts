@@ -128,10 +128,10 @@ const metadata: Meta<IgcComboComponent> = {
       control: 'text',
     },
     groupSorting: {
-      type: { name: 'enum', value: ['none', 'asc', 'desc'] },
+      type: { name: 'enum', value: ['asc', 'desc', 'none'] },
       description:
         'The sort order of the groups, by their group value. With `none`, the\ngroups keep the order of the data source.',
-      options: ['none', 'asc', 'desc'],
+      options: ['asc', 'desc', 'none'],
       control: { type: 'inline-radio' },
       table: { defaultValue: { summary: 'asc' } },
     },
@@ -295,7 +295,7 @@ interface IgcComboArgs {
    * The sort order of the groups, by their group value. With `none`, the
    * groups keep the order of the data source.
    */
-  groupSorting: 'none' | 'asc' | 'desc';
+  groupSorting: 'asc' | 'desc' | 'none';
   /**
    * Whether the search input shows the icon that toggles case-sensitive
    * filtering. In remote filtering mode, read `filteringOptions.caseSensitive`
@@ -1631,7 +1631,259 @@ export const RemoteData: Story = {
             <ol
               class="cmb-log"
               reversed
+              tabindex="0"
               aria-labelledby="cmb-log-title"
+              ${ref(log)}
+            ></ol>
+          </div>
+        </div>
+      </section>
+    `;
+  },
+};
+
+/** A fake server lookup by key. It returns new objects, as parsed JSON does. */
+async function fetchCitiesById(
+  ids: unknown[],
+  latency: number
+): Promise<City[]> {
+  await delay(latency);
+  return europeanCities
+    .filter(({ id }) => ids.includes(id))
+    .map((city) => ({ ...city }));
+}
+
+export const RemoteSavedFilter: Story = {
+  argTypes: disableStoryControls(metadata),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A trip planner that restores a saved filter before its server code loads. The `value` attribute of each combo holds city keys that no loaded page has, so the combo shows the clear icon but no text, and `selection` is empty. Press "Connect to the server": `bindComboDataSource()` binds late, with a `resolve` function that looks up the cities of the saved keys, and their names show. With a `valueKey`, `select()` also takes a key that no loaded page holds. "Add Vienna" calls `select(\'VIE\')`: the key goes into `value`, and a connected binder looks up its city at once. In single selection, "Move home to Oslo" calls `select(\'OSL\')`, which replaces the home city. Disconnect, then add Vienna: the key waits in `value` until you connect again. "Restore the saved filter" sets `value` back. The panel shows `value` and `selection` of both combos, and the server log shows each request.',
+      },
+    },
+  },
+  render: () => {
+    const savedDestinations = ['SOF', 'VAR', 'ZRH'];
+    const savedHome = ['PLV'];
+    const destinations = createRef<IgcComboComponent<City>>();
+    const home = createRef<IgcComboComponent<City>>();
+    const log = createRef<HTMLOListElement>();
+    let bindings: ComboDataBinding[] = [];
+
+    const combos = () =>
+      [destinations.value, home.value].filter((combo) => combo !== undefined);
+
+    const write = (line: string) => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      log.value?.prepend(item);
+    };
+
+    const source = (label: string): ComboDataSource<City> => ({
+      load: async (request, signal) => {
+        const { searchText, startIndex, count } = request;
+        const query = searchText ? `"${searchText}"` : 'all cities';
+        write(
+          `${label}: request ${startIndex + 1}–${startIndex + count} of ${query}`
+        );
+
+        const { items, total } = await fetchCities(request, 600);
+
+        write(
+          signal.aborted
+            ? `${label}: aborted the request of ${query}`
+            : `${label}: ${items.length} of ${total} cities`
+        );
+        return { items, totalCount: total };
+      },
+      resolve: async (ids, signal) => {
+        write(`${label}: look up ${ids.join(', ')}`);
+
+        const found = await fetchCitiesById(ids, 600);
+
+        write(
+          signal.aborted
+            ? `${label}: aborted the lookup`
+            : `${label}: found ${found.map(({ name }) => name).join(', ') || 'nothing'}`
+        );
+        // The binder selects the found cities after this answer.
+        setTimeout(refresh);
+        return found;
+      },
+    });
+
+    const disconnect = () => {
+      for (const binding of bindings) {
+        binding.dispose();
+      }
+      bindings = [];
+    };
+
+    const toggleConnection = () => {
+      if (bindings.length) {
+        disconnect();
+        write('Disconnected from the server');
+      } else {
+        write('Connected to the server');
+        bindings = [
+          bindComboDataSource(destinations.value!, source('Destinations'), {
+            pageSize: 20,
+          }),
+          bindComboDataSource(home.value!, source('Home city'), {
+            pageSize: 20,
+          }),
+        ];
+      }
+      void refresh();
+    };
+
+    const addVienna = () => {
+      destinations.value?.select('VIE');
+      void refresh();
+    };
+
+    const moveHome = () => {
+      home.value?.select('OSL');
+      void refresh();
+    };
+
+    const restore = () => {
+      destinations.value!.value = [...savedDestinations];
+      home.value!.value = [...savedHome];
+      void refresh();
+    };
+
+    const panel = renderInto(
+      () => html`
+        <div class="cmb-row">
+          <igc-button @click=${toggleConnection}>
+            ${bindings.length ? 'Disconnect' : 'Connect to the server'}
+          </igc-button>
+          <igc-button variant="outlined" @click=${addVienna}>
+            Add Vienna
+          </igc-button>
+          <igc-button variant="outlined" @click=${moveHome}>
+            Move home to Oslo
+          </igc-button>
+          <igc-button variant="flat" @click=${restore}>
+            Restore the saved filter
+          </igc-button>
+        </div>
+        <dl class="cmb-state">
+          ${combos().map(
+            (combo) => html`
+              <dt>${combo.label}</dt>
+              <dd><code>value</code> ${JSON.stringify(combo.value)}</dd>
+              <dd>
+                <code>selection</code>
+                ${combo.selection.map(({ name }) => name).join(', ') || 'none'}
+              </dd>
+            `
+          )}
+        </dl>
+      `
+    );
+
+    // Programmatic changes send no events, so each action reads the state again.
+    async function refresh(): Promise<void> {
+      await Promise.all(combos().map((combo) => combo.updateComplete));
+      panel.update();
+    }
+
+    // Storybook can remove the story while a binding is active.
+    const lifecycle = (element?: Element) => {
+      if (element) {
+        void refresh();
+      } else {
+        disconnect();
+      }
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-saved {
+          max-width: 52rem;
+        }
+
+        .cmb-saved-body {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+          align-items: start;
+          gap: 1rem;
+        }
+
+        .cmb-state {
+          display: grid;
+          gap: 0.25rem;
+          margin: 0;
+          font-size: 0.875rem;
+        }
+
+        .cmb-state dt {
+          font-weight: 600;
+        }
+
+        .cmb-state dt:not(:first-child) {
+          margin-block-start: 0.5rem;
+        }
+
+        .cmb-state dd {
+          margin: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .cmb-saved .cmb-log {
+          block-size: 12rem;
+          overflow: auto;
+          margin: 0;
+          padding-inline-start: 2.5rem;
+          font-size: 0.8125rem;
+          font-variant-numeric: tabular-nums;
+        }
+      </style>
+      <section
+        class="cmb-stack cmb-panel cmb-saved"
+        aria-labelledby="cmb-saved-title"
+        ${ref(lifecycle)}
+      >
+        <h3 id="cmb-saved-title">Trip planner with a saved filter</h3>
+        <div class="cmb-saved-body">
+          <div class="cmb-stack">
+            <igc-combo
+              ${ref(destinations)}
+              label="Destinations"
+              placeholder="Pick cities"
+              placeholder-search="Search cities"
+              value-key="id"
+              display-key="name"
+              value='["SOF", "VAR", "ZRH"]'
+              @igcChange=${refresh}
+            >
+              <span slot="empty">No city to show.</span>
+            </igc-combo>
+            <igc-combo
+              ${ref(home)}
+              label="Home city"
+              placeholder="Pick a city"
+              single-select
+              value-key="id"
+              display-key="name"
+              value='["PLV"]'
+              @igcChange=${refresh}
+            >
+              <span slot="empty">No city to show.</span>
+            </igc-combo>
+            <div ${panel.mount}></div>
+          </div>
+          <div class="cmb-stack">
+            <h4 id="cmb-saved-log-title">Server log</h4>
+            <ol
+              class="cmb-log"
+              reversed
+              tabindex="0"
+              aria-labelledby="cmb-saved-log-title"
               ${ref(log)}
             ></ol>
           </div>

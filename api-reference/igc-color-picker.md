@@ -32,6 +32,10 @@ defineComponents(IgcColorPickerComponent);
   An empty, whitespace-only or invalid string clears the value. So does a
   color that depends on its context: `currentcolor`, `var()`, `light-dark()`
   or a system color.
+- `defaultValue`: `string`. No attribute.
+  The default value of the control. A form reset restores the value to it.
+  While the value is unchanged since the start or the last form reset, a
+  new default also sets the value. The `value` attribute also sets it.
 - `format`: `'hex' | 'rgb' | 'hsl' | 'oklch'`. Default: `'hex'`. Attribute: `format`.
   The color format of the string value.
 
@@ -77,20 +81,16 @@ defineComponents(IgcColorPickerComponent);
   The locale of the component. Without it, the component takes its own
   `lang`, else the locale of the nearest ancestor that has a `locale` (a
   component) or a `lang`, and then the global locale.
-- `resourceStrings`: `Required<IgcColorPickerResourceStrings>`. No attribute.
+- `resourceStrings`: `Required<IColorPickerResourceStrings>`. No attribute.
   The texts of the component. The strings that you set replace the
   strings of the current locale. Reading returns all the strings, with
   your strings over the locale strings.
 - `required`: `boolean`. Default: `false`. Attribute: `required`, reflected.
   Whether the control is required. A required control that has no value,
   or is not checked, fails validation.
-- `defaultValue`: `unknown`. No attribute.
-  The default value of the control. A form reset restores the value to it.
-  While the value is unchanged since the start or the last form reset, a
-  new default also sets the value. The `value` attribute also sets it.
 - `name`: `string`. Attribute: `name`, reflected.
   The name of the control, submitted with the form data.
-- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`.
+- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`, reflected.
   Whether the control is disabled. A disabled control is not validated,
   and the form does not submit its value.
 - `invalid`: `boolean`. Default: `false`. Attribute: `invalid`.

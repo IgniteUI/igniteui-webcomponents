@@ -12,6 +12,10 @@ defineComponents(IgcSelectComponent);
 
 - `value`: `string | undefined`. Attribute: `value`.
   The value of the control.
+- `defaultValue`: `string | undefined`. No attribute.
+  The default value of the control. A form reset restores the value to it.
+  While the value is unchanged since the start or the last form reset, a
+  new default also sets the value. The `value` attribute also sets it.
 - `outlined`: `boolean`. Default: `false`. Attribute: `outlined`, reflected.
   Whether the control has an outlined appearance.
 - `autofocus`: `boolean`. Attribute: `autofocus`.
@@ -22,7 +26,7 @@ defineComponents(IgcSelectComponent);
   The label of the control.
 - `placeholder`: `string`. Attribute: `placeholder`.
   The placeholder text of the control.
-- `placement`: `'bottom' | 'top' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left' | 'right' | 'right-start' | 'right-end' | 'left-start' | 'left-end'`. Default: `'bottom-start'`. Attribute: `placement`.
+- `placement`: `'top' | 'top-start' | 'top-end' | 'bottom' | 'bottom-start' | 'bottom-end' | 'right' | 'right-start' | 'right-end' | 'left' | 'left-start' | 'left-end'`. Default: `'bottom-start'`. Attribute: `placement`.
   The preferred placement of the select dropdown around its input.
 - `items`: `IgcSelectItemComponent[]`. Read-only. No attribute.
   Returns the items of the select component.
@@ -33,13 +37,9 @@ defineComponents(IgcSelectComponent);
 - `required`: `boolean`. Default: `false`. Attribute: `required`, reflected.
   Whether the control is required. A required control that has no value,
   or is not checked, fails validation.
-- `defaultValue`: `unknown`. No attribute.
-  The default value of the control. A form reset restores the value to it.
-  While the value is unchanged since the start or the last form reset, a
-  new default also sets the value. The `value` attribute also sets it.
 - `name`: `string`. Attribute: `name`, reflected.
   The name of the control, submitted with the form data.
-- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`.
+- `disabled`: `boolean`. Default: `false`. Attribute: `disabled`, reflected.
   Whether the control is disabled. A disabled control is not validated,
   and the form does not submit its value.
 - `invalid`: `boolean`. Default: `false`. Attribute: `invalid`.

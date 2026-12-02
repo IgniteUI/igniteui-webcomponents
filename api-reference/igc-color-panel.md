@@ -60,7 +60,7 @@ defineComponents(IgcColorPanelComponent);
   The locale of the component. Without it, the component takes its own
   `lang`, else the locale of the nearest ancestor that has a `locale` (a
   component) or a `lang`, and then the global locale.
-- `resourceStrings`: `Required<IgcColorPickerResourceStrings>`. No attribute.
+- `resourceStrings`: `Required<IColorPickerResourceStrings>`. No attribute.
   The texts of the component. The strings that you set replace the
   strings of the current locale. Reading returns all the strings, with
   your strings over the locale strings.

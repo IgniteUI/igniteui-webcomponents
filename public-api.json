@@ -111,7 +111,6 @@
     "IgcColorPanelComponentEventMap",
     "IgcColorPickerComponent",
     "IgcColorPickerComponentEventMap",
-    "IgcColorPickerResourceStrings",
     "IgcColorSwatchComponent",
     "IgcColorSwatchGroupComponent",
     "IgcComboChangeEventArgs",
@@ -172,6 +171,7 @@
     "IgcSelectGroupComponent",
     "IgcSelectHeaderComponent",
     "IgcSelectItemComponent",
+    "IgcSelectedRangeChangeEventArgs",
     "IgcSliderComponent",
     "IgcSliderComponentEventMap",
     "IgcSliderLabelComponent",
@@ -216,6 +216,7 @@
     "PickerMode",
     "PopoverPlacement",
     "PopoverScrollStrategy",
+    "PredefinedRangeKey",
     "QrCodeCopyFormat",
     "QrCodeCopyOptions",
     "QrCodeExportFormat",
@@ -1145,7 +1146,7 @@
         "format": "ColorFormat ('hex' | 'hsl' | 'oklch' | 'rgb')",
         "hideFormats": "boolean",
         "locale": "string",
-        "resourceStrings": "Required<IgcColorPickerResourceStrings>",
+        "resourceStrings": "Required<IColorPickerResourceStrings>",
         "showAlpha": "boolean",
         "static tagName": "readonly string",
         "swatches": "string[]",
@@ -1215,7 +1216,7 @@
       "properties": {
         "activeView": "ColorPanelView ('gradient' | 'swatches')",
         "contrastAgainst": "string",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "format": "ColorFormat ('hex' | 'hsl' | 'oklch' | 'rgb')",
@@ -1227,7 +1228,7 @@
         "name": "string",
         "open": "boolean",
         "required": "boolean",
-        "resourceStrings": "Required<IgcColorPickerResourceStrings>",
+        "resourceStrings": "Required<IColorPickerResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
         "selectionCommit": "ColorPickerSelectionCommit ('confirm' | 'immediate')",
         "showAlpha": "boolean",
@@ -1371,7 +1372,7 @@
         "filtering-options": "FilteringOptions<T>",
         "group-key": "Keys<T> | string | undefined",
         "group-selection": "boolean",
-        "group-sorting": "\"asc\" | \"desc\" | \"none\" ('asc' | 'desc' | 'none')",
+        "group-sorting": "'asc' | 'desc' | 'none'",
         "invalid": "boolean",
         "label": "string | undefined",
         "loading": "boolean",
@@ -1395,7 +1396,7 @@
         "autofocusList": "boolean",
         "caseSensitiveIcon": "boolean",
         "data": "T[]",
-        "defaultValue": "unknown",
+        "defaultValue": "ComboValue<T>[]",
         "disableClear": "boolean",
         "disabled": "boolean",
         "disableFiltering": "boolean",
@@ -1405,7 +1406,7 @@
         "groupHeaderTemplate": "ComboGroupHeaderTemplate<T>",
         "groupKey": "Keys<T> | string | undefined",
         "groupSelection": "boolean",
-        "groupSorting": "\"asc\" | \"desc\" | \"none\" ('asc' | 'desc' | 'none')",
+        "groupSorting": "'asc' | 'desc' | 'none'",
         "invalid": "boolean",
         "itemTemplate": "ComboItemTemplate<T>",
         "label": "string | undefined",
@@ -1547,7 +1548,7 @@
       },
       "properties": {
         "activeDate": "Date",
-        "defaultValue": "unknown",
+        "defaultValue": "Date | null",
         "disabled": "boolean",
         "disabledDates": "DateRangeDescriptor[]",
         "displayFormat": "string",
@@ -1720,6 +1721,7 @@
         "readonly": "boolean",
         "required": "boolean",
         "scroll-strategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selected-range": "string | null",
         "show-week-numbers": "boolean",
         "use-predefined-ranges": "boolean",
         "use-two-inputs": "boolean",
@@ -1731,7 +1733,7 @@
       "properties": {
         "activeDate": "Date",
         "customRanges": "CustomDateRange[]",
-        "defaultValue": "unknown",
+        "defaultValue": "DateRangeValue | null",
         "disabled": "boolean",
         "disabledDates": "DateRangeDescriptor[]",
         "displayFormat": "string",
@@ -1758,11 +1760,13 @@
         "placeholder": "string",
         "placeholderEnd": "string",
         "placeholderStart": "string",
+        "predefinedRanges": "PredefinedRangeKey[]",
         "prompt": "string",
         "readOnly": "boolean",
         "required": "boolean",
         "resourceStrings": "IgcDateRangePickerResourceStrings & Required<IDateRangePickerResourceStrings> & Required<ICalendarResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selectedRange": "string | null",
         "showWeekNumbers": "boolean",
         "specialDates": "DateRangeDescriptor[]",
         "static formAssociated": "readonly boolean",
@@ -1795,7 +1799,8 @@
         "igcClosing": "unknown",
         "igcInput": "unknown",
         "igcOpened": "unknown",
-        "igcOpening": "unknown"
+        "igcOpening": "unknown",
+        "igcSelectedRangeChange": "unknown"
       },
       "slots": [
         "actions",
@@ -1908,13 +1913,12 @@
         "placeholder": "string",
         "prompt": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "spin-loop": "boolean",
         "value": "Date | null"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "Date | null",
         "disabled": "boolean",
         "displayFormat": "string",
         "form": "readonly HTMLFormElement | null",
@@ -1939,7 +1943,7 @@
         "static tagName": "readonly string",
         "validationMessage": "readonly string",
         "validity": "readonly ValidityState",
-        "value": "T | null",
+        "value": "Date | null",
         "willValidate": "readonly boolean"
       },
       "methods": {
@@ -2004,7 +2008,7 @@
         "show-week-numbers": "boolean",
         "value": "Date | null",
         "values": "Date[]",
-        "week-day-format": "'long' | 'short' | 'narrow' ('long' | 'narrow' | 'short')",
+        "week-day-format": "'long' | 'short' | 'narrow'",
         "week-start": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "properties": {
@@ -2022,7 +2026,7 @@
         "static tagName": "readonly string",
         "value": "Date | null",
         "values": "Date[]",
-        "weekDayFormat": "'long' | 'short' | 'narrow' ('long' | 'narrow' | 'short')",
+        "weekDayFormat": "'long' | 'short' | 'narrow'",
         "weekStart": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "methods": {
@@ -2296,7 +2300,7 @@
       "properties": {
         "accept": "string",
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "null",
         "directory": "boolean",
         "disabled": "boolean",
         "files": "readonly FileList",
@@ -2507,7 +2511,6 @@
         "pattern": "string | undefined",
         "placeholder": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "step": "number | undefined",
         "type": "InputType ('email' | 'number' | 'password' | 'search' | 'tel' | 'text' | 'url')",
@@ -2517,7 +2520,7 @@
       "properties": {
         "autocomplete": "string",
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "inputMode": "string",
@@ -2722,13 +2725,12 @@
         "placeholder": "string",
         "prompt": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "value": "string",
         "value-mode": "MaskInputValueMode ('raw' | 'withFormatting')"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "invalid": "boolean",
@@ -2799,11 +2801,11 @@
       "class": "IgcMonthsViewComponent",
       "attributes": {
         "locale": "string",
-        "month-format": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow' ('2-digit' | 'long' | 'narrow' | 'numeric' | 'short')"
+        "month-format": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow'"
       },
       "properties": {
         "locale": "string",
-        "monthFormat": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow' ('2-digit' | 'long' | 'narrow' | 'numeric' | 'short')",
+        "monthFormat": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow'",
         "static tagName": "readonly string",
         "value": "Date"
       },
@@ -3008,10 +3010,15 @@
       },
       "properties": {
         "customRanges": "CustomDateRange[]",
+        "dateConstraints": "DateRangeDescriptor[]",
+        "disabled": "boolean",
         "locale": "string",
+        "predefinedRanges": "PredefinedRangeKey[]",
         "resourceStrings": "IgcDateRangePickerResourceStrings & Required<IDateRangePickerResourceStrings> & Required<ICalendarResourceStrings>",
+        "selectedRange": "string | null",
         "static tagName": "readonly string",
-        "usePredefinedRanges": "boolean"
+        "usePredefinedRanges": "boolean",
+        "weekStart": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "methods": {
         "static register": "() => void"
@@ -3263,7 +3270,7 @@
       },
       "properties": {
         "allowReset": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "number",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "hoverPreview": "boolean",
@@ -3375,7 +3382,7 @@
       },
       "properties": {
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "string | undefined",
         "disabled": "boolean",
         "distance": "number",
         "form": "readonly HTMLFormElement | null",
@@ -3544,7 +3551,7 @@
         "value-format": "string | undefined"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "number",
         "disabled": "boolean",
         "discreteTrack": "boolean",
         "form": "readonly HTMLFormElement | null",
@@ -3971,7 +3978,7 @@
       "properties": {
         "autocapitalize": "string",
         "autocomplete": "string",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "inputMode": "string",
@@ -4418,7 +4425,7 @@
       "class": "IgcVirtualScrollComponent",
       "attributes": {
         "estimated-item-size": "unknown",
-        "orientation": "'vertical' | 'horizontal' ('horizontal' | 'vertical')",
+        "orientation": "'vertical' | 'horizontal'",
         "over-scan": "number"
       },
       "properties": {
@@ -4427,7 +4434,7 @@
         "itemTemplate": "VirtualScrollItemTemplate<T> | null",
         "keyFunction": "VirtualScrollKeyFunction<T> | null",
         "layoutComplete": "readonly Promise<void>",
-        "orientation": "'vertical' | 'horizontal' ('horizontal' | 'vertical')",
+        "orientation": "'vertical' | 'horizontal'",
         "overScan": "number",
         "static tagName": "readonly string"
       },

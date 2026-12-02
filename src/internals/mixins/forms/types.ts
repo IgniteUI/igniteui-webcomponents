@@ -50,6 +50,7 @@ export declare class BaseFormAssociatedElement {
    * Whether the control is disabled. A disabled control is not validated, and
    * the form does not submit its value.
    * @attr
+   * @reflect
    * @default false
    */
   public disabled: boolean;
@@ -65,6 +66,7 @@ export declare class BaseFormAssociatedElement {
   /**
    * The name of the control, submitted with the form data.
    * @attr
+   * @reflect
    */
   public name: string;
 
@@ -118,6 +120,9 @@ export declare class BaseFormAssociatedElement {
 
   /** Records a write that keeps the value, as a write of the current origin. */
   protected _recordSameValueWrite(): void;
+
+  /** The value of the last `igcChange`, or of the last write that needs no report. */
+  protected get _reportedValue(): unknown;
 
   /**
    * Emits `igcChange` with `detail` when the value differs from the reported
