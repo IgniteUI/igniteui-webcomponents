@@ -139,8 +139,10 @@ defineComponents(IgcComboComponent);
 - `select(items?: Item<T> | Item<T>[]): void`
   Selects options in the list by reference or by `valueKey` value. It does
   not emit `igcChange`. An object that `data` does not hold is selected as
-  it is. Without an argument, it selects all the items of `data`, or clears
-  the selection in single selection mode.
+  it is. A `valueKey` value that `data` does not hold goes into `value`, as
+  when you set `value`, and shows when `data` holds its item. Without an
+  argument, it selects all the items of `data`, or clears the selection in
+  single selection mode.
 - `deselect(items?: Item<T> | Item<T>[]): void`
   Deselects options in the list by reference or by `valueKey` value. It
   does not emit `igcChange`. Without an argument, it deselects all items.

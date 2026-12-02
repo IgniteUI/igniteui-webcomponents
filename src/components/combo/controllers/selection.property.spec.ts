@@ -114,7 +114,7 @@ const recordChange = {
 } as const;
 
 /** Runs `step` as the combo does: one record of the list in single selection. */
-function perform({ host, selection }: Harness, step: Op): StepResult {
+function perform({ host, state, selection }: Harness, step: Op): StepResult {
   const result: StepResult = { change: false, keepText: false };
   const limit = <V>(values: V[]): V[] =>
     host.singleSelect ? values.slice(0, 1) : values;
@@ -168,13 +168,12 @@ function perform({ host, selection }: Harness, step: Op): StepResult {
       result.change = true;
       selection.resync();
       break;
-    case 'clearWhileTyping': {
-      const [selected] = selection.selected;
-      if (host.singleSelect && selected) {
-        apply(selection.propose(selected, 'deselection'), true);
+    case 'clearWhileTyping':
+      // The combo deselects the value, also a value without a record.
+      if (host.singleSelect && state.value.length > 0) {
+        apply(selection.propose(state.value, 'deselection'), true);
       }
       break;
-    }
     case 'data':
       host.data = pool
         .slice(0, step.size)
@@ -196,7 +195,7 @@ function perform({ host, selection }: Harness, step: Op): StepResult {
  */
 function internals(selection: ComboSelection<City>) {
   return {
-    committedValues: selection['_valuesOf'](selection['_committed']),
+    committedValues: selection['_asValue']([...selection['_committed'].keys()]),
     pending: selection['_lazyPending'],
   };
 }
@@ -292,12 +291,8 @@ function runPreview(single: boolean, confirm: boolean, ops: Op[]): void {
 
   for (const step of ops) {
     const { preview } = perform(context, step);
-    // A deselection by value also forgets the values without a record, which
-    // `newValue` keeps. Only `deselect()` makes it in multiple selection, and
-    // it sends no event.
-    const forgets = step.op === 'deselectValues' && !single;
 
-    if (preview && !forgets) {
+    if (preview) {
       expect(selection.pendingValue ?? committedValues(selection)).to.eql(
         preview
       );
