@@ -577,6 +577,24 @@ describe('Combo selection', () => {
       expect(selection.selected).to.eql([varna]);
     });
 
+    it('keeps a key that is an array as one value in single selection', () => {
+      const key = ['ATH', 'GR'];
+      const athens = { id: key, name: 'Athens' } as never as City;
+      const { selection, state } = setup({
+        data: [...cities, athens],
+        singleSelect: true,
+      });
+
+      const change = selection.proposeRecords([athens], 'selection');
+      expect(change.newValue).to.eql([key]);
+      selection.apply(change);
+      expect(state.value).to.eql([key]);
+
+      selection.assign([key, [1]] as never);
+      expect(state.value).to.eql([key]);
+      expect(selection.selected).to.eql([athens]);
+    });
+
     it('drops the pending selection for a new value, and keeps it for the same value', () => {
       const { selection } = confirming();
 

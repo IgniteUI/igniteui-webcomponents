@@ -135,7 +135,7 @@
 |      38 | 2026-11-25 | `name` updates its attribute at once |
 |      39 | 2026-11-25 | The first render shows the slotted content |
 |      40 | 2026-11-27 | Test scenarios mirror the spec files: `Enter submission`, `A write of the same value`, `Primitive data` and `One record for each value` headings, `Placeholders and loading` under `Remote data`, one heading for each block of the unit specs |
-|      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection, also when a record has a nullish key; the clear icon and typing clear a record whose key is an object; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
+|      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection, also when a record has a nullish key; the clear icon and typing clear a record whose key is an object; in single selection, a key that is an array stays one value; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
 
 ## Overview
 
@@ -1229,9 +1229,10 @@ In the Material theme.
 
 94. The committed values are written after each change, but not while a selection is pending. `value` is synced with
     the value that was written, until `data`, its length or `valueKey` changes. A change of `value` in place is seen.
-95. Single selection writes one value with one write, and keeps an array that it does not cut. A new `value` drops
-    the pending selection, and the same value keeps it. A new `data` writes nothing unless single selection cuts the
-    value, and a change to single selection cuts the value to one value.
+95. Single selection writes one value with one write, and keeps an array that it does not cut. A key that is an
+    array stays one value. A new `value` drops the pending selection, and the same value keeps it. A new `data`
+    writes nothing unless single selection cuts the value, and a change to single selection cuts the value to one
+    value.
 96. A clear while typing writes an empty value and keeps the text. A canceled change writes the selection again.
 97. The hook of a binder runs when `value` gains a value without a record, also from a commit. The same values, a
     record, a deselection and a change of the pending selection do not run it. A write without a binder forgets the

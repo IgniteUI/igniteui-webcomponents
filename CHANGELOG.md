@@ -103,6 +103,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In multiple selection, a change of `name` moves the submitted values to the new name at once. Before, the form submitted them under the old name.
   - In single selection, a value without an item in `data` stays when the app cancels the `igcChange` of a click. The clear icon and typing in the input remove it with one cancelable `igcChange` of the `deselection` type. Before, a canceled change dropped it, the clear icon removed it with no event, and typing kept it.
   - `bindComboDataSource()` calls `resolve` as soon as `value` gets a value without an item, also from `select()` or a commit of the confirm mode. Before, it waited for the next load or opening of the list.
+  - In single selection, a `valueKey` value that is an array stays one value. Before, the combo split it into its items.
 - #### Date picker
   - The first render no longer logs a Lit development warning that a cached field was read before the first update.
   - The `igcInput` and `igcChange` events of slotted content, such as an input in the `suffix` slot, go on to the application and do not change the value. Before, the picker stopped them, and an `igcChange` from slotted content could change the value.

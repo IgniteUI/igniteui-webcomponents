@@ -1,9 +1,4 @@
-import {
-  asArray,
-  firstOf,
-  isEmpty,
-  sameItems,
-} from '#internals/utils/arrays.js';
+import { asArray, isEmpty, sameItems } from '#internals/utils/arrays.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import { isDefined, isObject } from '#internals/utils/types.js';
 import type IgcComboComponent from '../combo.js';
@@ -495,9 +490,8 @@ export class ComboSelection<T extends object> {
   private _asValue(items: ComboValue<T>[] | undefined): ComboValue<T>[] {
     const values = asArray(items);
 
-    return this._host.singleSelect && !isEmpty(values)
-      ? asArray(firstOf(values))
-      : values;
+    // A slice, so a key that is an array stays one value.
+    return this._host.singleSelect ? values.slice(0, 1) : values;
   }
 
   /** Calls the binder hook when `value` gains a value without a record. */
