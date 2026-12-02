@@ -66,7 +66,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A change of `mask` after the first render fits the value to the new mask. `value` becomes the raw value of the text that the new mask shows. For example, value `1234` with the mask `00-00` becomes `12` after a change to `00`, and stays `12` after a change back. The change emits no events and keeps the control pristine. The attributes and properties that you set before the first render do not fit the value. They read it with the final `mask` and `prompt`, in any order. A change of `prompt` keeps the raw value and the positions of the text. Before, `value` kept the characters that the mask cut, so the `raw` and `withFormatting` modes submitted different text. Ignite UI for Angular changes only the text.
 - #### Navigation drawer
   - A drawer that is `open` on its first render shows at once, with no slide and no backdrop fade. This also applies when a framework renders the drawer open after a user action. To slide it in, call `show()`, or set `open` after the first render.
-  - The scrollbar of the drawer is `thin`. Set `--sb-width` on the drawer to change it. Before, it had the browser's default width, because the `rem(8px)` that it set for `--ig-scrollbar-size` is not a valid `scrollbar-width`. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
 - #### QR code
   - The code splits its value into numeric, alphanumeric and byte segments with the fewest bits. A value that mixes long runs of digits or uppercase letters with other text, such as an order number in a URL, can get a smaller version. A scanner reads the same text.
   - The cutout under the logo holds whole modules, so it cuts no module in part.
@@ -85,9 +84,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Tabs
   - The first render shows at once. The selected indicator does not slide in from the start of the strip, and the selected header does not fade in. This also applies when the tabs show later than they render. A selection change after that still animates.
 - #### Themes
-  - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the component. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
-  - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100 at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
-  - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length.
+  - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the host, and of the parts of the navigation drawer that scroll. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100, both at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
+
+### Removed
+- #### Themes
+  - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
   - The styles have no `::-webkit-scrollbar` rules. Chrome, Edge and Firefox ignored them already, because `scrollbar-color` wins. Safari applies `scrollbar-color` from 26.2, so Safari 26.0 and 26.1 show their default scrollbars.
 
 ### Fixed
@@ -174,6 +176,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - When you type past the end of a mask with an escaped character, such as `(+35\9) CCC-CCC`, the input no longer emits `igcInput`. The value does not change there.
 - #### Navigation drawer
   - An item without content gets the `mini` part, as the part description says. Before, an item with neither content nor an icon did not get it.
+  - The scrollbar of the drawer is `thin`. Set `--sb-width` on the drawer to change it. Before, it had the browser's default width, because the `rem(8px)` that it set for `--ig-scrollbar-size` is not a valid `scrollbar-width`. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
 - #### QR code
   - A logo no longer makes a short value unreadable. The component selects a larger version, so that the logo hides no more codewords than the error correction recovers. When you set `version`, the logo gets smaller.
   - A code with `square-style="circle"` no longer fails to scan at some sizes, about 1 time in 10. For this fix, a `square` corner dot in a `circle` corner square draws as a circle.

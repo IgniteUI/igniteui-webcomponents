@@ -22,5 +22,4 @@ const dark = {
   indigo: [indigoLight, indigoDark],
 };
 
-/** The scrollbar tokens and properties of each theme, scoped to `:host`. */
 export const all: ComponentThemes = { light, dark };

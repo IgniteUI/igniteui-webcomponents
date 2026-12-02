@@ -79,8 +79,9 @@ the two bases: `dark-overrides(light.$bootstrap, $theme, $base, light.$base)` (s
   `componentBase` that sets a host `display` takes the `[hidden]` rule alone from
   `src/styles/common/hidden.scss`.
 - The scrollbar colors come from the scrollbar sheet that the theming controller adopts. A part
-  that scrolls inherits them. To change its width, set `scrollbar-width: var(--sb-width, thin)`
-  on the part, because `scrollbar-width` does not inherit. Do not use `::-webkit-scrollbar`.
+  that scrolls inherits them. To change its width, set `scrollbar-width: var(--sb-width, <width>)`
+  on the part, for example `thin`, because `scrollbar-width` does not inherit. Do not use
+  `::-webkit-scrollbar`.
 
 ### 2. Document new parts or custom properties
 

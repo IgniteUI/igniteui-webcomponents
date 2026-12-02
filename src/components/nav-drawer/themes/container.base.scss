@@ -19,7 +19,7 @@ $theme: $base;
     [part='mini'] {
         --_duration: var(--transition-duration);
 
-        // `scrollbar-width` does not inherit, so the parts that scroll set it.
+        // Does not inherit from the host.
         scrollbar-width: var(--sb-width, thin);
         margin: unset;
         border: unset;

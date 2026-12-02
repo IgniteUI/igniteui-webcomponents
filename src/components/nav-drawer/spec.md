@@ -58,6 +58,7 @@ This directory hosts three public components: [`igc-nav-drawer`](#igc-nav-drawer
 |       9 | 2026-11-20 | A drawer that is `open` on its first render shows at once, with no slide and no backdrop fade |
 |      10 | 2026-11-25 | An item gets the `mini` part from its content in the first render, also an item with no content and no icon |
 |      11 | 2026-12-02 | The `start` and `end` positions follow `dir` on any ancestor, also `dir="auto"` |
+|      12 | 2026-12-02 | The scrollbar is `thin`, and `--sb-width` on the drawer changes it |
 
 ## Overview
 
@@ -168,6 +169,9 @@ first render shows at once. With `prefers-reduced-motion: reduce`, the items do 
 | `top`      | Anchored to the block-start edge. Modal.                          |
 | `bottom`   | Anchored to the block-end edge. Modal.                            |
 | `relative` | Rendered inline within the page flow, with no modal backdrop.     |
+
+The drawer and the mini variant have a `thin` scrollbar. Set `--sb-width` to `auto`, `thin` or `none` on the
+drawer to change it.
 
 #### The mini variant
 
