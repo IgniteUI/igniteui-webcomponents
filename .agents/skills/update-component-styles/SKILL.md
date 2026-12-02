@@ -75,7 +75,9 @@ the two bases: `dark-overrides(light.$bootstrap, $theme, $base, light.$base)` (s
   not import a per-theme sheet directly: the publish build fails, because the sheet would
   reach the bundles of the other themes.
 - The shared sizing and `[hidden]` rules are in `src/styles/common/component.scss`, which
-  compiles once to `componentBase`. Do not `@use` it in a base file.
+  compiles once to `componentBase`. Do not `@use` it in a base file. A component without
+  `componentBase` that sets a host `display` takes the `[hidden]` rule alone from
+  `src/styles/common/hidden.scss`.
 - The scrollbar colors come from the scrollbar sheet that the theming controller adopts. A part
   that scrolls inherits them. To change its width, set `scrollbar-width: var(--sb-width, thin)`
   on the part, because `scrollbar-width` does not inherit. Do not use `::-webkit-scrollbar`.

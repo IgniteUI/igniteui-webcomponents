@@ -20,7 +20,7 @@
         @include theme-markers(map.get($palette, '_meta', 'variant'), $variant);
     }
 
-    body[dir='rtl'] {
+    body:dir(rtl) {
         --ig-dir: -1;
     }
 

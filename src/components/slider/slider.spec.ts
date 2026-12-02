@@ -1744,50 +1744,198 @@ describe('Slider component', () => {
         expect([slider.lower, slider.upper]).to.eql([20, 60]);
       });
 
-      it('follows upperBound again after the upper attribute is removed', async () => {
+      /** The values mirror: `sign` is -1 toward `min` and 1 toward `max`. */
+      const thumbs = [
+        {
+          name: 'lower',
+          other: 'upper',
+          bound: 'lowerBound',
+          limit: 'min',
+          sign: -1,
+          towardKey: arrowLeft,
+          boundKey: homeKey,
+          pressAt: 0.1,
+        },
+        {
+          name: 'upper',
+          other: 'lower',
+          bound: 'upperBound',
+          limit: 'max',
+          sign: 1,
+          towardKey: arrowRight,
+          boundKey: endKey,
+          pressAt: 0.9,
+        },
+      ] as const;
+
+      for (const thumb of thumbs) {
+        const { name, other, bound, limit, sign } = thumb;
+
+        it(`follows ${bound} with ${name} until ${name} is set`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+
+          expect([slider.lower, slider.upper]).to.eql([-100, 100]);
+
+          slider[limit] = sign * 200;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 200);
+
+          slider[bound] = sign * 50;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 50);
+
+          slider[name] = sign * 20;
+          slider[bound] = sign * 80;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 20);
+        });
+
+        it(`follows ${bound} again after the ${name} attribute is removed`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider
+              min="-100"
+              lower="-20"
+              upper="20"
+            ></igc-range-slider>`
+          );
+
+          slider.removeAttribute(name);
+          await elementUpdated(slider);
+          expect([slider[name], slider[other]]).to.eql([
+            sign * 100,
+            -sign * 20,
+          ]);
+
+          slider[bound] = sign * 50;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 50);
+        });
+
+        it(`keeps an unset ${name} when the ${other} thumb moves`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+          slider[other] = -sign * 20;
+          await elementUpdated(slider);
+          const eventSpy = spy(slider, 'emitEvent');
+
+          getDOM(slider).thumbs[other].focus();
+          simulateKeyboard(slider, thumb.towardKey);
+          await elementUpdated(slider);
+
+          expect(eventSpy).calledWith('igcChange', {
+            detail: { [name]: sign * 100, [other]: -sign * 19 },
+          });
+
+          slider[bound] = sign * 50;
+          await elementUpdated(slider);
+          expect([slider[name], slider[other]]).to.eql([sign * 50, -sign * 19]);
+        });
+
+        it(`keeps an unset ${name} when the ${other} thumb meets it`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+          const { thumbs: dom } = getDOM(slider);
+
+          dom[other].focus();
+          simulateKeyboard(slider, thumb.boundKey);
+          await elementUpdated(slider);
+
+          expect([slider[name], slider[other]]).to.eql([
+            sign * 100,
+            sign * 100,
+          ]);
+          expect(isFocused(dom[name])).to.be.true;
+
+          slider[limit] = sign * 200;
+          await elementUpdated(slider);
+          expect([slider[name], slider[other]]).to.eql([
+            sign * 200,
+            sign * 100,
+          ]);
+        });
+
+        it(`sets an unset ${name} on a drag`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+          const { x, width } = slider.getBoundingClientRect();
+
+          simulatePointerDown(slider, { clientX: x + width * thumb.pressAt });
+          simulateLostPointerCapture(slider);
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 80);
+
+          slider[limit] = sign * 200;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 80);
+        });
+      }
+
+      it('starts the unset thumbs on the bounds', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
-          html`<igc-range-slider upper="30"></igc-range-slider>`
+          html`<igc-range-slider
+            min="-100"
+            lower-bound="-50"
+            upper-bound="50"
+          ></igc-range-slider>`
         );
 
+        expect([slider.lower, slider.upper]).to.eql([-50, 50]);
+      });
+
+      it('follows both bounds after both attributes are removed', async () => {
+        const slider = await fixture<IgcRangeSliderComponent>(
+          html`<igc-range-slider
+            min="-100"
+            lower="-20"
+            upper="20"
+          ></igc-range-slider>`
+        );
+
+        slider.removeAttribute('lower');
         slider.removeAttribute('upper');
         await elementUpdated(slider);
-        expect(slider.upper).to.equal(100);
 
-        slider.max = 50;
-        await elementUpdated(slider);
-        expect(slider.upper).to.equal(50);
+        expect([slider.lower, slider.upper]).to.eql([-100, 100]);
       });
 
-      it('keeps an unset upper when the lower thumb moves', async () => {
+      it('follows the bounds on a step again after lower and upper are set to null or undefined', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
-          html`<igc-range-slider lower="20"></igc-range-slider>`
+          html`<igc-range-slider
+            step="10"
+            lower-bound="15"
+            upper-bound="85"
+          ></igc-range-slider>`
         );
 
-        getDOM(slider).thumbs.lower.focus();
-        simulateKeyboard(slider, arrowRight);
-        await elementUpdated(slider);
+        for (const unset of [null, undefined]) {
+          slider.lower = 30;
+          slider.upper = 70;
+          await elementUpdated(slider);
 
-        slider.max = 200;
-        await elementUpdated(slider);
+          slider.lower = unset;
+          slider.upper = unset;
+          await elementUpdated(slider);
 
-        expect([slider.lower, slider.upper]).to.eql([21, 200]);
+          expect([slider.lower, slider.upper]).to.eql([20, 80]);
+        }
       });
 
-      it('follows upperBound with upper until upper is set', async () => {
+      it('ignores a lower or upper that is not a number', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
-          html`<igc-range-slider lower="20"></igc-range-slider>`
+          html`<igc-range-slider min="-100" upper="20"></igc-range-slider>`
         );
 
-        expect([slider.lower, slider.upper]).to.eql([20, 100]);
-
-        slider.max = 50;
+        slider.setAttribute('lower', 'abc');
+        slider.setAttribute('upper', 'abc');
+        slider.min = -200;
         await elementUpdated(slider);
-        expect(slider.upper).to.equal(50);
 
-        slider.upper = 30;
-        slider.max = 80;
-        await elementUpdated(slider);
-        expect(slider.upper).to.equal(30);
+        expect([slider.lower, slider.upper]).to.eql([-200, 20]);
       });
 
       it('falls back to min and max when a bound attribute is removed', async () => {
@@ -2680,7 +2828,7 @@ describe('Slider component', () => {
     });
   });
 
-  describe('defaultValue', () => {
+  describe('Default value', () => {
     describe('Form integration', () => {
       const spec = createFormAssociatedTestBed<IgcSliderComponent>(
         html`<igc-slider name="slider" .defaultValue=${3}></igc-slider>`
