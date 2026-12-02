@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- #### Date range picker
+  - A custom range can have `getDateRange` in place of `dateRange`. The picker calls it when the user selects the chip. Thus a period relative to today, such as the last quarter, stays current after midnight. `dateRange` is now optional. `getDateRange` is not available in Blazor. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `selectedRange` (`selected-range`) is the key of the range that set the value, and its chip shows as selected. The built-in keys are those of `PredefinedRangeKey`. A custom range has an optional `key`. Without it, the key is the label. Set `selectedRange` to select a range and set its value from code, for example from saved state. The key is `null` after the user selects other dates. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `igcSelectedRangeChange` is emitted before `igcChange` when a commit of the user changes `selectedRange`. The detail has the `key`, the `label` and the `value`. New type: `IgcSelectedRangeChangeEventArgs`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `predefinedRanges` chooses the built-in ranges that `usePredefinedRanges` shows, and their order. The default is the four ranges that the picker showed before. New built-in ranges: `today`, `yesterday`, `lastWeek`, `lastMonth`, `currentQuarter`, `lastQuarter`, `quarterToDate`, `currentYear` and `lastYear`. `lastWeek` starts on `weekStart`, and the quarters are calendar quarters. Their labels come from the resource strings `date_range_picker_today` to `date_range_picker_lastYear`. The languages of `igniteui-i18n-resources` 2.1 translate them. New type: `PredefinedRangeKey`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - A range chip is disabled when its range includes a date before `min`, after `max` or in `disabledDates`, so a chip no longer sets a value that is not valid. The picker checks the ranges each time it opens. Thus a relative range follows the day. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
 - #### QR code
   - `dot-style`, `square-style` and `corner-dot-style` take `squircle`, a square with soft corners.
   - `corner-dot-style` sets the shape of the inner corner dots. When you do not set it, the inner corner dots use `dot-style`, as before.
@@ -54,6 +60,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - `defaultValue` has the type of the default that the control keeps. Before, its type was `unknown`. The type is `string` for the input, textarea, mask input and color picker, `number` for the rating and slider, `string | undefined` for the select, `ComboValue<T>[]` for the combo, `Date | null` for the date time input and date picker, `DateRangeValue | null` for the date range picker, and `null` for the file input. As for `value`, the date controls also accept a string. In TypeScript, a write of another type is now an error.
 - #### Library
   - The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The fallbacks for older browsers are removed, and the styles no longer have vendor prefixes for them.
+  - Dependencies:
+    - `igniteui-i18n-core` 2.1, for the labels of the new built-in ranges of the date range picker. If you register languages from `igniteui-i18n-resources`, update it to 2.1 too. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
 - #### Mask input
   - A change of `mask` after the first render fits the value to the new mask. `value` becomes the raw value of the text that the new mask shows. For example, value `1234` with the mask `00-00` becomes `12` after a change to `00`, and stays `12` after a change back. The change emits no events and keeps the control pristine. The attributes and properties that you set before the first render do not fit the value. They read it with the final `mask` and `prompt`, in any order. A change of `prompt` keeps the raw value and the positions of the text. Before, `value` kept the characters that the mask cut, so the `raw` and `withFormatting` modes submitted different text. Ignite UI for Angular changes only the text.
 - #### Navigation drawer
@@ -135,6 +143,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In single input mode, the calendar shows the month of the end that you type or spin, as it does with two inputs. Before, it showed only the month of the start.
   - The `igcInput` and `igcChange` events of content in the prefix and suffix slots of the inputs reach your handlers, and they no longer change the value of the picker. Before, the picker stopped them, and an `igcChange` from that content cleared the value, or its end date with two inputs.
   - A change of `name` renames the submitted `-start` and `-end` entries at once. Before, the form submitted the range under the old name.
+  - The range chips of a read-only picker that opens from code are disabled. Before, a chip changed the value. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
 - #### File input
