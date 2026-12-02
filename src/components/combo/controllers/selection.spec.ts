@@ -7,6 +7,7 @@ import {
   type ComboSelectionHost,
   type ComboValuePort,
 } from './selection.js';
+import { unresolvedValueHooks } from './unresolved-hint.js';
 
 type City = { id: number | null; name: string };
 
@@ -112,7 +113,7 @@ describe('Combo selection', () => {
       expect(selection.text).to.equal('Varna, Sofia');
     });
 
-    it('keeps a value without a record in its place, only in multiple selection', () => {
+    it('keeps a value without a record in its place, also in single selection', () => {
       const { host, selection, state } = setup();
 
       selection.assign([9, 1]);
@@ -123,7 +124,7 @@ describe('Combo selection', () => {
 
       host.singleSelect = true;
       selection.resync();
-      expect(state.value).to.eql([1]);
+      expect(state.value).to.eql([9]);
 
       selection.assign([9]);
       expect(selection.hasRecords).to.be.false;
@@ -189,6 +190,42 @@ describe('Combo selection', () => {
       const { selection } = setup({ singleSelect: true });
 
       expect(selection.propose([3, 1], 'selection').items).to.eql([varna]);
+    });
+
+    it('selects a key without a record after the records, in the order of the call', () => {
+      const { selection, state } = setup();
+
+      selection.assign([9]);
+      const change = selection.propose([43, 1, 42, 9], 'selection');
+
+      expect(change.items).to.eql([sofia]);
+      expect(change.newValue).to.eql([9, 1, 43, 42]);
+      selection.apply(change);
+      expect(state.value).to.eql([9, 1, 43, 42]);
+      expect(selection.selected).to.eql([sofia]);
+      expect(selection.text).to.equal('Sofia');
+    });
+
+    it('selects no key without a valueKey, and no nullish key, also when a record has a nullish key', () => {
+      // A record with a nullish key is in the value index under that key.
+      const data = [...cities, { id: null, name: 'Unknown' }];
+      const plain = setup({ valueKey: undefined });
+      const keyed = setup({ data });
+      const single = setup({ data, singleSelect: true });
+
+      plain.selection.apply(plain.selection.propose(42 as never, 'selection'));
+      keyed.selection.apply(
+        keyed.selection.propose([null, undefined] as never, 'selection')
+      );
+      select(single.selection, sofia);
+      single.selection.apply(
+        single.selection.propose([null] as never, 'selection')
+      );
+
+      expect(plain.state.value).to.be.empty;
+      expect(keyed.state.value).to.be.empty;
+      expect(single.state.value).to.eql([1]);
+      expect(single.selection.selected).to.eql([sofia]);
     });
   });
 
@@ -411,6 +448,15 @@ describe('Combo selection', () => {
       expect(state.value).to.be.empty;
     });
 
+    it('previews a deselection without the values without a record that it forgets', () => {
+      const { selection } = setup();
+
+      selection.assign([9, 1, 42]);
+
+      expect(selection.propose(42, 'deselection').newValue).to.eql([9, 1]);
+      expect(selection.propose(undefined, 'deselection').newValue).to.be.empty;
+    });
+
     it('lists the records that the pending selection adds or removes, and commits it', () => {
       const { selection, state } = committedThenOpen(sofia, plovdiv);
 
@@ -443,6 +489,25 @@ describe('Combo selection', () => {
       select(selection, sofia);
       selection.apply(selection.propose(undefined, 'selection'));
       expect(selection.selected).to.be.empty;
+      expect(state.value).to.be.empty;
+    });
+
+    it('replaces the selection with a key without a record in single selection, and keeps it on a resync', () => {
+      const { selection, state } = setup({ singleSelect: true });
+
+      select(selection, sofia);
+      const change = selection.propose(42, 'selection');
+
+      expect(change.newValue).to.eql([42]);
+      selection.apply(change);
+      expect(state.value).to.eql([42]);
+      expect(selection.selected).to.be.empty;
+      expect(selection.text).to.be.empty;
+
+      selection.resync();
+      expect(state.value).to.eql([42]);
+
+      selection.apply(selection.propose(42, 'deselection'));
       expect(state.value).to.be.empty;
     });
   });
@@ -512,6 +577,24 @@ describe('Combo selection', () => {
       expect(selection.selected).to.eql([varna]);
     });
 
+    it('keeps a key that is an array as one value in single selection', () => {
+      const key = ['ATH', 'GR'];
+      const athens = { id: key, name: 'Athens' } as never as City;
+      const { selection, state } = setup({
+        data: [...cities, athens],
+        singleSelect: true,
+      });
+
+      const change = selection.proposeRecords([athens], 'selection');
+      expect(change.newValue).to.eql([key]);
+      selection.apply(change);
+      expect(state.value).to.eql([key]);
+
+      selection.assign([key, [1]] as never);
+      expect(state.value).to.eql([key]);
+      expect(selection.selected).to.eql([athens]);
+    });
+
     it('drops the pending selection for a new value, and keeps it for the same value', () => {
       const { selection } = confirming();
 
@@ -578,6 +661,39 @@ describe('Combo selection', () => {
       expect(selection.resync()).to.be.true;
       expect(state.write.callCount).to.equal(2);
       expect(state.value).to.eql([1]);
+    });
+
+    it('calls the hook of a binder when value gains a value without a record', () => {
+      const { host, selection } = setup({ selectionCommit: 'confirm' });
+      const hook = spy();
+      unresolvedValueHooks.set(host, hook);
+
+      selection.assign([9, 1]);
+      expect(hook.callCount).to.equal(1);
+
+      // The same values, a record and a deselection add no value without a record.
+      selection.assign([9, 1]);
+      select(selection, plovdiv);
+      selection.apply(selection.propose(9, 'deselection'));
+      expect(hook.callCount).to.equal(1);
+
+      selection.apply(selection.propose([9, 42], 'selection'));
+      expect(hook.callCount).to.equal(2);
+
+      // A pending selection calls it on the commit.
+      host.open = true;
+      selection.apply(selection.propose(43, 'selection'));
+      expect(hook.callCount).to.equal(2);
+
+      selection.apply(selection.proposeCommit()!);
+      expect(hook.callCount).to.equal(3);
+
+      // A write without a binder forgets the list, so a new binder hears of 9 again.
+      unresolvedValueHooks.delete(host);
+      selection.assign([]);
+      unresolvedValueHooks.set(host, hook);
+      selection.assign([9]);
+      expect(hook.callCount).to.equal(4);
     });
   });
 
