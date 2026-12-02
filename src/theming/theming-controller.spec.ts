@@ -17,7 +17,7 @@ import {
   type ThemingController,
 } from './theming-controller.js';
 import { CHANGE_THEME_EVENT } from './theming-event.js';
-import type { ComponentThemes, Theme, Themes } from './types.js';
+import type { ComponentThemes, Theme, Themes, ThemeVariant } from './types.js';
 
 const mockThemes: Themes = {
   light: {
@@ -76,8 +76,7 @@ const mockThemes: Themes = {
   },
 };
 
-/** The scrollbar sheets that a host adopts with `theme` and `variant`, in order. */
-function scrollbarSheets(variant: 'light' | 'dark', theme: Theme) {
+function scrollbarSheets(variant: ThemeVariant, theme: Theme) {
   return [scrollbars[variant][theme]]
     .flat()
     .map((style) => (style as CSSResult).styleSheet!);

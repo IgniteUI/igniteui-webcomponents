@@ -5,18 +5,23 @@ import {
   html,
   unsafeStatic,
 } from '@open-wc/testing';
-import { type CSSResult, LitElement, html as litHtml } from 'lit';
+import { LitElement, html as litHtml } from 'lit';
 
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
+import { withDocumentSheets } from '#internals/testing/helpers.spec.js';
 import IgcNavDrawerComponent from '../components/nav-drawer/nav-drawer.js';
 import IgcThemeProviderComponent from '../components/theme-provider/theme-provider.js';
 import { styles as fluentLight } from '../styles/themes/light/fluent.css.js';
 import { configureTheme } from './config.js';
 import { addThemingController } from './theming-controller.js';
-import type { Theme, ThemeVariant } from './types.js';
+import {
+  THEME_VARIANTS,
+  THEMES,
+  type Theme,
+  type ThemeVariant,
+} from './types.js';
 
-/** A distinct color for each gray shade, so each scrollbar color names its shade. */
+/** Distinct grays, so each scrollbar color names its shade. */
 const GRAYS = `
   --ig-gray-50: rgb(5, 5, 5);
   --ig-gray-100: rgb(10, 10, 10);
@@ -25,10 +30,13 @@ const GRAYS = `
   --ig-gray-400: rgb(40, 40, 40);
 `;
 
-const half = (shade: number) => `hsl(from var(--ig-gray-${shade}) h s l / 0.5)`;
+const grayAtHalfAlpha = (shade: number) =>
+  `hsl(from var(--ig-gray-${shade}) h s l / 0.5)`;
 
-/** The thumb and track colors of the scrollbar schema of each theme. */
-const SCHEMA_COLORS: Record<ThemeVariant, Record<Theme, [string, string]>> = {
+const SCHEMA_COLORS: Record<
+  ThemeVariant,
+  Record<Theme, [thumb: string, track: string]>
+> = {
   light: {
     material: ['var(--ig-gray-400)', 'var(--ig-gray-100)'],
     bootstrap: ['var(--ig-gray-400)', 'var(--ig-gray-100)'],
@@ -37,7 +45,7 @@ const SCHEMA_COLORS: Record<ThemeVariant, Record<Theme, [string, string]>> = {
   },
   dark: {
     material: ['var(--ig-gray-400)', 'var(--ig-gray-100)'],
-    bootstrap: [half(200), half(100)],
+    bootstrap: [grayAtHalfAlpha(200), grayAtHalfAlpha(100)],
     fluent: ['var(--ig-gray-300)', 'var(--ig-gray-100)'],
     indigo: ['var(--ig-gray-100)', 'var(--ig-gray-50)'],
   },
@@ -69,8 +77,11 @@ describe('Scrollbars', () => {
     configureTheme('bootstrap', 'light');
   });
 
-  /** The computed `scrollbar-color` of `colors`, resolved in `scope`. */
-  function resolve(scope: Element, [thumb, track]: [string, string]) {
+  /** The computed `scrollbar-color` of `thumb track`, resolved in `scope`. */
+  function resolveScrollbarColor(
+    scope: Element,
+    [thumb, track]: [thumb: string, track: string]
+  ) {
     const probe = document.createElement('div');
     probe.style.scrollbarColor = `${thumb} ${track}`;
     scope.append(probe);
@@ -79,7 +90,7 @@ describe('Scrollbars', () => {
     return value;
   }
 
-  /** Whether the browser applies `scrollbar-width`. Playwright's Firefox forces `none` on every element. */
+  /** Playwright's Firefox forces `scrollbar-width: none` on every element. */
   function appliesScrollbarWidth(): boolean {
     const probe = document.createElement('div');
     probe.style.scrollbarWidth = 'thin';
@@ -96,35 +107,18 @@ describe('Scrollbars', () => {
     return { container, host: container.firstElementChild as LitElement };
   }
 
-  for (const variant of ['light', 'dark'] as const) {
-    for (const theme of [
-      'material',
-      'bootstrap',
-      'fluent',
-      'indigo',
-    ] as const) {
+  for (const variant of THEME_VARIANTS) {
+    for (const theme of THEMES) {
       it(`colors the scrollbar of a host with the ${variant} ${theme} schema`, async () => {
         configureTheme(theme, variant);
         const { container, host } = await render();
 
         expect(getComputedStyle(host).scrollbarColor).to.equal(
-          resolve(container, SCHEMA_COLORS[variant][theme])
+          resolveScrollbarColor(container, SCHEMA_COLORS[variant][theme])
         );
       });
     }
   }
-
-  it('adopts the light scrollbar sheet, then the dark one, in a dark theme', async () => {
-    configureTheme('indigo', 'dark');
-    const { host } = await render();
-    const [light, dark] = scrollbars.dark.indigo as CSSResult[];
-    const adopted = host.shadowRoot!.adoptedStyleSheets;
-
-    expect(adopted.indexOf(dark.styleSheet!)).to.equal(
-      adopted.indexOf(light.styleSheet!) + 1
-    );
-    expect(adopted.indexOf(light.styleSheet!)).to.be.greaterThan(-1);
-  });
 
   it('swaps the scrollbar colors on a theme change', async () => {
     configureTheme('fluent', 'light');
@@ -134,7 +128,7 @@ describe('Scrollbars', () => {
     await host.updateComplete;
 
     expect(getComputedStyle(host).scrollbarColor).to.equal(
-      resolve(container, SCHEMA_COLORS.dark.indigo)
+      resolveScrollbarColor(container, SCHEMA_COLORS.dark.indigo)
     );
   });
 
@@ -160,7 +154,7 @@ describe('Scrollbars', () => {
     const host = provider.firstElementChild!;
 
     expect(getComputedStyle(host).scrollbarColor).to.equal(
-      resolve(provider, SCHEMA_COLORS.dark.indigo)
+      resolveScrollbarColor(provider, SCHEMA_COLORS.dark.indigo)
     );
     expect(getComputedStyle(host).scrollbarColor).to.equal(
       'rgb(110, 110, 110) rgb(105, 105, 105)'
@@ -196,7 +190,7 @@ describe('Scrollbars', () => {
     `);
 
     expect(getComputedStyle(host).scrollbarColor).to.equal(
-      resolve(container, SCHEMA_COLORS.light.fluent)
+      resolveScrollbarColor(container, SCHEMA_COLORS.light.fluent)
     );
   });
 
@@ -241,27 +235,16 @@ describe('Scrollbars', () => {
   });
 
   describe('Global theme', () => {
-    before(() => {
-      document.adoptedStyleSheets = [
-        ...document.adoptedStyleSheets,
-        fluentLight.styleSheet!,
-      ];
-    });
-
-    after(() => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (sheet) => sheet !== fluentLight.styleSheet
-      );
-    });
-
     it('colors an .ig-scrollbar element with the schema of its theme', async () => {
       const element = await fixture<HTMLElement>(
         html`<div class="ig-scrollbar"></div>`
       );
 
-      expect(getComputedStyle(element).scrollbarColor).to.equal(
-        resolve(document.body, SCHEMA_COLORS.light.fluent)
-      );
+      await withDocumentSheets([fluentLight.styleSheet!], () => {
+        expect(getComputedStyle(element).scrollbarColor).to.equal(
+          resolveScrollbarColor(document.body, SCHEMA_COLORS.light.fluent)
+        );
+      });
     });
 
     it('sets no theme markers on .ig-scrollbar, which can sit on <html>', () => {

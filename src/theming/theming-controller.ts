@@ -72,10 +72,7 @@ function adoptsFirst(
   return true;
 }
 
-/**
- * Returns the element styles of `ctor` followed by the scrollbar, the shared
- * and the theme styles.
- */
+/** Returns the element styles of `ctor`, then the scrollbar, shared and theme styles. */
 function resolveSheets(
   ctor: ElementClass,
   themes: ComponentThemes,

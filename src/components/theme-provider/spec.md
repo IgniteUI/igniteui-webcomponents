@@ -44,6 +44,7 @@
 |       3 | 2026-10-21 | API descriptions aligned with the JSDoc.                   |
 |       4 | 2026-11-27 | `hidden` hides the provider and its content                |
 |       5 | 2026-11-27 | The `Default` test scenarios are `Defaults and attributes`, as their `describe` block |
+|       6 | 2026-12-02 | Components take the scrollbar colors of the provider theme |
 
 ## Overview
 

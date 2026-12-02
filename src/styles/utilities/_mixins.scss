@@ -1,18 +1,20 @@
+@use 'functions' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
 @use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
 
-/// Emits the scrollbar tokens of a schema on a scope and applies them with the
-/// standard scrollbar properties. `scrollbar-color` inherits, so the elements
-/// inside the scope get its colors. `scrollbar-width` does not inherit, so an
-/// inner element that scrolls sets it on its own.
-/// @param {Map} $schema - A design system schema or its scrollbar schema.
-/// @param {String} $scope [':host'] - The selector that receives the tokens.
-/// @example scss
-///   @include scrollbar($dark-fluent-scrollbar, '.ig-scrollbar');
+/// Emits the scrollbar tokens of `$schema` on `$scope` and applies them.
+/// A host takes only the two colors. `.ig-scrollbar` takes all the tokens, as in Angular.
+/// `scrollbar-width` does not inherit, so an inner element that scrolls sets it.
 @mixin scrollbar($schema, $scope: ':host') {
+    $theme: scrollbar-theme($schema);
+
+    @if $scope == ':host' {
+        $theme: host-scrollbar-theme($schema);
+    }
+
     #{$scope} {
-        // Emits no theme markers, so an `.ig-scrollbar` class on `<html>` keeps the detected theme.
-        @include css-vars-from-theme(scrollbar-theme($schema));
+        // No theme markers, so `.ig-scrollbar` on `<html>` keeps the detected theme.
+        @include css-vars-from-theme($theme);
 
         scrollbar-width: var(--sb-width, auto);
         scrollbar-color: var(--sb-thumb-bg-color) var(--sb-track-bg-color);
