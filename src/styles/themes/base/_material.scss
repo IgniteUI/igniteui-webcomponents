@@ -1,7 +1,9 @@
 @use 'theme' as *;
+@use 'igniteui-theming/sass/themes/schemas' as *;
 @use 'igniteui-theming/sass/typography/presets/material' as *;
-@use 'igniteui-theming/sass/elevations/presets' as *;
 
 @mixin root-styles($palette, $variant) {
-    @include theme($palette, $material-elevations, $typeface, $type-scale, $variant);
+    $schema: if(sass($variant == 'dark'): $dark-material-schema; else: $light-material-schema);
+
+    @include global-theme($palette, $schema, $typeface, $type-scale);
 }

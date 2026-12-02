@@ -1,38 +1,18 @@
 @use 'sass:map';
-@use 'igniteui-theming' as *;
+@use 'igniteui-theming/sass/themes/theme' as ig;
+@use 'styles/utilities' as utils;
 @use 'view-transitions';
 
-@mixin theme($palette, $elevations, $typeface, $type-scale, $variant) {
-    /* Two counters for integer and fractional parts */
-    @property --_progress-integer {
-        syntax: '<number>';
-        initial-value: 0;
-        inherits: true;
-    }
-
-    @property --_progress-fraction {
-        syntax: '<number>';
-        initial-value: 0;
-        inherits: true;
-    }
-
-    :root {
-        @include theme-markers(map.get($palette, '_meta', 'variant'), $variant);
-    }
+/// The global part of a theme: `typography()` and `theme()` from the theme entry point,
+/// the `.ig-scrollbar` class from the schema, the RTL direction and the tile manager view transitions.
+@mixin global-theme($palette, $schema, $typeface, $type-scale) {
+    @include ig.typography($font-family: $typeface, $type-scale: $type-scale, $allow-exclusion: true);
+    @include ig.theme($palette: $palette, $schema: $schema);
 
     body:dir(rtl) {
         --ig-dir: -1;
     }
 
-    @include palette($palette);
-    @include elevations($elevations);
-    @include typography(
-        $font-family: $typeface,
-        $type-scale: $type-scale,
-        $allow-exclusion: true
-    );
-    @include sizing();
-    @include spacing();
     @include view-transitions.tile-manager();
+    @include utils.scrollbar(map.get($schema, 'scrollbar'), '.ig-scrollbar');
 }
-
