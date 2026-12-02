@@ -1,7 +1,15 @@
 import { expect } from '@open-wc/testing';
 
 import { expectCloseTo } from '#internals/testing/helpers.spec.js';
-import { converter, type HSL, type HSV, type RGB } from './converters.js';
+import {
+  converter,
+  delinearize,
+  type HSL,
+  type HSV,
+  linearize,
+  type OKLCH,
+  type RGB,
+} from './converters.js';
 
 /** Tolerance for the accumulated float error of a conversion round-trip. */
 const EPSILON = 0.5;
@@ -62,6 +70,81 @@ describe('Color converters', () => {
       expectTupleCloseTo(converter.rgb.hsv([0, 0, 0]), [0, 0, 0]);
       expectTupleCloseTo(converter.rgb.hsv([255, 255, 255]), [0, 0, 100]);
       expectTupleCloseTo(converter.rgb.hsv([128, 128, 128]), [0, 0, 50.2]);
+    });
+  });
+
+  describe('rgb -> oklch', () => {
+    const tolerance = 1e-4;
+
+    // The values of the CSS Color 4 sample code.
+    it('converts known colors', () => {
+      for (const [rgb, oklch] of [
+        [
+          [255, 0, 0],
+          [62.7955, 0.25768, 29.2339],
+        ],
+        [
+          [0, 255, 0],
+          [86.644, 0.29483, 142.4953],
+        ],
+        [
+          [0, 0, 255],
+          [45.2014, 0.31321, 264.052],
+        ],
+      ] as [RGB, OKLCH][]) {
+        expectTupleCloseTo(converter.rgb.oklch(rgb), oklch, tolerance);
+      }
+    });
+
+    it('reports no chroma for achromatic colors', () => {
+      for (const [gray, lightness] of [
+        [0, 0],
+        [128, 59.9871],
+        [255, 100],
+      ]) {
+        const [l, c] = converter.rgb.oklch([gray, gray, gray]);
+
+        expect(l, `${gray}`).to.be.closeTo(lightness, tolerance);
+        expect(c, `${gray}`).to.be.below(1e-6);
+      }
+    });
+  });
+
+  describe('rgb -> display-p3', () => {
+    /** Channels (0-255) on the 0-1 scale of the CSS `color()` notation. */
+    const unit = (channels: number[]) => channels.map((c) => c / 255);
+
+    // The values of the CSS Color 4 sample code, as Firefox converts.
+    it('converts sRGB red to display-p3 and display-p3 red to sRGB', () => {
+      expectCloseTo(
+        unit(converter.rgb.p3([255, 0, 0])),
+        [0.917488, 0.200287, 0.138561],
+        1e-5
+      );
+      expectCloseTo(
+        unit(converter.p3.rgb([255, 0, 0])),
+        [1.09307, -0.226742, -0.150135],
+        1e-5
+      );
+    });
+
+    it('keeps the grays, which both gamuts share', () => {
+      for (const gray of [0, 64, 128, 255]) {
+        expectTupleCloseTo(converter.rgb.p3([gray, gray, gray]), [
+          gray,
+          gray,
+          gray,
+        ]);
+      }
+    });
+  });
+
+  describe('Transfer curve', () => {
+    it('mirrors the sRGB curve below 0', () => {
+      for (const channel of [2, 100, 255, 300]) {
+        expect(linearize(-channel)).to.equal(-linearize(channel));
+        expect(delinearize(-linearize(channel))).to.be.closeTo(-channel, 1e-9);
+      }
     });
   });
 
