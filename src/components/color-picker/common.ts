@@ -1,4 +1,5 @@
 import { asNumber, clamp } from '#internals/utils/math.js';
+import { getOrInsertComputed } from '#internals/utils/objects.js';
 import type { RGB } from './converters.js';
 
 const RGBA_RE =
@@ -9,6 +10,12 @@ const HEX_WITHOUT_HASH_RE = /^[0-9a-f]{3,4}$|^[0-9a-f]{6}$|^[0-9a-f]{8}$/i;
 
 /** A canvas serialization in the legacy sRGB syntax: hex, `rgb()` or `rgba()`. */
 const LEGACY_RE = /^(?:#|rgba?\()/i;
+
+/**
+ * A color in the legacy sRGB syntax, which is always in sRGB: hex, a named
+ * color, or `rgb()`, `rgba()`, `hsl()` or `hsla()` with no function inside.
+ */
+const LEGACY_SYNTAX_RE = /^(?:#[0-9a-f]+|[a-z]+|(?:rgba?|hsla?)\([^()]*\))$/i;
 
 /**
  * The colors that take their value from a context: the element
@@ -93,13 +100,19 @@ export function normalizeColor(colorString: string): string {
 
 /**
  * Parses a CSS color into sRGB, or returns `null` for an invalid one or a
- * color that depends on its context.
+ * color that depends on its context. A color outside the sRGB gamut has
+ * channels outside 0-255.
+ *
+ * `styleReader` replaces the element whose computed style reads the colors
+ * that a canvas clips. Chromium computes no style for the default element, so
+ * the specs pass one to cover that path.
  */
 export function tryParseColor(
   colorString: string,
-  ctx: OffscreenCanvasRenderingContext2D | null
+  ctx: OffscreenCanvasRenderingContext2D | null,
+  styleReader?: HTMLElement | null
 ): ParsedColor | null {
-  return readColor(normalizeColor(colorString), ctx);
+  return readColor(normalizeColor(colorString), ctx, styleReader);
 }
 
 /**
@@ -123,9 +136,10 @@ export function isValidColor(
 
 function readColor(
   colorString: string,
-  ctx: OffscreenCanvasRenderingContext2D | null
+  ctx: OffscreenCanvasRenderingContext2D | null,
+  styleReader?: HTMLElement | null
 ): ParsedColor | null {
-  const serialized = serializeColor(colorString, ctx);
+  const serialized = serializeColor(colorString, ctx, styleReader);
   return serialized === null ? null : fromSerialized(serialized);
 }
 
@@ -137,11 +151,9 @@ function fromSerialized(color: string): ParsedColor | null {
   const srgbMatch = SRGB_RE.exec(color);
 
   if (srgbMatch) {
-    // A channel outside 0-1 is outside the sRGB gamut, so it clips.
+    // A channel outside 0-1 is outside the sRGB gamut, and stays there.
     // `none` reads as 0.
-    const [r, g, b] = srgbMatch
-      .slice(1, 4)
-      .map((part) => clamp(Math.round(asNumber(part) * 255), 0, 255));
+    const [r, g, b] = srgbMatch.slice(1, 4).map((part) => asNumber(part) * 255);
     const alpha = srgbMatch[4];
 
     return {
@@ -153,8 +165,11 @@ function fromSerialized(color: string): ParsedColor | null {
   const rgbaMatch = RGBA_RE.exec(color);
 
   if (rgbaMatch) {
-    const [r, g, b, a] = rgbaMatch.slice(3).map((part) => asNumber(part));
-    return { value: [r, g, b], alpha: a ?? 1 };
+    const [r, g, b] = rgbaMatch.slice(3, 6).map((part) => asNumber(part));
+    // A computed `rgb(r, g, b)` has no alpha.
+    const alpha = rgbaMatch[6];
+
+    return { value: [r, g, b], alpha: alpha ? asNumber(alpha) : 1 };
   }
 
   if (!color.startsWith('#')) {
@@ -175,31 +190,96 @@ function fromSerialized(color: string): ParsedColor | null {
   };
 }
 
+const clippingCanvases = new WeakMap<
+  OffscreenCanvasRenderingContext2D,
+  boolean
+>();
+
+/** Whether a canvas clips the colors outside sRGB to hex, as in Firefox. */
+function clipsWideColors(ctx: OffscreenCanvasRenderingContext2D): boolean {
+  return getOrInsertComputed(clippingCanvases, ctx, () =>
+    LEGACY_RE.test(canvasSerialize('color(display-p3 1 0 0)', ctx) ?? '')
+  );
+}
+
+let inertReader: HTMLElement | null | undefined;
+
 /**
- * The serialization of a valid color as hex, `rgb()`, `rgba()` or
- * `color(srgb r g b / a)`, or `null`.
- *
- * Chromium and WebKit keep the notation of a color outside the legacy sRGB
- * syntax, such as `oklch()`, `lab()` or `color(display-p3 ...)`. Relative color
- * syntax converts it to `color(srgb ...)`, where a color outside the sRGB gamut
- * has channels outside 0-1. Firefox serializes every color as hex or `rgba()`.
- *
- * The relative color wraps the serialization of the canvas, not the input, so
- * text in the input, such as an open comment, cannot change the color.
+ * An element in a document of its own, so a read restyles no page, or `null`
+ * where the engine computes no style there, as Chromium.
+ */
+function getInertReader(): HTMLElement | null {
+  if (inertReader === undefined) {
+    inertReader = null;
+
+    try {
+      const doc = document.implementation.createHTMLDocument('');
+      const element = doc.createElement('div');
+
+      doc.body.append(element);
+      inertReader = styleSerialize('red', element) ? element : null;
+    } catch {
+      // No DOM, as in a server render.
+    }
+  }
+
+  return inertReader;
+}
+
+/**
+ * A serialization in the legacy syntax or as `color(srgb r g b / a)`, with
+ * channels outside 0-1 outside sRGB, or `null`. The relative color wraps the
+ * serialization, not the input, so text such as an open comment in the input
+ * cannot change the color.
+ */
+function serializeWith(
+  colorString: string,
+  serialize: (color: string) => string | null
+): string | null {
+  const serialized = serialize(colorString);
+
+  return serialized === null || LEGACY_RE.test(serialized)
+    ? serialized
+    : serialize(`color(from ${serialized} srgb r g b / alpha)`);
+}
+
+/**
+ * The serialization of a valid color, or `null`. The canvas validates every
+ * color. A canvas that clips gives a color outside the legacy syntax in hex,
+ * so a computed style reads that color again.
  */
 function serializeColor(
   colorString: string,
-  ctx: OffscreenCanvasRenderingContext2D | null
+  ctx: OffscreenCanvasRenderingContext2D | null,
+  styleReader?: HTMLElement | null
 ): string | null {
   if (!colorString?.trim() || !ctx || CONTEXT_COLOR_RE.test(colorString)) {
     return null;
   }
 
-  const serialized = canvasSerialize(colorString, ctx);
+  const fromCanvas = serializeWith(colorString, (color) =>
+    canvasSerialize(color, ctx)
+  );
 
-  return serialized === null || LEGACY_RE.test(serialized)
-    ? serialized
-    : canvasSerialize(`color(from ${serialized} srgb r g b / alpha)`, ctx);
+  if (
+    fromCanvas === null ||
+    !LEGACY_RE.test(fromCanvas) ||
+    LEGACY_SYNTAX_RE.test(colorString) ||
+    !clipsWideColors(ctx)
+  ) {
+    return fromCanvas;
+  }
+
+  const reader = styleReader ?? getInertReader();
+
+  if (!reader) {
+    return fromCanvas;
+  }
+
+  return (
+    serializeWith(colorString, (color) => styleSerialize(color, reader)) ??
+    fromCanvas
+  );
 }
 
 /**
@@ -219,4 +299,20 @@ function canvasSerialize(
   const onWhite = ctx.fillStyle;
 
   return onBlack === onWhite ? onBlack : null;
+}
+
+/**
+ * The computed serialization of a valid color, or `null`. An invalid color
+ * leaves the inline style empty.
+ */
+function styleSerialize(
+  colorString: string,
+  element: HTMLElement
+): string | null {
+  const { style } = element;
+
+  style.color = '';
+  style.color = colorString;
+
+  return style.color ? getComputedStyle(element).color || null : null;
 }

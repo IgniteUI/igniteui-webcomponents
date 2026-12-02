@@ -19,6 +19,14 @@ export const syncMarker = Symbol('syncMarker');
 export const panelColor = Symbol('panelColor');
 
 /**
+ * Takes the color model of the color picker, which keeps a color outside sRGB
+ * that a string in the hex, RGB or HSL format does not carry.
+ *
+ * @internal
+ */
+export const adoptColor = Symbol('adoptColor');
+
+/**
  * Reads the color of a swatch again. A color with `var()` resolves from the
  * computed style of the swatch.
  *
@@ -33,6 +41,14 @@ export const resolveSwatch = Symbol('resolveSwatch');
  * @internal
  */
 export const swatchKey = Symbol('swatchKey');
+
+/**
+ * The resolved color of a swatch: an empty color for the no-color swatch, and
+ * `null` for a color that does not resolve.
+ *
+ * @internal
+ */
+export const swatchColor = Symbol('swatchColor');
 
 /** A `var()` reference, the only context that a swatch color resolves. */
 export const VAR_REFERENCE = /\bvar\(/i;

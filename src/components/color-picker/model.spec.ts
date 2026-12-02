@@ -1,7 +1,13 @@
 import { expect } from '@open-wc/testing';
 
-import { ColorModel } from './model.js';
-import { cuspHsvHue, gamutChroma, pureHueOklch } from './oklch.js';
+import { expectCloseTo } from '#internals/testing/helpers.spec.js';
+import { converter } from './converters.js';
+import { isInGamut } from './gamut.js';
+import { ColorModel, colorKey, keepsColor, opaqueColor } from './model.js';
+import { gamutChroma } from './oklch.js';
+
+/** Display-p3 red in sRGB channels (0-255), outside 0-255. */
+const P3_RED = [278.73, -57.82, -38.28];
 
 describe('ColorModel', () => {
   describe('constructor and factory methods', () => {
@@ -134,15 +140,16 @@ describe('ColorModel', () => {
     it('parses a color outside the legacy syntax into sRGB', () => {
       const color = ColorModel.parse('oklch(70% 0.1 200 / 0.5)');
 
-      expect(color.toRGB()).to.deep.equal([64, 177, 183]);
+      expectCloseTo(color.toRGB(), [64, 177, 183], 0.5);
       expect(color.alpha).to.equal(0.5);
       expect(color.asString('hex')).to.equal('#40b1b780');
     });
 
-    it('clips a color outside the sRGB gamut', () => {
-      expect(ColorModel.parse('color(display-p3 1 0 0)').toRGB()).to.deep.equal(
-        [255, 0, 0]
-      );
+    it('keeps a color outside the sRGB gamut', () => {
+      const color = ColorModel.parse('color(display-p3 1 0 0)');
+
+      expectCloseTo(color.toExtendedRGB(), P3_RED, 0.1);
+      expect(isInGamut(color.toRGB(), 'srgb')).to.be.true;
     });
 
     it('returns an empty color for a color that depends on its context', () => {
@@ -398,9 +405,9 @@ describe('ColorModel', () => {
       });
 
       it('should round RGB values', () => {
-        const color = new ColorModel([255.7, 128.3, 64.9]);
+        const color = new ColorModel([254.7, 128.3, 64.9]);
 
-        expect(color.asString('rgb')).to.equal('rgb(256 128 65)');
+        expect(color.asString('rgb')).to.equal('rgb(255 128 65)');
       });
     });
 
@@ -675,8 +682,15 @@ describe('ColorModel', () => {
     });
   });
 
-  describe('OKLCH space', () => {
-    it('keeps the OKLCH lightness, chroma and hue of a color', () => {
+  describe('Gamuts', () => {
+    /** Display-p3 red, set on the display-p3 area. */
+    function p3Red(): ColorModel {
+      const color = ColorModel.default();
+      color.setSaturationAndValue(100, 100, 'display-p3');
+      return color;
+    }
+
+    it('gives the OKLCH lightness, chroma and hue of a color', () => {
       const [l, c, h] = ColorModel.parse('#0000ff').toOKLCH();
 
       expect(l).to.be.closeTo(45.2, 0.05);
@@ -684,65 +698,65 @@ describe('ColorModel', () => {
       expect(h).to.be.closeTo(264.05, 0.01);
     });
 
-    it('sets the lightness and chroma and keeps the hue', () => {
-      const color = ColorModel.parse('#808080');
+    it('gives the OKLCH format the color as given, and the hex, RGB and HSL formats its sRGB copy', () => {
+      const color = p3Red();
+      const [lightness, chroma, hue] = color.toOKLCH();
+      const [l, c, h] = converter.rgb.oklch(color.toRGB());
 
-      color.setOklchHue(140);
-      color.setLightnessAndChroma(70, 0.05);
-
-      expect(color.toOKLCH()).to.eql([70, 0.05, 140]);
-      expect(color.asString('oklch')).to.equal('oklch(70% 0.05 140)');
+      expectCloseTo(color.toExtendedRGB(), P3_RED, 0.01);
+      expect(color.asString('oklch')).to.equal('oklch(64.86% 0.29949 28.96)');
+      // The copy keeps the lightness and the hue, and cuts the chroma.
+      expect(l).to.be.closeTo(lightness, 1e-6);
+      expect(h).to.be.closeTo(hue, 1e-4);
+      expect(c).to.be.closeTo(gamutChroma([lightness, chroma, hue]), 1e-6);
+      expect(color.asString('hex')).to.equal('#ff3428');
+      expect(color.asString('rgb')).to.equal('rgb(255 52 40)');
+      expect(color.asString('hsl')).to.equal('hsl(3 100% 58%)');
     });
 
-    it('keeps the lightness and cuts a chroma beyond the gamut back to the edge', () => {
-      const color = ColorModel.parse('#808080');
+    it('gives each gamut its own HSV', () => {
+      const red = new ColorModel([255, 0, 0]);
 
-      color.setOklchHue(110);
-      color.setLightnessAndChroma(99, 0.25);
-
-      const [l, c] = color.toOKLCH();
-
-      expect(l).to.equal(99);
-      expect(c).to.equal(gamutChroma([99, 0.25, 110]));
-      expect(c).to.be.below(0.25);
+      expectCloseTo(p3Red().toHSV('display-p3'), [0, 100, 100], 1e-9);
+      expectCloseTo(red.toHSV('display-p3'), [4.75, 84.9, 91.75], 0.01);
+      expect(red.toHSV()).to.eql([0, 100, 100]);
     });
 
-    it('cuts the chroma for a hue with less gamut', () => {
-      const color = ColorModel.parse('#ff00ff');
-      const [l, c] = color.toOKLCH();
+    it('sets the hue in display-p3 and keeps the saturation and value', () => {
+      const color = p3Red();
 
-      color.setOklchHue(110);
+      color.setHue(120, 'display-p3');
 
-      expect(color.toOKLCH()).to.eql([l, gamutChroma([l, c, 110]), 110]);
+      expect(color.hue('display-p3')).to.equal(120);
+      expect(color.hue()).to.equal(color.h);
+      expectCloseTo(color.toHSV('display-p3'), [120, 100, 100], 1e-9);
+      expect(isInGamut(color.toExtendedRGB(), 'srgb')).to.be.false;
     });
 
-    it('keeps the OKLCH hue of a gray, and gives HSV the hue of its cusp', () => {
-      const color = ColorModel.parse('#808080');
+    it('keeps the hue of a gray in both gamuts', () => {
+      const p3Gray = ColorModel.default();
 
-      color.setOklchHue(264);
-      color.setLightnessAndChroma(50, 0);
+      p3Gray.setHue(200, 'display-p3');
+      p3Gray.setSaturationAndValue(0, 50, 'display-p3');
 
-      expect(color.toOKLCH()[2]).to.equal(264);
-      expect(color.toHSV()[0]).to.be.closeTo(cuspHsvHue(264), 1e-6);
-      expect(color.toHSV()[1]).to.equal(0);
-      expect(color.h).to.be.closeTo(cuspHsvHue(264), 1e-6);
+      expect(p3Gray.toExtendedRGB()).to.eql([127.5, 127.5, 127.5]);
+      expect(p3Gray.toHSV('display-p3')).to.eql([200, 0, 50]);
+      expect(p3Gray.toHSV()).to.eql([200, 0, 50]);
+      expect(p3Gray.h).to.equal(200);
+
+      const gray = ColorModel.fromHSV(30, 0, 50);
+      gray.h = 210;
+
+      expect(gray.toHSV('display-p3')[0]).to.equal(210);
     });
 
-    it('gives a gray from HSV the OKLCH hue of the cusp of its HSV hue', () => {
-      const color = ColorModel.fromHSV(210, 50, 50);
+    it('keeps a color past display-p3, and gives the area a display-p3 copy', () => {
+      const color = new ColorModel(converter.oklch.rgb([70, 0.4, 150]));
+      const [, saturation, value] = color.toHSV('display-p3');
 
-      color.setSaturationAndValue(0, 50);
-
-      expect(color.toOKLCH()[1]).to.equal(0);
-      expect(color.toOKLCH()[2]).to.be.closeTo(pureHueOklch(210)[2], 1e-9);
-    });
-
-    it('starts an empty color at white with the OKLCH hue of red', () => {
-      const [l, c, h] = ColorModel.empty().toOKLCH();
-
-      expect(l).to.be.closeTo(100, 1e-6);
-      expect(c).to.equal(0);
-      expect(h).to.be.closeTo(pureHueOklch(0)[2], 1e-9);
+      expect(color.asString('oklch')).to.equal('oklch(70% 0.4 150)');
+      expect(saturation).to.be.within(0, 100);
+      expect(value).to.be.within(0, 100);
     });
 
     it('keeps the hues of a gray in a clone', () => {
@@ -752,7 +766,75 @@ describe('ColorModel', () => {
       const clone = color.clone();
 
       expect(clone.toHSV()).to.eql(color.toHSV());
-      expect(clone.toOKLCH()).to.eql(color.toOKLCH());
+      expect(clone.toHSV('display-p3')).to.eql(color.toHSV('display-p3'));
+      expect(clone.equals(color)).to.be.true;
     });
+  });
+
+  describe('Color keys', () => {
+    it('gives an sRGB color an `rgb()` key, and a color outside sRGB a `color(srgb)` key', () => {
+      expect(colorKey(new ColorModel([255, 0, 0], 0.5))).to.equal(
+        'rgb(255 0 0 / 0.5)'
+      );
+      expect(colorKey(p3RedColor())).to.equal(
+        'color(srgb 1.09412 -0.22745 -0.14902 / 1)'
+      );
+      expect(colorKey(ColorModel.empty())).to.equal('');
+    });
+
+    it('draws the color as given, also outside sRGB', () => {
+      expect(opaqueColor(new ColorModel([255, 0, 0], 0.5))).to.equal(
+        'rgb(255 0 0)'
+      );
+      expect(opaqueColor(p3RedColor())).to.equal(
+        'color(srgb 1.09412 -0.22745 -0.14902)'
+      );
+      expect(opaqueColor(ColorModel.empty())).to.equal('rgb(255 255 255)');
+    });
+
+    it('keeps a color for a write of the same color or of its sRGB copy', () => {
+      const color = p3RedColor();
+      const copy = ColorModel.parse(color.asString('hex'));
+
+      expect(keepsColor(color, color.clone())).to.be.true;
+      expect(keepsColor(color, copy)).to.be.true;
+      expect(keepsColor(color, ColorModel.parse('#ff0000'))).to.be.false;
+      expect(keepsColor(copy, color)).to.be.false;
+      expect(keepsColor(ColorModel.empty(), ColorModel.empty())).to.be.true;
+      expect(keepsColor(color, ColorModel.empty())).to.be.false;
+    });
+
+    it('keeps a color outside sRGB for its copy in each sRGB format, also rounded by `hsl`', () => {
+      const color = p3RedColor();
+
+      color.alpha = 0.5;
+
+      for (const format of ['hex', 'rgb', 'hsl'] as const) {
+        const echo = ColorModel.parse(color.asString(format));
+
+        expect(keepsColor(color, echo), format).to.be.true;
+      }
+
+      // The alpha counts too.
+      expect(
+        keepsColor(
+          color,
+          ColorModel.parse(
+            color.asString('hsl', true).replace('/ 0.5', '/ 0.6')
+          )
+        )
+      ).to.be.false;
+    });
+
+    it('compares an sRGB color only in 8-bit steps', () => {
+      const color = new ColorModel([255, 52, 40]);
+
+      // The same `hsl()` text, one 8-bit step apart.
+      expect(keepsColor(color, new ColorModel([255, 52, 41]))).to.be.false;
+    });
+
+    function p3RedColor(): ColorModel {
+      return new ColorModel(converter.p3.rgb([255, 0, 0]));
+    }
   });
 });

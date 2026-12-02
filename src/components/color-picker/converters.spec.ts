@@ -3,8 +3,10 @@ import { expect } from '@open-wc/testing';
 import { expectCloseTo } from '#internals/testing/helpers.spec.js';
 import {
   converter,
+  delinearize,
   type HSL,
   type HSV,
+  linearize,
   type OKLCH,
   type RGB,
 } from './converters.js';
@@ -104,6 +106,44 @@ describe('Color converters', () => {
 
         expect(l, `${gray}`).to.be.closeTo(lightness, tolerance);
         expect(c, `${gray}`).to.be.below(1e-6);
+      }
+    });
+  });
+
+  describe('rgb -> display-p3', () => {
+    /** Channels (0-255) on the 0-1 scale of the CSS `color()` notation. */
+    const unit = (channels: number[]) => channels.map((c) => c / 255);
+
+    // The values of the CSS Color 4 sample code, as Firefox converts.
+    it('converts sRGB red to display-p3 and display-p3 red to sRGB', () => {
+      expectCloseTo(
+        unit(converter.rgb.p3([255, 0, 0])),
+        [0.917488, 0.200287, 0.138561],
+        1e-5
+      );
+      expectCloseTo(
+        unit(converter.p3.rgb([255, 0, 0])),
+        [1.09307, -0.226742, -0.150135],
+        1e-5
+      );
+    });
+
+    it('keeps the grays, which both gamuts share', () => {
+      for (const gray of [0, 64, 128, 255]) {
+        expectTupleCloseTo(converter.rgb.p3([gray, gray, gray]), [
+          gray,
+          gray,
+          gray,
+        ]);
+      }
+    });
+  });
+
+  describe('Transfer curve', () => {
+    it('mirrors the sRGB curve below 0', () => {
+      for (const channel of [2, 100, 255, 300]) {
+        expect(linearize(-channel)).to.equal(-linearize(channel));
+        expect(delinearize(-linearize(channel))).to.be.closeTo(-channel, 1e-9);
       }
     });
   });

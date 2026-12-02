@@ -96,12 +96,23 @@ $theme: $material;
         #ff0, #0f0, #0ff, #00f, #f0f,
         #f00 calc(100% - var(--_slider-track-inset))
     );
+
+    // The same hues in display-p3, for the area of the OKLCH format.
+    --_p3-hue-slider-track: linear-gradient(
+        var(--_slider-track-direction) in display-p3,
+        color(display-p3 1 0 0) var(--_slider-track-inset),
+        color(display-p3 1 1 0), color(display-p3 0 1 0), color(display-p3 0 1 1),
+        color(display-p3 0 0 1), color(display-p3 1 0 1),
+        color(display-p3 1 0 0) calc(100% - var(--_slider-track-inset))
+    );
     --_alpha-color: var(--_selected-color, var(--_current-color));
+
+    // `color(srgb)`, not `rgb()`: it keeps a color outside sRGB.
     --_alpha-slider-track:
         linear-gradient(
             var(--_slider-track-direction),
-            rgb(from var(--_alpha-color) r g b / 0%) var(--_slider-track-inset),
-            rgb(from var(--_alpha-color) r g b / 100%) calc(100% - var(--_slider-track-inset))
+            color(from var(--_alpha-color) srgb r g b / 0%) var(--_slider-track-inset),
+            color(from var(--_alpha-color) srgb r g b / 100%) calc(100% - var(--_slider-track-inset))
         ),
         var(--_transparency-grid);
     --_alpha-track-position: 0 0;

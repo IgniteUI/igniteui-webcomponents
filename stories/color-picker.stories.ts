@@ -25,7 +25,7 @@ const metadata: Meta<IgcColorPickerComponent> = {
     docs: {
       description: {
         component:
-          'Color input component.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value, or lightness by chroma at the\nOKLCH hue in the `oklch` format. The user can also type any CSS color string,\nsuch as hex, `rgb()`, `hsl()`, `oklch()` or a named color.\n\nThe component supports pre-defined swatches and the native EyeDropper API,\nwhere the browser provides one. The anchor is a trigger button\n(`mode="default"`) or an editable text field (`mode="input"`).',
+          'Color input component.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value. In the `oklch` format it spans\nthe display-p3 gamut, and a line marks where the sRGB gamut ends. The user\ncan also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`\nor a named color.\n\nThe component supports pre-defined swatches and the native EyeDropper API,\nwhere the browser provides one. The anchor is a trigger button\n(`mode="default"`) or an editable text field (`mode="input"`).',
       },
     },
     actions: {
@@ -49,13 +49,13 @@ const metadata: Meta<IgcColorPickerComponent> = {
     value: {
       type: 'string',
       description:
-        'The value of the component as a CSS color string. Accepts any CSS color,\nsuch as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color. A\ncolor outside the sRGB gamut is clipped to it.\n\nAn empty, whitespace-only or invalid string clears the value. So does a\ncolor that depends on its context: `currentcolor`, `var()`, `light-dark()`\nor a system color.',
+        'The value of the component as a CSS color string. Accepts any CSS color,\nsuch as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.\n\nThe component keeps a color outside the sRGB gamut. The `hex`, `rgb` and\n`hsl` formats give its sRGB copy: the same OKLCH lightness and hue with\nless chroma. A write of that copy keeps the color, so a framework that\nwrites the value back does not drop it.\n\nAn empty, whitespace-only or invalid string clears the value. So does a\ncolor that depends on its context: `currentcolor`, `var()`, `light-dark()`\nor a system color.',
       control: 'text',
     },
     format: {
       type: { name: 'enum', value: ['hex', 'rgb', 'hsl', 'oklch'] },
       description:
-        'The color format of the string value.\n\nA format change renders `value` in the new notation. The color does not\nchange, so the component emits no `igcInput` or `igcChange`.',
+        'The color format of the string value.\n\nA format change renders `value` in the new notation. The color does not\nchange, so the component emits no `igcInput` or `igcChange`. A color\noutside the sRGB gamut stays, so a switch back to `oklch` shows it again.',
       options: ['hex', 'rgb', 'hsl', 'oklch'],
       control: { type: 'select' },
       table: { defaultValue: { summary: 'hex' } },
@@ -187,8 +187,12 @@ interface IgcColorPickerArgs {
   label: string;
   /**
    * The value of the component as a CSS color string. Accepts any CSS color,
-   * such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color. A
-   * color outside the sRGB gamut is clipped to it.
+   * such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.
+   *
+   * The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
+   * `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
+   * less chroma. A write of that copy keeps the color, so a framework that
+   * writes the value back does not drop it.
    *
    * An empty, whitespace-only or invalid string clears the value. So does a
    * color that depends on its context: `currentcolor`, `var()`, `light-dark()`
@@ -199,7 +203,8 @@ interface IgcColorPickerArgs {
    * The color format of the string value.
    *
    * A format change renders `value` in the new notation. The color does not
-   * change, so the component emits no `igcInput` or `igcChange`.
+   * change, so the component emits no `igcInput` or `igcChange`. A color
+   * outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
    */
   format: 'hex' | 'rgb' | 'hsl' | 'oklch';
   /** Whether the format select is hidden. */

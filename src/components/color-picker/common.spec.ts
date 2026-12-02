@@ -1,12 +1,27 @@
 import { expect } from '@open-wc/testing';
 import { spy } from 'sinon';
 
+import { expectCloseTo } from '#internals/testing/helpers.spec.js';
+
 import {
   isValidColor,
   type ParsedColor,
   parseColor,
   tryParseColor,
 } from './common.js';
+
+/** A context that serializes every valid fill style as `serialized`. */
+function serializingContext(serialized: string) {
+  return {
+    get fillStyle() {
+      return serialized;
+    },
+    set fillStyle(_: string) {},
+  } as unknown as OffscreenCanvasRenderingContext2D;
+}
+
+/** Display-p3 red in sRGB channels (0-255), outside 0-255. */
+const P3_RED = [278.73, -57.82, -38.28];
 
 function makeTestContext() {
   try {
@@ -47,16 +62,6 @@ describe('parseColor', () => {
   });
 
   describe('other context serializations', () => {
-    /** A context that serializes every valid fill style as `serialized`. */
-    function serializingContext(serialized: string) {
-      return {
-        get fillStyle() {
-          return serialized;
-        },
-        set fillStyle(_: string) {},
-      } as unknown as OffscreenCanvasRenderingContext2D;
-    }
-
     it('reads the alpha of an 8-digit hex serialization', () => {
       const result = parseColor('#ff804080', serializingContext('#ff804080'));
 
@@ -71,13 +76,14 @@ describe('parseColor', () => {
       expect(result.alpha).to.equal(1);
     });
 
-    it('clips a `color(srgb)` serialization and reads `none` as 0', () => {
+    it('keeps the channels of a `color(srgb)` serialization outside 0-1 and reads `none` as 0', () => {
       const result = parseColor(
         'oklch(1 0.4 30)',
         serializingContext('color(srgb 1.2 none -0.1 / 0.25)')
       );
 
-      expect(result).to.deep.equal({ value: [255, 0, 0], alpha: 0.25 });
+      expectCloseTo(result.value, [306, 0, -25.5], 1e-9);
+      expect(result.alpha).to.equal(0.25);
     });
 
     it('rejects a serialization in an unknown notation', () => {
@@ -89,7 +95,8 @@ describe('parseColor', () => {
   });
 
   describe('notations outside the legacy syntax', () => {
-    // The same sRGB result in Chromium, Firefox and WebKit.
+    // The same 8-bit sRGB result in Chromium, Firefox and WebKit. The channels
+    // keep the decimals of the browser.
     const cases: [string, ParsedColor][] = [
       ['oklch(70% 0.1 200)', { value: [64, 177, 183], alpha: 1 }],
       ['oklab(0.7 -0.05 0.1)', { value: [154, 167, 82], alpha: 1 }],
@@ -99,19 +106,81 @@ describe('parseColor', () => {
       ['color(srgb none 0.5 0)', { value: [0, 128, 0], alpha: 1 }],
       ['color(xyz 0.5 0.5 0.5)', { value: [204, 183, 180], alpha: 1 }],
       ['rgb(from red r g 100)', { value: [255, 0, 100], alpha: 1 }],
-      ['color-mix(in oklch, red, blue)', { value: [186, 0, 194], alpha: 1 }],
+      // The mix in OKLCH is outside sRGB.
+      [
+        'color-mix(in oklch, red, blue)',
+        { value: [186, -44.4, 194], alpha: 1 },
+      ],
     ];
 
     for (const [color, expected] of cases) {
       it(`parses ${color} into sRGB`, () => {
-        expect(parseColor(color, ctx)).to.deep.equal(expected);
+        const parsed = parseColor(color, ctx);
+
+        expectCloseTo(parsed.value, expected.value, 0.5);
+        expect(parsed.alpha).to.equal(expected.alpha);
       });
     }
 
-    it('clips a color outside the sRGB gamut', () => {
-      expect(parseColor('color(display-p3 1 0 0)', ctx).value).to.deep.equal([
-        255, 0, 0,
-      ]);
+    it('keeps a color outside the sRGB gamut', () => {
+      expectCloseTo(
+        parseColor('color(display-p3 1 0 0)', ctx).value,
+        P3_RED,
+        0.1
+      );
+    });
+  });
+
+  describe('reads through a computed style', () => {
+    // Clipped hex for every color, as in Firefox.
+    const clipping = () => serializingContext('#ff0000');
+    let reader: HTMLElement;
+
+    beforeEach(() => {
+      reader = document.createElement('div');
+      document.body.append(reader);
+    });
+
+    afterEach(() => {
+      reader.remove();
+    });
+
+    it('reads a color outside sRGB through the computed style of the reader', () => {
+      const parsed = tryParseColor(
+        'color(display-p3 1 0 0 / 0.5)',
+        clipping(),
+        reader
+      )!;
+
+      expectCloseTo(parsed.value, P3_RED, 0.1);
+      expect(parsed.alpha).to.equal(0.5);
+    });
+
+    it('reads a computed `rgb(r, g, b)` as opaque', () => {
+      expect(
+        tryParseColor('hwb(120 20% 20%)', clipping(), reader)
+      ).to.deep.equal({ value: [51, 204, 51], alpha: 1 });
+    });
+
+    it('leaves a color in the legacy syntax to the canvas', () => {
+      expect(tryParseColor('rgb(10 20 30)', clipping(), reader)).to.deep.equal({
+        value: [255, 0, 0],
+        alpha: 1,
+      });
+      expect(reader.style.color).to.equal('');
+    });
+
+    it('rejects a color that depends on its context before the reader', () => {
+      expect(tryParseColor('currentcolor', ctx, reader)).to.be.null;
+      expect(reader.style.color).to.equal('');
+    });
+
+    it('reads only a legacy serialization again', () => {
+      const keeping = serializingContext('color(srgb 1.2 0 0)');
+      const parsed = tryParseColor('color(display-p3 1 0 0)', keeping, reader)!;
+
+      expectCloseTo(parsed.value, [306, 0, 0], 1e-9);
+      expect(reader.style.color).to.equal('');
     });
   });
 

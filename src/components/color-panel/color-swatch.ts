@@ -10,6 +10,7 @@ import { ColorModel, type ColorKey, colorKey } from '../color-picker/model.js';
 import {
   parseContextColor,
   resolveSwatch,
+  swatchColor,
   swatchKey,
   VAR_REFERENCE,
 } from './common.js';
@@ -133,6 +134,12 @@ export default class IgcColorSwatchComponent extends LitElement {
   /** @internal */
   public get [swatchKey](): ColorKey | null {
     return this._key;
+  }
+
+  /** @internal */
+  public get [swatchColor](): ColorModel | null {
+    if (this._model) return this._model.clone();
+    return this._color ? null : ColorModel.empty();
   }
 
   /** @internal */

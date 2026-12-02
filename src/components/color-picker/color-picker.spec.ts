@@ -61,6 +61,7 @@ import type IgcColorSwatchComponent from '../color-panel/color-swatch.js';
 import type IgcInputComponent from '../input/input.js';
 import type IgcSelectComponent from '../select/select.js';
 import IgcColorPickerComponent from './color-picker.js';
+import { converter } from './converters.js';
 import { ColorModel } from './model.js';
 import type IgcPickerCanvasComponent from './picker-canvas.js';
 
@@ -650,11 +651,90 @@ describe('Color picker', () => {
       expect(picker.value).to.equal('rgb(64 177 183)');
     });
 
-    it('clips a color outside the sRGB gamut', async () => {
+    it('keeps a color outside the sRGB gamut, and gives the hex format its sRGB copy', async () => {
+      const p3Red = ColorModel.parse('color(display-p3 1 0 0)');
+
       picker.value = 'color(display-p3 1 0 0)';
       await elementUpdated(picker);
 
-      expect(picker.value).to.equal('#ff0000');
+      expect(picker.value).to.equal(p3Red.asString('hex'));
+      expect(picker.value).not.to.equal('#ff0000');
+
+      picker.format = 'oklch';
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal(p3Red.asString('oklch'));
+    });
+
+    it('keeps a color outside the sRGB gamut for a write of its sRGB copy', async () => {
+      const eventSpy = spy(picker, 'emitEvent');
+
+      picker.value = 'color(display-p3 1 0 0)';
+      await elementUpdated(picker);
+
+      const copy = picker.value;
+
+      picker.format = 'oklch';
+      await elementUpdated(picker);
+
+      const value = picker.value;
+
+      // A framework writes back the value of the last render.
+      picker.value = copy;
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal(value);
+      expect(eventSpy).not.called;
+    });
+
+    it('keeps a color outside the sRGB gamut for an `hsl` echo of its sRGB copy', async () => {
+      const p3Red = ColorModel.parse('color(display-p3 1 0 0)');
+
+      picker.format = 'hsl';
+      picker.value = 'color(display-p3 1 0 0)';
+      await elementUpdated(picker);
+
+      // `hsl` rounds the copy to whole percents.
+      const copy = picker.value;
+
+      picker.value = copy;
+      picker.format = 'oklch';
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal(p3Red.asString('oklch'));
+    });
+
+    it('keeps a typed color outside the sRGB gamut', async () => {
+      const p3Red = ColorModel.parse('color(display-p3 1 0 0)');
+
+      picker.open = true;
+      await elementUpdated(picker);
+
+      commitColorInput(getColorInput(picker), 'color(display-p3 1 0 0)');
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal(p3Red.asString('hex'));
+
+      picker.format = 'oklch';
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal(p3Red.asString('oklch'));
+    });
+
+    it('keeps a color outside the sRGB gamut through an alpha change in the popup', async () => {
+      const p3Red = ColorModel.parse('color(display-p3 1 0 0)');
+
+      picker.showAlpha = true;
+      picker.value = 'color(display-p3 1 0 0)';
+      picker.open = true;
+      await elementUpdated(picker);
+
+      simulateInput(getAlphaSlider(picker), { value: '50' });
+      picker.format = 'oklch';
+      await elementUpdated(picker);
+
+      p3Red.alpha = 0.5;
+      expect(picker.value).to.equal(p3Red.asString('oklch'));
     });
 
     it('commits a typed lab() color', async () => {
@@ -2288,16 +2368,17 @@ describe('Color picker', () => {
       expect(panel.resourceStrings.color_picker_hue).to.equal('Tone');
     });
 
-    it('shows the OKLCH area in the popup for the oklch format', async () => {
+    it('shows the display-p3 area in the popup for the oklch format', async () => {
       picker.format = 'oklch';
       picker.value = '#ff00ff';
       picker.open = true;
       await elementUpdated(picker);
 
       const canvas = getPanelRoot(picker).querySelector('igc-picker-canvas')!;
+      const [hue] = converter.rgb.hsv(converter.rgb.p3([255, 0, 255]));
 
-      expect(canvas.space).to.equal('oklch');
-      expect(getHueSlider(picker).value).to.equal('328');
+      expect(canvas.gamut).to.equal('display-p3');
+      expect(getHueSlider(picker).value).to.equal(String(Math.round(hue)));
     });
 
     it('passes contrastAgainst to the panel', async () => {

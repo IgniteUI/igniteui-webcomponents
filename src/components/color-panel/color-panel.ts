@@ -55,7 +55,6 @@ import IgcIconButtonComponent from '../button/icon-button.js';
 import {
   formatColorName,
   formatHueValue,
-  formatOklchAreaValue,
   formatPercent,
   formatSwatchName,
   formatValueWithName,
@@ -65,21 +64,18 @@ import {
   contrastRatio,
   formatContrastRatio,
 } from '../color-picker/contrast.js';
+import type { Gamut } from '../color-picker/converters.js';
+import { pureHueColor } from '../color-picker/gamut.js';
 import { colorPickerI18nConfig, formatNameKeys } from '../color-picker/i18n.js';
 import {
   ColorModel,
   colorFormats,
   colorKey,
   formatPlaceholders,
+  keepsColor,
   parseTypedColor,
   opaqueColor,
 } from '../color-picker/model.js';
-import {
-  type AreaSpace,
-  cuspColor,
-  OKLCH_AREA_CHROMA,
-  oklchHueTrack,
-} from '../color-picker/oklch.js';
 import IgcPickerCanvasComponent, {
   type PickerCanvasEventDetail,
 } from '../color-picker/picker-canvas.js';
@@ -92,11 +88,13 @@ import IgcVisuallyHiddenComponent from '../visually-hidden/visually-hidden.js';
 import IgcColorSwatchGroupComponent from './color-swatch-group.js';
 import IgcColorSwatchComponent from './color-swatch.js';
 import {
+  adoptColor,
   panelColor,
   parseViews,
   resolveSwatch,
   resolveView,
   SWATCH_SELECTED_STATE,
+  swatchColor,
   swatchKey,
   syncMarker,
   parseContextColor,
@@ -154,11 +152,11 @@ const valueControls = `${IgcColorSwatchComponent.tagName}, ${IgcPickerCanvasComp
  * A color selection surface that stays in the page.
  *
  * The user picks a color with the color area, the hue slider and the optional
- * alpha slider. The area is saturation by value, or lightness by chroma at the
- * OKLCH hue in the `oklch` format. The user can also type any CSS color string,
- * such as hex, `rgb()`, `hsl()`, `oklch()` or a named color, pick a swatch, or
- * pick a color from the screen with the native EyeDropper API, where the
- * browser provides one.
+ * alpha slider. The area is saturation by value. In the `oklch` format it spans
+ * the display-p3 gamut, and a line marks where the sRGB gamut ends. The user
+ * can also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`
+ * or a named color, pick a swatch, or pick a color from the screen with the
+ * native EyeDropper API, where the browser provides one.
  *
  * The panel is not a form control. The color picker shows it in a popup.
  *
@@ -170,7 +168,7 @@ const valueControls = `${IgcColorSwatchComponent.tagName}, ${IgcPickerCanvasComp
  * @fires igcChange - Emitted when the user ends a change of the color: on the release of the canvas or a slider, on each key that moves them, on a commit of the color text or the alpha input, and on a swatch or an eye dropper pick.
  *
  * @csspart base - The wrapper of the panel.
- * @csspart picker-canvas - The area: saturation by value, or lightness by chroma in the `oklch` format.
+ * @csspart picker-canvas - The area: saturation by value, in display-p3 in the `oklch` format.
  * @csspart marker - The marker on the area that shows the picked color.
  * @csspart dragging - Added to the marker part while the user drags it.
  * @csspart main-row - The row containing the hue slider and the copy/eyedropper buttons.
@@ -288,7 +286,12 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   /**
    * The value of the component as a CSS color string, in `format`. Accepts any
    * CSS color, such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named
-   * color. A color outside the sRGB gamut is clipped to it.
+   * color.
+   *
+   * The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
+   * `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
+   * less chroma. A write of that copy keeps the color, so a framework that
+   * writes the value back does not drop it.
    *
    * An empty, whitespace-only or invalid string clears the value. So does a
    * color that depends on its context: `currentcolor`, `var()`, `light-dark()`
@@ -298,19 +301,16 @@ export default class IgcColorPanelComponent extends HydrationMixin(
    */
   @property()
   public set value(value: string) {
-    const color = ColorModel.parse(value);
-    const key = colorKey(color);
-
-    this._reportedKey = key;
+    const color = value === this.value ? this._color : ColorModel.parse(value);
 
     // The same color keeps the hue and the saturation that a gray does not
-    // carry. Only an empty color has an empty key.
-    if (key === colorKey(this._color)) {
-      return;
+    // carry, and the sRGB copy keeps a color outside sRGB.
+    if (!keepsColor(this._color, color)) {
+      this._color = color;
+      this._markerStale = true;
     }
 
-    this._color = color;
-    this._markerStale = true;
+    this._reportedKey = colorKey(this._color);
   }
 
   public get value(): string {
@@ -321,7 +321,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
    * The color format of the string value.
    *
    * A format change renders `value` in the new notation. The color does not
-   * change, so the component emits no `igcInput` or `igcChange`.
+   * change, so the component emits no `igcInput` or `igcChange`. A color
+   * outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
    *
    * @attr format
    * @default 'hex'
@@ -476,7 +477,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   protected override willUpdate(props: PropertyValues<this>): void {
     // A switch to the gradient view renders the canvas again, and the area
-    // of the OKLCH format has other axes.
+    // of the OKLCH format is in another gamut.
     if (props.has('activeView') || props.has('views') || props.has('format')) {
       this._markerStale = true;
     }
@@ -515,29 +516,17 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
     const { x, y } = event.detail;
 
-    if (this._areaSpace === 'oklch') {
-      this._pickLightnessAndChroma(100 - y, (x / 100) * OKLCH_AREA_CHROMA);
-      return;
-    }
-
-    this._color.setSaturationAndValue(x, 100 - y);
+    this._color.setSaturationAndValue(x, 100 - y, this._gamut);
     this._applyUserColor();
   }
 
   private _handleHueValueChange(event: Event): void {
     stopPropagation(event);
 
-    const hue = asNumber((event.target as HTMLInputElement).value);
-
-    if (this._areaSpace === 'oklch') {
-      // The gamut of the new hue can cut the chroma, which moves the marker.
-      if (this._color.setOklchHue(hue)) {
-        this[syncMarker]();
-      }
-    } else {
-      this._color.h = hue;
-    }
-
+    this._color.setHue(
+      asNumber((event.target as HTMLInputElement).value),
+      this._gamut
+    );
     this._applyUserColor();
   }
 
@@ -672,7 +661,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
     new EyeDropper()
       .open()
-      .then((result) => this._pickColor(result.sRGBHex))
+      .then((result) => this._pickColor(ColorModel.parse(result.sRGBHex)))
       .catch(() => {});
   }
 
@@ -720,39 +709,20 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   //#region Color changes
 
-  private get _areaSpace(): AreaSpace {
-    return this.format === 'oklch' ? 'oklch' : 'hsv';
+  /** The gamut of the area: display-p3 in the OKLCH format, else sRGB. */
+  private get _gamut(): Gamut {
+    return this.format === 'oklch' ? 'display-p3' : 'srgb';
   }
 
-  /**
-   * The marker position in percent of the area: across, and up from the
-   * bottom. In the OKLCH format, the chroma and the lightness.
-   */
+  /** The HSV hue of the area and the hue slider, in the gamut of the area. */
+  private get _hue(): number {
+    return this._color.hue(this._gamut);
+  }
+
+  /** The marker position in percent: saturation across, value up. */
   private get _areaPosition(): [across: number, up: number] {
-    if (this._areaSpace === 'oklch') {
-      const [lightness, chroma] = this._color.toOKLCH();
-      return [(chroma / OKLCH_AREA_CHROMA) * 100, lightness];
-    }
-
-    const [, saturation, value] = this._color.toHSV();
+    const [, saturation, value] = this._color.toHSV(this._gamut);
     return [saturation, value];
-  }
-
-  /**
-   * Takes a pick on the OKLCH area. Beyond the gamut edge the chroma stops at
-   * the edge, and so does the marker. A pick of the same color reports
-   * nothing.
-   */
-  private _pickLightnessAndChroma(lightness: number, chroma: number): void {
-    const previous = this.value;
-
-    if (this._color.setLightnessAndChroma(lightness, chroma)) {
-      this[syncMarker]();
-    }
-
-    if (this.value !== previous) {
-      this._applyUserColor();
-    }
   }
 
   /** The alpha channel as the whole percentage that both alpha controls use. */
@@ -760,14 +730,9 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     return Math.round(this._color.alpha * 100);
   }
 
-  /**
-   * The pure hue that the HSV area and the hue thumb use. In the OKLCH format,
-   * the cusp of the hue.
-   */
+  /** The pure hue that the area and the hue thumb use, in the gamut of the area. */
   private get _currentColor(): string {
-    return this._areaSpace === 'oklch'
-      ? cuspColor(this._color.toOKLCH()[2])
-      : `hsl(${this._color.h} 100% 50%)`;
+    return pureHueColor(this._hue, this._gamut);
   }
 
   /**
@@ -779,7 +744,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     this._setHostColor('--_selected-color', opaqueColor(this._color));
     this._setHostColor(
       '--_hue-slider-track',
-      this._areaSpace === 'oklch' ? oklchHueTrack() : ''
+      this._gamut === 'srgb' ? '' : 'var(--_p3-hue-slider-track)'
     );
   }
 
@@ -817,8 +782,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   }
 
   /** Takes a whole color from a swatch or the eye dropper, as one change. */
-  private _pickColor(value: string): void {
-    this._color = ColorModel.parse(value);
+  private _pickColor(color: ColorModel): void {
+    this._color = color;
     this._markerStale = true;
     this._applyUserColor();
     this._endChange();
@@ -1002,10 +967,10 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   private _pickSwatch(swatch: IgcColorSwatchComponent): void {
     swatch[resolveSwatch]();
 
-    const key = swatch[swatchKey];
+    const color = swatch[swatchColor];
 
-    if (key !== null) {
-      this._pickColor(key);
+    if (color) {
+      this._pickColor(color);
     }
   }
 
@@ -1016,6 +981,16 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   /** @internal */
   public [panelColor](): ColorModel {
     return this._color.clone();
+  }
+
+  /** @internal */
+  public [adoptColor](color: ColorModel): void {
+    if (color.equals(this._color)) return;
+
+    this._color = color.clone();
+    this._reportedKey = colorKey(color);
+    this._markerStale = true;
+    this.requestUpdate();
   }
 
   /** @internal */
@@ -1042,17 +1017,12 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   private _renderCanvasGradient(): TemplateResult {
     const strings = this.resourceStrings;
-    const space = this._areaSpace;
-    const oklch = space === 'oklch';
     const [across, up] = this._areaPosition;
-    const [, chroma, hue] = this._color.toOKLCH();
-    const axes = oklch
-      ? formatOklchAreaValue(up, chroma, this)
-      : formatString(
-          strings.color_picker_canvas_value,
-          Math.round(across),
-          Math.round(up)
-        );
+    const axes = formatString(
+      strings.color_picker_canvas_value,
+      Math.round(across),
+      Math.round(up)
+    );
     // An empty value has no color name.
     const valueText = this._color.isEmpty
       ? axes
@@ -1071,15 +1041,11 @@ export default class IgcColorPanelComponent extends HydrationMixin(
         @igcColorPicked=${this._handleCanvasColorPicked}
         currentColor=${this._currentColor}
         markerColor=${opaqueColor(this._color)}
-        .space=${space}
-        .hue=${hue}
+        .gamut=${this._gamut}
+        .hue=${this._hue}
         .saturation=${across}
         .brightness=${up}
-        .markerLabel=${
-          oklch
-            ? strings.color_picker_canvas_oklch_label
-            : strings.color_picker_canvas_label
-        }
+        .markerLabel=${strings.color_picker_canvas_label}
         .markerValueText=${valueText}
       >
       </igc-picker-canvas>
@@ -1087,15 +1053,12 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   }
 
   private _renderHueSlider(): TemplateResult {
-    const space = this._areaSpace;
-    const hue = Math.round(
-      space === 'oklch' ? this._color.toOKLCH()[2] : this._color.h
-    );
+    const hue = Math.round(this._hue);
 
     return html`
       <input
         aria-label=${this.resourceStrings.color_picker_hue}
-        aria-valuetext=${formatHueValue(hue, this, space)}
+        aria-valuetext=${formatHueValue(hue, this, this._gamut)}
         type="range"
         part="hue"
         min="0"

@@ -1,10 +1,4 @@
-import {
-  elementUpdated,
-  expect,
-  fixture,
-  html,
-  nextFrame,
-} from '@open-wc/testing';
+import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import { spy } from 'sinon';
 
 import {
@@ -19,12 +13,14 @@ import {
   shiftKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { expectCloseTo } from '#internals/testing/helpers.spec.js';
 import {
   simulateKeyboard,
   simulateLostPointerCapture,
   simulatePointerDown,
   simulatePointerMove,
 } from '#internals/testing/simulate.spec.js';
+import { gamutEdge } from './gamut.js';
 import IgcPickerCanvasComponent from './picker-canvas.js';
 
 async function createCanvas() {
@@ -314,61 +310,96 @@ describe('Picker canvas', () => {
     });
   });
 
-  describe('OKLCH area', () => {
-    /** The alpha of the area at a share (0-1) across and down its canvas. */
-    function alphaAt(across: number, down: number): number {
-      const plane = canvas.renderRoot.querySelector('canvas')!;
-      const x = Math.round(across * (plane.width - 1));
-      const y = Math.round(down * (plane.height - 1));
+  describe('Display-p3 area', () => {
+    function getEdge(): SVGPolylineElement | null {
+      return canvas.renderRoot.querySelector('polyline');
+    }
 
-      return plane.getContext('2d')!.getImageData(x, y, 1, 1).data[3];
+    function getLabel(): HTMLSpanElement | null {
+      return canvas.renderRoot.querySelector('span');
+    }
+
+    /** Whether the drawn line is the gamut edge of a hue, to its 0.01 % steps. */
+    function expectEdgeOf(hue: number): void {
+      const edge = gamutEdge(hue);
+      const drawn = getEdge()!
+        .getAttribute('points')!
+        .split(' ')
+        .map((point) => point.split(',').map(Number));
+
+      expect(drawn).to.have.length(edge.length);
+      drawn.forEach(([x, y], i) => expectCloseTo([x, 100 - y], edge[i], 0.01));
     }
 
     beforeEach(async () => {
-      canvas.space = 'oklch';
-      canvas.hue = 140;
+      canvas.gamut = 'display-p3';
+      canvas.hue = 0;
       await elementUpdated(canvas);
-      await nextFrame();
     });
 
-    it('paints the gamut of the hue on a canvas, in CSS pixels', () => {
-      const plane = canvas.renderRoot.querySelector('canvas')!;
-
-      expect(canvas.getAttribute('space')).to.equal('oklch');
-      expect(plane.getAttribute('aria-hidden')).to.equal('true');
-      expect([plane.width, plane.height]).to.eql([
-        canvas.clientWidth,
-        canvas.clientHeight,
-      ]);
-      // Green at lightness 50 % reaches chroma 0.161 of 0.33.
-      expect(alphaAt(0.2, 0.5)).to.equal(255);
-      expect(alphaAt(0.9, 0.5)).to.equal(0);
+    it('draws the white-to-hue gradient in display-p3', () => {
+      expect(canvas.getAttribute('gamut')).to.equal('display-p3');
+      expect(getComputedStyle(canvas).backgroundImage).to.include(
+        'in display-p3'
+      );
     });
 
-    it('paints again for a new hue', async () => {
-      canvas.hue = 328;
-      await elementUpdated(canvas);
-      await nextFrame();
+    it('draws the gamut edge of the hue and its label, hidden from assistive technology', () => {
+      const svg = canvas.renderRoot.querySelector('svg')!;
 
-      // Magenta at lightness 70 % reaches chroma 0.32.
-      expect(alphaAt(0.9, 0.3)).to.equal(255);
+      expect(svg.getAttribute('aria-hidden')).to.equal('true');
+      expectEdgeOf(0);
+      expect(getLabel()!.textContent).to.equal('sRGB');
+      expect(getLabel()!.getAttribute('aria-hidden')).to.equal('true');
     });
 
-    it('has no canvas in the HSV space', async () => {
-      canvas.space = 'hsv';
+    it('draws the edge again for a new hue', async () => {
+      canvas.hue = 120;
       await elementUpdated(canvas);
 
-      expect(canvas.renderRoot.querySelector('canvas')).to.be.null;
+      expectEdgeOf(120);
     });
 
-    it('lets a listener move the marker again', () => {
-      canvas.addEventListener('igcColorPicked', () => {
-        canvas.x = 10;
-      });
+    it('puts the label at the bottom, left of the line', () => {
+      const bottom = gamutEdge(0).filter(([, v]) => v <= 10);
+      const anchor = Math.min(...bottom.map(([s]) => s));
 
-      simulateKeyboard(canvas, arrowRight);
+      expect(Number.parseFloat(getLabel()!.style.right)).to.be.closeTo(
+        100 - anchor,
+        0.01
+      );
+      expect(getLabel()!.getBoundingClientRect().right).to.be.at.most(
+        canvas.getBoundingClientRect().left +
+          (anchor / 100) * canvas.clientWidth
+      );
+    });
 
-      expect(canvas.x).to.equal(10);
+    it('puts the label in the corner for an edge that ends at the right side', async () => {
+      canvas.hue = 240;
+      await elementUpdated(canvas);
+
+      expect(getLabel()!.style.right).to.equal('0%');
+    });
+
+    it('has no gamut edge in sRGB', async () => {
+      canvas.gamut = 'srgb';
+      await elementUpdated(canvas);
+
+      expect(canvas.renderRoot.querySelector('svg')).to.be.null;
+      expect(getLabel()).to.be.null;
+      expect(getComputedStyle(canvas).backgroundImage).not.to.include(
+        'display-p3'
+      );
+    });
+
+    it('lets the marker cross the gamut edge', () => {
+      const eventSpy = spy(canvas, 'emitEvent');
+
+      for (let step = 0; step < 100; step++) {
+        simulateKeyboard(canvas, arrowRight);
+      }
+
+      expect(eventSpy.lastCall.args[1]?.detail).to.deep.include({ x: 100 });
     });
   });
 

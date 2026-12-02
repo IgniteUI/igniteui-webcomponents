@@ -7,7 +7,7 @@ import { gamutChroma } from './oklch.js';
 
 const byte = fc.integer({ min: 0, max: 255 });
 const lightness = fc.double({ min: 0, max: 100, noNaN: true });
-const chroma = fc.double({ min: 0, max: 0.4, noNaN: true });
+const chroma = fc.double({ min: 0, max: 0.5, noNaN: true });
 const hue = fc.double({ min: 0, max: 359.999, noNaN: true });
 
 describe('OKLCH gamut properties', () => {
@@ -19,6 +19,21 @@ describe('OKLCH gamut properties', () => {
 
         expect(cut).to.be.at.most(c);
         for (const channel of rgb) {
+          expect(channel).to.be.within(-0.01, 255.01);
+        }
+      })
+    );
+  });
+
+  it('cuts a chroma back into the display-p3 gamut, never up, and never below sRGB', () => {
+    fc.assert(
+      fc.property(lightness, chroma, hue, (l, c, h) => {
+        const cut = gamutChroma([l, c, h], 'display-p3');
+        const p3 = converter.rgb.p3(converter.oklch.rgb([l, cut, h]));
+
+        expect(cut).to.be.at.most(c);
+        expect(cut).to.be.at.least(gamutChroma([l, c, h]) - 1e-9);
+        for (const channel of p3) {
           expect(channel).to.be.within(-0.01, 255.01);
         }
       })

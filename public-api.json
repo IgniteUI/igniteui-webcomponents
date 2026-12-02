@@ -2929,20 +2929,20 @@
       "class": "IgcPickerCanvasComponent",
       "attributes": {
         "currentColor": "string",
+        "gamut": "Gamut ('display-p3' | 'srgb')",
         "markerColor": "string",
         "markerLabel": "string",
-        "markerValueText": "string | undefined",
-        "space": "AreaSpace ('hsv' | 'oklch')"
+        "markerValueText": "string | undefined"
       },
       "properties": {
         "brightness": "number",
         "currentColor": "string",
+        "gamut": "Gamut ('display-p3' | 'srgb')",
         "hue": "number",
         "markerColor": "string",
         "markerLabel": "string",
         "markerValueText": "string | undefined",
         "saturation": "number",
-        "space": "AreaSpace ('hsv' | 'oklch')",
         "static tagName": "readonly string",
         "x": "number",
         "y": "number"

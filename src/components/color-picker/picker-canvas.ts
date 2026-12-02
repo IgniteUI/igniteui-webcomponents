@@ -1,5 +1,11 @@
 import { ColorPickerResourceStringsEN } from 'igniteui-i18n-core';
-import { html, LitElement, nothing, type PropertyValues } from 'lit';
+import {
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import {
@@ -14,18 +20,19 @@ import {
   pageUpKey,
   shiftKey,
 } from '#internals/controllers/key-bindings.js';
-import { addResizeObserverController } from '#internals/controllers/resize-observer.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { partMap } from '#internals/part-map.js';
+import { lastOf } from '#internals/utils/arrays.js';
 import {
   addSafeEventListener,
   preventDefault,
 } from '#internals/utils/events.js';
-import { asPercent, clamp } from '#internals/utils/math.js';
+import { asPercent, clamp, roundPrecise } from '#internals/utils/math.js';
 import { formatString } from '#internals/utils/strings.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
-import { type AreaSpace, paintOklchArea } from './oklch.js';
+import type { Gamut } from './converters.js';
+import { type GamutEdgePoint, gamutEdge } from './gamut.js';
 import { styles } from './themes/picker-canvas.base.css.js';
 
 export interface IgcPickerCanvasEventMap {
@@ -84,10 +91,34 @@ function stepOffset(
   return (percent / 100) * size - half;
 }
 
+/** The bottom band of the area, in percent, where the gamut edge label sits. */
+const LABEL_BAND = 10;
+
+/** The SVG points of a gamut edge, and the offset of its label from the right. */
+function drawEdge(edge: GamutEdgePoint[]): EdgeDrawing | undefined {
+  if (!edge.length) return undefined;
+
+  // The label goes left of the line in the band. An edge that ends at the
+  // right side, as at pure blue, has no point there: its last point is lowest.
+  const anchor = Math.min(
+    ...edge.filter(([, v]) => v <= LABEL_BAND).map(([s]) => s),
+    lastOf(edge)[0]
+  );
+
+  return {
+    points: edge
+      .map(([s, v]) => `${roundPrecise(s, 2)},${roundPrecise(100 - v, 2)}`)
+      .join(' '),
+    labelRight: `${roundPrecise(100 - anchor, 2)}%`,
+  };
+}
+
+type EdgeDrawing = { points: string; labelRight: string };
+
 /* blazorSuppress */
 /**
- * The area of the color panel and the marker that moves across it: the HSV
- * saturation by value, or the OKLCH lightness by chroma at a hue.
+ * The area of the color panel and its marker: HSV saturation by value at a
+ * hue, in sRGB, or in display-p3 with the gamut edge of sRGB.
  *
  * An internal building block of the color panel - it is registered so the
  * panel can render it, but it is not part of the public component surface and
@@ -114,26 +145,18 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
   @query('[part~="marker"]', true)
   private readonly _marker?: HTMLDivElement;
 
-  @query('canvas')
-  private readonly _areaCanvas?: HTMLCanvasElement;
-
   private _dragGeometry?: CanvasGeometry;
 
-  private _paintFrame = 0;
-
-  private _image?: ImageData;
+  private _edge?: EdgeDrawing;
 
   @state()
   private _dragging = false;
 
-  /**
-   * The color space of the area: HSV saturation by value, or OKLCH lightness
-   * by chroma at `hue`.
-   */
+  /** The gamut of the area. In display-p3, it draws the gamut edge of sRGB. */
   @property({ reflect: true })
-  public space: AreaSpace = 'hsv';
+  public gamut: Gamut = 'srgb';
 
-  /** The OKLCH hue that the OKLCH area shows. */
+  /** The HSV hue of the area in its gamut. The gamut edge depends on it. */
   @property({ type: Number, attribute: false })
   public hue = 0;
 
@@ -157,16 +180,15 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
 
   /**
    * How far across the area the marker sits (0-100), the `aria-valuenow` of
-   * the marker: the HSV saturation, or the OKLCH chroma as a share of the
-   * chroma axis. The canvas positions the marker in pixels, so the color panel
-   * gives it both axes.
+   * the marker: the HSV saturation in the gamut of the area. The canvas
+   * positions the marker in pixels, so the color panel gives it both axes.
    */
   @property({ type: Number, attribute: false })
   public saturation = 0;
 
   /**
-   * How far up the area the marker sits (0-100): the HSV value, or the OKLCH
-   * lightness.
+   * How far up the area the marker sits (0-100): the HSV value in the gamut of
+   * the area.
    *
    * Named for the B of HSB rather than the V of HSV - on a custom element a
    * bare `value` reads as a form value, which this is not.
@@ -204,24 +226,16 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     for (const [keys, dx, dy] of KEY_STEPS) {
       bindings.set(keys, () => this._step(dx, dy));
     }
-
-    addResizeObserverController(this, {
-      callback: () => this._schedulePaint(),
-      requestUpdate: false,
-    });
   }
 
-  public override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    cancelAnimationFrame(this._paintFrame);
-    this._paintFrame = 0;
+  protected override willUpdate(properties: PropertyValues<this>): void {
+    if (properties.has('gamut') || properties.has('hue')) {
+      this._edge =
+        this.gamut === 'display-p3' ? drawEdge(gamutEdge(this.hue)) : undefined;
+    }
   }
 
   protected override updated(properties: PropertyValues<this>): void {
-    if (properties.has('space') || properties.has('hue')) {
-      this._schedulePaint();
-    }
-
     if (properties.has('currentColor')) {
       this.style.color = this.currentColor;
     }
@@ -256,11 +270,7 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
       return;
     }
 
-    this.x = nextX;
-    this.y = nextY;
-
-    // After the move: the color panel can move the marker again, to stop it
-    // at the gamut edge. Its writes join this update.
+    // Emit first: the picker's writes then join this update, not a second one.
     this.emitEvent('igcColorPicked', {
       detail: {
         x: Math.round(asPercent(nextX + marker.width, rect.width)),
@@ -268,42 +278,9 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
       },
       bubbles: false,
     });
-  }
 
-  /** Paints the OKLCH area at most once per frame. */
-  private _schedulePaint(): void {
-    if (this.space !== 'oklch' || this._paintFrame) {
-      return;
-    }
-
-    this._paintFrame = requestAnimationFrame(() => {
-      this._paintFrame = 0;
-      this._paint();
-    });
-  }
-
-  /** Paints the OKLCH area in CSS pixels; the browser scales it up. */
-  private _paint(): void {
-    const canvas = this._areaCanvas;
-    const context = canvas?.getContext('2d');
-    const { clientWidth: width, clientHeight: height } = this;
-
-    if (!(canvas && context && width && height)) {
-      return;
-    }
-
-    // A write to the canvas size clears it, even with the same size.
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-
-    if (this._image?.width !== width || this._image.height !== height) {
-      this._image = context.createImageData(width, height);
-    }
-
-    paintOklchArea(this._image, this.hue);
-    context.putImageData(this._image, 0, 0);
+    this.x = nextX;
+    this.y = nextY;
   }
 
   /**
@@ -372,6 +349,25 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
       : { width: 0, height: 0 };
   }
 
+  /** The gamut edge and its label. They only show: the marker crosses them. */
+  private _renderGamutEdge(): TemplateResult | typeof nothing {
+    if (!this._edge) return nothing;
+
+    // "sRGB" is a fixed literal, not a resource string: it is the name of a
+    // standard in every language, and the label is hidden from assistive
+    // technology.
+    return html`
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points=${this._edge.points}></polyline>
+      </svg>
+      <span
+        aria-hidden="true"
+        style=${styleMap({ right: this._edge.labelRight })}
+        >sRGB</span
+      >
+    `;
+  }
+
   protected override render() {
     const styles = styleMap({
       top: `${this.y}px`,
@@ -384,7 +380,7 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     // ARIA has no 2D slider, so `aria-valuetext` carries both axes.
     // Otherwise a vertical move is announced as "no change".
     return html`
-      ${this.space === 'oklch' ? html`<canvas aria-hidden="true"></canvas>` : nothing}
+      ${this._renderGamutEdge()}
       <div
         part=${partMap({ marker: true, dragging: this._dragging })}
         style=${styles}

@@ -47,6 +47,7 @@ import IgcButtonComponent from '../button/button.js';
 import { renderConfirmButtons } from '../button/confirm-buttons.js';
 import IgcColorPanelComponent from '../color-panel/color-panel.js';
 import {
+  adoptColor,
   panelColor,
   panelParts,
   resolveView,
@@ -68,6 +69,7 @@ import { colorPickerI18nConfig } from './i18n.js';
 import {
   ColorModel,
   colorKey,
+  keepsColor,
   formatPlaceholders,
   parseTypedColor,
   opaqueColor,
@@ -101,9 +103,10 @@ const exportedPanelParts = panelParts.join(', ');
  * Color input component.
  *
  * The user picks a color with the color area, the hue slider and the optional
- * alpha slider. The area is saturation by value, or lightness by chroma at the
- * OKLCH hue in the `oklch` format. The user can also type any CSS color string,
- * such as hex, `rgb()`, `hsl()`, `oklch()` or a named color.
+ * alpha slider. The area is saturation by value. In the `oklch` format it spans
+ * the display-p3 gamut, and a line marks where the sRGB gamut ends. The user
+ * can also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`
+ * or a named color.
  *
  * The component supports pre-defined swatches and the native EyeDropper API,
  * where the browser provides one. The anchor is a trigger button
@@ -138,7 +141,7 @@ const exportedPanelParts = panelParts.join(', ');
  * @csspart suffix - The suffix wrapper of the text field in input mode. It holds the clear icon.
  * @csspart clear-icon - The clear icon wrapper in input mode. It shows while a color is set.
  * @csspart picker - The popover container holding the canvas, sliders, inputs and swatches.
- * @csspart picker-canvas - The area: saturation by value, or lightness by chroma in the `oklch` format.
+ * @csspart picker-canvas - The area: saturation by value, in display-p3 in the `oklch` format.
  * @csspart marker - The marker on the area that shows the picked color.
  * @csspart dragging - Added to the marker part while the user drags it.
  * @csspart main-row - The row containing the hue slider and the copy/eyedropper buttons.
@@ -213,7 +216,8 @@ export default class IgcColorPickerComponent extends I18nMixin(
   private static readonly _transformers: Partial<
     FormValueTransformers<string>
   > = {
-    // The same color in another format is the same value.
+    // The same color in another format is the same value. A color outside
+    // sRGB and its sRGB copy are not.
     isSameValue: (a, b) =>
       a === b ||
       colorKey(ColorModel.parse(a)) === colorKey(ColorModel.parse(b)),
@@ -284,8 +288,12 @@ export default class IgcColorPickerComponent extends I18nMixin(
 
   /**
    * The value of the component as a CSS color string. Accepts any CSS color,
-   * such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color. A
-   * color outside the sRGB gamut is clipped to it.
+   * such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.
+   *
+   * The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
+   * `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
+   * less chroma. A write of that copy keeps the color, so a framework that
+   * writes the value back does not drop it.
    *
    * An empty, whitespace-only or invalid string clears the value. So does a
    * color that depends on its context: `currentcolor`, `var()`, `light-dark()`
@@ -295,11 +303,12 @@ export default class IgcColorPickerComponent extends I18nMixin(
    */
   @property()
   public set value(value: string) {
-    const color = ColorModel.parse(value);
+    const color = value === this.value ? this._color : ColorModel.parse(value);
 
     // The same color keeps the hue of a gray, which a color string does not
-    // carry, as in the color panel.
-    if (colorKey(color) !== colorKey(this._color)) {
+    // carry, and the sRGB copy keeps a color outside sRGB, as in the color
+    // panel.
+    if (!keepsColor(this._color, color)) {
       this._setColor(color);
     }
 
@@ -328,7 +337,8 @@ export default class IgcColorPickerComponent extends I18nMixin(
    * The color format of the string value.
    *
    * A format change renders `value` in the new notation. The color does not
-   * change, so the component emits no `igcInput` or `igcChange`.
+   * change, so the component emits no `igcInput` or `igcChange`. A color
+   * outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
    *
    * @attr format
    * @default 'hex'
@@ -493,6 +503,13 @@ export default class IgcColorPickerComponent extends I18nMixin(
 
   protected override updated(props: PropertyValues<this>): void {
     super.updated(props);
+
+    // The value binding gives the panel a string, which in the hex, RGB and
+    // HSL formats drops a color outside sRGB; it stays for the server render.
+    // Unguarded: the color is not a reactive property, and a refused panel
+    // change, while disabled or closed in the confirm mode, needs this repair.
+    // The panel returns at once for the same color.
+    this._panelRef.value?.[adoptColor](this._draft ?? this._color);
 
     if (props.has('open') && this.open) {
       // Wait for the paint, then sync the marker position with the color.

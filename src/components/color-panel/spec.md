@@ -13,7 +13,7 @@
     - [Developer experience](#developer-experience)
       - [Basic initialization](#basic-initialization)
       - [Value and format](#value-and-format)
-      - [The OKLCH area](#the-oklch-area)
+      - [The display-p3 area](#the-display-p3-area)
       - [Swatches](#swatches)
       - [Views](#views)
       - [Recent colors](#recent-colors)
@@ -46,7 +46,7 @@
     - [Swatch keyboard](#swatch-keyboard)
     - [Views](#views-1)
     - [Contrast](#contrast-1)
-    - [OKLCH area](#oklch-area)
+    - [Display-p3 area](#display-p3-area)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -66,12 +66,12 @@
 |       7 | 2026-11-24 | The contrast readout: `contrast-against`, the WCAG 2 ratio and the AA and AAA levels |
 |       8 | 2026-11-24 | The OKLCH area: in the `oklch` format, the area is lightness by chroma and the hue slider is the OKLCH hue |
 |       9 | 2026-12-02 | The new strings come from `igniteui-i18n-core` 2.1; numbered test scenarios, one group per `describe` block |
+|      10 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, and the hex, RGB and HSL formats give its sRGB copy |
 
 ## Overview
 
 The `igc-color-panel` component is the color selection surface of the [color picker](../color-picker/spec.md),
-alone in the page. It holds an area (HSV saturation by value, or OKLCH lightness by chroma in the `oklch` format), a
-hue slider, an optional alpha slider and alpha
+alone in the page. It holds an area (saturation by value, in display-p3 in the `oklch` format), a hue slider, an optional alpha slider and alpha
 input, a format select, a color value input, a copy action, an eye dropper action and an optional swatch list.
 
 The swatches are `igc-color-swatch` children, optionally in labelled `igc-color-swatch-group` children. The panel has
@@ -87,7 +87,8 @@ sidebars and other places where the controls stay visible. The color picker show
   that follow the page.
 - **Two views**: the gradient view and the swatch view, with a view switcher when both are available.
 - **Any CSS color string**: hex, `rgb()`, `hsl()`, named colors and the other notations, such as `oklch()`, `lab()`,
-  `color()` and `color-mix()`, are parsed into sRGB and normalized.
+  `color()` and `color-mix()`, are parsed and normalized. A color outside sRGB stays.
+- **Wide gamut in the OKLCH format**: the area spans display-p3, and a line marks where sRGB ends.
 - **Four serialization formats**, `hex`, `rgb`, `hsl` and `oklch`, switchable at run time without altering the
   represented color.
 - **Contrast readout**: the WCAG 2 contrast ratio of the color over a background that the app sets, with the AA and
@@ -101,8 +102,9 @@ sidebars and other places where the controls stay visible. The color picker show
 The `igc-color-panel` must:
 
 - be WAI-ARIA compliant.
-- parse any valid CSS color string assigned to `value`, and clip a color outside the sRGB gamut to it; an empty,
-  whitespace-only or invalid string clears the value, and so does a color that depends on its context.
+- parse any valid CSS color string assigned to `value`, and keep a color outside the sRGB gamut, with its sRGB copy in
+  the hex, RGB and HSL formats; an empty, whitespace-only or invalid string clears the value, and so does a color that
+  depends on its context.
 - serialize `value` in the current `format`, and keep the color when the format changes.
 - keep the canvas marker, the sliders and the inputs synchronized with the color.
 - emit `igcInput` for each change of the user, and `igcChange` when a change ends with a color that differs from the
@@ -167,38 +169,41 @@ at once.
 ```
 
 `value` follows the rules of the [color picker value](../color-picker/spec.md#value-and-formats): any CSS color
-converts to sRGB, a color outside the gamut clips, and a color that depends on its context, such as `currentcolor`,
-clears the value. Reading `value` gives the color in the current `format`.
+parses, a color outside the sRGB gamut stays, and a color that depends on its context, such as `currentcolor`, clears
+the value. Reading `value` gives the color in the current `format`: the hex, RGB and HSL formats give the sRGB copy of a
+color outside sRGB, and the OKLCH format gives the color.
 
 A write of the same color, in any notation, keeps the internal color. This keeps the hue of a gray, which a color
 string does not carry. A wrapper that writes every property on each render, such as `@lit/react`, does not reset the
-hue slider.
+hue slider. A write of the sRGB copy of a color outside sRGB keeps that color too, as the `hex`, `rgb` or `hsl` format
+writes it, so a wrapper that writes back the value of one of these formats does not drop it, also after a format
+switch.
 
-#### The OKLCH area
+#### The display-p3 area
 
-In the `oklch` format, the area shows the OKLCH lightness (0 % at the bottom to 100 % at the top) by the chroma (0 at
-the left to 0.33 at the right) at the OKLCH hue of the hue slider. The chroma axis has the same scale for every hue,
-just past the largest sRGB chroma (0.3225, at hue 328), so the marker position equals the L and C of the color text.
-The hue slider is the OKLCH hue, from 0 to 360, and its track shows the cusp of each hue: its most chromatic sRGB
-color. In the other formats, the area is HSV saturation by value and the hue slider is the HSV hue.
+In the `oklch` format, the area is saturation by value in the display-p3 gamut, as in the color picker of the Chrome
+DevTools. The hue slider is the HSV hue of display-p3, and its track shows the pure display-p3 hues. In the other
+formats, the area and the hue slider are in sRGB.
 
-The model is sRGB, so part of each OKLCH area is out of gamut. The area paints only the sRGB colors; beyond the gamut
-edge it is transparent, and the panel surface shows. A drag or a key beyond the gamut edge keeps the lightness and cuts
-the chroma back to the edge, as CSS gamut mapping does, and the marker stops at the edge. A pick that gives the same
-color reports nothing, so <kbd>Arrow Right</kbd> at the edge does nothing. A move of the hue slider to a hue with less
-gamut cuts the chroma back too.
+A white line, the gamut edge, marks where the colors of the area leave sRGB, with an "sRGB" label at its bottom. The
+marker crosses the line: a pick past it gives a color outside sRGB, which the `oklch` format writes as it is. The line
+starts at white in the top left corner, because at full value every other display-p3 color is brighter than sRGB. At
+the HSV hue 240, pure blue, which display-p3 shares with sRGB, only the bright rows leave sRGB, and the line ends at
+the right side.
 
-At the hue of blue (264.05), the black-to-blue edge of sRGB is a thin spike apart from the rest of the area, because
-every color from black to `#0000ff` has that hue. The area paints the spike as a line 1 px wide, so the marker of a
-pure blue sits on it.
+The area shows display-p3 on every screen, so the same marker position gives the same value everywhere. On an sRGB
+screen, the strip past the line shows the colors that the screen can show, so nearby colors there can look the same.
 
-The color keeps its OKLCH lightness, chroma and hue, as it keeps HSV, so a gray keeps the hue that the user set. A
-gray takes the hue of the other space through the cusp: HSV hue 210 gives the OKLCH hue of `hsv(210 100% 100%)`, about
-256, and back the same way. An empty value starts at white with the hue slider at 29, the OKLCH hue of red.
+The panel keeps a color as given, also outside display-p3. Each view shows a copy that it can show: the area puts the
+marker at the display-p3 copy, and the hex, RGB and HSL formats give the sRGB copy. A copy keeps the OKLCH lightness
+and hue of the color and has less chroma. A format switch keeps the color, so a switch back to `oklch` shows it again,
+and it emits no events. A drag or a key on the area, a hue move, a swatch and the eye dropper replace the color.
 
-The OKLCH area is a canvas that the panel paints in CSS pixels, at most once per frame, when the hue or the size
-changes. The alpha of a pixel is the share of it inside the gamut, so the gamut edge is smooth and has no steps. A
-server render shows the area without colors until the client paints.
+The marker, the preview and the alpha track draw the color as given. The color name and the contrast readout measure
+the sRGB copy.
+
+A gray keeps its hue in both gamuts: a gray that the user makes in one gamut has the same hue number in the other. An
+empty value starts at white, with the hue slider at 0.
 
 #### Swatches
 
@@ -279,7 +284,9 @@ picker.addEventListener('igcChange', ({ detail }) => {
 
 The panel emits `igcInput` for each change of the user, and `igcChange` when the change ends. It emits `igcChange` only
 when the color differs from the color of the last `igcChange` or of the last value from code. A change that returns to
-that color emits no `igcChange`.
+that color emits no `igcChange`. So a swatch pick of the sRGB copy of a color outside sRGB emits `igcChange` also where
+`value` does not change, in the `hex`, `rgb` and `hsl` formats. The color picker reports changes of `value`, so it emits
+no `igcChange` there.
 
 | User action                                         | `igcInput`  | `igcChange`                  |
 | --------------------------------------------------- | ----------- | ---------------------------- |
@@ -305,10 +312,9 @@ Assistive technology reads a value text for each slider:
 | Control       | Value text                                             | Example                                            |
 | ------------- | ------------------------------------------------------ | -------------------------------------------------- |
 | Hue slider    | The angle and the name of the hue at the slider position | 120 degrees, green                               |
-| Hue slider in `oklch` | The OKLCH angle and the name of that hue          | 328 degrees, magenta                               |
+| Hue slider in `oklch` | The display-p3 angle and the name of that hue     | 296 degrees, magenta                               |
 | Alpha slider  | The alpha percentage                                   | 50%                                                |
 | Canvas marker | The saturation, the brightness and the color name      | Saturation 100%, brightness 67%, dark vibrant blue |
-| Canvas marker in `oklch` | The lightness, the chroma and the color name | Lightness 70%, chroma 0.322, vibrant magenta |
 
 The numbers use the number format of the locale. A color name has a hue word and can have a lightness word and a
 chroma word before it:
@@ -318,7 +324,7 @@ chroma word before it:
 - Hue: red, orange, brown, yellow, yellow green, green, cyan, blue, purple, magenta, pink.
 
 A color with almost no chroma is black, white or gray, and a gray can have a lightness word. The panel calculates the
-words from the OKLCH lightness, chroma and hue of the color:
+words from the OKLCH lightness, chroma and hue of the sRGB copy of the color:
 
 - The hue word comes from the OKLCH hue. A dark orange is brown, and brown is never vibrant. A very light red is pink.
 - The lightness word compares the color with the most chromatic sRGB color of its hue. Pure yellow and pure blue have no
@@ -386,17 +392,15 @@ The panel uses the strings of the color picker, from the `igniteui-i18n-core` pa
 `resourceStrings` properties. The [color picker localization](../color-picker/spec.md#localization) lists the keys. In
 the color picker, the panel takes the strings of the picker.
 
-The keys of the swatches, the views, the format names, the copy feedback, the color names, the contrast readout and
-the OKLCH area are new in `igniteui-i18n-core` 2.1, and the languages of `igniteui-i18n-resources` 2.1 translate them.
+The keys of the swatches, the views, the format names, the copy feedback, the color names and the contrast readout
+are new in `igniteui-i18n-core` 2.1, and the languages of `igniteui-i18n-resources` 2.1 translate them.
 
 A color name takes the words of `color_picker_name_*` in the order of `color_picker_name_pattern` ("{0} {1} {2}"):
 `{0}` is the lightness word, `{1}` the chroma word and `{2}` the hue word. A word that a color does not have leaves no
 extra space, so a language that puts the adjectives after the noun uses "{2} {0} {1}", and a language with no spaces
 uses "{0}{1}{2}". `color_picker_name_with_alpha` ("{0}, alpha {1}") adds the alpha to the name of a swatch.
 
-In the contrast strings, `{0}` is the ratio, in the number format of the locale, or the name of the level. In
-`color_picker_canvas_oklch_value`, `{0}` is the lightness in whole percent and `{1}` the chroma with 3 decimals, in the
-number format of the locale.
+In the contrast strings, `{0}` is the ratio, in the number format of the locale, or the name of the level.
 
 ### Keyboard interactions
 
@@ -426,8 +430,8 @@ The hue and alpha sliders are native range inputs and keep their keys.
 
 | Property        | Attribute    | Reflected | Type                          | Default | Description                                                                                           |
 | --------------- | ------------ | --------- | ----------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| value           | value        | No        | `string`                      | `''`    | The value as a CSS color string, in `format`. Accepts any CSS color and clips it to sRGB. A color that depends on its context clears it. |
-| format          | format       | No        | `ColorFormat`                 | `hex`   | The color format of the string value. A format change renders `value` in the new notation.            |
+| value           | value        | No        | `string`                      | `''`    | The value as a CSS color string, in `format`. Accepts any CSS color and keeps a color outside sRGB: the hex, RGB and HSL formats give its sRGB copy, and a write of that copy keeps the color. A color that depends on its context clears it. |
+| format          | format       | No        | `ColorFormat`                 | `hex`   | The color format of the string value. A format change renders `value` in the new notation. A color outside sRGB stays. |
 | showAlpha       | show-alpha   | No        | `boolean`                     | false   | Whether to show the alpha slider and input.                                                           |
 | hideFormats     | hide-formats | No        | `boolean`                     | false   | Whether the format select is hidden.                                                                  |
 | swatches        | Not set      | No        | `string[]`                    | `[]`    | Pre-defined color strings, rendered as swatches in front of the swatch children. An empty string gives the no-color swatch. |
@@ -461,7 +465,7 @@ The events of the inner inputs, the format select, the view switcher and the can
 | Part            | Description                                                                 |
 | --------------- | --------------------------------------------------------------------------- |
 | `base`          | The wrapper of the panel. Alone in the page, it paints the surface.        |
-| `picker-canvas` | The area: saturation by value, or lightness by chroma in the `oklch` format. |
+| `picker-canvas` | The area: saturation by value, in display-p3 in the `oklch` format.         |
 | `marker`        | The marker on the area that shows the picked color.                         |
 | `dragging`      | Added to the marker part while the user drags it.                           |
 | `main-row`      | The row containing the hue slider and the copy and eye dropper buttons.    |
@@ -527,7 +531,7 @@ A labelled group of swatches. It shares its base with `igc-select-group` and `ig
 ## Test scenarios
 
 The panel suite is [`color-panel.spec.ts`](./color-panel.spec.ts). The canvas, the color model, the parser, the
-converters, the color names, the contrast ratio, the OKLCH gamut and the property-based tests live with the color
+converters, the color names, the contrast ratio, the gamuts and the property-based tests live with the color
 picker; see the [color picker test scenarios](../color-picker/spec.md#test-scenarios). The color picker suite also
 covers the panel in the popup through the picker. The groups below mirror the `describe` blocks.
 
@@ -627,21 +631,29 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 40. The readout is at the end of the panel in both views.
 41. The text comes from the resource strings, and the number format from the locale.
 
-### OKLCH area
+### Display-p3 area
 
 42. The panel passes the accessibility audit in the `oklch` format.
-43. The area shows lightness by chroma at the OKLCH hue, and the marker is at the lightness and chroma of the value. The
-    hue slider is the OKLCH hue, with the cusps on its track.
-44. The marker is named "Lightness and chroma", and its value text has the lightness and the chroma.
-45. A pick writes the lightness and chroma at the OKLCH hue. A pick beyond the gamut edge keeps the lightness and cuts
-    the chroma, and so does the marker. <kbd>Arrow Right</kbd> at the gamut edge does nothing.
-46. A hue move cuts the chroma to the gamut of the new hue. A gray keeps its hue, and on a format switch a gray takes
-    its hue from HSV through the cusp.
-47. An empty value starts at white, with the hue slider at the OKLCH hue of red.
+43. The area is saturation by value in display-p3 at the hue of the color, and the marker is at the display-p3
+    saturation and value of the color. The hue slider is the display-p3 hue, with the display-p3 hues on its track. In
+    the hex format, the area and the hue slider are in sRGB.
+44. The marker is named "Saturation and value", and its value text has the saturation, the value and the color name.
+45. A pick past the gamut edge writes a color outside sRGB with one `igcInput`. The hex format gives its sRGB copy, and a
+    switch back to the `oklch` format shows the color again, with no events.
+46. A hue move keeps the display-p3 saturation and value. A gray keeps its hue, also on a format switch.
+47. An empty value starts at white, with the hue slider at 0.
+48. The marker and the preview draw a color outside sRGB as given. The color name and the contrast readout measure its
+    sRGB copy.
+49. A write of the sRGB copy keeps a color outside sRGB, also after a format switch, as a framework writes back the
+    value of the last render, and also an older `hsl` echo. A write of another color replaces it.
+50. A typed color outside sRGB stays: the hex format gives its sRGB copy, and the `oklch` format gives the color.
+51. Only the swatch of the color as given is selected, not a swatch of its sRGB copy. A swatch pick replaces the color,
+    and the picked color keeps the color of the swatch.
 
 ## Assumptions and limitations
 
-- The color model is sRGB. See the [color picker limitations](../color-picker/spec.md#assumptions-and-limitations).
+- The color model keeps a color outside sRGB, and the hex, RGB and HSL formats give its sRGB copy. See the
+  [color picker limitations](../color-picker/spec.md#assumptions-and-limitations).
 - The eye dropper button is rendered enabled only where the platform implements the `EyeDropper` API. Support is
   captured once, at construction time.
 - Copying to the clipboard depends on the `navigator.clipboard` API and a secure context. Where it is unavailable or
@@ -651,9 +663,11 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 - The panel has no `disabled` property. To make it inactive, set `inert` on it.
 - A `var()` swatch reads its color again only at the times that [Swatches](#swatches) lists. A context color in
   `contrast-against` reads its color again only at the times that [Contrast](#contrast) lists.
-- The OKLCH area shows the sRGB gamut only; the model stays sRGB. At the hue of blue the black-to-blue edge is a thin
-  spike, a line 1 px wide. The out-of-gamut look is provisional until the design team gives one.
-- A paint of the OKLCH area takes a few milliseconds, once per frame at most during a hue drag.
+- The display-p3 area shows display-p3 at most. A color past display-p3 puts the marker at its display-p3 copy, and a
+  drag or a key there replaces the color.
+- The browser blends the black gradient of the area in its own color space, so a pixel of the display-p3 area can
+  differ a little from the HSV of display-p3. The marker, the gamut edge and the value use the exact HSV.
+- The gamut edge and its label use provisional styles until the design team gives tokens for them.
 - The contrast readout gives the WCAG 2 ratio and the levels for normal text only. It has no levels for large text
   (3:1 and 4.5:1), no APCA value and no contrast lines on the canvas.
 - The selected mark of a swatch, the swatch focus ring, the group label, the view switcher and the contrast readout
@@ -669,8 +683,9 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 - The host has no role. The controls inside have their own names.
 - The hue and alpha sliders are native range inputs labelled through `aria-label`. Their `aria-valuetext` gives the
   angle and the hue name, and the alpha percentage.
-- The canvas marker is a `slider` with `aria-valuetext` for both axes and the color name. In the `oklch` format it is
-  named "Lightness and chroma". The painted OKLCH area is hidden from assistive technology.
+- The canvas marker is a `slider` with `aria-valuetext` for both axes and the color name. The gamut edge of the
+  display-p3 area and its "sRGB" label are hidden from assistive technology, and the panel announces nothing when the
+  marker crosses the line.
 - The format select and the color value input have visually hidden labels.
 - The copy and eye dropper buttons expose visually hidden text. After a copy, the name of the copy button is "Copied"
   or "Copy failed" for one second.

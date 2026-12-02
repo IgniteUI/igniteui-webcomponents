@@ -65,7 +65,7 @@
     - [Disabled popup](#disabled-popup)
     - [Picker canvas - Marker and color rendering](#picker-canvas---marker-and-color-rendering)
     - [Picker canvas - Keyboard interaction](#picker-canvas---keyboard-interaction)
-    - [Picker canvas - OKLCH area](#picker-canvas---oklch-area)
+    - [Picker canvas - Display-p3 area](#picker-canvas---display-p3-area)
     - [Picker canvas - Pointer interaction](#picker-canvas---pointer-interaction)
     - [ColorModel - constructor and factory methods](#colormodel---constructor-and-factory-methods)
     - [ColorModel - Color string parsing](#colormodel---color-string-parsing)
@@ -78,7 +78,8 @@
     - [ColorModel - Extreme values and conversion drift](#colormodel---extreme-values-and-conversion-drift)
     - [ColorModel - HSL and HSV factories and hex parsing](#colormodel---hsl-and-hsv-factories-and-hex-parsing)
     - [ColorModel - Clone, equality and tuple methods](#colormodel---clone-equality-and-tuple-methods)
-    - [ColorModel - OKLCH space](#colormodel---oklch-space)
+    - [ColorModel - Gamuts](#colormodel---gamuts)
+    - [ColorModel - Color keys](#colormodel---color-keys)
     - [Color strings - parseColor](#color-strings---parsecolor)
     - [Color strings - isValidColor](#color-strings---isvalidcolor)
     - [Color strings - tryParseColor](#color-strings---tryparsecolor)
@@ -86,23 +87,27 @@
     - [Color converters - rgb -> hsl](#color-converters---rgb---hsl)
     - [Color converters - rgb -> hsv](#color-converters---rgb---hsv)
     - [Color converters - rgb -> oklch](#color-converters---rgb---oklch)
+    - [Color converters - rgb -> display-p3](#color-converters---rgb---display-p3)
+    - [Color converters - Transfer curve](#color-converters---transfer-curve)
     - [Color converters - hsl -> hsv](#color-converters---hsl---hsv)
     - [Color converters - hsv -> hsl](#color-converters---hsv---hsl)
     - [Color converters - hsl -> rgb](#color-converters---hsl---rgb)
     - [Color converters - hsv -> rgb](#color-converters---hsv---rgb)
     - [Color converters - Color space round-trips](#color-converters---color-space-round-trips)
     - [Color properties - Color converters](#color-properties---color-converters)
+    - [Color properties - Gamut copies](#color-properties---gamut-copies)
     - [Color properties - Color parsing](#color-properties---color-parsing)
     - [Color properties - Color model](#color-properties---color-model)
     - [Color names](#color-names)
-    - [OKLCH area value text](#oklch-area-value-text)
     - [Color name properties](#color-name-properties)
     - [Contrast ratio](#contrast-ratio)
     - [Contrast ratio properties](#contrast-ratio-properties)
     - [OKLCH gamut](#oklch-gamut)
     - [OKLCH cusps](#oklch-cusps)
-    - [OKLCH area paint](#oklch-area-paint)
     - [OKLCH gamut properties](#oklch-gamut-properties)
+    - [Gamut - Copies](#gamut---copies)
+    - [Gamut - Pure hue colors](#gamut---pure-hue-colors)
+    - [Gamut - Edge](#gamut---edge)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -146,6 +151,7 @@
 |      31 | 2026-11-25 | `name` updates its attribute at once |
 |      32 | 2026-11-27 | Test scenarios mirror the `describe` blocks: one group per component block, and `<suite> - <block>` groups for the unit suites |
 |      33 | 2026-12-02 | The new strings come from `igniteui-i18n-core` 2.1; the test scenarios mirror the new `describe` blocks |
+|      34 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, the hex, RGB and HSL formats give its sRGB copy, and a write of that copy keeps the color |
 
 ## Overview
 
@@ -155,7 +161,7 @@ the current color - a checkered pattern when no value is set - while `mode="inpu
 with a color swatch prefix.
 
 Activating the anchor opens a picker surface, an [`igc-color-panel`](../color-panel/spec.md), containing an area
-(HSV saturation by value, or OKLCH lightness by chroma in the `oklch` format), a hue slider,
+(saturation by value, in display-p3 in the `oklch` format), a hue slider,
 an optional alpha slider, a format-aware color string input, an optional eye dropper, a copy-to-clipboard action and
 an optional grid of predefined swatches. The selected color is exposed as a string in one of four formats (`hex`,
 `rgb`, `hsl` or `oklch`), can be cleared to an empty value, and participates in standard HTML form submission, `required`
@@ -165,9 +171,10 @@ validation and validation message projection.
 
 - **Two anchor modes**: a preview trigger button, or an editable text field with a swatch prefix.
 - **An area, a hue slider and an alpha slider**, kept synchronized with the current color at all times. In the
-  `oklch` format the area is OKLCH lightness by chroma, so its position matches the color text.
+  `oklch` format the area spans display-p3, and a line marks where sRGB ends.
 - **Any CSS color string**: hex, `rgb()`, `hsl()`, named colors and the other notations, such as `oklch()`, `lab()`,
-  `color()` and `color-mix()`, are parsed into sRGB and normalized.
+  `color()` and `color-mix()`, are parsed and normalized. A color outside sRGB stays, and the hex, RGB and HSL formats
+  give its sRGB copy.
 - **Four serialization formats**, switchable at run time without altering the represented color.
 - **Predefined swatches**, as the `swatches` property or as `igc-color-swatch` children in labelled groups, with a
   no-color swatch and `var()` colors.
@@ -188,13 +195,13 @@ The `igc-color-picker` must:
 - be WAI-ARIA compliant.
 - participate in form association - submit its `value` under its `name`, and support reset, `required` and custom
   validation through the form-associated lifecycle.
-- parse and accept any valid CSS color string assigned to `value`, and clip a color outside the sRGB gamut to it;
-  an empty, whitespace-only or invalid string clears the value, and so does a color that depends on its context.
+- parse and accept any valid CSS color string assigned to `value`, and keep a color outside the sRGB gamut, with its
+  sRGB copy in the hex, RGB and HSL formats; an empty, whitespace-only or invalid string clears the value, and so does
+  a color that depends on its context.
 - render a checkered anchor background while the value is empty.
 - serialize its `value` consistently in the currently selected `format`.
 - keep the gradient canvas marker, the hue slider, the alpha slider and the color value input synchronized with the
-  current color, deriving the canvas position from the HSV saturation and value, or from the OKLCH lightness and
-  chroma in the `oklch` format.
+  current color, deriving the canvas position from the HSV saturation and value, in display-p3 in the `oklch` format.
 - allow switching between `hex`, `rgb`, `hsl` and `oklch` without losing the represented color.
 - optionally hide the format switcher through `hide-formats`, and show the alpha slider through `show-alpha`.
 - render an eye dropper action only when the platform `EyeDropper` API is available.
@@ -323,12 +330,15 @@ igc-color-picker::part(field) {
 
 The `value` property accepts any valid CSS color string: hex, `rgb()`, `hsl()`, named colors and the other
 notations, such as `oklch()`, `lab()`, `lch()`, `color()`, relative colors and `color-mix()`. On assignment the string
-is parsed and validated into an internal color model that maintains synchronized RGB, HSL, HSV and OKLCH representations
-plus an alpha channel. An empty, whitespace-only or invalid string produces an empty model rather than a stale color;
+is parsed and validated into an internal color model that keeps the color as given, its sRGB copy, HSL, and HSV in sRGB
+and in display-p3, plus an alpha channel. An empty, whitespace-only or invalid string produces an empty model rather than a stale color;
 while empty, the anchor renders a checkered background and the serialized value is `''`.
 
-The model is sRGB. A color in another color space converts to sRGB, and a color outside the sRGB gamut clips to it:
-`color(display-p3 1 0 0)` becomes `#ff0000`. A color that depends on its context is invalid, because the value must
+The model keeps a color as given, also outside the sRGB gamut. The `hex`, `rgb` and `hsl` formats give its sRGB copy:
+the color with the same OKLCH lightness and hue and less chroma. The `oklch` format gives the color itself:
+`color(display-p3 1 0 0)` is `#ff3428` in the `hex` format and `oklch(64.86% 0.29949 28.96)` in the `oklch` format.
+The form submits the value, so it submits the sRGB copy in the `hex`, `rgb` and `hsl` formats. A color that depends on
+its context is invalid, because the value must
 not change with the element, the theme or the color scheme: `currentcolor`, `var()`, `light-dark()` and the system
 colors, such as `Canvas`, also inside `color-mix()` or a relative color.
 
@@ -339,7 +349,14 @@ colors, such as `Canvas`, also inside `color-mix()` or a relative color.
 
 A write of the same color, in any notation, keeps the internal color, as in the
 [color panel](../color-panel/spec.md#value-and-format). This keeps the hue of a gray, which a color string does not
-carry.
+carry. A write of the sRGB copy of a color outside sRGB keeps that color too, as the `hex`, `rgb` or `hsl` format
+writes it. These formats show the copy, and a framework that writes the value back, such as a `@lit/react` wrapper or
+Angular forms, would drop the color otherwise. `hsl` rounds to whole percents, so a write within one `hsl` step of the
+copy also keeps the color. To replace such a color with exactly its copy, clear the value or write another color first.
+
+`igcChange` reports a change of `value`. A swatch pick of the sRGB copy of a color outside sRGB, in the `hex`, `rgb` or
+`hsl` format, replaces the color but leaves `value` the same, so the picker emits `igcInput` and no `igcChange`. The
+[color panel](../color-panel/spec.md#events-1), which reports changes of the color, emits `igcChange` there.
 
 `oklch` writes `oklch(L% C H)`: the lightness in percent with 2 decimals, the chroma with 5 decimals and the hue in
 degrees with 2 decimals, from the CSS Color 4 conversion. An alpha below 1 adds ` / A`, as in
@@ -353,7 +370,8 @@ step off.
 ```
 
 The active `format` determines how the color is re-serialized into the observable `value`. Changing `format`
-re-serializes the existing color without altering it, so no `igcInput` or `igcChange` is emitted. The initial value
+re-serializes the existing color without altering it, so no `igcInput` or `igcChange` is emitted. A color outside sRGB
+stays, so a switch back to `oklch` shows it again. The initial value
 is serialized in the declared `format` whatever the attribute order, and the re-serialization keeps the pristine
 state of the control.
 
@@ -362,16 +380,16 @@ state of the control.
 The surface holds, in order: the gradient canvas, a row with the hue slider and the copy and eye dropper buttons, an
 optional alpha row, a row with the format switcher and the color value input, and an optional swatch grid.
 
-- Dragging the canvas sets the HSV saturation and value. In the `oklch` format it sets the OKLCH lightness and
-  chroma at the OKLCH hue of the hue slider, and a drag beyond the gamut edge keeps the lightness and cuts the chroma
-  back to the edge. See [the OKLCH area](../color-panel/spec.md#the-oklch-area).
+- Dragging the canvas sets the HSV saturation and value. In the `oklch` format it sets them in display-p3, at the
+  display-p3 hue of the hue slider, and a drag past the gamut edge gives a color outside sRGB. See
+  [the display-p3 area](../color-panel/spec.md#the-display-p3-area).
 - The hue and alpha sliders are native range inputs.
 - The color value input accepts a full color string and re-serializes it in the active format. A non-empty but
   invalid string reverts the input to the last valid color; an empty string clears the value.
 - `hide-formats` removes the format switcher; `show-alpha` adds the alpha row.
 
 After each change, and on open, the canvas marker is re-synchronized with the current color on the next animation
-frame: its saturation and value, or its lightness and chroma in the `oklch` format.
+frame: its saturation and value in the gamut of the area.
 
 The surface is an [`igc-color-panel`](../color-panel/spec.md). The picker passes `format`, `show-alpha`,
 `hide-formats`, `swatches`, `views`, `active-view`, `contrast-against` and its resource strings to the panel, and takes each change of the
@@ -529,8 +547,6 @@ Cancel and Apply in the confirm mode.
 | `color_picker_eye_dropper`   | Pick a color from the screen      | The name of the eye dropper button.                            |
 | `color_picker_canvas_label`  | Saturation and value              | The name of the canvas marker.                                 |
 | `color_picker_canvas_value`  | Saturation {0}%, brightness {1}%  | The `aria-valuetext` of the canvas marker. `{0}` is the saturation and `{1}` the brightness. |
-| `color_picker_canvas_oklch_label` | Lightness and chroma         | The name of the canvas marker in the `oklch` format.           |
-| `color_picker_canvas_oklch_value` | Lightness {0}%, chroma {1}   | The `aria-valuetext` of the canvas marker in the `oklch` format. `{0}` is the lightness in whole percent and `{1}` the chroma with 3 decimals, both in the number format of the locale. |
 | `color_picker_value`         | Color value                       | The label of the color value input.                            |
 | `color_picker_no_color`      | No color                          | The name of a no-color swatch without a label.                 |
 | `color_picker_swatches`      | Color swatches                    | The name of the swatch list.                                   |
@@ -558,7 +574,9 @@ Cancel and Apply in the confirm mode.
 | `color_picker_contrast_aa`, `color_picker_contrast_aaa` | AA, AAA                       | The names of the WCAG levels of the contrast readout. |
 
 The keys after `color_picker_value` are new in `igniteui-i18n-core` 2.1, and the languages of
-`igniteui-i18n-resources` 2.1 translate them. Color values are locale-independent CSS strings. The value text of the
+`igniteui-i18n-resources` 2.1 translate them. Color values are locale-independent CSS strings. The "sRGB" label at the
+gamut edge of the display-p3 area is a fixed literal, not a resource string: it is the name of a standard in every
+language, and it is hidden from assistive technology. The value text of the
 sliders uses the number format of the locale. The [color panel](../color-panel/spec.md#value-text-and-color-names)
 describes the color names.
 
@@ -569,10 +587,10 @@ describes the color names.
 | <kbd>Alt</kbd> + <kbd>Arrow Down</kbd>     | Opens the picker dropdown.                                                             |
 | <kbd>Escape</kbd>                          | Closes the dropdown and returns focus to the anchor. While the dropdown is closed, it does not cancel the key. |
 | <kbd>Alt</kbd> + <kbd>Arrow Up</kbd>       | Closes the dropdown and returns focus to the anchor.                                   |
-| <kbd>Arrow</kbd> keys                      | With the canvas marker focused, moves it 1 % of the canvas in the direction of the arrow, also in RTL, updating the saturation and value (the chroma and lightness in the `oklch` format). |
+| <kbd>Arrow</kbd> keys                      | With the canvas marker focused, moves it 1 % of the canvas in the direction of the arrow, also in RTL, updating the saturation and value. |
 | <kbd>Shift</kbd> + <kbd>Arrow</kbd> keys   | With the canvas marker focused, moves it 10 % of the canvas in the direction of the arrow. |
-| <kbd>Page Up</kbd> / <kbd>Page Down</kbd>  | With the canvas marker focused, moves it 10 % up or down, raising or lowering the value (the lightness in the `oklch` format). |
-| <kbd>Home</kbd> / <kbd>End</kbd>           | With the canvas marker focused, moves it 10 % left or right, lowering or raising the saturation (the chroma in the `oklch` format). |
+| <kbd>Page Up</kbd> / <kbd>Page Down</kbd>  | With the canvas marker focused, moves it 10 % up or down, raising or lowering the value. |
+| <kbd>Home</kbd> / <kbd>End</kbd>           | With the canvas marker focused, moves it 10 % left or right, lowering or raising the saturation. |
 | <kbd>Arrow</kbd> keys                      | In the swatch list, moves the focus to the previous or next swatch, or to the nearest swatch in the row above or below. |
 | <kbd>Home</kbd> / <kbd>End</kbd>           | In the swatch list, moves the focus to the first or last swatch.                       |
 | <kbd>Enter</kbd> / <kbd>Space</kbd>        | In the swatch list, picks the focused swatch.                                          |
@@ -587,8 +605,8 @@ All of the above are skipped while the component is `disabled`. A key that an IM
 
 | Property          | Attribute       | Reflected | Type                      | Default   | Description                                                              |
 | ----------------- | --------------- | --------- | ------------------------- | --------- | ------------------------------------------------------------------------ |
-| value             | value           | No        | `string`                  | `''`      | The value as a CSS color string. Accepts any CSS color and clips it to sRGB. A color that depends on its context, such as `currentcolor`, clears it. |
-| format            | format          | No        | `ColorFormat`             | `hex`     | The color format of the string value. A format change renders `value` in the new notation. |
+| value             | value           | No        | `string`                  | `''`      | The value as a CSS color string. Accepts any CSS color and keeps a color outside sRGB: the hex, RGB and HSL formats give its sRGB copy, and a write of that copy keeps the color. A color that depends on its context, such as `currentcolor`, clears it. |
+| format            | format          | No        | `ColorFormat`             | `hex`     | The color format of the string value. A format change renders `value` in the new notation. A color outside sRGB stays. |
 | mode              | mode            | Yes       | `ColorPickerMode`         | `default` | Whether the anchor is a trigger button or an editable text field.        |
 | label             | label           | No        | `string \| undefined`     | -         | The label of the component.                                              |
 | selectionCommit   | selection-commit | No       | `ColorPickerSelectionCommit` | `immediate` | When the changes of the user in the popup apply. With `confirm`, they change a draft: `value` keeps its color, and the popup shows the initial color beside the draft. Apply, or Enter on the canvas marker, a slider or a swatch, applies the draft with one `igcChange`. Cancel and every other close drop it. |
@@ -668,7 +686,7 @@ reach the listeners on the picker.
 | `suffix`        | The suffix wrapper of the text field in input mode. It holds the clear icon.             |
 | `clear-icon`    | The clear icon wrapper in input mode. It shows while a color is set.                     |
 | `picker`        | The popover container holding the canvas, sliders, inputs and swatches.                  |
-| `picker-canvas` | The area: saturation by value, or lightness by chroma in the `oklch` format.             |
+| `picker-canvas` | The area: saturation by value, in display-p3 in the `oklch` format.                      |
 | `marker`        | The marker on the area that shows the picked color.                                      |
 | `dragging`      | Added to the marker part while the user drags it.                                        |
 | `main-row`      | The row containing the hue slider and the copy and eye dropper buttons.                  |
@@ -722,30 +740,31 @@ The `--_` variables in its styles, for example `--_current-color`, are internal.
 
 ## Test scenarios
 
-The component is covered by twelve suites in this directory, all running in a real browser through
+The component is covered by thirteen suites in this directory, all running in a real browser through
 `@web/test-runner` with `@open-wc/testing` fixtures and assertions:
 
 | Suite | Scope |
 | ----- | ----- |
 | [`color-picker.spec.ts`](./color-picker.spec.ts) | The component. |
-| [`picker-canvas.spec.ts`](./picker-canvas.spec.ts) | The internal gradient canvas: the marker, the keyboard, the OKLCH area and the pointer. |
-| [`model.spec.ts`](./model.spec.ts) | The color model: construction and factory methods, `parse`, the RGB, HSL and HSV setters, the alpha channel, `asString` in each format, the color space conversions, the utility methods, the edge cases and the OKLCH space. |
+| [`picker-canvas.spec.ts`](./picker-canvas.spec.ts) | The internal gradient canvas: the marker, the keyboard, the display-p3 area and the pointer. |
+| [`model.spec.ts`](./model.spec.ts) | The color model: construction and factory methods, `parse`, the RGB, HSL and HSV setters, the alpha channel, `asString` in each format, the color space conversions, the utility methods, the edge cases, the gamuts and the color keys. |
 | [`common.spec.ts`](./common.spec.ts) | Color string parsing and validation: `parseColor`, `isValidColor` and `tryParseColor`. |
-| [`converters.spec.ts`](./converters.spec.ts) | The conversions between RGB, HSL, HSV, OKLCH and hex, in both directions, including round-trips. |
+| [`converters.spec.ts`](./converters.spec.ts) | The conversions between RGB, HSL, HSV, OKLCH, display-p3 and hex, in both directions, including round-trips, and the transfer curve. |
 | [`color.property.spec.ts`](./color.property.spec.ts) | Property-based (fuzz) tests for the converters, the parser and the model. |
-| [`color-name.spec.ts`](./color-name.spec.ts) | The color name rule and the value text of the OKLCH area. |
+| [`color-name.spec.ts`](./color-name.spec.ts) | The color name rule and the hue names of the hue slider. |
 | [`color-name.property.spec.ts`](./color-name.property.spec.ts) | Property-based tests for the color names. |
 | [`contrast.spec.ts`](./contrast.spec.ts) | The contrast ratio and its text. |
 | [`contrast.property.spec.ts`](./contrast.property.spec.ts) | Property-based tests for the contrast ratio. |
-| [`oklch.spec.ts`](./oklch.spec.ts) | The OKLCH gamut, the cusps and the area paint. |
+| [`oklch.spec.ts`](./oklch.spec.ts) | The OKLCH gamut in sRGB and display-p3, and the cusps. |
 | [`oklch.property.spec.ts`](./oklch.property.spec.ts) | Property-based tests for the OKLCH gamut and conversion. |
+| [`gamut.spec.ts`](./gamut.spec.ts) | The copies of a color in a gamut, the pure hue colors and the gamut edge of the display-p3 area. |
 
 The component suite reuses `createFormAssociatedTestBed`, `runValidationContainerTests`,
 `runExternalLabelAssociationTests`, `runAriaProjectionTests` and the `simulate*` helpers from
 [`src/internals/testing`](../../internals/testing). The groups below mirror the `describe` blocks. A group of a unit
 suite is titled `<suite> - <block>`. The [color panel suite](../color-panel/spec.md#test-scenarios) covers the controls
 of the popup on their own: the value text, the copy feedback, the swatch list, the views, the contrast readout and the
-OKLCH area.
+display-p3 area.
 
 ### Default
 
@@ -789,8 +808,11 @@ OKLCH area.
 ### Colors outside the legacy syntax
 
 16. An `oklch()` value is written in the active format, and again after a format change.
-17. A color outside the sRGB gamut, such as `color(display-p3 1 0 0)`, clips to it.
-18. A typed `lab()` color commits. A typed color that depends on its context reverts the input to the value.
+17. A color outside the sRGB gamut, such as `color(display-p3 1 0 0)`, stays: the hex format gives its sRGB copy, and
+    the `oklch` format gives the color. A write of its sRGB copy keeps it, with no events, also an `hsl` echo, and so
+    does an alpha change in the popup.
+18. A typed `lab()` color commits, and a typed color outside sRGB stays. A typed color that depends on its context
+    reverts the input to the value.
 
 ### Color value input
 
@@ -886,7 +908,7 @@ OKLCH area.
 55. The popup shows the color panel, and the picker forwards the parts of the panel as its own, so a `::part(hue)` rule
     styles the hue slider of the panel.
 56. The picker passes `format`, `showAlpha`, `hideFormats`, `swatches`, its strings and `contrastAgainst` to the panel.
-    In the `oklch` format, the popup shows the OKLCH area.
+    In the `oklch` format, the popup shows the display-p3 area.
 57. The value of the panel equals the value of the picker, also after a format change, and the events of the panel do
     not leave the picker.
 58. The picker shows its swatch children and swatch groups in the swatch list of the panel. The swatch list is a stop of
@@ -992,217 +1014,257 @@ Generated by `runExternalLabelAssociationTests` in input mode, with the native i
     snaps. The steps stop at the edges, keep the direction of the arrow in RTL, and do nothing while the canvas has no
     size.
 
-### Picker canvas - OKLCH area
+### Picker canvas - Display-p3 area
 
-87. In the OKLCH space, the canvas paints the gamut of the hue on a canvas in CSS pixels, and paints again for a new
-    hue. The HSV space has no canvas.
-88. A listener of `igcColorPicked` can move the marker again.
+87. In display-p3, the area draws its white-to-hue gradient in display-p3, and the gamut edge of the hue with an "sRGB"
+    label, both hidden from assistive technology. The edge follows the hue, and sRGB has no edge.
+88. The label sits at the bottom, left of the line, and in the corner for an edge that ends at the right side.
+89. The marker crosses the gamut edge.
 
 ### Picker canvas - Pointer interaction
 
-89. A pointer down and a pointer move drag the marker. A lost pointer capture ends the drag and focuses the marker, and
+90. A pointer down and a pointer move drag the marker. A lost pointer capture ends the drag and focuses the marker, and
     a pointer down of a button other than the main one does nothing.
-90. `igcColorPicked` does not bubble.
-91. A drag measures the canvas once, not once per move, and a drag after a resize measures it again.
+91. `igcColorPicked` does not bubble.
+92. A drag measures the canvas once, not once per move, and a drag after a resize measures it again.
 
 ### ColorModel - constructor and factory methods
 
-92. `default()` creates opaque black. `empty()` creates an empty color at the origin of the saturation and value plane.
+93. `default()` creates opaque black. `empty()` creates an empty color at the origin of the saturation and value plane.
     A channel write clears the empty state, a clone keeps it, and an empty color does not equal a color that is not
     empty.
-93. The constructor takes the RGB channels and an alpha, and clamps the alpha from 0 to 1.
+94. The constructor takes the RGB channels and an alpha, and clamps the alpha from 0 to 1.
 
 ### ColorModel - Color string parsing
 
-94. `parse` reads hex colors (also with alpha), rgb, rgba and named colors. An empty or whitespace string gives an empty
+95. `parse` reads hex colors (also with alpha), rgb, rgba and named colors. An empty or whitespace string gives an empty
     color.
-95. `parse` converts a color outside the legacy syntax into sRGB and clips a color outside the gamut. A color that
-    depends on its context gives an empty color.
+96. `parse` converts a color outside the legacy syntax into sRGB channels and keeps a color outside the gamut. A color
+    that depends on its context gives an empty color.
 
 ### ColorModel - RGB property setters
 
-96. Each RGB setter updates its channel, clamps it from 0 to 255, and updates the HSL and HSV values.
+97. Each RGB setter updates its channel, clamps it from 0 to 255, and updates the HSL and HSV values.
 
 ### ColorModel - HSL property setters
 
-97. The hue, saturation and lightness setters update their channels and clamp them (hue from 0 to 360, the others from 0
+98. The hue, saturation and lightness setters update their channels and clamp them (hue from 0 to 360, the others from 0
     to 100), and update the RGB values.
 
 ### ColorModel - HSV property setters
 
-98. The value setter updates the value, clamps it from 0 to 100, and updates the RGB and HSL values.
+99. The value setter updates the value, clamps it from 0 to 100, and updates the RGB and HSL values.
 
 ### ColorModel - alpha property
 
-99. `alpha` reads and writes the alpha, clamped from 0 to 1.
+100. `alpha` reads and writes the alpha, clamped from 0 to 1.
 
 ### ColorModel - asString
 
-100. The `hex`, `rgb` and `hsl` formats leave out the alpha when it is 1, write it when it is less than 1, and write it
+101. The `hex`, `rgb` and `hsl` formats leave out the alpha when it is 1, write it when it is less than 1, and write it
      on request. The hex format writes black and white, and the rgb and hsl formats round their channels.
-101. The `oklch` format writes the lightness in percent, the chroma and the hue with their decimals, a gray with the hue
+102. The `oklch` format writes the lightness in percent, the chroma and the hue with their decimals, a gray with the hue
      0, and a hue that rounds to 360 as 0. It writes the alpha when it is less than 1 or on request.
 
 ### ColorModel - color space conversions
 
-102. A color stays the same through the conversions between the spaces, and grayscale and pure colors convert correctly.
+103. A color stays the same through the conversions between the spaces, and grayscale and pure colors convert correctly.
 
 ### ColorModel - Extreme values and conversion drift
 
-103. Black has every channel at 0. White has full RGB channels, no saturation, and full lightness and value. Repeated
+104. Black has every channel at 0. White has full RGB channels, no saturation, and full lightness and value. Repeated
      writes of the HSL channels do not change the serialized strings.
 
 ### ColorModel - HSL and HSV factories and hex parsing
 
-104. `fromHSL` and `fromHSV` create colors, also with an alpha, and `fromHSV` wraps a negative or out of range hue.
-105. `parse` reads a hex string with or without a leading hash, with surrounding spaces and in short form. It reads four
+105. `fromHSL` and `fromHSV` create colors, also with an alpha, and `fromHSV` wraps a negative or out of range hue.
+106. `parse` reads a hex string with or without a leading hash, with surrounding spaces and in short form. It reads four
      hex digits as `#RGBA`, and gives an empty color for a string that is not a color.
 
 ### ColorModel - Clone, equality and tuple methods
 
-106. `clone()` gives an independent copy, and `equals()` compares the channels and the alpha.
-107. `toRGB()`, `toHSL()` and `toHSV()` return tuples, and a change of the array given to the constructor does not
+107. `clone()` gives an independent copy, and `equals()` compares the channels and the alpha.
+108. `toRGB()`, `toHSL()` and `toHSV()` return tuples, and a change of the array given to the constructor does not
      change the color.
 
-### ColorModel - OKLCH space
+### ColorModel - Gamuts
 
-108. The model keeps the OKLCH lightness, chroma and hue of a color, sets the lightness and chroma and keeps the hue.
-109. A chroma beyond the gamut is cut back to the edge, and the lightness stays. A hue with less gamut cuts the chroma.
-110. A gray keeps its OKLCH hue and gives HSV the hue of its cusp. A gray from HSV gets the OKLCH hue of the cusp of its
-     HSV hue. A clone keeps the hues of a gray.
-111. An empty color starts at white with the OKLCH hue of red.
+109. The model gives the OKLCH values of the color as given. The `oklch` format writes the color, and the `hex`, `rgb`
+     and `hsl` formats write its sRGB copy, with the same lightness and hue and less chroma.
+110. Each gamut has its own HSV. A hue write in display-p3 keeps the saturation and value, and `hue()` reads the hue of
+     each gamut.
+111. A gray keeps its hue in both gamuts, and a clone keeps the hues of a gray.
+112. A color past display-p3 stays, and the area gets its display-p3 copy.
+
+### ColorModel - Color keys
+
+113. An sRGB color has an `rgb()` key, a color outside sRGB a `color(srgb)` key, and an empty color an empty key.
+     `opaqueColor` draws the color as given.
+114. A write of the same color, or of the sRGB copy of a color outside sRGB, keeps the color. A write of another color,
+     or of a color outside sRGB over its copy, does not.
+115. The copy keeps the color in each of the `hex`, `rgb` and `hsl` formats, also rounded by `hsl`, and the alpha counts.
+     An sRGB color compares only in 8-bit steps.
 
 ### Color strings - parseColor
 
-112. A null context, an invalid color and an empty string give opaque black.
-113. A context that serializes a color as 8-digit hex gives its alpha, and a serialization without hex digits gives
-     black. A `color(srgb)` serialization clips and reads `none` as 0, and a serialization in an unknown notation is
-     invalid.
-114. `oklch()`, `oklab()`, `lab()`, `lch()`, `color()`, a relative color and `color-mix()` give the same sRGB channels
-     in Chromium, Firefox and WebKit, and a color outside the gamut clips.
-115. The colors that depend on their context, such as `currentcolor`, `var()`, `light-dark()`, the system colors and a
+116. A null context, an invalid color and an empty string give opaque black.
+117. A context that serializes a color as 8-digit hex gives its alpha, and a serialization without hex digits gives
+     black. A `color(srgb)` serialization keeps its channels outside 0-1 and reads `none` as 0, and a serialization in an
+     unknown notation is invalid.
+118. `oklch()`, `oklab()`, `lab()`, `lch()`, `color()`, a relative color and `color-mix()` give the same sRGB channels
+     in Chromium, Firefox and WebKit, to the 8-bit step, and a color outside the gamut stays outside, also a
+     `color-mix()` in OKLCH.
+119. Through the computed style of a reader, as in Firefox, a color outside sRGB reads as through the canvas, and a
+     computed `rgb(r, g, b)` is opaque. A color in the legacy syntax stays with the canvas, the reader reads only a
+     legacy serialization again, and a color that depends on its context never reaches it.
+120. The colors that depend on their context, such as `currentcolor`, `var()`, `light-dark()`, the system colors and a
      `color-mix()` or relative color of `currentcolor`, are invalid.
-116. Hex colors parse with 6, 3 and 8 digits and without a hash. rgb and rgba (with spaces and a zero alpha), the named
+121. Hex colors parse with 6, 3 and 8 digits and without a hash. rgb and rgba (with spaces and a zero alpha), the named
      colors red, white, black and transparent, and hsl and hsla parse too.
-117. An invalid string and a malformed hex color give opaque black, and the result has a `value` tuple and an `alpha`.
+122. An invalid string and a malformed hex color give opaque black, and the result has a `value` tuple and an `alpha`.
 
 ### Color strings - isValidColor
 
-118. Valid hex, rgb, rgba and named colors pass. Invalid colors, empty or whitespace strings and a null context fail.
+123. Valid hex, rgb, rgba and named colors pass. Invalid colors, empty or whitespace strings and a null context fail.
 
 ### Color strings - tryParseColor
 
-119. A valid color parses with one validation (four writes of `fillStyle`). An invalid color, an empty string and a null
+124. A valid color parses with one validation (four writes of `fillStyle`). An invalid color, an empty string and a null
      context give `null`.
-120. Text that is not a color cannot become one through the relative color conversion.
+125. Text that is not a color cannot become one through the relative color conversion.
 
 ### Color converters - rgb -> hex
 
-121. The primaries and grayscale convert, and out of range channels are rounded and clamped.
+126. The primaries and grayscale convert, and out of range channels are rounded and clamped.
 
 ### Color converters - rgb -> hsl
 
-122. Known colors convert.
+127. Known colors convert.
 
 ### Color converters - rgb -> hsv
 
-123. Red, green and blue dominant colors convert, and achromatic colors have no hue and no saturation.
+128. Red, green and blue dominant colors convert, and achromatic colors have no hue and no saturation.
 
 ### Color converters - rgb -> oklch
 
-124. Known colors give the values of the CSS Color 4 sample code, and achromatic colors have no chroma.
+129. Known colors give the values of the CSS Color 4 sample code, and achromatic colors have no chroma.
+
+### Color converters - rgb -> display-p3
+
+130. sRGB red converts to display-p3, and display-p3 red to sRGB, with the values of the CSS Color 4 sample code. The
+     grays, which both gamuts share, stay.
+
+### Color converters - Transfer curve
+
+131. The sRGB curve mirrors below 0, both ways.
 
 ### Color converters - hsl -> hsv
 
-125. Colors at or below 50% lightness and above it convert, and the saturation and value stay in range across the sweep.
+132. Colors at or below 50% lightness and above it convert, and the saturation and value stay in range across the sweep.
 
 ### Color converters - hsv -> hsl
 
-126. Known colors convert, and the saturation stays finite for a tiny saturation at full value.
+133. Known colors convert, and the saturation stays finite for a tiny saturation at full value.
 
 ### Color converters - hsl -> rgb
 
-127. Known colors convert, and achromatic colors convert to gray.
+134. Known colors convert, and achromatic colors convert to gray.
 
 ### Color converters - hsv -> rgb
 
-128. Known colors convert.
+135. Known colors convert.
 
 ### Color converters - Color space round-trips
 
-129. RGB to HSV to RGB, RGB to HSL to RGB, and HSL to HSV to HSL keep the color across the hue sweep. The HSL and HSV
+136. RGB to HSV to RGB, RGB to HSL to RGB, and HSL to HSV to HSL keep the color across the hue sweep. The HSL and HSV
      conversions of one color agree on the hue.
 
 ### Color properties - Color converters
 
-130. Integer channels round-trip through hex exactly, and colors round-trip through HSL and HSV. HSL converts to the
+137. Integer channels round-trip through hex exactly, and colors round-trip through HSL and HSV. HSL converts to the
      same color directly and through HSV, an HSV hue converts the same after any number of full turns, and every
      converted channel stays in range.
 
+### Color properties - Gamut copies
+
+138. Every color gets a copy inside sRGB and inside display-p3, with its lightness and hue and no more chroma. A color
+     inside a gamut is its own copy.
+
 ### Color properties - Color parsing
 
-131. `parseColor` never throws and returns channels in range for any string. A string that is not a color gives opaque
+139. `parseColor` never throws and returns channels in range for any string. A string that is not a color gives opaque
      black and an empty model. A model string in each format parses back to the same color.
-132. A `color(srgb)` color reads as whole channels in range. Any `oklch()`, `lab()` or `color()` color parses into sRGB.
-133. Any 8-bit color comes back from its `oklch` string, exactly in Firefox and WebKit and within one step in Chromium.
+140. A `color(srgb)` color keeps its channels, also outside 0-1. Any `oklch()`, `lab()` or `color()` color parses.
+141. Any 8-bit color comes back from its `oklch` string to the 8-bit step, exactly in Firefox and WebKit and within one
+     step in Chromium.
 
 ### Color properties - Color model
 
-134. Every color space stays in range for any sequence of channel writes, and a clone equals its source.
+142. Every color space stays in range for any sequence of channel writes, and both gamuts stay in range for any sequence
+     of display-p3 and sRGB writes. A color stays for a write of its sRGB copy, and a clone equals its source.
 
 ### Color names
 
-135. A color with no hue is black, white or a gray by its lightness. A pure color has no lightness word.
-136. The lightness compares with the most chromatic color of the hue, so navy is "dark blue". A color with little chroma
+143. A color with no hue is black, white or a gray by its lightness. A pure color has no lightness word.
+144. The lightness compares with the most chromatic color of the hue, so navy is "dark blue". A color with little chroma
      is grayish.
-137. A dark orange is brown, and a very light red is pink.
-138. The hue word of the pure color of each HSV hue names the hue slider value.
-
-### OKLCH area value text
-
-139. The lightness and the chroma of the OKLCH area are in the number format of the locale, also in a locale with other
-     digits.
+145. A dark orange is brown, and a very light red is pink.
+146. The hue word of the pure color of each HSV hue, in sRGB and in display-p3, names the hue slider value.
 
 ### Color name properties
 
-140. Every 8-bit color gets a name made of the words of the word set in the order of the pattern, for the word orders of
+147. Every 8-bit color gets a name made of the words of the word set in the order of the pattern, for the word orders of
      English, French and Japanese.
-141. A color with equal channels is black, white or a gray.
+148. A color with equal channels is black, white or a gray.
 
 ### Contrast ratio
 
-142. Two opaque colors give the WCAG 2 ratio of known pairs: 21:1, 1:1, and `#767676` and `#595959` on white.
-143. The color goes over the background with its alpha, and the background over white with its alpha.
-144. The ratio text has two decimals at most, cut and not rounded.
+149. Two opaque colors give the WCAG 2 ratio of known pairs: 21:1, 1:1, and `#767676` and `#595959` on white.
+150. The color goes over the background with its alpha, and the background over white with its alpha.
+151. The ratio text has two decimals at most, cut and not rounded.
 
 The [color panel suite](../color-panel/spec.md#contrast-1) covers the readout, and the [confirm mode](#confirm-mode-1)
 group covers the readout of the draft.
 
 ### Contrast ratio properties
 
-145. The ratio is from 1 to 21, and the same for both orders of two opaque colors.
+152. The ratio is from 1 to 21, and the same for both orders of two opaque colors.
 
 ### OKLCH gamut
 
-146. Most rows have one in-gamut chroma range from gray to the gamut edge. The black-to-blue edge is a spike in a range
+153. Most rows have one in-gamut chroma range from gray to the gamut edge. The black-to-blue edge is a spike in a range
      of its own, and black and white have only a gray.
-147. A chroma in the gamut stays, and a chroma beyond it is cut back to the nearest range below. Every 8-bit primary and
-     secondary color keeps its chroma, and a chroma that rounds to 0 at 5 decimals is a gray.
+154. A chroma in the gamut stays, and a chroma beyond it is cut back to the nearest range below. Every 8-bit primary and
+     secondary color keeps its chroma, and a chroma that rounds to 0 at 5 decimals is a gray. Display-p3 has more chroma
+     than sRGB and keeps its pure colors.
 
 ### OKLCH cusps
 
-148. An OKLCH hue maps to the HSV hue of its cusp and back. The cusp of a hue is its most chromatic sRGB color.
-149. The hue slider track has 37 cusp colors in the direction of the slider.
-
-### OKLCH area paint
-
-150. The paint covers the gamut and leaves the rest transparent. The pixels at the gamut edge get a share of the alpha.
-151. The blue spike paints as a line apart from the rest of its row.
+155. An OKLCH hue maps to the HSV hue of its cusp and back. The cusp of a hue is its most chromatic sRGB color, and the
+     pure color of a display-p3 hue has more chroma.
 
 ### OKLCH gamut properties
 
-152. A cut-back never goes up and stays in the sRGB gamut.
-153. Every 8-bit color keeps its chroma, and converts to OKLCH and back.
+156. A cut-back never goes up and stays in the sRGB gamut. A cut-back into display-p3 stays in display-p3 and never goes
+     below the cut-back into sRGB.
+157. Every 8-bit color keeps its chroma, and converts to OKLCH and back.
+
+### Gamut - Copies
+
+158. An sRGB color stays in sRGB, and its display-p3 channels match the browser.
+159. The copy of a color outside a gamut keeps its OKLCH lightness and hue, with the chroma cut. A color past display-p3
+     gets a display-p3 copy, a color past white gives white, and a color past black gives black.
+160. A channel a float error outside 0-255 is inside its gamut.
+
+### Gamut - Pure hue colors
+
+161. The pure color of an HSV hue is `hsl()` in sRGB and `color(display-p3)` in display-p3.
+
+### Gamut - Edge
+
+162. The edge starts at white in the top left corner and ends at the bottom, with a point in each row where the colors of
+     the row leave sRGB.
+163. At pure blue, which display-p3 shares with sRGB, the edge ends at the right side.
 
 ## Assumptions and limitations
 
@@ -1216,9 +1278,13 @@ group covers the readout of the draft.
   non-empty invalid string reverts to the last valid color.
 - Colors are resolved through an `OffscreenCanvas` 2D context; environments without canvas support resolve to the
   empty value rather than to a default color. Chromium and WebKit keep the notation of a color outside the legacy
-  sRGB syntax, so the component converts it to sRGB with relative color syntax.
-- The model is sRGB, so a wide-gamut color, such as `color(display-p3 1 0 0)`, clips to the sRGB gamut and does not
-  come back as the same color.
+  sRGB syntax, so the component converts it to sRGB with relative color syntax. The canvas of Firefox clips such a
+  color to sRGB hex, so there the component reads it again through the computed style of an element in a document of
+  its own, which restyles no page.
+- A color outside sRGB stays, but the area shows display-p3 at most: a color past display-p3 puts the marker at its
+  display-p3 copy, and a drag or a key there replaces the color.
+- Chromium converts OKLCH with other matrices than CSS Color 4, so an `oklch()` value can come back one step off in its
+  last decimal.
 - The color panel alone has no confirm mode. Only the color picker keeps a draft.
 - A color that depends on its context is invalid. The component finds `currentcolor`, `var()`, `light-dark()` and the
   system colors by name, because the canvas of Chromium and WebKit resolves `currentcolor` to black and a system
@@ -1236,8 +1302,9 @@ group covers the readout of the draft.
   `aria-expanded`. The text input of the input mode does not carry it.
 - The hue and alpha sliders are native range inputs labelled through `aria-label`. Their `aria-valuetext` gives the
   angle and the hue name, such as "120 degrees, green", and the alpha percentage.
-- The gradient canvas marker is named "Saturation and value", or "Lightness and chroma" in the `oklch` format. While
-  a color is set, its value text ends with the color name, such as "dark vibrant blue". The gradient
+- The gradient canvas marker is named "Saturation and value". While a color is set, its value text ends with the color
+  name, such as "dark vibrant blue". The gamut edge of the display-p3 area and its "sRGB" label are hidden from
+  assistive technology, and crossing the line is not announced. The gradient
   canvas marker is focusable and operable with the arrow keys, <kbd>Shift</kbd> + Arrow, Page Up, Page
   Down, Home and End.
 - The format switcher is a select with a visually-hidden label, and the color value input carries one as well.

@@ -82,6 +82,7 @@ const metadata: Meta<IgcDateRangePickerComponent> = {
       description:
         'The key of the range that set the value: a built-in key, such as `lastQuarter`, also of a range that does not\nshow, or the key of a custom range. The chip of the range shows as selected.\nSet it to select the range and set its value. A key that no custom range has yet waits for `customRanges`.\nIt is `null` when the user types or draws other dates, and when the value changes to other dates from code.',
       control: 'text',
+      table: { defaultValue: { summary: 'null' } },
     },
     useTwoInputs: {
       type: 'boolean',
@@ -319,6 +320,7 @@ const metadata: Meta<IgcDateRangePickerComponent> = {
   },
   args: {
     visibleMonths: 2,
+    selectedRange: 'null',
     useTwoInputs: false,
     usePredefinedRanges: false,
     labelStart: '',

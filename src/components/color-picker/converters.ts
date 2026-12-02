@@ -1,4 +1,9 @@
-import { clamp, modulo } from '#internals/utils/math.js';
+import {
+  clamp,
+  modulo,
+  numberInRangeInclusive,
+  roundPrecise,
+} from '#internals/utils/math.js';
 
 const ONE_THIRD = 1 / 3;
 const TWO_THIRDS = 2 / 3;
@@ -7,6 +12,9 @@ export type RGB = [number, number, number];
 export type HSL = [number, number, number];
 export type HSV = [number, number, number];
 export type OKLCH = [number, number, number];
+
+/** The gamuts of the color panel: sRGB, and display-p3 in the OKLCH format. */
+export type Gamut = 'srgb' | 'display-p3';
 
 /**
  * Linear sRGB to LMS: the product of the sRGB to XYZ and the XYZ to LMS
@@ -24,8 +32,23 @@ const LMS_TO_OKLAB = [
   [0.0259040424655478, 0.7827717124575296, -0.8086757549230774],
 ];
 
-function multiply3x3(matrix: number[][], [x, y, z]: number[]): number[] {
+function multiply3x3(
+  matrix: readonly number[][],
+  [x, y, z]: number[]
+): number[] {
   return matrix.map((row) => row[0] * x + row[1] * y + row[2] * z);
+}
+
+/** The product of two 3x3 matrices: `left` applies after `right`. */
+function multiplyMatrices(
+  left: readonly number[][],
+  right: readonly number[][]
+): number[][] {
+  return left.map((row) =>
+    [0, 1, 2].map(
+      (j) => row[0] * right[0][j] + row[1] * right[1][j] + row[2] * right[2][j]
+    )
+  );
 }
 
 function invert3x3([
@@ -46,45 +69,34 @@ function invert3x3([
 /** OKLab to the cube roots of LMS. */
 export const OKLAB_TO_LMS: readonly number[][] = invert3x3(LMS_TO_OKLAB);
 /** LMS to linear sRGB. */
-export const LMS_TO_LINEAR_SRGB: readonly number[][] =
-  invert3x3(LINEAR_SRGB_TO_LMS);
+const LMS_TO_LINEAR_SRGB: readonly number[][] = invert3x3(LINEAR_SRGB_TO_LMS);
 
-// Scalars, not arrays: a paint of the OKLCH area converts every pixel. Each
-// name gives the output and the input: `lFromA` is the weight of `a` in L.
-const [
-  [lFromLightness, lFromA, lFromB],
-  [mFromLightness, mFromA, mFromB],
-  [sFromLightness, sFromA, sFromB],
-] = OKLAB_TO_LMS;
-const [
-  [redFromL, redFromM, redFromS],
-  [greenFromL, greenFromM, greenFromS],
-  [blueFromL, blueFromM, blueFromS],
-] = LMS_TO_LINEAR_SRGB;
+/** Linear display-p3 to XYZ, from CSS Color 4. */
+const LINEAR_P3_TO_XYZ = [
+  [608311 / 1250200, 189793 / 714400, 198249 / 1000160],
+  [35783 / 156275, 247089 / 357200, 198249 / 2500400],
+  [0, 32229 / 714400, 5220557 / 5000800],
+];
 
-/**
- * The linear sRGB channels (0-1) of an OKLab color with a lightness of 0-1.
- * A color outside sRGB has channels outside 0-1. Writes into `out`, so a loop
- * over many pixels makes no arrays.
- */
-export function oklabToLinearSrgb(
-  lightness: number,
-  a: number,
-  b: number,
-  out: number[] = [0, 0, 0]
-): number[] {
-  const lRoot = lFromLightness * lightness + lFromA * a + lFromB * b;
-  const mRoot = mFromLightness * lightness + mFromA * a + mFromB * b;
-  const sRoot = sFromLightness * lightness + sFromA * a + sFromB * b;
-  const long = lRoot * lRoot * lRoot;
-  const medium = mRoot * mRoot * mRoot;
-  const short = sRoot * sRoot * sRoot;
+/** XYZ to linear sRGB, from CSS Color 4. */
+const XYZ_TO_LINEAR_SRGB = [
+  [12831 / 3959, -329 / 214, -1974 / 3959],
+  [-851781 / 878810, 1648619 / 878810, 36519 / 878810],
+  [705 / 12673, -2585 / 12673, 705 / 667],
+];
 
-  out[0] = redFromL * long + redFromM * medium + redFromS * short;
-  out[1] = greenFromL * long + greenFromM * medium + greenFromS * short;
-  out[2] = blueFromL * long + blueFromM * medium + blueFromS * short;
-  return out;
-}
+/** Linear display-p3 to linear sRGB. */
+export const LINEAR_P3_TO_LINEAR_SRGB: readonly number[][] = multiplyMatrices(
+  XYZ_TO_LINEAR_SRGB,
+  LINEAR_P3_TO_XYZ
+);
+const LINEAR_SRGB_TO_LINEAR_P3 = invert3x3(LINEAR_P3_TO_LINEAR_SRGB);
+
+/** LMS to the linear channels of each gamut. */
+export const LMS_TO_LINEAR: Readonly<Record<Gamut, readonly number[][]>> = {
+  srgb: LMS_TO_LINEAR_SRGB,
+  'display-p3': multiplyMatrices(LINEAR_SRGB_TO_LINEAR_P3, LMS_TO_LINEAR_SRGB),
+};
 
 /** The cosine and sine of a hue in degrees: its direction on the a-b plane. */
 export function hueDirection(hue: number): [cos: number, sin: number] {
@@ -103,23 +115,64 @@ export function rgbString(rgb: RGB, alpha: number | null = null): string {
   return `rgb(${r} ${g} ${b}${alphaPart(alpha)})`;
 }
 
-/** An sRGB channel (0-255) in linear light (0-1). */
+/**
+ * An sRGB or display-p3 channel (0-255) in linear light (0-1), mirrored below
+ * 0 as in CSS Color 4.
+ */
 export function linearize(channel: number): number {
   const c = channel / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const magnitude = Math.abs(c);
+
+  return magnitude <= 0.04045
+    ? c / 12.92
+    : Math.sign(c) * ((magnitude + 0.055) / 1.055) ** 2.4;
+}
+
+/** The inverse of `linearize`. */
+export function delinearize(channel: number): number {
+  const magnitude = Math.abs(channel);
+  const c =
+    magnitude <= 0.0031308
+      ? channel * 12.92
+      : Math.sign(channel) * (1.055 * Math.pow(magnitude, 1 / 2.4) - 0.055);
+
+  return c * 255;
+}
+
+/** Channels (0-255) as a CSS color in 8-bit steps: `rgb()`, or `color(srgb)` outside sRGB. */
+export function cssColor(rgb: RGB, alpha: number | null = null): string {
+  const steps = rgb.map(Math.round) as RGB;
+
+  return steps.every((step) => numberInRangeInclusive(step, 0, 255))
+    ? rgbString(steps, alpha)
+    : colorFunction('srgb', steps, alpha);
 }
 
 /**
- * A channel in linear light (0-1) as an sRGB channel (0-255): the inverse of
- * `linearize`.
+ * The decimals of a `color()` channel (0-1). They keep every 8-bit step (1/255,
+ * about 0.00392) apart, and a pure hue short, as in `color(display-p3 1 0.5 0)`.
  */
-export function delinearize(channel: number): number {
-  const c =
-    channel <= 0.0031308
-      ? channel * 12.92
-      : 1.055 * Math.pow(channel, 1 / 2.4) - 0.055;
+const CHANNEL_DECIMALS = 5;
 
-  return c * 255;
+/** Channels (0-255) and an optional alpha as a CSS `color()` in a gamut. */
+export function colorFunction(
+  gamut: Gamut,
+  rgb: RGB,
+  alpha: number | null = null
+): string {
+  const channels = rgb.map((channel) =>
+    roundPrecise(channel / 255, CHANNEL_DECIMALS)
+  );
+  return `color(${gamut} ${channels.join(' ')}${alphaPart(alpha)})`;
+}
+
+/** Converts channels (0-255) through a linear-light matrix. Grays stay. */
+function convertLinear(matrix: readonly number[][], rgb: RGB): RGB {
+  const [r, g, b] = rgb;
+
+  return r === g && g === b
+    ? [r, g, b]
+    : (multiply3x3(matrix, rgb.map(linearize)).map(delinearize) as RGB);
 }
 
 export const converter = Object.freeze({
@@ -197,6 +250,8 @@ export const converter = Object.freeze({
 
       return [h * 360, s * 100, v * 100];
     },
+    /** The display-p3 channels (0-255). Either side can be outside 0-255. */
+    p3: (rgb: RGB): RGB => convertLinear(LINEAR_SRGB_TO_LINEAR_P3, rgb),
     /** Lightness (0-100), chroma (0 to about 0.32 in sRGB) and hue (0-360). */
     oklch: (rgb: RGB): OKLCH => {
       const lms = multiply3x3(LINEAR_SRGB_TO_LMS, rgb.map(linearize));
@@ -206,6 +261,10 @@ export const converter = Object.freeze({
       return [l * 100, Math.hypot(a, b), modulo(h, 360)];
     },
   },
+  p3: {
+    /** The sRGB channels (0-255) of display-p3 channels (0-255). */
+    rgb: (p3: RGB): RGB => convertLinear(LINEAR_P3_TO_LINEAR_SRGB, p3),
+  },
   oklch: {
     /**
      * The sRGB channels (0-255) of a lightness (0-100), chroma and hue (0-360).
@@ -213,9 +272,11 @@ export const converter = Object.freeze({
      */
     rgb: ([l, c, h]: OKLCH): RGB => {
       const [cos, sin] = hueDirection(h);
-      const linear = oklabToLinearSrgb(l / 100, c * cos, c * sin);
+      const lms = multiply3x3(OKLAB_TO_LMS, [l / 100, c * cos, c * sin]).map(
+        (root) => root * root * root
+      );
 
-      return linear.map(delinearize) as RGB;
+      return multiply3x3(LMS_TO_LINEAR_SRGB, lms).map(delinearize) as RGB;
     },
   },
   hsl: {

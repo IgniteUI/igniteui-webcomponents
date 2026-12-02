@@ -1,9 +1,9 @@
 import { getNumberFormatter } from 'igniteui-i18n-core';
 import { formatString } from '#internals/utils/strings.js';
-import { converter, type RGB } from './converters.js';
+import { converter, type Gamut, type RGB } from './converters.js';
 import type { ColorPickerI18n, ColorPickerStrings } from './i18n.js';
 import type { ColorModel } from './model.js';
-import { type AreaSpace, cusp, pureHueOklch } from './oklch.js';
+import { cusp, pureHueOklch } from './oklch.js';
 
 type ColorLightnessWord = 'very_dark' | 'dark' | 'light' | 'very_light';
 
@@ -122,9 +122,12 @@ export function colorNameParts(rgb: RGB): ColorNameParts {
   return parts;
 }
 
-/** The hue word of the pure color of an HSV hue, for the hue slider. */
-export function pureHueWord(hsvHue: number): ColorHueWord {
-  return hueWord(pureHueOklch(hsvHue)[2]);
+/** The hue word of the pure color of an HSV hue in a gamut, for the hue slider. */
+export function pureHueWord(
+  hsvHue: number,
+  gamut: Gamut = 'srgb'
+): ColorHueWord {
+  return hueWord(pureHueOklch(hsvHue, gamut)[2]);
 }
 
 function word(strings: ColorPickerStrings, token?: ColorNameWord): string {
@@ -176,46 +179,24 @@ export function formatValueWithName(
 }
 
 /**
- * The value text of the hue slider: the angle and the name of the hue. `hue`
- * is an HSV or an OKLCH hue, as `space` says. An HSV hue takes the name of its
- * pure color.
+ * The value text of the hue slider: the angle and the name of the HSV hue in
+ * a gamut. The hue takes the name of its pure color.
  */
 export function formatHueValue(
   hue: number,
   { resourceStrings, locale }: ColorPickerI18n,
-  space: AreaSpace
+  gamut: Gamut = 'srgb'
 ): string {
   const angle = getNumberFormatter().formatNumber(hue, locale, {
     style: 'unit',
     unit: 'degree',
     unitDisplay: 'long',
   });
-  const name = space === 'oklch' ? hueWord(hue) : pureHueWord(hue);
+  const name = pureHueWord(hue, gamut);
 
   return formatValueWithName(
     angle,
     word(resourceStrings, name),
     resourceStrings
-  );
-}
-
-/**
- * The value text of the OKLCH area: the lightness in whole percent and the
- * chroma with 3 decimals, in the number format of the locale.
- */
-export function formatOklchAreaValue(
-  lightness: number,
-  chroma: number,
-  { resourceStrings, locale }: ColorPickerI18n
-): string {
-  const formatter = getNumberFormatter();
-
-  return formatString(
-    resourceStrings.color_picker_canvas_oklch_value,
-    formatter.formatNumber(Math.round(lightness), locale),
-    formatter.formatNumber(chroma, locale, {
-      minimumFractionDigits: 3,
-      maximumFractionDigits: 3,
-    })
   );
 }

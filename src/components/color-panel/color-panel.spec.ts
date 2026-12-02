@@ -28,6 +28,7 @@ import {
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   axeHiddenLabelOptions,
+  expectCloseTo,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
 import {
@@ -40,14 +41,13 @@ import { configureTheme } from '#theming/config.js';
 import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
 import type IgcIconButtonComponent from '../button/icon-button.js';
 import IgcColorPickerComponent from '../color-picker/color-picker.js';
-import { converter } from '../color-picker/converters.js';
 import {
-  cuspColor,
-  gamutChroma,
-  OKLCH_AREA_CHROMA,
-  oklchHueTrack,
-  pureHueOklch,
-} from '../color-picker/oklch.js';
+  contrastRatio,
+  formatContrastRatio,
+} from '../color-picker/contrast.js';
+import { converter } from '../color-picker/converters.js';
+import { isInGamut, pureHueColor } from '../color-picker/gamut.js';
+import { ColorModel, opaqueColor } from '../color-picker/model.js';
 import type IgcPickerCanvasComponent from '../color-picker/picker-canvas.js';
 import type IgcInputComponent from '../input/input.js';
 import type IgcSelectComponent from '../select/select.js';
@@ -1556,7 +1556,7 @@ describe('Color panel', () => {
     });
   });
 
-  describe('OKLCH area', () => {
+  describe('Display-p3 area', () => {
     /** Picks a point of the area, as a drag or a key does. */
     function pickArea(x: number, y: number): void {
       getCanvas(panel).dispatchEvent(
@@ -1564,10 +1564,13 @@ describe('Color panel', () => {
       );
     }
 
-    /** The OKLCH values in the value text, as numbers. */
-    function valueOklch(): number[] {
-      return panel.value.match(/[\d.]+/g)!.map(Number);
+    /** The HSV of the display-p3 copy of the panel color, unrounded. */
+    function getP3Hsv(): number[] {
+      return panel[panelColor]().toHSV('display-p3');
     }
+
+    /** The HSV of sRGB magenta in display-p3. */
+    const MAGENTA = converter.rgb.hsv(converter.rgb.p3([255, 0, 255]));
 
     beforeEach(async () => {
       panel.format = 'oklch';
@@ -1581,32 +1584,32 @@ describe('Color panel', () => {
       await expect(panel).lightDom.to.be.accessible(axeHiddenLabelOptions);
     });
 
-    it('shows lightness by chroma at the OKLCH hue, and puts the marker there', () => {
-      const [lightness, chroma, hue] = converter.rgb.oklch([255, 0, 255]);
+    it('shows saturation by value in display-p3 at the hue of the color, and puts the marker there', () => {
+      const [hue, saturation, value] = MAGENTA;
       const canvas = getCanvas(panel);
-      const across = (chroma / OKLCH_AREA_CHROMA) * 100;
-      const { x, y } = markerOffsets(canvas, across, lightness);
+      const { x, y } = markerOffsets(canvas, saturation, value);
 
-      expect(canvas.space).to.equal('oklch');
+      expect(canvas.gamut).to.equal('display-p3');
       expect(canvas.hue).to.be.closeTo(hue, 1e-9);
-      expect(canvas.saturation).to.be.closeTo(across, 1e-9);
-      expect(canvas.brightness).to.be.closeTo(lightness, 1e-9);
+      expect(canvas.saturation).to.be.closeTo(saturation, 1e-9);
+      expect(canvas.brightness).to.be.closeTo(value, 1e-9);
       expect(canvas.x).to.be.closeTo(x, 0.5);
       expect(canvas.y).to.be.closeTo(y, 0.5);
     });
 
-    it('takes the OKLCH hue on the hue slider, with the cusps on its track', async () => {
+    it('takes the display-p3 hue on the hue slider, with display-p3 hues on its track', async () => {
       const hue = getHue(panel);
+      const p3Hue = Math.round(MAGENTA[0]);
 
-      expect(hue.value).to.equal('328');
+      expect(hue.value).to.equal(String(p3Hue));
       expect(hue.getAttribute('aria-valuetext')).to.equal(
-        '328 degrees, magenta'
+        `${p3Hue} degrees, magenta`
       );
       expect(panel.style.getPropertyValue('--_hue-slider-track')).to.equal(
-        oklchHueTrack()
+        'var(--_p3-hue-slider-track)'
       );
       expect(panel.style.getPropertyValue('--_current-color')).to.equal(
-        cuspColor(converter.rgb.oklch([255, 0, 255])[2])
+        pureHueColor(MAGENTA[0], 'display-p3')
       );
 
       panel.format = 'hex';
@@ -1614,95 +1617,55 @@ describe('Color panel', () => {
 
       expect(hue.value).to.equal('300');
       expect(panel.style.getPropertyValue('--_hue-slider-track')).to.equal('');
+      expect(getCanvas(panel).gamut).to.equal('srgb');
     });
 
-    it('names the marker and gives the lightness and chroma as its value text', async () => {
+    it('names the marker and gives the saturation and value as its value text', () => {
       const marker = getMarker(panel);
+      const [, saturation, value] = MAGENTA.map(Math.round);
 
       expect(marker.getAttribute('aria-label')).to.equal(
-        'Lightness and chroma'
+        'Saturation and value'
       );
       expect(marker.getAttribute('aria-valuetext')).to.equal(
-        'Lightness 70%, chroma 0.322, vibrant magenta'
-      );
-
-      panel.locale = 'de';
-      panel.resourceStrings = {
-        color_picker_canvas_oklch_value: 'Helligkeit {0} %, Buntheit {1}',
-      };
-      await elementUpdated(panel);
-
-      expect(marker.getAttribute('aria-valuetext')).to.match(
-        /^Helligkeit 70 %, Buntheit 0,322, /
+        `Saturation ${saturation}%, brightness ${value}%, vibrant magenta`
       );
     });
 
-    it('writes the lightness and chroma of a pick, at the OKLCH hue', () => {
-      const [, , hue] = converter.rgb.oklch([255, 0, 255]);
+    it('writes a pick past the gamut edge as a color outside sRGB, and keeps it across formats', async () => {
       const eventSpy = spy(panel, 'emitEvent');
 
-      pickArea(25, 50);
-
-      const [lightness, chroma, valueHue] = valueOklch();
-
-      expect(lightness).to.equal(50);
-      expect(chroma).to.be.closeTo(0.0825, 1e-5);
-      expect(valueHue).to.be.closeTo(hue, 0.01);
-      expect(emitted(eventSpy)).to.eql([['igcInput', panel.value]]);
-    });
-
-    it('keeps the lightness and cuts the chroma at the gamut edge, and so does the marker', async () => {
-      const [, , hue] = converter.rgb.oklch([255, 0, 255]);
-      const canvas = getCanvas(panel);
-
-      pickArea(100, 10);
-
-      const [lightness, chroma] = valueOklch();
-      const edge = gamutChroma([90, OKLCH_AREA_CHROMA, hue]);
-      const { x } = markerOffsets(canvas, (edge / OKLCH_AREA_CHROMA) * 100, 90);
-
-      expect(lightness).to.equal(90);
-      expect(chroma).to.be.closeTo(edge, 1e-5);
-      expect(canvas.x).to.be.closeTo(x, 0.5);
-
-      // A second pick beyond the edge gives the same color, so no event.
-      const eventSpy = spy(panel, 'emitEvent');
-      pickArea(95, 10);
-
-      expect(eventSpy).not.called;
-    });
-
-    it('does nothing for Arrow Right at the gamut edge', async () => {
-      pickArea(100, 30);
-      release(getCanvas(panel));
+      pickArea(100, 0);
       await elementUpdated(panel);
 
       const value = panel.value;
-      const eventSpy = spy(panel, 'emitEvent');
-      const marker = getMarker(panel);
+      const color = panel[panelColor]();
 
-      marker.focus();
-      simulateKeyboard(marker, arrowRight);
+      expect(isInGamut(color.toExtendedRGB(), 'srgb')).to.be.false;
+      expectCloseTo(getP3Hsv(), [MAGENTA[0], 100, 100], 1e-9);
+      expect(emitted(eventSpy)).to.eql([['igcInput', value]]);
+
+      panel.format = 'hex';
+      await elementUpdated(panel);
+
+      expect(panel.value).to.equal(color.asString('hex'));
+      expect(getColorInput(panel).value).to.equal(panel.value);
+
+      panel.format = 'oklch';
+      await elementUpdated(panel);
 
       expect(panel.value).to.equal(value);
-      expect(eventSpy).not.called;
+      expect(eventSpy).calledOnce;
     });
 
-    it('moves the OKLCH hue with the slider and cuts the chroma to the new gamut', async () => {
-      const [lightness, chroma] = converter.rgb.oklch([255, 0, 255]);
+    it('moves the hue with the slider and keeps the saturation and value', async () => {
+      const [, saturation, value] = MAGENTA;
 
-      slide(getHue(panel), '110');
+      slide(getHue(panel), '120');
       await elementUpdated(panel);
-      await nextFrame();
 
-      const [l, c, h] = getPanelOklch();
-      const canvas = getCanvas(panel);
-      const { x } = markerOffsets(canvas, (c / OKLCH_AREA_CHROMA) * 100, l);
-
-      expect(l).to.be.closeTo(lightness, 1e-9);
-      expect(c).to.equal(gamutChroma([lightness, chroma, 110]));
-      expect(h).to.equal(110);
-      expect(canvas.x).to.be.closeTo(x, 0.5);
+      expectCloseTo(getP3Hsv(), [120, saturation, value], 1e-9);
+      expect(getCanvas(panel).hue).to.equal(120);
     });
 
     it('keeps the hue of a gray', async () => {
@@ -1715,27 +1678,27 @@ describe('Color panel', () => {
 
       pickArea(30, 50);
 
-      expect(valueOklch()[2]).to.be.closeTo(264, 0.01);
+      expect(getP3Hsv()[0]).to.equal(264);
     });
 
-    it('takes the hue of a gray from HSV through the cusp on a format switch', async () => {
+    it('keeps the hue of a gray on a format switch', async () => {
       panel.format = 'hex';
       panel.value = 'hsl(210 50% 50%)';
       await elementUpdated(panel);
 
-      // A drag to the left edge of the HSV area makes a gray that keeps the
-      // HSV hue of the value, about 210.
+      // A drag to the left edge of the sRGB area makes a gray that keeps the
+      // hue of the value, about 210.
       pickArea(0, 50);
+      const hue = panel[panelColor]().h;
+
       panel.format = 'oklch';
       await elementUpdated(panel);
 
-      const hue = pureHueOklch(getPanelHsvHue())[2];
-
       expect(getHue(panel).value).to.equal(String(Math.round(hue)));
-      expect(getCanvas(panel).hue).to.be.closeTo(hue, 1e-6);
+      expect(getCanvas(panel).hue).to.equal(hue);
     });
 
-    it('starts an empty value at white, with the hue slider at the OKLCH hue of red', async () => {
+    it('starts an empty value at white, with the hue slider at red', async () => {
       panel.value = '';
       await elementUpdated(panel);
       await nextFrame();
@@ -1743,18 +1706,128 @@ describe('Color panel', () => {
       const canvas = getCanvas(panel);
       const { x, y } = markerOffsets(canvas, 0, 100);
 
-      expect(getHue(panel).value).to.equal('29');
+      expect(getHue(panel).value).to.equal('0');
       expect(canvas.x).to.be.closeTo(x, 0.5);
       expect(canvas.y).to.be.closeTo(y, 0.5);
     });
 
-    /** The OKLCH values of the panel color, unrounded. */
-    function getPanelOklch(): number[] {
-      return panel[panelColor]().toOKLCH();
-    }
+    it('draws a color outside sRGB as given, on the marker and the preview', async () => {
+      panel.value = 'color(display-p3 1 0 0)';
+      await elementUpdated(panel);
 
-    function getPanelHsvHue(): number {
-      return panel[panelColor]().toHSV()[0];
-    }
+      const drawn = opaqueColor(panel[panelColor]());
+
+      expect(drawn).to.match(/^color\(srgb /);
+      expect(getCanvas(panel).markerColor).to.equal(drawn);
+      expect(panel.style.getPropertyValue('--_selected-color')).to.equal(drawn);
+    });
+
+    it('names and measures the sRGB copy of a color outside sRGB', async () => {
+      panel.value = 'color(display-p3 1 0 0)';
+      panel.contrastAgainst = '#ffffff';
+      await elementUpdated(panel);
+
+      const copy = new ColorModel(panel[panelColor]().toRGB());
+
+      expect(getMarker(panel).getAttribute('aria-valuetext')).to.match(
+        /, vibrant red$/
+      );
+      expect(readout(panel)!.ratio).to.equal(
+        formatContrastRatio(
+          contrastRatio(copy, ColorModel.parse('#ffffff')),
+          panel
+        )
+      );
+    });
+
+    it('keeps a color outside sRGB for a write of its sRGB copy', async () => {
+      panel.value = 'color(display-p3 1 0 0)';
+      await elementUpdated(panel);
+
+      const value = panel.value;
+
+      panel.format = 'hex';
+      await elementUpdated(panel);
+
+      const copy = panel.value;
+
+      // A framework writes back the value of the last render.
+      panel.value = copy;
+      panel.format = 'oklch';
+      await elementUpdated(panel);
+      panel.value = copy;
+
+      expect(panel.value).to.equal(value);
+
+      panel.value = '#ff0000';
+
+      expect(panel.value).to.equal('oklch(62.8% 0.25768 29.23)');
+    });
+
+    it('keeps a color outside sRGB for an older `hsl` echo after a format switch', async () => {
+      panel.format = 'hsl';
+      panel.value = 'color(display-p3 1 0 0)';
+      await elementUpdated(panel);
+
+      const copy = panel.value;
+
+      panel.format = 'oklch';
+      await elementUpdated(panel);
+
+      const value = panel.value;
+
+      panel.value = copy;
+
+      expect(panel.value).to.equal(value);
+    });
+
+    it('keeps a typed color outside sRGB', async () => {
+      const p3Red = ColorModel.parse('color(display-p3 1 0 0)');
+
+      panel.format = 'hex';
+      await elementUpdated(panel);
+
+      commitText(getColorInput(panel), 'color(display-p3 1 0 0)');
+      await elementUpdated(panel);
+
+      expect(panel.value).to.equal(p3Red.asString('hex'));
+
+      panel.format = 'oklch';
+      await elementUpdated(panel);
+
+      expect(panel.value).to.equal(p3Red.asString('oklch'));
+    });
+
+    it('selects only the swatch of the color as given, and picks a swatch color as given', async () => {
+      panel.value = 'color(display-p3 1 0 0)';
+      panel.format = 'hex';
+      await elementUpdated(panel);
+
+      const copy = panel.value;
+
+      panel.swatches = [copy, 'color(display-p3 1 0 0)', 'oklch(70% 0.2 150)'];
+      await swatchesSettled(panel);
+
+      const [copySwatch, p3Swatch, wideSwatch] = getOwnSwatches(panel);
+
+      expect(isSelected(copySwatch)).to.be.false;
+      expect(isSelected(p3Swatch)).to.be.true;
+
+      // A click is a gesture, so it replaces the color.
+      simulateClick(copySwatch);
+      await elementUpdated(panel);
+
+      expect(isSelected(copySwatch)).to.be.true;
+      expect(isSelected(p3Swatch)).to.be.false;
+
+      simulateClick(wideSwatch);
+      panel.format = 'oklch';
+      await elementUpdated(panel);
+
+      // Chromium converts OKLCH with other matrices, a step off in the last digit.
+      expect(panel.value).to.equal(
+        ColorModel.parse('oklch(70% 0.2 150)').asString('oklch')
+      );
+    });
   });
 });

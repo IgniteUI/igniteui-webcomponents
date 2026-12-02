@@ -3,11 +3,9 @@ import { expect } from '@open-wc/testing';
 import {
   type ColorNameParts,
   colorNameParts,
-  formatOklchAreaValue,
   pureHueWord,
 } from './color-name.js';
 import type { RGB } from './converters.js';
-import { type ColorPickerStrings, colorPickerI18nConfig } from './i18n.js';
 import { ColorModel } from './model.js';
 
 function hex(value: string): RGB {
@@ -86,7 +84,7 @@ describe('Color names', () => {
   it('names the hue of the pure color of an HSV hue', () => {
     const hues = [0, 30, 60, 90, 120, 180, 210, 240, 270, 300, 330, 360];
 
-    expect(hues.map(pureHueWord)).to.eql([
+    expect(hues.map((hue) => pureHueWord(hue))).to.eql([
       'red',
       'orange',
       'yellow',
@@ -101,17 +99,17 @@ describe('Color names', () => {
       'red',
     ]);
   });
-});
 
-describe('OKLCH area value text', () => {
-  const resourceStrings = colorPickerI18nConfig.defaultEN as ColorPickerStrings;
+  it('names the hue of the pure color of a display-p3 HSV hue', () => {
+    const hues = [0, 60, 120, 180, 240, 300];
 
-  it('gives the lightness and the chroma in the number format of the locale', () => {
-    expect(
-      formatOklchAreaValue(70.4, 0.32162, { resourceStrings, locale: 'en' })
-    ).to.equal('Lightness 70%, chroma 0.322');
-    expect(
-      formatOklchAreaValue(70.4, 0.32162, { resourceStrings, locale: 'ar-EG' })
-    ).to.equal('Lightness ٧٠%, chroma ٠٫٣٢٢');
+    expect(hues.map((hue) => pureHueWord(hue, 'display-p3'))).to.eql([
+      'red',
+      'yellow',
+      'green',
+      'cyan',
+      'blue',
+      'magenta',
+    ]);
   });
 });

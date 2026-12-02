@@ -3,11 +3,11 @@
 A color selection surface that stays in the page.
 
 The user picks a color with the color area, the hue slider and the optional
-alpha slider. The area is saturation by value, or lightness by chroma at the
-OKLCH hue in the `oklch` format. The user can also type any CSS color string,
-such as hex, `rgb()`, `hsl()`, `oklch()` or a named color, pick a swatch, or
-pick a color from the screen with the native EyeDropper API, where the
-browser provides one.
+alpha slider. The area is saturation by value. In the `oklch` format it spans
+the display-p3 gamut, and a line marks where the sRGB gamut ends. The user
+can also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`
+or a named color, pick a swatch, or pick a color from the screen with the
+native EyeDropper API, where the browser provides one.
 
 The panel is not a form control. The color picker shows it in a popup.
 
@@ -22,7 +22,12 @@ defineComponents(IgcColorPanelComponent);
 - `value`: `string`. Attribute: `value`.
   The value of the component as a CSS color string, in `format`. Accepts any
   CSS color, such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named
-  color. A color outside the sRGB gamut is clipped to it.
+  color.
+
+  The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
+  `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
+  less chroma. A write of that copy keeps the color, so a framework that
+  writes the value back does not drop it.
 
   An empty, whitespace-only or invalid string clears the value. So does a
   color that depends on its context: `currentcolor`, `var()`, `light-dark()`
@@ -31,7 +36,8 @@ defineComponents(IgcColorPanelComponent);
   The color format of the string value.
 
   A format change renders `value` in the new notation. The color does not
-  change, so the component emits no `igcInput` or `igcChange`.
+  change, so the component emits no `igcInput` or `igcChange`. A color
+  outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
 - `hideFormats`: `boolean`. Default: `false`. Attribute: `hide-formats`.
   Whether the format select is hidden.
 - `showAlpha`: `boolean`. Default: `false`. Attribute: `show-alpha`.
@@ -79,7 +85,7 @@ defineComponents(IgcColorPanelComponent);
 ## CSS parts
 
 - `base`: The wrapper of the panel.
-- `picker-canvas`: The area: saturation by value, or lightness by chroma in the `oklch` format.
+- `picker-canvas`: The area: saturation by value, in display-p3 in the `oklch` format.
 - `marker`: The marker on the area that shows the picked color.
 - `dragging`: Added to the marker part while the user drags it.
 - `main-row`: The row containing the hue slider and the copy/eyedropper buttons.
