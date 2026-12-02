@@ -38,7 +38,7 @@ defineComponents(IgcComboComponent);
   to `valueKey`.
 - `groupKey`: `Keys<T> | string | undefined`. Attribute: `group-key`.
   The key in the data source used to group items in the list.
-- `groupSorting`: `'none' | 'asc' | 'desc'`. Default: `'asc'`. Attribute: `group-sorting`.
+- `groupSorting`: `'asc' | 'desc' | 'none'`. Default: `'asc'`. Attribute: `group-sorting`.
   The sort order of the groups, by their group value. With `none`, the
   groups keep the order of the data source.
 - `filteringOptions`: `FilteringOptions<T>`. Attribute: `filtering-options`.
@@ -139,8 +139,10 @@ defineComponents(IgcComboComponent);
 - `select(items?: Item<T> | Item<T>[]): void`
   Selects options in the list by reference or by `valueKey` value. It does
   not emit `igcChange`. An object that `data` does not hold is selected as
-  it is. Without an argument, it selects all the items of `data`, or clears
-  the selection in single selection mode.
+  it is. A `valueKey` value that `data` does not hold goes into `value`, as
+  when you set `value`, and shows when `data` holds its item. Without an
+  argument, it selects all the items of `data`, or clears the selection in
+  single selection mode.
 - `deselect(items?: Item<T> | Item<T>[]): void`
   Deselects options in the list by reference or by `valueKey` value. It
   does not emit `igcChange`. Without an argument, it deselects all items.

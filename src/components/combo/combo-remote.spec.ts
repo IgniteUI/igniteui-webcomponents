@@ -464,6 +464,114 @@ describe('Combo', () => {
         expect(remote.value).to.eql(['AMS']);
       });
 
+      it('joins value through select() by key, and gets its record from a later data (issue 2672)', async () => {
+        remote.select('OSL');
+        await elementUpdated(remote);
+
+        expect(remote.value).to.eql(['AMS', 'XXX', 'OSL']);
+        expect(remote.selection.map(({ id }) => id)).to.eql(['AMS']);
+        expect(input.value).to.equal('Amsterdam');
+
+        remote.data = search('oslo');
+        await elementUpdated(remote);
+
+        expect(remote.value).to.eql(['AMS', 'XXX', 'OSL']);
+        expect(input.value).to.equal('Amsterdam, Oslo');
+      });
+
+      it('replaces the single selection with a key through select() (issue 2672)', async () => {
+        remote.singleSelect = true;
+        remote.value = ['AMS'];
+        await elementUpdated(remote);
+
+        remote.select('OSL');
+        await elementUpdated(remote);
+
+        expect(remote.value).to.eql(['OSL']);
+        expect(remote.selection).to.be.empty;
+        expect(mainNative.value).to.be.empty;
+
+        remote.data = search('oslo');
+        await elementUpdated(remote);
+
+        expect(remote.selection.map(({ id }) => id)).to.eql(['OSL']);
+        expect(mainNative.value).to.equal('Oslo');
+      });
+
+      it('takes no key through select() without a value key, and no nullish key', async () => {
+        remote.select([null, undefined] as never);
+        await elementUpdated(remote);
+        expect(remote.value).to.eql(['AMS', 'XXX']);
+
+        // In single selection, the call keeps the selection.
+        remote.singleSelect = true;
+        await elementUpdated(remote);
+        remote.select([null] as never);
+        await elementUpdated(remote);
+        expect(remote.value).to.eql(['AMS']);
+
+        remote.valueKey = undefined;
+        remote.value = [remote.data[0]];
+        await elementUpdated(remote);
+        remote.select('OSL' as never);
+        await elementUpdated(remote);
+        expect(remote.value).to.eql([remote.data[0]]);
+
+        remote.singleSelect = false;
+        remote.value = [];
+        await elementUpdated(remote);
+        remote.select('OSL' as never);
+        await elementUpdated(remote);
+        expect(remote.value).to.be.empty;
+      });
+
+      it('stays in single selection when the app cancels the change of a click', async () => {
+        remote.singleSelect = true;
+        remote.value = ['XXX'];
+        remote.addEventListener('igcChange', (event) => event.preventDefault());
+        await openComboPopover(remote);
+
+        simulateClick(itemFor('Athens'));
+        await elementUpdated(remote);
+
+        expect(details('igcChange')).lengthOf(1);
+        expect(remote.value).to.eql(['XXX']);
+      });
+
+      it('leaves value in single selection with one igcChange on the clear icon and on typing', async () => {
+        const deselection = { newValue: [], items: [], type: 'deselection' };
+        const cancel = (event: Event) => event.preventDefault();
+
+        remote.singleSelect = true;
+        remote.value = ['XXX'];
+        await elementUpdated(remote);
+
+        remote.addEventListener('igcChange', cancel, { once: true });
+        simulateClick(clearIcon());
+        await elementUpdated(remote);
+
+        expect(remote.value).to.eql(['XXX']);
+
+        simulateClick(clearIcon());
+        await elementUpdated(remote);
+
+        expect(remote.value).to.be.empty;
+
+        remote.value = ['XXX'];
+        await elementUpdated(remote);
+        simulateInput(mainNative, { value: 'b' });
+        await comboStable(remote);
+        simulateInput(mainNative, { value: 'be' });
+        await comboStable(remote);
+
+        expect(details('igcChange')).to.eql([
+          deselection,
+          deselection,
+          deselection,
+        ]);
+        expect(remote.value).to.be.empty;
+      });
+
       it('lists each value one time', async () => {
         remote.value = ['AMS', 'AMS', 'XXX', 'XXX'];
         await openComboPopover(remote);

@@ -1,14 +1,10 @@
-import {
-  asArray,
-  firstOf,
-  isEmpty,
-  sameItems,
-} from '#internals/utils/arrays.js';
+import { asArray, isEmpty, sameItems } from '#internals/utils/arrays.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import { isDefined, isObject } from '#internals/utils/types.js';
 import type IgcComboComponent from '../combo.js';
 import type { ComboValue, Item } from '../types.js';
 import { valueOf } from './data.js';
+import { unresolvedValueHooks } from './unresolved-hint.js';
 
 const newPositions = (): number[] => [];
 
@@ -43,6 +39,24 @@ type ReadonlyEntries<T extends object> = ReadonlyMap<
 
 type SelectionType = 'selection' | 'deselection';
 
+/** The part of a records change that edits a selection. */
+type RecordsEdit<T extends object> = {
+  readonly items: T[];
+  /** Whether the change replaces the single selection. */
+  readonly replaces: boolean;
+} & (
+  | {
+      readonly type: 'selection';
+      /** The keys that the selection adds without a record, after the records. */
+      readonly keys: ComboValue<T>[];
+    }
+  | {
+      readonly type: 'deselection';
+      /** The named items. The apply forgets their values without a record. */
+      readonly named?: Item<T>[];
+    }
+);
+
 /**
  * A change that {@link ComboSelection.apply} makes. Only the propose methods
  * make one. `type`, `items` and `newValue` are the fields of `igcChange`: read
@@ -55,12 +69,7 @@ export type ComboSelectionChange<T extends object> = {
   /** The values of the selection that the list shows, after the change. */
   readonly newValue: ComboValue<T>[];
 } & (
-  | {
-      readonly kind: 'records';
-      readonly type: SelectionType;
-      /** The items of a deselection. The apply forgets their values without a record. */
-      readonly named?: Item<T>[];
-    }
+  | ({ readonly kind: 'records' } & RecordsEdit<T>)
   | { readonly kind: 'all' }
   | {
       readonly kind: 'commit';
@@ -114,6 +123,8 @@ export class ComboSelection<T extends object> {
   private _text = '';
   /** What the last sync with `value` read. See {@link isSynced}. */
   private _syncedWith?: { data: T[]; length: number; value: ComboValue<T>[] };
+  /** The values without a record at the last write to `value`. */
+  private _unresolved = new Set<ComboValue<T>>();
 
   //#endregion
 
@@ -162,7 +173,7 @@ export class ComboSelection<T extends object> {
   /** The values of the pending selection, a copy of the committed one at first. */
   public get pendingValue(): ComboValue<T>[] | undefined {
     const pending = this._lazyPending;
-    return pending ? this._valuesOf(pending) : undefined;
+    return pending ? this._asValue([...pending.keys()]) : undefined;
   }
 
   /**
@@ -221,19 +232,23 @@ export class ComboSelection<T extends object> {
     const { singleSelect } = this._host;
     const named = singleSelect ? asArray(items).slice(0, 1) : asArray(items);
 
-    if (isEmpty(named) && type === 'selection') {
-      return singleSelect ? this._proposal([], type) : this._proposeAll();
+    if (type === 'deselection') {
+      const records = isEmpty(named)
+        ? this._recordsOf(this._current)
+        : this._resolve(named).records;
+
+      return this._deselection(records, named);
     }
 
-    const records = isEmpty(named)
-      ? this._recordsOf(this._current)
-      : this._resolve(named);
+    if (isEmpty(named)) {
+      return singleSelect ? this._selection([], [], true) : this._proposeAll();
+    }
 
-    return this._proposal(
-      records,
-      type,
-      type === 'deselection' ? named : undefined
+    // A nullish item selects nothing, also when a record has a nullish key.
+    const { records, keys } = this._resolve(
+      named.filter((item) => item != null)
     );
+    return this._selection(records, keys);
   }
 
   /**
@@ -244,15 +259,17 @@ export class ComboSelection<T extends object> {
     records: T[],
     type: SelectionType | 'toggle'
   ): ComboSelectionChange<T> {
-    if (type !== 'toggle') {
-      return this._proposal(records, type);
+    if (type === 'toggle') {
+      const unselected = records.filter((record) => !this.has(record));
+
+      return isEmpty(unselected)
+        ? this._deselection(records)
+        : this._selection(unselected);
     }
 
-    const unselected = records.filter((record) => !this.has(record));
-
-    return isEmpty(unselected)
-      ? this._proposal(records, 'deselection')
-      : this._proposal(unselected, 'selection');
+    return type === 'selection'
+      ? this._selection(records)
+      : this._deselection(records);
   }
 
   /** The commit of the pending selection, if there is one and it changes something. */
@@ -264,7 +281,7 @@ export class ComboSelection<T extends object> {
     }
 
     const items = this._changes(pending);
-    const values = this._valuesOf(pending);
+    const values = this._asValue([...pending.keys()]);
 
     // A deselection can name a value without a record, which changes no record.
     if (isEmpty(items) && sameItems(values, this._port.read())) {
@@ -305,28 +322,48 @@ export class ComboSelection<T extends object> {
         return true;
       default:
         // A pending change can give committed values their records.
-        if (this._applyRecords(change.items, change.type)) {
+        if (this._applyRecords(change)) {
           this.project();
-        }
-
-        if (change.named) {
-          this._forget(change.named);
         }
     }
 
     return this.resync({ keepText });
   }
 
-  private _proposal(
+  /**
+   * In single selection, a selection of records or keys replaces the
+   * selection, and so does an explicit `replaces`.
+   */
+  private _selection(
     items: T[],
-    type: SelectionType,
-    named?: Item<T>[]
+    keys: ComboValue<T>[] = [],
+    replaces?: boolean
   ): ComboSelectionChange<T> {
     const records = this._firstRecords(items);
 
+    return this._recordsChange({
+      type: 'selection',
+      items: records,
+      keys,
+      replaces:
+        replaces ??
+        (this._host.singleSelect && records.length + keys.length > 0),
+    });
+  }
+
+  private _deselection(items: T[], named?: Item<T>[]): ComboSelectionChange<T> {
+    return this._recordsChange({
+      type: 'deselection',
+      items: this._firstRecords(items),
+      named,
+      replaces: false,
+    });
+  }
+
+  private _recordsChange(edit: RecordsEdit<T>): ComboSelectionChange<T> {
     return withLazy(
-      { kind: 'records' as const, type, items: records, named },
-      { newValue: () => this._preview(records, type) }
+      { kind: 'records' as const, ...edit },
+      { newValue: () => this._preview(edit) }
     );
   }
 
@@ -335,7 +372,7 @@ export class ComboSelection<T extends object> {
       { kind: 'all' as const, type: 'selection' as const },
       {
         items: () => this._firstRecords(this._host.data),
-        newValue: () => this._valuesOf(this._allEntries()),
+        newValue: () => this._asValue([...this._allEntries().keys()]),
       }
     );
   }
@@ -396,6 +433,7 @@ export class ComboSelection<T extends object> {
     this._markSynced();
     this._setCommittedValues(values);
     this.project();
+    this._notifyUnresolved();
   }
 
   /**
@@ -427,8 +465,9 @@ export class ComboSelection<T extends object> {
       this.project();
     }
 
-    this._port.write(this._valuesOf(this._committed));
+    this._port.write(this._asValue([...this._committed.keys()]));
     this._markSynced();
+    this._notifyUnresolved();
     return true;
   }
 
@@ -451,9 +490,35 @@ export class ComboSelection<T extends object> {
   private _asValue(items: ComboValue<T>[] | undefined): ComboValue<T>[] {
     const values = asArray(items);
 
-    return this._host.singleSelect && !isEmpty(values)
-      ? asArray(firstOf(values))
-      : values;
+    // A slice, so a key that is an array stays one value.
+    return this._host.singleSelect ? values.slice(0, 1) : values;
+  }
+
+  /** Calls the binder hook when `value` gains a value without a record. */
+  private _notifyUnresolved(): void {
+    const hook = unresolvedValueHooks.get(this._host);
+
+    // Without a binder, forget the list, so the next binder hears of each value.
+    if (!hook) {
+      this._unresolved.clear();
+      return;
+    }
+
+    const unresolved = new Set<ComboValue<T>>();
+    let gained = false;
+
+    for (const [value, record] of this._committed) {
+      if (record === undefined) {
+        unresolved.add(value);
+        gained ||= !this._unresolved.has(value);
+      }
+    }
+
+    this._unresolved = unresolved;
+
+    if (gained) {
+      hook();
+    }
   }
 
   private _markSynced(): void {
@@ -641,31 +706,15 @@ export class ComboSelection<T extends object> {
     return isObject(item) ? this._valueOf(item as T) : item;
   }
 
-  /**
-   * The values of `entries`. A value without a record keeps its place until a
-   * change names it, in multiple selection only.
-   */
-  private _valuesOf(entries: ReadonlyEntries<T>): ComboValue<T>[] {
-    if (!this._host.singleSelect) {
-      return [...entries.keys()];
-    }
-
-    return Iterator.from(entries)
-      .filter(([, record]) => record !== undefined)
-      .map(([value]) => value)
-      .toArray();
-  }
-
-  /** Drops the values without a record that a deselection names, or all of them. */
-  private _forget(items: Item<T>[]): void {
-    const current = this._current;
+  /** Drops from `entries` the values without a record that `items` names, or all of them. */
+  private _forget(entries: SelectionEntries<T>, items: Item<T>[]): void {
     const values = isEmpty(items)
-      ? current.keys()
+      ? entries.keys()
       : items.map((item) => this._toValue(item));
 
     for (const value of values) {
-      if (current.get(value) === undefined) {
-        current.delete(value);
+      if (entries.get(value) === undefined) {
+        entries.delete(value);
       }
     }
   }
@@ -673,14 +722,16 @@ export class ComboSelection<T extends object> {
   /**
    * Resolves values or objects to records: the first record of each value in
    * `data`, in data-source order, then the selected records and the objects
-   * that `data` does not hold. Each value resolves one time.
+   * that `data` does not hold. Each value resolves one time. With a
+   * `valueKey`, a key without a record goes to `keys`.
    */
-  private _resolve(items: Item<T>[]): T[] {
-    const { data } = this._host;
+  private _resolve(items: Item<T>[]): { records: T[]; keys: ComboValue<T>[] } {
+    const { data, valueKey } = this._host;
     const index = this._dataIndex;
     const current = this._current;
     const positions = new Set<number>();
     const others = new Set<T>();
+    const keys: ComboValue<T>[] = [];
 
     for (const item of items) {
       const value = this._toValue(item);
@@ -699,64 +750,76 @@ export class ComboSelection<T extends object> {
 
       if (record) {
         others.add(record);
+      } else if (valueKey) {
+        keys.push(value);
       }
     }
 
-    return [
-      ...Array.from(positions)
-        .sort((a, b) => a - b)
-        .map((position) => data[position]),
-      ...others,
-    ];
+    return {
+      records: [
+        ...Array.from(positions)
+          .sort((a, b) => a - b)
+          .map((position) => data[position]),
+        ...others,
+      ],
+      keys,
+    };
   }
 
   //#endregion
 
   //#region Record edits
 
-  /** The values of the current selection after `records` apply: the `newValue` of a change. */
-  private _preview(records: T[], type: SelectionType): ComboValue<T>[] {
-    const next: SelectionEntries<T> = this._replaces(type)
+  /** The values of the current selection after `edit` applies: the `newValue` of a change. */
+  private _preview(edit: RecordsEdit<T>): ComboValue<T>[] {
+    const next: SelectionEntries<T> = edit.replaces
       ? new Map()
       : new Map(this._current);
 
-    this._edit(next, records, type);
-    return this._valuesOf(next);
-  }
-
-  /** In single selection, a selection replaces the selection. */
-  private _replaces(type: SelectionType): boolean {
-    return type === 'selection' && this._host.singleSelect;
+    this._edit(next, edit);
+    return this._asValue([...next.keys()]);
   }
 
   /**
-   * Adds `records` to `entries`, or removes their values. A value keeps its
-   * record and its place, so a value without a record gets one in place.
+   * Applies `edit` to `entries`. A selection adds its records and keys, and a
+   * value keeps its place, so a value without a record gets its record in
+   * place. A deselection removes its records and forgets the values without a
+   * record that it names.
    */
-  private _edit(
-    entries: SelectionEntries<T>,
-    records: T[],
-    type: SelectionType
-  ): void {
-    for (const record of records) {
+  private _edit(entries: SelectionEntries<T>, edit: RecordsEdit<T>): void {
+    if (edit.type === 'deselection') {
+      for (const record of edit.items) {
+        entries.delete(this._valueOf(record));
+      }
+
+      if (edit.named) {
+        this._forget(entries, edit.named);
+      }
+      return;
+    }
+
+    for (const record of edit.items) {
       const value = this._valueOf(record);
 
-      if (type === 'deselection') {
-        entries.delete(value);
-      } else if (entries.get(value) === undefined) {
+      if (entries.get(value) === undefined) {
         entries.set(value, record);
+      }
+    }
+
+    for (const key of edit.keys) {
+      if (!entries.has(key)) {
+        entries.set(key, undefined);
       }
     }
   }
 
   /**
-   * Adds `records` to the current selection, or removes their values. While
-   * the list has a pending selection, a committed value without a record gets
-   * its record too.
+   * Applies `edit` to the current selection. While the list has a pending
+   * selection, a committed value without a record gets its record too.
    * @returns Whether the committed selection got records while it was not the current one.
    */
-  private _applyRecords(records: T[], type: SelectionType): boolean {
-    if (this._replaces(type)) {
+  private _applyRecords(edit: RecordsEdit<T>): boolean {
+    if (edit.replaces) {
       this._clear();
     }
 
@@ -764,10 +827,10 @@ export class ComboSelection<T extends object> {
     const committed = this._committed;
     let resolved = false;
 
-    this._edit(current, records, type);
+    this._edit(current, edit);
 
-    if (type === 'selection' && current !== committed) {
-      for (const record of records) {
+    if (edit.type === 'selection' && current !== committed) {
+      for (const record of edit.items) {
         const value = this._valueOf(record);
 
         if (committed.has(value) && committed.get(value) === undefined) {

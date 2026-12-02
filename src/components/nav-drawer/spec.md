@@ -56,8 +56,8 @@ This directory hosts three public components: [`igc-nav-drawer`](#igc-nav-drawer
 |       7 | 2026-11-05 | The dialog stays modal until the exit ends, so the exit runs in all browsers; `hide()` and `igcClosed` come after the exit; fixed content of the shown drawer and mini variant is placed against the viewport; no motion with reduced motion |
 |       8 | 2026-11-20 | No item transitions with reduced motion |
 |       9 | 2026-11-20 | A drawer that is `open` on its first render shows at once, with no slide and no backdrop fade |
-|      10 | 2026-11-26 | The `start` and `end` positions follow `dir` on any ancestor |
 |      10 | 2026-11-25 | An item gets the `mini` part from its content in the first render, also an item with no content and no icon |
+|      11 | 2026-11-26 | The `start` and `end` positions follow `dir` on any ancestor |
 
 ## Overview
 
@@ -317,63 +317,64 @@ The suite lives in [`nav-drawer.spec.ts`](./nav-drawer.spec.ts) and runs in a re
    relative drawer is painted under an earlier page layer with `z-index: 1`. In the material theme, an item keeps its
    highlight in front of the background of the drawer. Fixed content of an open edge drawer, and of the mini variant,
    is placed against the viewport. An item gets the `mini` part from its content in the first render: an item with
-   only an icon gets it, an item with content does not. With `dir="rtl"` on the drawer or an ancestor, a closed
-   `start` or `end` drawer slides out past its own edge, and a nested `dir="ltr"` keeps the LTR side.
-4. The label names the dialog and the mini variant.
+   only an icon gets it, an item with content does not.
+4. With `dir="rtl"` on the drawer or an ancestor, a closed `start` or `end` drawer slides out past its own edge, and a
+   nested `dir="ltr"` keeps the LTR side.
+5. The label names the dialog and the mini variant.
 
 ### Host ARIA
 
-5. The host `aria-label` names the drawer without `label`, `label` wins over it, `aria-labelledby` wins over
+6. The host `aria-label` names the drawer without `label`, `label` wins over it, `aria-labelledby` wins over
    `label`, relative mode follows a change, an `aria-labelledby` target added later is followed, and only the main
    element gets the host description.
 
 ### API tests
 
-6. `show`, `hide` and `toggle` transition the open state and resolve with whether it changed.
+7. `show`, `hide` and `toggle` transition the open state and resolve with whether it changed.
 
 ### Events and behaviors
 
-7. An initially open drawer opens its dialog, and a change of the position while open opens or closes the dialog.
-8. <kbd>Escape</kbd> and a click on the backdrop close a modal drawer and emit `igcClosing` and `igcClosed`. A click
+8. An initially open drawer opens its dialog, and a change of the position while open opens or closes the dialog.
+9. <kbd>Escape</kbd> and a click on the backdrop close a modal drawer and emit `igcClosing` and `igcClosed`. A click
    inside the dialog, and a click outside a relative drawer, do not close it.
-9. Canceling `igcClosing` keeps the drawer open, and with `keepOpenOnEscape` <kbd>Escape</kbd> does not close it.
-10. When the dialog closes while `open` stays `true`, the drawer opens the dialog again.
-11. `hide()` emits no events.
+10. Canceling `igcClosing` keeps the drawer open, and with `keepOpenOnEscape` <kbd>Escape</kbd> does not close it.
+11. When the dialog closes while `open` stays `true`, the drawer opens the dialog again.
+12. `hide()` emits no events.
 
 ### Exit and backdrop
 
-12. The backdrop takes the overlay color. During the exit, the dialog stays modal and the backdrop fades out; `hide()`
+13. The backdrop takes the overlay color. During the exit, the dialog stays modal and the backdrop fades out; `hide()`
     resolves and the dialog closes after the exit. A change of `open` to `false` also runs the exit, and `igcClosed`
     comes after it.
-13. A `show()` during the exit keeps the dialog and ends the `hide()` with `false`. A change of `open` to `true` also
+14. A `show()` during the exit keeps the dialog and ends the `hide()` with `false`. A change of `open` to `true` also
     ends it. A close after such a reopen runs its own exit, also when a style read ends the earlier one. With reduced motion, the backdrop does not animate, and an edge drawer with a mini variant and a relative
     drawer with a mini variant open and close with no transitions.
 
 ### Mini slot popover
 
-14. The mini rail shows while the drawer is closed and hides while it is open, but only after the dialog opens. It
+15. The mini rail shows while the drawer is closed and hides while it is open, but only after the dialog opens. It
     follows a change of the position and the mini content that is added or removed, also in the same task, and it
     does not show without content.
-15. When the drawer closes, the focus goes back to the control in the mini rail that had it before the drawer opened,
+16. When the drawer closes, the focus goes back to the control in the mini rail that had it before the drawer opened,
     also after the dialog opens again and when the drawer is in a closed shadow root. A drawer that becomes relative
     while open does not move the focus there, and the drawer does not move a focus that the dialog already gave back.
 
 ### Invoker commands
 
-16. The shared suite checks that `--show`, `--hide` and `--toggle` call `show`, `hide` and `toggle`.
+17. The shared suite checks that `--show`, `--hide` and `--toggle` call `show`, `hide` and `toggle`.
 
 ### Item motion
 
 In the Indigo theme, for an item in a relative drawer. The Material item does not fade its active background.
 
-17. A change of `active` from code starts transitions.
-18. With reduced motion, a hover starts none.
+18. A change of `active` from code starts transitions.
+19. With reduced motion, a hover starts none.
 
 ### First render motion
 
-19. A drawer that is open on its first render starts no transitions and is modal.
-20. A `show()` in the task that renders the drawer slides the drawer in.
-21. A change of `open` to `true` after the first render slides the drawer in and fades the backdrop in.
+20. A drawer that is open on its first render starts no transitions and is modal.
+21. A `show()` in the task that renders the drawer slides the drawer in.
+22. A change of `open` to `true` after the first render slides the drawer in and fades the backdrop in.
 
 ## Assumptions and limitations
 

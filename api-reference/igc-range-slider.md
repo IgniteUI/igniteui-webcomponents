@@ -11,10 +11,15 @@ defineComponents(IgcRangeSliderComponent);
 ## Properties
 
 - `lower`: `number`. Attribute: `lower`.
-  The current value of the lower thumb.
+  The current value of the lower thumb. Until it is set, it follows
+  `lowerBound`, or the nearest step inside the bounds when `lowerBound` is
+  off the steps. The removal of the attribute, or a `null` value, unsets it
+  again.
 - `upper`: `number`. Attribute: `upper`.
-  The current value of the upper thumb. Until it is set, and after the
-  attribute is removed, it follows `upperBound`.
+  The current value of the upper thumb. Until it is set, it follows
+  `upperBound`, or the nearest step inside the bounds when `upperBound` is
+  off the steps. The removal of the attribute, or a `null` value, unsets it
+  again.
 - `thumbLabelLower`: `string`. Attribute: `thumb-label-lower`.
   The accessible name of the lower thumb.
 - `thumbLabelUpper`: `string`. Attribute: `thumb-label-upper`.
@@ -61,7 +66,7 @@ defineComponents(IgcRangeSliderComponent);
 - `secondaryTicks`: `number`. Default: `0`. Attribute: `secondary-ticks`.
   The number of secondary ticks between two primary ticks. Without primary
   ticks, it is the total number of ticks. The default 0 shows no secondary ticks.
-- `tickOrientation`: `'start' | 'end' | 'mirror'`. Default: `'end'`. Attribute: `tick-orientation`.
+- `tickOrientation`: `'end' | 'mirror' | 'start'`. Default: `'end'`. Attribute: `tick-orientation`.
   Where the ticks are drawn: before the track (`start`), after it (`end`),
   or on both sides (`mirror`).
 - `hidePrimaryLabels`: `boolean`. Default: `false`. Attribute: `hide-primary-labels`.
