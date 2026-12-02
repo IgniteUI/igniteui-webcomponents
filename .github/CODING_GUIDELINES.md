@@ -408,10 +408,19 @@ themes/
   ```
 
 - `src/styles/common/component.scss` holds the rules that every component shares: sizing,
-  `box-sizing`, scrollbars and `[hidden]`. It compiles once, to `componentBase`. Put
+  `box-sizing` and `[hidden]`. It compiles once, to `componentBase`. Put
   `componentBase` first in `static styles`. Do not `@use` this file in a base file. A
   component without `componentBase` that sets a host `display` puts the `[hidden]` rule
   alone, from `src/styles/common/hidden.css.js`, first in `static styles`.
+- The theming controller adopts the scrollbar sheet of the theme
+  (`src/components/scrollbar/themes/themes.ts`) after the element styles of every themed
+  component. It sets `--sb-thumb-bg-color` and `--sb-track-bg-color` from `scrollbar-theme()` on
+  `:host` and applies them with `scrollbar-color` and `scrollbar-width`. `scrollbar-color`
+  inherits, so the parts take the colors of the host. `scrollbar-width` does not, so a part that
+  scrolls and needs another width sets `scrollbar-width: var(--sb-width, <width>)` itself. Do not
+  use `::-webkit-scrollbar`. `components/scrollbar/` is the one theme folder with no component:
+  `#themes` and the single-theme build look only under `src/components`. Its aggregator has no
+  `shared` sheet and no `_themes.scss`.
 - Theme values come from the `igniteui-theming` schemas. `_themes.scss` digests them, and
   `var-get()` reads them. `light/[component].shared.scss` emits the full `$base` variable set.
   A light theme file emits only `diff($base, $theme)`. In dark mode, the component adopts the

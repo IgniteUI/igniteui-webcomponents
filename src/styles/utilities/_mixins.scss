@@ -1,17 +1,23 @@
-@mixin ig-scrollbar($track-size, $track-bg, $thumb-bg) {
-    // Firefox only
-    scrollbar-width: $track-size;
-    scrollbar-color: $thumb-bg $track-bg;
+@use 'functions' as *;
+@use 'igniteui-theming/sass/themes/mixins' as *;
+@use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
 
-    // Chromium only
-    ::-webkit-scrollbar {
-        width: $track-size;
-        height: $track-size;
-        background: $track-bg;
+/// Emits the scrollbar tokens of `$schema` on `$scope` and applies them.
+/// A host takes only the two colors. `.ig-scrollbar` takes all the tokens, as in Angular.
+/// `scrollbar-width` does not inherit, so an inner element that scrolls sets it.
+@mixin scrollbar($schema, $scope: ':host') {
+    $theme: scrollbar-theme($schema);
+
+    @if $scope == ':host' {
+        $theme: host-scrollbar-theme($schema);
     }
 
-    ::-webkit-scrollbar-thumb {
-        background: $thumb-bg;
+    #{$scope} {
+        // No theme markers, so `.ig-scrollbar` on `<html>` keeps the detected theme.
+        @include css-vars-from-theme($theme);
+
+        scrollbar-width: var(--sb-width, auto);
+        scrollbar-color: var(--sb-thumb-bg-color) var(--sb-track-bg-color);
     }
 }
 

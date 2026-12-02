@@ -109,6 +109,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The 48px gap around the drag handle is measured from the icon box of the design, so each expander is 5px further from the handle at the default size, 3px in the Indigo theme. The area of an expander that takes the pointer is that icon box, centered on the arrow: 18px, 20px or 24px square, 14px, 16px or 24px in the Indigo theme. Before, it was the arrow alone, 4px by 8px at the default size. The bar stays above both panes, so content of the end pane that reaches over the bar shows under it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
 - #### Tabs
   - The first render shows at once. The selected indicator does not slide in from the start of the strip, and the selected header does not fade in. This also applies when the tabs show later than they render. A selection change after that still animates.
+- #### Themes
+  - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the host, and of the parts of the navigation drawer that scroll. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100, both at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
+
+### Removed
+- #### Themes
+  - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The styles have no `::-webkit-scrollbar` rules. Chrome, Edge and Firefox ignored them already, because `scrollbar-color` wins. Safari applies `scrollbar-color` from 26.2, so Safari 26.0 and 26.1 show their default scrollbars.
 
 ### Fixed
 - #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
@@ -196,6 +204,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - When you type past the end of a mask with an escaped character, such as `(+35\9) CCC-CCC`, the input no longer emits `igcInput`. The value does not change there.
 - #### Navigation drawer
   - An item without content gets the `mini` part, as the part description says. Before, an item with neither content nor an icon did not get it.
+  - The scrollbar of the drawer is `thin`. Set `--sb-width` on the drawer to change it. Before, it had the browser's default width, because the `rem(8px)` that it set for `--ig-scrollbar-size` is not a valid `scrollbar-width`. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
 - #### QR code
   - A logo no longer makes a short value unreadable. The component selects a larger version, so that the logo hides no more codewords than the error correction recovers. When you set `version`, the logo gets smaller.
   - A code with `square-style="circle"` no longer fails to scan at some sizes, about 1 time in 10. For this fix, a `square` corner dot in a `circle` corner square draws as a circle.

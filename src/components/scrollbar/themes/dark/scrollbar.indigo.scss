@@ -1,0 +1,12 @@
+@use 'styles/utilities' as *;
+@use 'igniteui-theming/sass/themes/schemas/components/light/scrollbar' as light;
+@use 'igniteui-theming/sass/themes/schemas/components/dark/scrollbar' as dark;
+
+:host {
+    @include css-vars-from-theme(
+        dark-overrides(
+            host-scrollbar-theme(light.$indigo-scrollbar),
+            host-scrollbar-theme(dark.$dark-indigo-scrollbar)
+        )
+    );
+}
