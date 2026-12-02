@@ -360,25 +360,23 @@ describe('Predefined Area', () => {
         );
       });
 
-      it('shows the new labels in English in a locale without them, unless the strings set them', async () => {
-        component.predefinedRanges = ['last7Days', 'today'];
+      it('shows the new labels of the locale, unless the strings set them', async () => {
+        const labels = keys.map(
+          (key) => ResourceStringsBG[`date_range_picker_${key}`]
+        );
+        expect(labels).to.not.include(undefined);
+
         component.locale = 'bg';
         await elementUpdated(component);
 
-        expect(chipLabels()).to.eql([
-          ResourceStringsBG.date_range_picker_last7Days,
-          'Today',
-        ]);
+        expect(chipLabels()).to.eql(labels);
 
         component.resourceStrings = {
-          date_range_picker_today: 'Днес',
-        } as Record<string, string>;
+          date_range_picker_today: 'Само днес',
+        };
         await elementUpdated(component);
 
-        expect(chipLabels()).to.eql([
-          ResourceStringsBG.date_range_picker_last7Days,
-          'Днес',
-        ]);
+        expect(chipLabels()).to.eql(['Само днес', ...labels.slice(1)]);
       });
     });
 

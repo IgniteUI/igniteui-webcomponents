@@ -1,3 +1,4 @@
+import type { IDateRangePickerResourceStrings } from 'igniteui-i18n-core';
 import { html, LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { CalendarDay } from '#internals/date/model.js';
@@ -33,8 +34,9 @@ type RangeSource = {
   usePredefinedRanges: boolean;
   predefinedRanges: PredefinedRangeKey[];
   customRanges: CustomDateRange[];
-  resourceStrings: Partial<
-    Record<`date_range_picker_${PredefinedRangeKey}`, string>
+  resourceStrings: Pick<
+    IDateRangePickerResourceStrings,
+    `date_range_picker_${PredefinedRangeKey}`
   >;
   weekStart: WeekDays;
 };

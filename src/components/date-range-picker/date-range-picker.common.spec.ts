@@ -620,6 +620,51 @@ describe('Date range picker - common tests for single and two inputs mode', () =
           );
         }
       });
+
+      it('shows the labels of the new built-in ranges in the picker locale and from its strings', async () => {
+        const keys: PredefinedRangeKey[] = [
+          'today',
+          'yesterday',
+          'lastWeek',
+          'lastMonth',
+          'currentQuarter',
+          'lastQuarter',
+          'quarterToDate',
+          'currentYear',
+          'lastYear',
+        ];
+        const labels = keys.map(
+          (key) => ResourceStringsBG[`date_range_picker_${key}`]
+        );
+        const chipLabels = () =>
+          Array.from(
+            picker.renderRoot
+              .querySelector(IgcPredefinedRangesAreaComponent.tagName)!
+              .renderRoot.querySelectorAll(IgcChipComponent.tagName),
+            (chip) => chip.textContent.trim()
+          );
+
+        expect(labels).to.not.include(undefined);
+
+        registerI18n(ResourceStringsBG, 'bg');
+        picker.usePredefinedRanges = true;
+        picker.predefinedRanges = keys;
+        picker.locale = 'bg';
+        await elementUpdated(picker);
+
+        expect(chipLabels()).to.eql(labels);
+
+        picker.resourceStrings = {
+          date_range_picker_lastQuarter: 'Last quarter - localized',
+        };
+        await elementUpdated(picker);
+
+        expect(chipLabels()).to.eql(
+          keys.map((key, index) =>
+            key === 'lastQuarter' ? 'Last quarter - localized' : labels[index]
+          )
+        );
+      });
     });
 
     describe('Methods', () => {

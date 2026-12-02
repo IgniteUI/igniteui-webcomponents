@@ -578,8 +578,8 @@ The following strings are localizable, on top of the calendar resource strings:
 | `date_range_picker_currentYear`    | Current Year   | A predefined range chip.                |
 | `date_range_picker_lastYear`       | Last Year      | A predefined range chip.                |
 
-`igniteui-i18n-core` does not have the last nine keys yet. Until it has them, every locale shows these labels in
-English, unless `resourceStrings` sets them. TypeScript needs a cast for that until the core interface has the keys.
+The last nine keys need `igniteui-i18n-core` 2.1, which the package depends on. The languages of
+`igniteui-i18n-resources` 2.1 translate them.
 
 `locale` overrides the locale for a single picker and drives the input format, the display format and the calendar
 week start; `resourceStrings` overrides individual strings, and the picker gives the calendar strings to its calendar.
@@ -797,7 +797,8 @@ The focus after the form checks and the `invalid` event rules come from the form
    which `mode` does not change. A switch to two inputs and back keeps the calendar selection and the input values,
    and the properties of the calendar are set.
 6. Localization - formats, resource strings and the separator, and the strings of the calendar and of the predefined
-   ranges area.
+   ranges area. The labels of the nine new built-in ranges follow the `locale` of the picker, and its
+   `resourceStrings` replace one of them.
 7. Methods - `show`, `hide` and `toggle` open and close the picker and emit no events.
 8. Interactions - selection through the calendar, keyboard navigation, and interactions with the show icon. A value
    set from code while the dialog is open, also with `select()`, is not reported when Done commits. After a canceled
@@ -975,8 +976,7 @@ The groups run in each layout:
     emits its selection. Built-in range dates: the day count and a click after midnight.
 50. All built-in ranges - the order of `predefinedRanges` without unknown keys and repeats, the English labels, the
     dates of each range on a fixed day, across a year boundary and at the end of a month (also February of a leap
-    year), `lastWeek` for four week starts, and the English fallback in a locale without the new keys, unless the
-    strings set them.
+    year), `lastWeek` for four week starts, and the nine new labels of a locale, unless the strings set them.
 51. Range keys - the key of each chip, or its label, also for a `null` key; `getDateRange` at the click, also after
     midnight; the chip of `selectedRange` is selected with `aria-pressed`, passes the a11y audit, and stays selected
     after a click on it; `dateConstraints` and `disabled` disable chips, with the a11y audit, each kind of constraint
