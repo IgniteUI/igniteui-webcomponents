@@ -5,7 +5,7 @@ import {
   type ReactiveControllerHost,
 } from 'lit';
 import { isEmpty } from '../utils/arrays.js';
-import { normalizedTextContent } from '../utils/dom.js';
+import { isAssignedTo, normalizedTextContent } from '../utils/dom.js';
 
 type InferSlotNames<T> = T extends readonly (infer U)[] ? U : never;
 
@@ -32,7 +32,7 @@ type SlotChangeCallbackParameters<T> = {
   /** The name of the slot with the changed assigned nodes. */
   slot: T;
   isDefault: boolean;
-  /** Whether the callback runs for the first host update. */
+  /** Whether this is the call that `initial` asks for. */
   isInitial: boolean;
 };
 
@@ -41,29 +41,74 @@ type SlotControllerOptions<T> = {
   slots?: readonly T[];
   /** Callback that runs when the assigned nodes of a slot change. */
   onChange?: SlotChangeCallback<T>;
-  /** Whether `onChange` also runs once, after the first host update. */
+  /**
+   * Whether `onChange` also runs once before the first render, after
+   * `willUpdate` and the `hostUpdate` of the controllers added before this one.
+   * A controller added later runs it before the next render. After a
+   * hydration, it runs when the hydration ends. With a manual slot assignment,
+   * its queries in the first update report no content.
+   */
   initial?: boolean;
 };
 
 const DefaultSlot = '[default]';
 
+/** The `slot` of the `initial` call. */
+const InitialSlot = '<initial>';
+
+/** Returns the `name` of the slot element for a controller slot key. */
+function slotNameOf(slot: unknown): string {
+  return slot === DefaultSlot ? '' : String(slot);
+}
+
+/**
+ * Whether `node` is an HTML slot in a shadow tree. The checks do not use
+ * `instanceof`, so they also accept a slot adopted from an iframe. An SVG or
+ * MathML element named `slot` is not a slot.
+ */
+function isShadowSlot(node: Node): node is HTMLSlotElement {
+  // Only the root of a shadow tree is different from the composed root.
+  return (
+    node.nodeType === Node.ELEMENT_NODE &&
+    (node as Element).localName === 'slot' &&
+    (node as Element).namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+    node.getRootNode() !== node.getRootNode({ composed: true })
+  );
+}
+
 class SlotController<T> implements ReactiveController {
   private readonly _host: ReactiveControllerHost & LitElement;
   private readonly _options: SlotControllerOptions<T>;
   private readonly _slotCache = new Map<T | undefined, HTMLSlotElement>();
-  private _initialized = false;
+  private _initialCallDone = false;
+
+  /**
+   * Set from `hostUpdate` of the first update. Until the template commits, a
+   * query reads the host children.
+   */
+  private _inFirstUpdate = false;
+
+  /**
+   * The child count of the render root before the first render. The root can
+   * have other nodes, such as a style from `createRenderRoot`.
+   */
+  private _rootChildCount = 0;
 
   /**
    * Set during the first update of a server-rendered host. The server render
-   * has no slotted content, so until the update ends the queries report none
-   * and `slotchange` waits; otherwise both renders differ.
+   * has no slotted content, so until the update ends the queries report none;
+   * otherwise both renders differ.
    */
   private _hydrating = false;
 
   /** Whether the hydration made a query report no slot. */
   private _queryWithheld = false;
 
-  /** The `slotchange` callbacks that wait for the end of the hydration. */
+  /**
+   * The `slotchange` callbacks that wait. Set from the construction of a
+   * hydrating host until `_endHydration`, which runs the `initial` call first.
+   * It ends later than `_hydrating`, which ends with the hydrating update.
+   */
   private _pendingChanges?: SlotChangeCallbackParameters<T>[];
 
   constructor(
@@ -76,6 +121,7 @@ class SlotController<T> implements ReactiveController {
     // Lit creates the shadow root on connect, so a root in the constructor is a
     // declarative shadow root from the server. Create the controller there.
     this._hydrating = !isServer && host.shadowRoot !== null;
+    this._pendingChanges = this._hydrating ? [] : undefined;
 
     this._options = options;
   }
@@ -102,10 +148,8 @@ class SlotController<T> implements ReactiveController {
       return cached;
     }
 
-    const selector =
-      slotName === DefaultSlot
-        ? 'slot:not([name])'
-        : `slot[name="${slotName}"]`;
+    const name = slotNameOf(slotName);
+    const selector = name ? `slot[name="${name}"]` : 'slot:not([name])';
     const slot =
       this._host.renderRoot?.querySelector<HTMLSlotElement>(selector) ?? null;
 
@@ -118,12 +162,47 @@ class SlotController<T> implements ReactiveController {
     return slot;
   }
 
+  /** Returns the host children that `slot` gets once it renders. */
+  private _lightDomNodes(slot: T, flatten: boolean): Node[] {
+    const name = slotNameOf(slot);
+    const nodes: Node[] = [];
+
+    for (const node of this._host.childNodes) {
+      if (!isAssignedTo(node, name)) continue;
+
+      if (flatten && isShadowSlot(node)) {
+        nodes.push(...node.assignedNodes({ flatten: true }));
+      } else {
+        nodes.push(node);
+      }
+    }
+
+    return nodes;
+  }
+
   /**
    * Returns the nodes assigned to `slot`. See
    * {@link SlotQueryOptions.flatten}.
+   *
+   * @remarks
+   * The slots do not exist before the first template commits, so a query from
+   * the first render reads the host children. It also reports content for a
+   * slot that the template does not render, and a flattened query returns no
+   * fallback content. An earlier query, such as from a setter, reports none.
    */
   public getAssignedNodes(slot: T, flatten = false): Node[] {
-    return this._getSlot(slot)?.assignedNodes({ flatten }) ?? [];
+    const slotElement = this._getSlot(slot);
+
+    if (slotElement) {
+      return slotElement.assignedNodes({ flatten });
+    }
+
+    // Lit adds a marker node to the render root when it commits the first
+    // template. After that, a missing slot is one that the template leaves out.
+    return this._inFirstUpdate &&
+      this._host.renderRoot.childNodes.length === this._rootChildCount
+      ? this._lightDomNodes(slot, flatten)
+      : [];
   }
 
   /** Returns the elements assigned to `slot`, as `options` selects them. */
@@ -131,10 +210,10 @@ class SlotController<T> implements ReactiveController {
     slot: T,
     options?: SlotQueryOptions
   ): U[] {
-    const elements =
-      (this._getSlot(slot)?.assignedElements({
-        flatten: options?.flatten,
-      }) as U[]) ?? [];
+    // An element adopted from an iframe fails `isElement`, as `instanceof Node`.
+    const elements = this.getAssignedNodes(slot, options?.flatten).filter(
+      (node) => node.nodeType === Node.ELEMENT_NODE
+    ) as U[];
 
     return options?.selector
       ? elements.filter((e) => e.matches(options.selector!))
@@ -150,8 +229,7 @@ class SlotController<T> implements ReactiveController {
   }
 
   /**
-   * Whether `slot` has assigned nodes. A flattened query counts fallback
-   * content, so a slot with fallback always reports nodes.
+   * Whether `slot` has assigned nodes. See {@link SlotQueryOptions.flatten}.
    */
   public hasAssignedNodes(slot: T, flatten = false): boolean {
     return !isEmpty(this.getAssignedNodes(slot, flatten));
@@ -181,8 +259,9 @@ class SlotController<T> implements ReactiveController {
 
     const change = { slot: name, isDefault, isInitial: false };
 
-    if (this._hydrating) {
-      (this._pendingChanges ??= []).push(change);
+    // Until the hydration ends, so that the `initial` call runs first.
+    if (this._pendingChanges) {
+      this._pendingChanges.push(change);
     } else {
       this._notifyChange(change);
     }
@@ -193,10 +272,27 @@ class SlotController<T> implements ReactiveController {
     this._host.requestUpdate();
   }
 
-  /** Runs the waiting `slotchange` callbacks, and renders the slots a query missed. */
+  /** Runs the `initial` call, once. */
+  private _notifyInitial(): void {
+    if (this._options.initial && !this._initialCallDone) {
+      this._initialCallDone = true;
+      this._notifyChange({
+        slot: InitialSlot as T,
+        isDefault: false,
+        isInitial: true,
+      });
+    }
+  }
+
+  /**
+   * Runs the `initial` call and the waiting `slotchange` callbacks, and renders
+   * the slots a query missed.
+   */
   private _endHydration(): void {
-    const pending = this._pendingChanges ?? [];
+    const pending = this._pendingChanges!;
     this._pendingChanges = undefined;
+
+    this._notifyInitial();
 
     for (const change of pending) {
       this._notifyChange(change);
@@ -208,20 +304,33 @@ class SlotController<T> implements ReactiveController {
   }
 
   /** @internal */
+  public hostUpdate(): void {
+    // The server and the hydrating render have no slotted content.
+    if (isServer || this._hydrating) {
+      return;
+    }
+
+    if (!this._host.hasUpdated) {
+      // A manual slot assignment does not follow the `slot` attributes.
+      this._inFirstUpdate = this._host.shadowRoot?.slotAssignment !== 'manual';
+      this._rootChildCount = this._host.renderRoot.childNodes.length;
+      // A render that throws commits nothing, so the flag must end too.
+      queueMicrotask(() => {
+        this._inFirstUpdate = false;
+      });
+    }
+
+    // Also for a controller added after the first update. The update is still
+    // pending, so this requests no other update.
+    this._notifyInitial();
+  }
+
+  /** @internal */
   public hostUpdated(): void {
     if (this._hydrating) {
       this._hydrating = false;
       // Off the update cycle - avoids Lit's change-in-update warning.
       queueMicrotask(() => this._endHydration());
-    }
-
-    if (!this._initialized && this._options.initial) {
-      this._initialized = true;
-      this._options.onChange?.call(this._host, {
-        slot: '<initial>' as T,
-        isDefault: false,
-        isInitial: true,
-      });
     }
   }
 }

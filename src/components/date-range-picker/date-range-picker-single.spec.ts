@@ -17,6 +17,7 @@ import {
 } from '#internals/testing/form-testbed.spec.js';
 import { checkDatesEqual, isFocused } from '#internals/testing/helpers.spec.js';
 import {
+  simulateBackspaceOver,
   simulateCancelableKeydown,
   simulateInput,
   simulateKeyboard,
@@ -97,7 +98,7 @@ describe('Date range picker - single input', () => {
   afterEach(() => {
     sinon.restore();
   });
-  describe('Properties', () => {
+  describe('Single input properties', () => {
     it('should set properties of the input correctly', async () => {
       const propsSingle = {
         required: true,
@@ -118,7 +119,7 @@ describe('Date range picker - single input', () => {
     });
   });
 
-  describe('Localization', () => {
+  describe('Single input localization', () => {
     it('should properly set displayFormat to the set of predefined formats - single input', async () => {
       const predefinedFormats = [
         { format: 'short', formattedValue: '4/14/25' },
@@ -336,7 +337,7 @@ describe('Date range picker - single input', () => {
     });
   });
 
-  describe('Methods', () => {
+  describe('Single input methods', () => {
     it('should stepUp/stepDown when input is not focused', async () => {
       picker.useTwoInputs = false;
       picker.value = {
@@ -437,6 +438,25 @@ describe('Date range picker - single input', () => {
       expect(input.value).to.equal('1/15/2025 - 1/16/2025');
     });
 
+    it('keeps the start year selected when a spin narrows it', async () => {
+      picker.value = {
+        start: new Date(10_000, 0, 15),
+        end: new Date(10_001, 0, 16),
+      };
+      await elementUpdated(picker);
+
+      input.focus();
+      await elementUpdated(rangeInput);
+      rangeInput.setSelectionRange(6, 11);
+      await elementUpdated(rangeInput);
+
+      simulateKeyboard(input, arrowDown);
+      await elementUpdated(rangeInput);
+
+      expect(input.value).to.equal('01/15/9999 - 01/16/10001');
+      expect([input.selectionStart, input.selectionEnd]).to.eql([6, 10]);
+    });
+
     it('does not step anything while the cursor is in the separator', async () => {
       const eventSpy = spy(picker, 'emitEvent');
       const inputEventSpy = spy(rangeInput, 'emitEvent');
@@ -459,7 +479,7 @@ describe('Date range picker - single input', () => {
       expect(rangeInput._uncommittedValue).to.deep.equal(picker.value);
     });
   });
-  describe('Interactions', () => {
+  describe('Single input interactions', () => {
     describe('Interactions with the inputs and the open and clear buttons', () => {
       it('cancels Escape only while open', async () => {
         expect(simulateCancelableKeydown(picker, escapeKey)).to.be.false;
@@ -705,6 +725,51 @@ describe('Date range picker - single input', () => {
           checkDatesEqual(calendar.activeDate, new Date(2025, 5, 20));
         });
 
+        it('selects a complete typed end and keeps it while the end is incomplete', async () => {
+          const eventSpy = spy(picker, 'emitEvent');
+          const typed = [new Date(2025, 0, 10), new Date(2025, 5, 20)];
+
+          typeAt(input, '6', 14);
+          await elementUpdated(picker);
+          expect(calendar.values).to.eql(typed);
+
+          // The year of the end.
+          await simulateBackspaceOver(rangeInput, 19, 23);
+          await elementUpdated(picker);
+
+          expect(input.value).to.equal('01/10/2025 - 06/20/____');
+          expect(calendar.values).to.eql(typed);
+          expect(eventSpy).calledWith('igcInput', { detail: null });
+          expect(picker.value).to.eql({
+            start: new Date(2025, 0, 10),
+            end: new Date(2025, 2, 20),
+          });
+        });
+
+        it('keeps a typed start after the end while the start is incomplete', async () => {
+          // June 10 is after the end, so the calendar swaps the ends.
+          const typed = [new Date(2025, 2, 20), new Date(2025, 5, 10)];
+
+          typeAt(input, '6', 1);
+          await elementUpdated(picker);
+          expect(input.value).to.equal('06/10/2025 - 03/20/2025');
+          expect(calendar.values).to.eql(typed);
+
+          await simulateBackspaceOver(rangeInput, 6, 10);
+          await elementUpdated(picker);
+
+          expect(input.value).to.equal('06/10/____ - 03/20/2025');
+          expect(calendar.values).to.eql(typed);
+        });
+
+        it('drops a blank end from the selection', async () => {
+          await simulateBackspaceOver(rangeInput, 13, 23);
+          await elementUpdated(picker);
+
+          expect(input.value).to.equal('01/10/2025 - __/__/____');
+          expect(calendar.values).to.eql([new Date(2025, 0, 10)]);
+        });
+
         it('brings the start into view while the caret is in the separator', async () => {
           const eventSpy = spy(picker, 'emitEvent');
           calendar.activeDate = new Date(2025, 8, 1);
@@ -891,7 +956,7 @@ describe('Date range picker - single input', () => {
       });
     });
   });
-  describe('Slots', () => {
+  describe('Single input slots', () => {
     it('should render slotted elements', async () => {
       picker = await fixture<IgcDateRangePickerComponent>(
         html`<igc-date-range-picker mode="dialog">

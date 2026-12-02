@@ -40,7 +40,7 @@ entry in `package.json` holds the same list.
 src/
 ├── animations/  # Animation players and presets            → #animations/*
 ├── components/  # One directory per component, each with its own spec.md
-├── extras/      # Opt-in add-ons, published under `igniteui-webcomponents/extras`
+├── extras/      # Opt-in add-ons, one directory each with a README.md, published under `igniteui-webcomponents/extras`
 ├── internals/   # Shared building blocks, never public API  → #internals/*
 ├── styles/      # Global SCSS: utilities, mixins, themes
 ├── theming/     # Theming controller and types             → #theming/*
@@ -201,7 +201,8 @@ declare global {
   - Override `requestUpdate()` only when a reaction cannot wait for the next update, also for
     a property of a base class. Lit calls it from the setter with the name and the old value.
     Call `super.requestUpdate()` first, and compare the value with the old value. The form
-    mixin submits the form value again there, and the radio moves to the group of a new `name`.
+    mixin writes the `name` attribute there and submits the form value again. The radio
+    moves to the group of a new `name`.
 - Export a new component from `src/index.ts`, in alphabetical order:
 
   ```ts
@@ -286,6 +287,8 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addContextProvider` / `addAsyncContextConsumer`              | `#internals/controllers/context-provider.js`, `async-consumer.js` | Sharing state between a parent and its children through Lit context |
 | `createGroupRegistry`                                         | `#internals/controllers/group.js`           | Grouping peers by key, such as radios by `name`                |
 | `addI18nController`                                           | `#internals/i18n/i18n-controller.js`        | Localized resource strings                                     |
+| `addValueStateMotion` / `markInstant`                         | `#animations/value-state.js`                | Showing a change of value state from code at once, and animating only a change by the user; `markInstant` shows the changes of one frame at once |
+| `markUserChange` / `isUserChange`                             | `#internals/user-change.js`                 | Marking the update that a user action causes                   |
 
 For pointer resizing and dragging, use the `resizable()` and `draggable()` directives from
 `#internals/directives/`.
@@ -300,7 +303,6 @@ A controller in a field:
 ```ts
 private readonly _slots = addSlotController(this, {
   slots: setSlots('prefix', 'suffix'),
-  onChange: this._handleSlotChange,
 });
 ```
 
@@ -308,17 +310,28 @@ private readonly _slots = addSlotController(this, {
 
 - Use slots for content composition and document each one with `@slot`. The default slot holds
   the main content. Named slots (`prefix`, `suffix`, `header`) have one purpose each.
-- Use `addSlotController` to react to slot changes. Query the default slot with the
-  `DefaultSlot` key (`'[default]'`):
+- Use `addSlotController` to query slotted content and to react to slot changes. Query the
+  default slot with the `DefaultSlot` key (`'[default]'`). When the template depends on slotted
+  content, query from `render()`, not from an `onChange` handler that stores state:
 
   ```ts
-  private _handleSlotChange(): void {
-    this._hasPrefix = this._slots.hasAssignedElements('prefix');
-    this._hasIcon = this._slots.hasAssignedElements('[default]', {
+  protected override render() {
+    const hasPrefix = this._slots.hasAssignedElements('prefix');
+    const hasIcon = this._slots.hasAssignedElements('[default]', {
       selector: 'igc-icon',
     });
+    // ...
   }
   ```
+
+  Queries from `render()` see the slotted content in the first render too. A query that runs
+  before it, such as from a setter, the first `willUpdate()` or an earlier controller, reports
+  no content. In the first render, a query also reports content for a slot that the template
+  does not render, and a flattened query does not return fallback content.
+
+  A handler that must keep state, such as a list of child components, sets `initial: true`. The
+  handler then also runs once before the first render, after `willUpdate()`, and its queries see
+  the slotted content. After a hydration, that call runs when the hydration ends.
 
 ## Shadow DOM and CSS Parts
 
@@ -396,7 +409,9 @@ themes/
 
 - `src/styles/common/component.scss` holds the rules that every component shares: sizing,
   `box-sizing`, scrollbars and `[hidden]`. It compiles once, to `componentBase`. Put
-  `componentBase` first in `static styles`. Do not `@use` this file in a base file.
+  `componentBase` first in `static styles`. Do not `@use` this file in a base file. A
+  component without `componentBase` that sets a host `display` puts the `[hidden]` rule
+  alone, from `src/styles/common/hidden.css.js`, first in `static styles`.
 - Theme values come from the `igniteui-theming` schemas. `_themes.scss` digests them, and
   `var-get()` reads them. `light/[component].shared.scss` emits the full `$base` variable set.
   A light theme file emits only `diff($base, $theme)`. In dark mode, the component adopts the
@@ -624,15 +639,21 @@ Each component has tests in `[component].spec.ts`. They cover:
 - Test the light DOM and the shadow DOM (`expect(el).dom…`, `expect(el).shadowDom…`).
 - Use the shared helpers in `#internals/testing/`:
 
-  | Module                     | Provides                                                                       |
-  | -------------------------- | ------------------------------------------------------------------------------ |
-  | `simulate.spec.js`         | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, … |
-  | `form-testbed.spec.js`     | `createFormAssociatedTestBed` and the shared label and ARIA projection suites  |
-  | `validity-helpers.spec.js` | Validity assertions and `runValidationContainerTests`. Await it.               |
-  | `invoker-commands.spec.js` | `runInvokerCommandsTests`                                                      |
-  | `helpers.spec.js`          | Animation, focus, scroll and style helpers, and `axeReflectedRelationsOptions` |
-  | `fast-check-setup.spec.js` | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`      |
-  | `date-arbitraries.spec.js` | Date arbitraries, wall clocks and `assumeWallClock` for date properties        |
+  | Module                        | Provides                                                                                         |
+  | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+  | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                   |
+  | `form-testbed.spec.js`        | `createFormAssociatedTestBed` and the shared label and ARIA projection suites                    |
+  | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                 |
+  | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                        |
+  | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration` |
+  | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                      |
+  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, and `axeReflectedRelationsOptions`                   |
+  | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                  |
+  | `value-state.spec.js`         | `runValueStateMotionTests` and `instantMarksEnded`                                               |
+  | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                 |
+  | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                        |
+  | `date-arbitraries.spec.js`    | Date arbitraries, wall clocks and `assumeWallClock` for date properties                          |
+  | `qr-decoder.spec.js`          | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                     |
 
   Use the simulated events, not `element.click()` or a hand-built `KeyboardEvent`. They send
   the full event sequence of a real user interaction.
@@ -725,8 +746,9 @@ A parser, converter or serializer that takes user or stored input also gets prop
 
   Keep the field initializer. It gives the default value, and `onChange` does not run for it.
   Use hand-written accessors only for a computed getter or for storage outside the instance.
-  To share a config between properties, put it in a static field, as
-  `IgcInputComponent._revalidate` does.
+  To share a config between the properties of one class, put it in a static field, as
+  `IgcInputComponent._revalidate` does. To share a config between classes, export it from
+  a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does.
 
 ## Custom Events
 
@@ -1037,6 +1059,9 @@ edits.
    */
   ```
 
+- Some properties write their own attribute and do not use the `reflect` option of
+  `@property`. Put `@reflect` after `@attr` on them, so the manifest shows them as reflected.
+  Examples are `name`, `disabled` and `readOnly` of the form controls.
 - A deprecated member uses this format:
   ``@deprecated since [SemVer]. Use the `[new API]` [type] instead.``
 
@@ -1058,7 +1083,8 @@ edits.
 
 ## Specifications
 
-Each public component directory has a `spec.md`: the behavioral contract of the component.
+Each public component directory has a `spec.md`: the behavioral contract of the component. An extra that no component
+specification covers, such as `src/extras/qr-payloads`, has one too.
 JSDoc documents one API member. The specification documents the whole component: its purpose,
 its behavior, its keyboard and assistive technology support, its test coverage, and its
 limits.
@@ -1101,8 +1127,8 @@ The skeleton is a default, not a schema:
 
 - If a section does not apply, write "None applicable." instead of removing it. Then a reader
   can see the difference between a missing feature and a missing document. Remove a section
-  only if the whole area has no meaning for the component. For example, the splitter has no
-  `## Assumptions and limitations`.
+  only if the whole area has no meaning for the component. For example, the validation
+  container has no `## Assumptions and limitations`.
 - Add sections where a component needs them: `### CSS custom properties` for the rating and
   the highlight, `### Terms` for the carousel.
 - A directory with several components can split `## API` into one subsection for each
@@ -1200,20 +1226,20 @@ export const Basic: Story = {
 
 ## Verifying Your Work
 
-| Command                         | What it does                                                                               |
-| ------------------------------- | ------------------------------------------------------------------------------------------ |
-| `npm run build:styles`          | Compiles SCSS into the generated `.css.ts` files                                           |
-| `npm run check`                 | Import aliases, dependency-cruiser rules, TypeScript, registration and the public API      |
-| `npm run lint`                  | oxlint, lit-analyzer, oxfmt and Stylelint                                                  |
-| `npm run format`                | Applies the oxlint and oxfmt fixes                                                         |
-| `npm run test`                  | Builds the styles and runs the Web Test Runner suite with coverage                         |
-| `npm run test:ssr`              | Builds the package and renders every tag through Lit SSR; fails when a render throws       |
-| `npm run build:publish`         | Builds the package in `dist`, then writes and checks the single-theme aggregators          |
-| `npm run cem`                   | Regenerates `custom-elements.json`                                                         |
-| `npm run public-api:update`     | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change         |
-| `npm run report:spec-scenarios` | Lists `spec.md` test scenarios out of step with the specs, and specs without an a11y audit |
-| `npm run build:meta`            | Regenerates the story metadata regions                                                     |
-| `npm run storybook`             | Dev server with style, manifest and story watchers                                         |
+| Command                        | What it does                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `npm run build:styles`         | Compiles SCSS into the generated `.css.ts` files                                                                    |
+| `npm run check`                | Import aliases, dependency-cruiser rules, TypeScript, registration, the public API and the `spec.md` test scenarios |
+| `npm run check-spec-scenarios` | Fails when `spec.md` test scenarios are out of step with the specs; lists the specs without an a11y audit           |
+| `npm run lint`                 | oxlint, lit-analyzer, oxfmt and Stylelint                                                                           |
+| `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
+| `npm run test`                 | Builds the styles and runs the Web Test Runner suite with coverage                                                  |
+| `npm run test:ssr`             | Builds the package and renders every tag through Lit SSR; fails when a render throws                                |
+| `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
+| `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
+| `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |
+| `npm run build:meta`           | Regenerates the story metadata regions                                                                              |
+| `npm run storybook`            | Dev server with style, manifest and story watchers                                                                  |
 
 Before you open a PR, run `npm run check`, `npm run lint` and `npm run test`.
 

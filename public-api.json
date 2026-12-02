@@ -215,9 +215,12 @@
     "QrCodeCopyOptions",
     "QrCodeExportFormat",
     "QrCodeExportOptions",
+    "QrCornerDotStyle",
     "QrCornerSquareStyle",
     "QrDotStyle",
     "QrErrorCorrectionLevel",
+    "QrGradient",
+    "QrLogoShape",
     "RangeTextSelectMode",
     "RegisterIconOptions",
     "SelectionRangeDirection",
@@ -1137,7 +1140,7 @@
         "value": "string"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "format": "ColorFormat ('hex' | 'hsl' | 'rgb')",
@@ -1225,7 +1228,7 @@
         "filtering-options": "FilteringOptions<T>",
         "group-key": "Keys<T> | string | undefined",
         "group-selection": "boolean",
-        "group-sorting": "\"asc\" | \"desc\" | \"none\" ('asc' | 'desc' | 'none')",
+        "group-sorting": "'asc' | 'desc' | 'none'",
         "invalid": "boolean",
         "label": "string | undefined",
         "loading": "boolean",
@@ -1249,7 +1252,7 @@
         "autofocusList": "boolean",
         "caseSensitiveIcon": "boolean",
         "data": "T[]",
-        "defaultValue": "unknown",
+        "defaultValue": "ComboValue<T>[]",
         "disableClear": "boolean",
         "disabled": "boolean",
         "disableFiltering": "boolean",
@@ -1259,7 +1262,7 @@
         "groupHeaderTemplate": "ComboGroupHeaderTemplate<T>",
         "groupKey": "Keys<T> | string | undefined",
         "groupSelection": "boolean",
-        "groupSorting": "\"asc\" | \"desc\" | \"none\" ('asc' | 'desc' | 'none')",
+        "groupSorting": "'asc' | 'desc' | 'none'",
         "invalid": "boolean",
         "itemTemplate": "ComboItemTemplate<T>",
         "label": "string | undefined",
@@ -1401,7 +1404,7 @@
       },
       "properties": {
         "activeDate": "Date",
-        "defaultValue": "unknown",
+        "defaultValue": "Date | null",
         "disabled": "boolean",
         "disabledDates": "DateRangeDescriptor[]",
         "displayFormat": "string",
@@ -1586,7 +1589,7 @@
       "properties": {
         "activeDate": "Date",
         "customRanges": "CustomDateRange[]",
-        "defaultValue": "unknown",
+        "defaultValue": "DateRangeValue | null",
         "disabled": "boolean",
         "disabledDates": "DateRangeDescriptor[]",
         "displayFormat": "string",
@@ -1766,13 +1769,12 @@
         "placeholder": "string",
         "prompt": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "spin-loop": "boolean",
         "value": "Date | null"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "Date | null",
         "disabled": "boolean",
         "displayFormat": "string",
         "form": "readonly HTMLFormElement | null",
@@ -1797,7 +1799,7 @@
         "static tagName": "readonly string",
         "validationMessage": "readonly string",
         "validity": "readonly ValidityState",
-        "value": "T | null",
+        "value": "Date | null",
         "willValidate": "readonly boolean"
       },
       "methods": {
@@ -1862,7 +1864,7 @@
         "show-week-numbers": "boolean",
         "value": "Date | null",
         "values": "Date[]",
-        "week-day-format": "'long' | 'short' | 'narrow' ('long' | 'narrow' | 'short')",
+        "week-day-format": "'long' | 'short' | 'narrow'",
         "week-start": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "properties": {
@@ -1880,7 +1882,7 @@
         "static tagName": "readonly string",
         "value": "Date | null",
         "values": "Date[]",
-        "weekDayFormat": "'long' | 'short' | 'narrow' ('long' | 'narrow' | 'short')",
+        "weekDayFormat": "'long' | 'short' | 'narrow'",
         "weekStart": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "methods": {
@@ -2154,7 +2156,7 @@
       "properties": {
         "accept": "string",
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "null",
         "directory": "boolean",
         "disabled": "boolean",
         "files": "readonly FileList",
@@ -2365,7 +2367,6 @@
         "pattern": "string | undefined",
         "placeholder": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "step": "number | undefined",
         "type": "InputType ('email' | 'number' | 'password' | 'search' | 'tel' | 'text' | 'url')",
@@ -2375,7 +2376,7 @@
       "properties": {
         "autocomplete": "string",
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "inputMode": "string",
@@ -2580,13 +2581,12 @@
         "placeholder": "string",
         "prompt": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "value": "string",
         "value-mode": "MaskInputValueMode ('raw' | 'withFormatting')"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "invalid": "boolean",
@@ -2657,11 +2657,11 @@
       "class": "IgcMonthsViewComponent",
       "attributes": {
         "locale": "string",
-        "month-format": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow' ('2-digit' | 'long' | 'narrow' | 'numeric' | 'short')"
+        "month-format": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow'"
       },
       "properties": {
         "locale": "string",
-        "monthFormat": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow' ('2-digit' | 'long' | 'narrow' | 'numeric' | 'short')",
+        "monthFormat": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow'",
         "static tagName": "readonly string",
         "value": "Date"
       },
@@ -2885,30 +2885,36 @@
     "igc-qr-code": {
       "class": "IgcQrCodeComponent",
       "attributes": {
-        "corner-dot-style": "QrCornerDotStyle | undefined ('circle' | 'rounded' | 'square' | 'squircle' | undefined)",
+        "corner-dot-style": "QrCornerDotStyle | undefined ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle' | undefined)",
         "dot-scale": "number",
-        "dot-style": "QrDotStyle ('circle' | 'rounded' | 'square' | 'squircle')",
+        "dot-style": "QrDotStyle ('circle' | 'diamond' | 'horizontal-bars' | 'liquid' | 'plus' | 'rounded' | 'square' | 'squircle' | 'vertical-bars')",
         "error-level": "QrErrorCorrectionLevel ('H' | 'L' | 'M' | 'Q')",
+        "gradient": "QrGradient | undefined ('linear' | 'radial' | undefined)",
+        "gradient-angle": "number",
         "logo-margin": "number | undefined",
+        "logo-shape": "QrLogoShape ('circle' | 'rounded' | 'square' | 'squircle')",
         "logo-size": "number",
         "logo-src": "string | undefined",
         "margin": "number",
         "size": "number",
-        "square-style": "QrCornerSquareStyle ('circle' | 'rounded' | 'square' | 'squircle')",
+        "square-style": "QrCornerSquareStyle ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle')",
         "value": "string | undefined",
         "version": "number | undefined"
       },
       "properties": {
-        "cornerDotStyle": "QrCornerDotStyle | undefined ('circle' | 'rounded' | 'square' | 'squircle' | undefined)",
+        "cornerDotStyle": "QrCornerDotStyle | undefined ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle' | undefined)",
         "dotScale": "number",
-        "dotStyle": "QrDotStyle ('circle' | 'rounded' | 'square' | 'squircle')",
+        "dotStyle": "QrDotStyle ('circle' | 'diamond' | 'horizontal-bars' | 'liquid' | 'plus' | 'rounded' | 'square' | 'squircle' | 'vertical-bars')",
         "errorLevel": "QrErrorCorrectionLevel ('H' | 'L' | 'M' | 'Q')",
+        "gradient": "QrGradient | undefined ('linear' | 'radial' | undefined)",
+        "gradientAngle": "number",
         "logoMargin": "number | undefined",
+        "logoShape": "QrLogoShape ('circle' | 'rounded' | 'square' | 'squircle')",
         "logoSize": "number",
         "logoSrc": "string | undefined",
         "margin": "number",
         "size": "number",
-        "squareStyle": "QrCornerSquareStyle ('circle' | 'rounded' | 'square' | 'squircle')",
+        "squareStyle": "QrCornerSquareStyle ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle')",
         "static tagName": "readonly string",
         "value": "string | undefined",
         "version": "number | undefined"
@@ -2922,6 +2928,7 @@
       "events": {},
       "slots": [],
       "cssParts": [
+        "alignment",
         "background",
         "corner-dot",
         "corner-square",
@@ -2931,7 +2938,9 @@
         "--ig-qr-code-background",
         "--ig-qr-code-corner-dot-color",
         "--ig-qr-code-corner-square-color",
-        "--ig-qr-code-dark-color"
+        "--ig-qr-code-dark-color",
+        "--ig-qr-code-gradient-end",
+        "--ig-qr-code-gradient-start"
       ]
     },
     "igc-radio": {
@@ -3113,7 +3122,7 @@
       },
       "properties": {
         "allowReset": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "number",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "hoverPreview": "boolean",
@@ -3225,7 +3234,7 @@
       },
       "properties": {
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "string | undefined",
         "disabled": "boolean",
         "distance": "number",
         "form": "readonly HTMLFormElement | null",
@@ -3394,7 +3403,7 @@
         "value-format": "string | undefined"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "number",
         "disabled": "boolean",
         "discreteTrack": "boolean",
         "form": "readonly HTMLFormElement | null",
@@ -3821,7 +3830,7 @@
       "properties": {
         "autocapitalize": "string",
         "autocomplete": "string",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "inputMode": "string",
@@ -4268,7 +4277,7 @@
       "class": "IgcVirtualScrollComponent",
       "attributes": {
         "estimated-item-size": "unknown",
-        "orientation": "'vertical' | 'horizontal' ('horizontal' | 'vertical')",
+        "orientation": "'vertical' | 'horizontal'",
         "over-scan": "number"
       },
       "properties": {
@@ -4277,7 +4286,7 @@
         "itemTemplate": "VirtualScrollItemTemplate<T> | null",
         "keyFunction": "VirtualScrollKeyFunction<T> | null",
         "layoutComplete": "readonly Promise<void>",
-        "orientation": "'vertical' | 'horizontal' ('horizontal' | 'vertical')",
+        "orientation": "'vertical' | 'horizontal'",
         "overScan": "number",
         "static tagName": "readonly string"
       },

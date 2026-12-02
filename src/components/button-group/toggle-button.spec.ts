@@ -19,12 +19,18 @@ describe('Toggle Button', () => {
 
   const DIFF_OPTIONS = {
     ignoreChildren: ['button'],
-    ignoreAttributes: ['part', 'type', 'aria-pressed', 'aria-disabled'],
+    ignoreAttributes: [
+      'part',
+      'type',
+      'aria-pressed',
+      'aria-disabled',
+      'data-instant',
+    ],
   };
 
   let button: IgcToggleButtonComponent;
 
-  describe('', () => {
+  describe('Toggle button tests', () => {
     beforeEach(async () => {
       button = await createButtonComponent();
     });

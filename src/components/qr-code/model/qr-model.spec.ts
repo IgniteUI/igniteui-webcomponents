@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 
+import type { QrErrorCorrectionLevel } from '../types.js';
 import { canHideModules, getModuleMap, LOCATOR_MODULE } from './cutout.js';
 import { encodeQR } from './encode.js';
 import {
@@ -47,6 +48,46 @@ describe('QR model - encodeQR', () => {
     });
   });
 
+  describe('Segments', () => {
+    it('puts a long digit run in its own segment', () => {
+      const result = encodeQR('https://example.com/order/12345678901234567890');
+      expect(result.mode).to.equal('mixed');
+      // Byte mode alone: 4 + 8 + 46 * 8 bits.
+      expect(result.dataBits).to.be.below(380);
+    });
+
+    it('selects a smaller version than one byte segment would need', () => {
+      // One byte segment: 4 + 8 + 31 * 8 = 260 bits, version 3 at level M.
+      // Byte 'a' and 30 digits: 20 + 114 = 134 bits, version 2.
+      const result = encodeQR(`a${'1'.repeat(30)}`, 'M');
+      expect(result.mode).to.equal('mixed');
+      expect(result.version).to.equal(2);
+    });
+
+    it('keeps one segment when a switch costs more than it saves', () => {
+      expect(encodeQR('item 12').mode).to.equal('byte');
+      expect(encodeQR('ORDER-12345').mode).to.equal('alphanumeric');
+    });
+
+    it('keeps one segment when a switch saves no bits', () => {
+      // Byte alone and 'Test' + numeric '123' both take 68 bits.
+      const result = encodeQR('Test123');
+      expect(result.mode).to.equal('byte');
+      expect(result.dataBits).to.equal(68);
+
+      // One alphanumeric segment and 'A' + numeric '1111111' both take 57 bits.
+      expect(encodeQR('A1111111').mode).to.equal('alphanumeric');
+      expect(encodeQR('1111111A').mode).to.equal('alphanumeric');
+    });
+
+    it('splits the data at code points', () => {
+      const result = encodeQR(`😀${'7'.repeat(20)}😀`);
+      expect(result.mode).to.equal('mixed');
+      // Two byte segments of 4 bytes and one numeric segment of 20 digits.
+      expect(result.dataBits).to.equal(2 * (4 + 8 + 32) + (4 + 10 + 67));
+    });
+  });
+
   describe('Auto version selection', () => {
     it('selects version 1 for short numeric data at level M', () => {
       const result = encodeQR('42', 'M');
@@ -68,6 +109,36 @@ describe('QR model - encodeQR', () => {
     it('selects version 1 for a single alphanumeric character', () => {
       const result = encodeQR('A', 'H');
       expect(result.version).to.equal(1);
+    });
+
+    it('holds the capacities of versions 1 and 40 that ISO/IEC 18004 lists', () => {
+      // The most characters of each mode at each level.
+      const capacities: [
+        number,
+        string,
+        Record<QrErrorCorrectionLevel, number>,
+      ][] = [
+        [1, '1', { L: 41, M: 34, Q: 27, H: 17 }],
+        [1, 'A', { L: 25, M: 20, Q: 16, H: 10 }],
+        [1, 'a', { L: 17, M: 14, Q: 11, H: 7 }],
+        [40, '1', { L: 7089, M: 5596, Q: 3993, H: 3057 }],
+        [40, 'A', { L: 4296, M: 3391, Q: 2420, H: 1852 }],
+        [40, 'a', { L: 2953, M: 2331, Q: 1663, H: 1273 }],
+      ];
+
+      for (const [version, char, counts] of capacities) {
+        for (const level of Object.keys(counts) as QrErrorCorrectionLevel[]) {
+          const value = char.repeat(counts[level]);
+
+          expect(
+            encodeQR(value, level).version,
+            `${counts[level]} x '${char}' at ${level}`
+          ).to.equal(version);
+          expect(() => encodeQR(`${value}${char}`, level, version)).to.throw(
+            /Data too long/
+          );
+        }
+      }
     });
   });
 
@@ -631,6 +702,26 @@ describe('QR model - logo cutout', () => {
       // Level M corrects 4.
       expect(canHideModules(1, 1, { top: 9, left: 19, bottom: 20, right: 20 }))
         .to.be.true;
+    });
+
+    it('counts the codewords of all the ranges together', () => {
+      // The ranges of rows 13 to 16 and 17 to 20 hide what rows 13 to 20 hide.
+      expect(
+        canHideModules(
+          1,
+          0,
+          { top: 13, left: 19, bottom: 16, right: 20 },
+          { top: 17, left: 19, bottom: 20, right: 20 }
+        )
+      ).to.be.true;
+      expect(
+        canHideModules(
+          1,
+          0,
+          { top: 9, left: 19, bottom: 12, right: 20 },
+          { top: 13, left: 19, bottom: 20, right: 20 }
+        )
+      ).to.be.false;
     });
 
     it('counts a codeword with one hidden module as lost', () => {

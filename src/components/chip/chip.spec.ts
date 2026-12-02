@@ -15,14 +15,12 @@ import {
   finishAnimationsFor,
   isFocused,
   painted,
-  withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
-import { configureTheme } from '#theming/config.js';
-import { styles as indigo } from '../../styles/themes/light/indigo.css.js';
 import IgcChipComponent from './chip.js';
 
 const EASE_IN_OUT_QUAD = 'cubic-bezier(0.455, 0.03, 0.515, 0.955)';
@@ -82,17 +80,6 @@ const SLOTTED_SELECT = html`
   </igc-chip>
 `;
 
-/** Bootstrap and Material selected chips keep the colors of unselected ones. */
-async function withIndigo(fn: () => unknown): Promise<void> {
-  configureTheme('indigo');
-
-  try {
-    await withDocumentSheets([indigo.styleSheet!], fn);
-  } finally {
-    configureTheme('bootstrap');
-  }
-}
-
 describe('Chip', () => {
   const DIFF_OPTIONS = {
     ignoreAttributes: ['style'],
@@ -102,129 +89,137 @@ describe('Chip', () => {
     defineComponents(IgcChipComponent);
   });
 
+  describe('Defaults and properties', () => {
+    it('passes the a11y audit', async () => {
+      const chip = await fixture<IgcChipComponent>(
+        html`<igc-chip>Chip</igc-chip>`
+      );
+
+      await expect(chip).shadowDom.to.be.accessible();
+      await expect(chip).to.be.accessible();
+    });
+
+    it('should initialize with default values', async () => {
+      const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
+
+      expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
+    });
+
+    it('should change variant correctly', async () => {
+      const chip = await fixture<IgcChipComponent>(
+        html`<igc-chip variant="info"></igc-chip>`
+      );
+
+      expect(chip.variant).to.equal('info');
+
+      chip.variant = 'primary';
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal(
+        `<igc-chip variant="primary"></igc-chip>`,
+        DIFF_OPTIONS
+      );
+
+      chip.variant = 'danger';
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal(
+        `<igc-chip variant="danger"></igc-chip>`,
+        DIFF_OPTIONS
+      );
+
+      chip.variant = 'success';
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal(
+        `<igc-chip variant="success"></igc-chip>`,
+        DIFF_OPTIONS
+      );
+    });
+
+    it('should toggle the disabled property successfully', async () => {
+      const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
+
+      chip.disabled = true;
+      expect(chip.disabled).to.be.true;
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal('<igc-chip disabled></igc-chip>', DIFF_OPTIONS);
+
+      chip.disabled = false;
+      expect(chip.disabled).to.be.false;
+      await elementUpdated(chip);
+
+      expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
+    });
+
+    it('should toggle the outlined property successfully', async () => {
+      const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
+
+      chip.outlined = true;
+      expect(chip.outlined).to.be.true;
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal('<igc-chip outlined></igc-chip>', DIFF_OPTIONS);
+
+      chip.outlined = false;
+      expect(chip.outlined).to.be.false;
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
+    });
+
+    it('should toggle the selectable property successfully', async () => {
+      const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
+
+      chip.selectable = true;
+      expect(chip.selectable).to.be.true;
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal(
+        '<igc-chip selectable></igc-chip>',
+        DIFF_OPTIONS
+      );
+
+      chip.selectable = false;
+      expect(chip.selectable).to.be.false;
+      await elementUpdated(chip);
+
+      expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
+    });
+
+    it('should toggle the removable property successfully', async () => {
+      const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
+
+      chip.removable = true;
+      expect(chip.removable).to.be.true;
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal(
+        '<igc-chip removable></igc-chip>',
+        DIFF_OPTIONS
+      );
+
+      chip.removable = false;
+      expect(chip.removable).to.be.false;
+      await elementUpdated(chip);
+
+      expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
+    });
+
+    it('should toggle selected property successfully', async () => {
+      const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
+
+      chip.selected = true;
+      expect(chip.selected).to.be.true;
+      await elementUpdated(chip);
+      expect(chip).dom.to.equal('<igc-chip selected></igc-chip>', DIFF_OPTIONS);
+
+      chip.selected = false;
+      expect(chip.selected).to.be.false;
+      await elementUpdated(chip);
+
+      expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
+    });
+  });
+
   runHostAriaTests({
     tagName: 'igc-chip',
     template: html`<igc-chip>Chip</igc-chip>`,
     getTarget: (host) => host.renderRoot.querySelector('[part="action"]')!,
     visibleText: 'Chip',
-  });
-
-  it('passes the a11y audit', async () => {
-    const chip = await fixture<IgcChipComponent>(
-      html`<igc-chip>Chip</igc-chip>`
-    );
-
-    await expect(chip).shadowDom.to.be.accessible();
-    await expect(chip).to.be.accessible();
-  });
-
-  it('should initialize with default values', async () => {
-    const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
-
-    expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
-  });
-
-  it('should change variant correctly', async () => {
-    const chip = await fixture<IgcChipComponent>(
-      html`<igc-chip variant="info"></igc-chip>`
-    );
-
-    expect(chip.variant).to.equal('info');
-
-    chip.variant = 'primary';
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal(
-      `<igc-chip variant="primary"></igc-chip>`,
-      DIFF_OPTIONS
-    );
-
-    chip.variant = 'danger';
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal(
-      `<igc-chip variant="danger"></igc-chip>`,
-      DIFF_OPTIONS
-    );
-
-    chip.variant = 'success';
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal(
-      `<igc-chip variant="success"></igc-chip>`,
-      DIFF_OPTIONS
-    );
-  });
-
-  it('should toggle the disabled property successfully', async () => {
-    const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
-
-    chip.disabled = true;
-    expect(chip.disabled).to.be.true;
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal('<igc-chip disabled></igc-chip>', DIFF_OPTIONS);
-
-    chip.disabled = false;
-    expect(chip.disabled).to.be.false;
-    await elementUpdated(chip);
-
-    expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
-  });
-
-  it('should toggle the outlined property successfully', async () => {
-    const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
-
-    chip.outlined = true;
-    expect(chip.outlined).to.be.true;
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal('<igc-chip outlined></igc-chip>', DIFF_OPTIONS);
-
-    chip.outlined = false;
-    expect(chip.outlined).to.be.false;
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
-  });
-
-  it('should toggle the selectable property successfully', async () => {
-    const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
-
-    chip.selectable = true;
-    expect(chip.selectable).to.be.true;
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal('<igc-chip selectable></igc-chip>', DIFF_OPTIONS);
-
-    chip.selectable = false;
-    expect(chip.selectable).to.be.false;
-    await elementUpdated(chip);
-
-    expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
-  });
-
-  it('should toggle the removable property successfully', async () => {
-    const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
-
-    chip.removable = true;
-    expect(chip.removable).to.be.true;
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal('<igc-chip removable></igc-chip>', DIFF_OPTIONS);
-
-    chip.removable = false;
-    expect(chip.removable).to.be.false;
-    await elementUpdated(chip);
-
-    expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
-  });
-
-  it('should toggle selected property successfully', async () => {
-    const chip = await fixture<IgcChipComponent>(html`<igc-chip></igc-chip>`);
-
-    chip.selected = true;
-    expect(chip.selected).to.be.true;
-    await elementUpdated(chip);
-    expect(chip).dom.to.equal('<igc-chip selected></igc-chip>', DIFF_OPTIONS);
-
-    chip.selected = false;
-    expect(chip.selected).to.be.false;
-    await elementUpdated(chip);
-
-    expect(chip).dom.to.equal('<igc-chip></igc-chip>', DIFF_OPTIONS);
   });
 
   describe('Accessibility', () => {
@@ -419,7 +414,7 @@ describe('Chip', () => {
     });
 
     it('changes the selection of the user at once with reduced motion', async () => {
-      await withIndigo(async () => {
+      await withTheme('indigo', async () => {
         const chip = await fixture<IgcChipComponent>(
           html`<igc-chip selectable>Chip</igc-chip>`
         );
@@ -477,7 +472,7 @@ describe('Chip', () => {
     });
 
     it('applies a change from code at once', async () => {
-      await withIndigo(async () => {
+      await withTheme('indigo', async () => {
         const chip = await fixture<IgcChipComponent>(
           html`<igc-chip selectable>Chip</igc-chip>`
         );
@@ -531,7 +526,7 @@ describe('Chip', () => {
     });
 
     it('fades the first hover and focus after the render and after a change from code', async () => {
-      await withIndigo(async () => {
+      await withTheme('indigo', async () => {
         const chip = await fixture<IgcChipComponent>(
           html`<igc-chip selectable>Chip</igc-chip>`
         );
@@ -569,7 +564,7 @@ describe('Chip', () => {
     });
 
     it('keeps the animation of a user selection when code changes the chip during it', async () => {
-      await withIndigo(async () => {
+      await withTheme('indigo', async () => {
         const chip = await fixture<IgcChipComponent>(
           html`<igc-chip selectable>Chip</igc-chip>`
         );
@@ -625,7 +620,7 @@ describe('Chip', () => {
     });
 
     it('animates the colors of the chip on a selection by the user', async () => {
-      await withIndigo(async () => {
+      await withTheme('indigo', async () => {
         const chip = await fixture<IgcChipComponent>(
           html`<igc-chip selectable>Chip</igc-chip>`
         );

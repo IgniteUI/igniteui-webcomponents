@@ -7,26 +7,31 @@ import {
   oneEvent,
   waitUntil,
 } from '@open-wc/testing';
-import { emulateMedia } from '@web/test-runner-commands';
+import { emulateMedia, resetMouse } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { readFirstUpdate } from '#internals/testing/first-render.spec.js';
 import {
   allowMotion,
   finishAnimationsFor,
   finishBackdrop,
   getAnimationsFor,
   getBackdropAnimations,
+  hoverWithMouse,
   isFocused,
   isUnderPageLayer,
+  painted,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
 import { runInvokerCommandsTests } from '#internals/testing/invoker-commands.spec.js';
+import { transitionsIn, withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
 import { configureTheme } from '#theming/config.js';
 import IgcButtonComponent from '../button/button.js';
 import IgcIconComponent from '../icon/icon.js';
+import IgcNavDrawerItemComponent from './nav-drawer-item.js';
 import IgcNavDrawerComponent from './nav-drawer.js';
 
 describe('Navigation Drawer', () => {
@@ -155,6 +160,59 @@ describe('Navigation Drawer', () => {
       }
     });
 
+    describe('RTL', () => {
+      const closedSide = (drawer: IgcNavDrawerComponent) => {
+        const base = drawer.renderRoot.querySelector('[part="base"]')!;
+        const [x] = getComputedStyle(base).translate.split(' ');
+        return x.startsWith('-') ? 'left' : 'right';
+      };
+
+      it('slides a closed drawer out past its own edge with `dir` on an ancestor', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="rtl">
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+            <igc-nav-drawer position="end"></igc-nav-drawer>
+          </div>
+        `);
+        const [start, end] = container.querySelectorAll(
+          IgcNavDrawerComponent.tagName
+        );
+
+        expect([closedSide(start), closedSide(end)]).to.eql(['right', 'left']);
+
+        container.dir = 'ltr';
+        expect([closedSide(start), closedSide(end)]).to.eql(['left', 'right']);
+
+        start.dir = 'rtl';
+        expect(closedSide(start)).to.equal('right');
+      });
+
+      it('follows a nested `dir="ltr"` inside an RTL ancestor', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="rtl">
+            <div dir="ltr">
+              <igc-nav-drawer position="start"></igc-nav-drawer>
+            </div>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('left');
+      });
+
+      it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="auto">
+            שלום
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('right');
+      });
+    });
+
     it('places fixed content of the mini variant against the viewport', async () => {
       navDrawer = await createNavDrawer(html`
         <igc-nav-drawer>
@@ -199,7 +257,7 @@ describe('Navigation Drawer', () => {
 
       expect(navDrawer.children.item(0)).shadowDom.equal(
         `
-        <div part="base">
+        <div part="base mini">
           <span hidden part="icon">
             <slot name="icon"></slot>
           </span>
@@ -209,6 +267,25 @@ describe('Navigation Drawer', () => {
         </div>
       `
       );
+    });
+
+    it('sets the mini part of an item from its content in the first render', async () => {
+      const firstRenderBaseParts = (content: string) => {
+        const item = document.createElement(IgcNavDrawerItemComponent.tagName);
+        item.innerHTML = content;
+
+        return readFirstUpdate(
+          item,
+          () => item.renderRoot.querySelector('[part~="base"]')!.part.value
+        );
+      };
+
+      expect(
+        await firstRenderBaseParts('<igc-icon slot="icon"></igc-icon>')
+      ).to.equal('base mini');
+      expect(
+        await firstRenderBaseParts('<span slot="content"></span>')
+      ).to.equal('base');
     });
 
     it('initial render of a navbar with mini slot', async () => {
@@ -922,6 +999,50 @@ describe('Navigation Drawer', () => {
     });
   });
 
+  describe('First render motion', () => {
+    allowMotion();
+
+    it('shows a drawer that is open on the first render at once', async () => {
+      navDrawer = await createNavDrawer(html`
+        <igc-nav-drawer open>
+          <igc-nav-drawer-item></igc-nav-drawer-item>
+        </igc-nav-drawer>
+      `);
+      await painted();
+
+      expect(transitionsIn(navDrawer)).to.eql([]);
+      expect(navDrawer.renderRoot.querySelector('dialog')!.matches(':modal')).to
+        .be.true;
+    });
+
+    it('slides in on a `show()` in the task that renders the drawer', async () => {
+      const parent = await fixture<HTMLElement>(html`<div></div>`);
+      navDrawer = document.createElement(IgcNavDrawerComponent.tagName);
+      parent.append(navDrawer);
+
+      navDrawer.show();
+      await elementUpdated(navDrawer);
+
+      expect(transitionsIn(navDrawer)).to.include.members([
+        'dialog[part="base"] translate',
+        'dialog[part="base"]::backdrop opacity',
+      ]);
+    });
+
+    it('animates an open from code after the first render', async () => {
+      navDrawer = await createNavDrawer();
+      await painted();
+
+      navDrawer.open = true;
+      await elementUpdated(navDrawer);
+
+      expect(transitionsIn(navDrawer)).to.include.members([
+        'dialog[part="base"] translate',
+        'dialog[part="base"]::backdrop opacity',
+      ]);
+    });
+  });
+
   runInvokerCommandsTests({
     tagName: IgcNavDrawerComponent.tagName,
     commandFor: 'invoker-nav-drawer',
@@ -950,4 +1071,52 @@ describe('Navigation Drawer', () => {
       </igc-nav-drawer>
     `);
   }
+
+  // `active` is view state, as the `selected` of a tab: a change from code
+  // fades too. The Material item does not fade its active background, and the
+  // drawer gives the item its theme colors.
+  describe('Item motion', () => {
+    allowMotion();
+    afterEach(() => resetMouse());
+
+    async function itemTransitionsAfter(
+      change: (item: IgcNavDrawerItemComponent) => unknown
+    ): Promise<string[]> {
+      return withTheme('indigo', async () => {
+        const drawer = await fixture<IgcNavDrawerComponent>(html`
+          <igc-nav-drawer position="relative" open>
+            <igc-nav-drawer-item>
+              <span slot="content">Item</span>
+            </igc-nav-drawer-item>
+          </igc-nav-drawer>
+        `);
+        const item = drawer.querySelector<IgcNavDrawerItemComponent>(
+          'igc-nav-drawer-item'
+        )!;
+        await painted();
+
+        await change(item);
+        await painted();
+        return transitionsIn(item);
+      });
+    }
+
+    it('fades an `active` change from code', async () => {
+      const transitions = await itemTransitionsAfter((item) => {
+        item.active = true;
+      });
+
+      expect(transitions).to.not.be.empty;
+    });
+
+    it('turns the item transitions off with reduced motion', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+
+      const transitions = await itemTransitionsAfter((item) =>
+        hoverWithMouse(item.renderRoot.querySelector('[part~="base"]')!)
+      );
+
+      expect(transitions).to.eql([]);
+    });
+  });
 });

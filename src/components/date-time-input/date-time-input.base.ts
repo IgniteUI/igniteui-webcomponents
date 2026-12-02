@@ -1,5 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query } from 'lit/decorators.js';
+import { addFieldValueStateMotion } from '#animations/value-state.js';
 import {
   addAriaTarget,
   HOST_COMBOBOX_ATTRIBUTES,
@@ -115,13 +116,24 @@ export abstract class IgcDateTimeInputBaseComponent<
   protected _isEditing = false;
 
   /**
-   * The parsed draft during an edit, else the committed value.
+   * The strict parse of the edit, else the committed value.
    *
    * @hidden @internal
    */
   public get _uncommittedValue(): T | null {
     return this._isEditing
       ? this._parser.parseValue(this._maskedValue, true)
+      : this.value;
+  }
+
+  /**
+   * The calendar selection of a picker during an edit (see `parseEdit`), else the committed value.
+   *
+   * @hidden @internal
+   */
+  public _parseEdit(previous: T | null): T | null {
+    return this._isEditing
+      ? this._parser.parseEdit(this._maskedValue, previous)
       : this.value;
   }
 
@@ -251,6 +263,10 @@ export abstract class IgcDateTimeInputBaseComponent<
   constructor() {
     super();
 
+    // Watches the value, not the filled state: the mask also fills the field
+    // on focus, and that change animates.
+    addFieldValueStateMotion(this, () => this.value);
+
     this._keyBindings
       .set([ctrlKey, ';'], this._setCurrentDateTime)
       .set(arrowUp, this._keyboardSpin.bind(this, 1))
@@ -281,10 +297,9 @@ export abstract class IgcDateTimeInputBaseComponent<
     }
   }
 
+  /** Also when both formats match: the parser fits its year width to the value. */
   protected override _showEditMask(): void {
-    if (this.displayFormat !== this.inputFormat) {
-      this._updateMaskDisplay();
-    }
+    this._updateMaskDisplay();
   }
 
   protected override _handleBlur(): void {
@@ -300,13 +315,9 @@ export abstract class IgcDateTimeInputBaseComponent<
     event.preventDefault();
     event.stopPropagation();
 
-    const { start, end } = this._inputSelection;
     if (this._performStep(undefined, undefined, event.deltaY > 0 ? -1 : 1)) {
       this._emitInputEvent();
     }
-
-    await this.updateComplete;
-    this.setSelectionRange(start, end);
   }
 
   // #endregion
@@ -322,7 +333,7 @@ export abstract class IgcDateTimeInputBaseComponent<
   }
 
   protected _setCurrentDateTime(): void {
-    this._setDraftValue(this._parser.seeded(this._seedDate()));
+    this._applyStep(this._parser.seeded(this._seedDate()), false);
     this._emitInputEvent();
   }
 
@@ -371,14 +382,18 @@ export abstract class IgcDateTimeInputBaseComponent<
     return true;
   }
 
-  /** Keeps the selection. With `commit`, a focused editor also updates `value`, not only the draft. */
+  /**
+   * Keeps the selection on its parts, also when a year part changes its width. With
+   * `commit`, a focused editor also updates `value`, not only the edit.
+   */
   protected _applyStep(value: T, commit: boolean, masked?: string): void {
+    const parts = this._parser.parts;
     const { start, end } = this._inputSelection;
-    this._setDraftValue(value, masked);
+    this._editTo(value, masked);
 
-    // A focused editor holds the step as a draft. Commit the exact value: the mask can lack the stepped part.
+    // A focused editor holds the step as an edit. Commit the exact value: the mask can lack the stepped part.
     if (commit && this._focused) {
-      this._applyDraft(value);
+      this._applyEdit(value);
 
       // The value cannot hold a partial range end, so its typed text stays as an edit.
       if (masked !== undefined && masked !== this._maskedValue) {
@@ -387,7 +402,32 @@ export abstract class IgcDateTimeInputBaseComponent<
       }
     }
 
-    this.updateComplete.then(() => this._input?.setSelectionRange(start, end));
+    const follow = (position: number) => this._followParts(position, parts);
+    this.updateComplete.then(() =>
+      this.setSelectionRange(follow(start), follow(end))
+    );
+  }
+
+  /** Moves `position` from `before` to the same offset in its part of the current parts. */
+  private _followParts(
+    position: number,
+    before: ReadonlyArray<IDatePart>
+  ): number {
+    const after = this._parser.parts;
+
+    if (after === before) {
+      return position;
+    }
+
+    const index = before.findIndex((part) => position < part.end);
+
+    if (index < 0) {
+      return this._parser.emptyMask.length;
+    }
+
+    const offset = position - before[index].start;
+    const part = after[index];
+    return part.start + Math.min(offset, part.end - part.start);
   }
 
   /** Shows the editable mask when focused, else the display format. */
@@ -405,16 +445,19 @@ export abstract class IgcDateTimeInputBaseComponent<
     const masked = this._parser.formatValue(this.value);
 
     // Keep the editor text for an empty value, so a partial mask survives a re-render.
-    return masked === this._parser.emptyMask
-      ? this._maskedValue || masked
-      : masked;
+    if (masked === this._parser.emptyMask && this._maskedValue) {
+      this._parser.fitToText(this._maskedValue);
+      return this._maskedValue;
+    }
+
+    return masked;
   }
 
   /**
-   * Applies a value from a spin or `Ctrl + ;`. A focused editor moves only the draft.
+   * Applies a value from a spin or `Ctrl + ;`. A focused editor moves only the edit.
    * An unfocused one commits at once, because no blur follows.
    */
-  protected _setDraftValue(value: T, masked?: string): void {
+  protected _editTo(value: T, masked?: string): void {
     if (!this._focused) {
       this.value = value;
       return;
@@ -433,10 +476,6 @@ export abstract class IgcDateTimeInputBaseComponent<
     return new Date();
   }
 
-  /**
-   * Whether the committed value is empty. Focus then starts the edit from the
-   * empty mask, not from the formatted value.
-   */
   protected override _isValueEmpty(): boolean {
     return !this.value;
   }
@@ -463,7 +502,7 @@ export abstract class IgcDateTimeInputBaseComponent<
   }
 
   /** Applies the masked text, or `value`, to the public value without emitting anything. */
-  protected _applyDraft(
+  protected _applyEdit(
     value: T | null = this._parser.parseValue(this._maskedValue, true)
   ): void {
     this._isEditing = false;
@@ -472,7 +511,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     this._updateMaskDisplay();
   }
 
-  /** Commits the draft to the public value. Emits `igcChange` if the value differs from the reported value. */
+  /** Commits the edit to the public value. Emits `igcChange` if the value differs from the reported value. */
   protected _commitEdit(): void {
     // Only a real edit is parsed again. A display-formatted mask parses wrong
     // under the input format.
@@ -499,6 +538,8 @@ export abstract class IgcDateTimeInputBaseComponent<
    * at commit. See {@link _isEditing}.
    */
   protected override _commitMaskedValue(value: string): void {
+    // A restored edit can have another year width than the last formatted value.
+    this._parser.fitToText(value);
     this._maskedValue = value;
 
     if (this._focused) {
@@ -507,7 +548,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     }
 
     // A change outside an edit, such as a drop on an unfocused input, gets no blur.
-    this._applyDraft();
+    this._applyEdit();
   }
 
   /** Drops the typed text, which `_buildMaskedValue` keeps for an empty value. */
@@ -523,9 +564,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     super._resetValidationState();
   }
 
-  /**
-   * Applies a mask pattern to the input, parsing the format string into date parts.
-   */
+  /** Sets the input format. A placeholder that showed the old format follows it. */
   protected _applyMask(formatString: string): void {
     const previous = this._parser.mask;
     this._parser.mask = formatString;
@@ -608,7 +647,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     selectMode?: RangeTextSelectMode
   ): void {
     super.setRangeText(replacement, start, end, selectMode);
-    this._applyDraft();
+    this._applyEdit();
   }
 
   /** Clears the value and the text of the input. */

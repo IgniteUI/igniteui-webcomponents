@@ -1,8 +1,9 @@
 import { createTimer } from '#internals/timing.js';
-import type IgcComboComponent from '../components/combo/combo.js';
-import { newResultsHints } from '../components/combo/controllers/results-hint.js';
-import type { IgcComboSearchInputEventArgs } from '../components/combo/types.js';
-import type { VirtualScrollDataRequest } from '../components/virtualization/types.js';
+import type IgcComboComponent from '../../components/combo/combo.js';
+import { newResultsHints } from '../../components/combo/controllers/results-hint.js';
+import { unresolvedValueHooks } from '../../components/combo/controllers/unresolved-hint.js';
+import type { IgcComboSearchInputEventArgs } from '../../components/combo/types.js';
+import type { VirtualScrollDataRequest } from '../../components/virtualization/types.js';
 
 /** A request for one page of the results of a search. */
 export interface ComboDataRequest {
@@ -46,9 +47,9 @@ export interface ComboDataSource<T> {
   /**
    * Loads the items of the selected values that the loaded pages do not hold,
    * such as the values of a saved filter. It runs when the binding starts,
-   * after each load and when the list opens, one time per value. It needs a
-   * `valueKey` on the combo. A value that leaves `value` meanwhile is not
-   * selected.
+   * after each load, when the list opens and when `value` gets a value without
+   * an item, also from `select()`, one time per value. It needs a `valueKey`
+   * on the combo. A value that leaves `value` meanwhile is not selected.
    */
   resolve?(values: unknown[], signal: AbortSignal): Promise<T[]>;
 }
@@ -206,14 +207,13 @@ export function bindComboDataSource<T extends object>(
 
     // The combo matches the selection to a new `data` in its update.
     await combo.updateComplete;
+    const { selection } = combo;
 
-    if (combo.value.length === combo.selection.length) {
+    if (disposal.signal.aborted || combo.value.length === selection.length) {
       return;
     }
 
-    const known = new Set<unknown>(
-      combo.selection.map((item) => item[valueKey])
-    );
+    const known = new Set<unknown>(selection.map((item) => item[valueKey]));
     const missing = combo.value.filter(
       (value) => !(known.has(value) || requested.has(value))
     );
@@ -310,6 +310,9 @@ export function bindComboDataSource<T extends object>(
   combo.addEventListener('igcSearchInput', handleSearchInput, listener);
   combo.addEventListener('igcDataRequest', handleDataRequest, listener);
   combo.addEventListener('igcOpening', handleOpening, listener);
+  if (source.resolve) {
+    unresolvedValueHooks.set(combo, resolveMissing);
+  }
   combo.filteringOptions = { mode: 'remote' };
   void resolveMissing();
 
@@ -319,6 +322,10 @@ export function bindComboDataSource<T extends object>(
       search.stop();
       cancel();
       disposal.abort();
+      // A newer binding keeps its hook.
+      if (unresolvedValueHooks.get(combo) === resolveMissing) {
+        unresolvedValueHooks.delete(combo);
+      }
       combo.filteringOptions = { mode };
       combo.totalItemCount = undefined;
       combo.loading = false;
