@@ -29,17 +29,19 @@
     - [Initialization](#initialization)
     - [Methods tests](#methods-tests)
     - [Slots tests](#slots-tests)
-    - [Focus](#focus)
-    - [Click](#click)
-    - [Keyboard](#keyboard)
-    - [Automatic rotation tests](#automatic-rotation-tests)
-    - [Swipe](#swipe)
+    - [Interactions](#interactions)
+      - [Focus](#focus)
+      - [Click](#click)
+      - [Keyboard](#keyboard)
+      - [Automatic rotation tests](#automatic-rotation-tests)
+      - [Swipe](#swipe)
     - [Autoplay lifecycle](#autoplay-lifecycle)
     - [Slide and indicator integrity](#slide-and-indicator-integrity)
     - [Layout and theming](#layout-and-theming)
     - [Indicator container](#indicator-container)
     - [Hidden ancestor](#hidden-ancestor)
     - [First render](#first-render)
+    - [Animations, labels and projected indicators](#animations-labels-and-projected-indicators)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -61,6 +63,8 @@
 |       8 | 2026-10-29 | The navigation buttons have no transition, and the indicator dots transition only their border color; the active slide, the active indicator and its dot no longer set `visibility: visible`; so the carousel hides at the same time as a hidden ancestor |
 |       9 | 2026-11-02 | A `focus()` call before the first render applies after the render; `focus()` and `blur()` in the API                                                                                                                                                      |
 |      10 | 2026-11-26 | The first render shows the active slide and the indicators; a hydrated carousel uses the projected indicators |
+|      11 | 2026-11-27 | Test scenarios mirror the `Interactions` and the `Animations, labels and projected indicators` blocks |
+|      12 | 2026-12-02 | The navigation buttons and the indicators follow `dir` on any ancestor, also `dir="auto"`; the indicators stay centered |
 
 ## Overview
 
@@ -378,30 +382,32 @@ In a right-to-left context, <kbd>←</kbd> and <kbd>→</kbd> swap their meaning
 
 9. The `previous-button`, `next-button` and `indicator` slots accept projected content.
 
-### Focus
+### Interactions
+
+#### Focus
 
 10. The carousel delegates focus to the active indicator, and to the previous button when the indicator container
     is not rendered.
 
-### Click
+#### Click
 
 11. A click on the next button, on the previous button and on an indicator changes the active slide.
 12. `igcSlideChanged` is emitted with the new index.
 
-### Keyboard
+#### Keyboard
 
 13. <kbd>Enter</kbd> and <kbd>Space</kbd> on the navigation buttons move to the next and the previous slide.
 14. <kbd>←</kbd>, <kbd>→</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> on an indicator change the active slide, in
     both the left-to-right and the right-to-left direction.
 
-### Automatic rotation tests
+#### Automatic rotation tests
 
 15. The slides change on their own once an interval is set, and each change emits `igcSlideChanged`.
 16. The rotation pauses and resumes on `pointerenter` and `pointerleave`, and on keyboard interaction.
 17. Focusing an interactive element inside a slide pauses the rotation.
 18. With `disablePauseOnInteraction`, none of the interactions pause the rotation.
 
-### Swipe
+#### Swipe
 
 19. A swipe to the left and to the right moves to the next and the previous slide, and the two swap in a
     right-to-left context.
@@ -430,25 +436,27 @@ In a right-to-left context, <kbd>←</kbd> and <kbd>→</kbd> swap their meaning
 
 ### Layout and theming
 
-33. The carousel takes the height of its tallest slide, and all its slides get that height.
-34. A `height`, a `max-height` and the height from a flex parent set the height of the carousel. The slides get
+33. With `dir="rtl"` on the carousel or an ancestor, or `dir="auto"` on an ancestor with RTL text, the navigation
+    buttons are mirrored and the indicators stay centered. A nested `dir="ltr"` keeps them unmirrored.
+34. The carousel takes the height of its tallest slide, and all its slides get that height.
+35. A `height`, a `max-height` and the height from a flex parent set the height of the carousel. The slides get
     that height, and the indicators stay inside it.
-35. An image in a slide fills the carousel and does not size it, also with `width` and `height` attributes or the
+36. An image in a slide fills the carousel and does not size it, also with `width` and `height` attributes or the
     `height: auto` of a CSS reset.
-36. The slides do not widen the carousel past its minimum width.
-37. The arrow color tokens of the theme reach the icon color variables of the navigation buttons, also while a
+37. The slides do not widen the carousel past its minimum width.
+38. The arrow color tokens of the theme reach the icon color variables of the navigation buttons, also while a
     button has the keyboard focus.
 
 ### Indicator container
 
-38. The container is initialized correctly, applies the `focused` part on `keyup` and removes it on click and on
+39. The container is initialized correctly, applies the `focused` part on `keyup` and removes it on click and on
     `focusout`, but keeps it when the focus moves to another `igc-carousel-indicator`.
 
 ### Hidden ancestor
 
-39. The carousel, also the active slide and the active indicator dot, hides at the same time as a hidden ancestor in
+40. The carousel, also the active slide and the active indicator dot, hides at the same time as a hidden ancestor in
     each theme, at rest and after a focus or a hover: no element transitions `visibility` or sets it to `visible`.
-40. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+41. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. The call waits until no update of the carousel is pending.
     `blur()`, a later `focus()` on another element and a removal that lasts until the render
     cancel the call, but a move in the same task keeps it. After the render, `focus()` takes the focus at once and
@@ -456,17 +464,27 @@ In a right-to-left context, <kbd>←</kbd> and <kbd>→</kbd> swap their meaning
 
 ### First render
 
-41. The first render shows the authored active slide, or the first slide, and the active indicator. It shows the
+42. The first render shows the authored active slide, or the first slide, and the active indicator. It shows the
     label when there are more slides than `maximumIndicatorsCount`. With `disableLoop`, it disables both navigation
     buttons of a single slide, and the next button at an authored active last slide. It renders no default indicators
     next to projected ones, and the projected indicators get their state before their own first render. After a
     hydrating first update with no `slotchange`, the carousel activates the authored active slide and uses the
     projected indicators.
 
+### Animations, labels and projected indicators
+
+43. `indicatorsLabelFormat` sets the labels of the indicators.
+44. `animationType="fade"` animates only the opacity, `vertical` slides along the vertical axis, and
+    `animationType="none"` switches the slides without keyframes. A slide outside of a carousel slides horizontally.
+45. A click on a projected indicator selects its slide and emits `igcSlideChanged`.
+46. A slide that is activated and moved stays the only active slide. When a slide is activated while another is
+    removed, the last active slide stays active.
+47. The rotation stays paused while the focus moves between slotted elements.
+48. After a hydrating first update, `select()` moves to the passed slide once the update completes.
+
 ### Not covered by the suite
 
-- `animationType` is not asserted per value; the suite exercises the default `slide` animation.
-- `indicatorsOrientation` and `vertical` are covered only indirectly, through the swipe and the rendering tests.
+- `indicatorsOrientation` is covered only indirectly, through the swipe and the rendering tests.
 - Of the `locale` and `resourceStrings` properties, only the role description is covered; the labels are asserted
   against the default English values and the format properties.
 
@@ -502,4 +520,5 @@ Already covered by the [relevant section of the specification](#keyboard-interac
 ### Right to Left support
 
 The component works in a Right-to-Left context without additional setup or configuration. The animation, the
-swipe direction and the arrow keys are mirrored.
+swipe direction, the arrow keys, the navigation buttons and the order of the indicators are mirrored, and the
+indicators stay centered. The direction comes from `dir` on the carousel or on any ancestor, such as `<html>`.

@@ -70,6 +70,32 @@ function shiftDecimals(number: number, places: number): number {
   return asNumber(`${mantissa}e${asNumber(exponent) + places}`);
 }
 
+/**
+ * The point where `test` changes, between `inside`, where it holds, and
+ * `outside`, where it does not, found by halving to `precision`.
+ */
+export function bisect(
+  inside: number,
+  outside: number,
+  test: (value: number) => boolean,
+  precision: number
+): number {
+  let from = inside;
+  let to = outside;
+
+  while (Math.abs(to - from) > precision) {
+    const middle = (from + to) / 2;
+
+    if (test(middle)) {
+      from = middle;
+    } else {
+      to = middle;
+    }
+  }
+
+  return (from + to) / 2;
+}
+
 /** Returns whether the value lies between the min and max bounds. */
 export function numberInRangeInclusive(
   value: number,

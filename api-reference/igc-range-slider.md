@@ -11,10 +11,15 @@ defineComponents(IgcRangeSliderComponent);
 ## Properties
 
 - `lower`: `number`. Attribute: `lower`.
-  The current value of the lower thumb.
+  The current value of the lower thumb. Until it is set, it follows
+  `lowerBound`, or the nearest step inside the bounds when `lowerBound` is
+  off the steps. The removal of the attribute, or a `null` value, unsets it
+  again.
 - `upper`: `number`. Attribute: `upper`.
-  The current value of the upper thumb. Until it is set, and after the
-  attribute is removed, it follows `upperBound`.
+  The current value of the upper thumb. Until it is set, it follows
+  `upperBound`, or the nearest step inside the bounds when `upperBound` is
+  off the steps. The removal of the attribute, or a `null` value, unsets it
+  again.
 - `thumbLabelLower`: `string`. Attribute: `thumb-label-lower`.
   The accessible name of the lower thumb.
 - `thumbLabelUpper`: `string`. Attribute: `thumb-label-upper`.

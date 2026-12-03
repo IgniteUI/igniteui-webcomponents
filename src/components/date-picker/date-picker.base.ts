@@ -26,7 +26,10 @@ import type { UnpackCustomEvent } from '#internals/mixins/event-emitter.js';
 import { FormAssociatedRequiredMixin } from '#internals/mixins/forms/associated-required.js';
 import { reflectReadOnly } from '#internals/mixins/forms/associated.js';
 import type { FormValue } from '#internals/mixins/forms/form-value.js';
-import { renderSlottedIcon } from '#internals/templates/slotted-icon.js';
+import {
+  renderClearIcon,
+  renderSlottedIcon,
+} from '#internals/templates/slotted-icon.js';
 import { asArray, firstOf } from '#internals/utils/arrays.js';
 import {
   addSafeEventListener,
@@ -776,15 +779,7 @@ export abstract class IgcDatePickerBaseComponent<
 
   protected _renderClearIcon(part = 'clear-icon') {
     return this._value !== null
-      ? html`
-          <span
-            slot="suffix"
-            part=${part}
-            @click=${bindIf(!this.readOnly, this.clear)}
-          >
-            ${renderSlottedIcon({ slot: part, icon: 'input_clear' })}
-          </span>
-        `
+      ? renderClearIcon(part, bindIf(!this.readOnly, this.clear))
       : nothing;
   }
 

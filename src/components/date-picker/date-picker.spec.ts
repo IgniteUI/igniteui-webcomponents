@@ -424,7 +424,10 @@ describe('Date picker', () => {
 
   describe('Attributes and properties', () => {
     const currentDate = CalendarDay.today;
-    const tomorrowDate = currentDate.add('day', 1);
+    // In the same month as today, so the calendar opened on it still shows today.
+    const otherDate = currentDate.set({
+      date: currentDate.date === 1 ? 2 : 1,
+    });
 
     it('should set the value trough attribute correctly', async () => {
       expect(picker.value).to.be.null;
@@ -492,7 +495,7 @@ describe('Date picker', () => {
     });
 
     it('should modify value only through calendar selection and not input when nonEditable is true', async () => {
-      picker.value = tomorrowDate.native;
+      picker.value = otherDate.native;
       await elementUpdated(picker);
 
       picker.nonEditable = true;
@@ -517,7 +520,7 @@ describe('Date picker', () => {
     });
 
     it('should not modify value through selection or typing when readOnly is true', async () => {
-      picker.value = tomorrowDate.native;
+      picker.value = otherDate.native;
       await elementUpdated(picker);
 
       picker.readOnly = true;
@@ -533,15 +536,15 @@ describe('Date picker', () => {
 
       expect(eventSpy).not.calledWith('igcChange');
       expect(calendarEventSpy).calledWith('igcChange');
-      checkDatesEqual(picker.value as Date, tomorrowDate);
-      checkDatesEqual(calendar.value as Date, tomorrowDate);
+      checkDatesEqual(picker.value as Date, otherDate);
+      checkDatesEqual(calendar.value as Date, otherDate);
 
       eventSpy.resetHistory();
       simulateKeyboard(dateTimeInput, '1');
       await elementUpdated(picker);
 
       expect(eventSpy).not.called;
-      checkDatesEqual(picker.value as Date, tomorrowDate);
+      checkDatesEqual(picker.value as Date, otherDate);
     });
 
     it('should set properties of the calendar correctly', async () => {
@@ -1687,7 +1690,7 @@ describe('Date picker', () => {
     it('should emit igcChange once for a calendar selection in a non-editable dropdown', async () => {
       const today = CalendarDay.today;
       picker.nonEditable = true;
-      picker.value = today.add('day', 1).native;
+      picker.value = today.set({ date: today.date === 1 ? 2 : 1 }).native;
       await picker.show();
 
       const eventSpy = spy(picker, 'emitEvent');
