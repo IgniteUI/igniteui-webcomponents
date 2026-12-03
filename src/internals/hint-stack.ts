@@ -20,7 +20,7 @@ type HintEntry = {
  * follows the rules of the native `popover="hint"`:
  *
  * - A hint that the user shows closes the other hints, except the ones that
- *   hold its anchor. See {@link HintStack.showByInterest}.
+ *   hold its anchor. See {@link HintStack.dismissOthers}.
  * - The `Escape` key closes the newest hint and ends there, so an overlay
  *   under it, such as a dropdown that holds its anchor, stays open. With the
  *   focus inside the newest hint, a control there handles the key first.
@@ -74,11 +74,11 @@ class HintStack {
   }
 
   /**
-   * Closes the other hints for a hint that the user shows, except the ones
-   * that hold its `anchor`, such as a tooltip whose anchor is inside an open
+   * Closes the other hints when the user shows `hint`, except the ones that
+   * hold its `anchor`, such as a tooltip whose anchor is inside an open
    * tooltip.
    */
-  public showByInterest(hint: HTMLElement, anchor?: Element | null): void {
+  public dismissOthers(hint: HTMLElement, anchor?: Element | null): void {
     // A dismiss can remove its hint, so the loop runs over a copy.
     for (const [other, { dismiss }] of Array.from(this._hints)) {
       if (other !== hint && !(anchor && containsComposed(other, anchor))) {
@@ -117,9 +117,13 @@ class HintStack {
 
   /** @internal */
   public handleEvent(event: KeyboardEvent): void {
+    if (!isKey(event, escapeKey)) {
+      return;
+    }
+
     const newest = lastOf(Array.from(this._hints.keys()));
 
-    if (!(newest && isKey(event, escapeKey))) {
+    if (!newest) {
       return;
     }
 

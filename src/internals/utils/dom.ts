@@ -457,6 +457,25 @@ export function setOrRemoveAttribute(
     : element.setAttribute(name, value);
 }
 
+/** Adds `id` to the ID list in `attribute` of `element`, or removes it. */
+export function toggleIdRef(
+  element: Element,
+  attribute: string,
+  id: string,
+  state: boolean
+): void {
+  const ids = new Set(
+    (element.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean)
+  );
+
+  state ? ids.add(id) : ids.delete(id);
+  setOrRemoveAttribute(
+    element,
+    attribute,
+    ids.size > 0 ? Array.from(ids).join(' ') : null
+  );
+}
+
 /** Whether the host has `tabindex="-1"`, which its native control follows. */
 export function hasNegativeTabIndex(host: Element): boolean {
   return host.getAttribute('tabindex') === '-1';

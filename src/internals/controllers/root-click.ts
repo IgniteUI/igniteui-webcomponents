@@ -30,16 +30,16 @@ const HOST_CONFIGURATIONS = new WeakMap<
 const ACTIVE_HOSTS = new Set<RootClickControllerHost>();
 
 /**
- * Whether `path` contains the host, the `target` of its configuration, or an
- * open hover card whose source is inside the host.
+ * Whether `path` contains the host, its `target`, or an open hint whose source
+ * is inside the host.
  *
  * @remarks
  * A path scan beats a set for the one or two hosts that are open together.
  */
-function isInsideHost(
+export function isInsideHost(
   path: EventTarget[],
-  host: RootClickControllerHost,
-  target?: HTMLElement
+  host: Element,
+  target?: Element | null
 ): boolean {
   return (
     path.includes(host) ||

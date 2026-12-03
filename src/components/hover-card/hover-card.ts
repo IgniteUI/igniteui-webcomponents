@@ -5,12 +5,12 @@ import { EaseOut } from '#animations/easings.js';
 import { addAnimationController } from '#animations/player.js';
 import { fadeOut } from '#animations/presets/fade/index.js';
 import { scaleInCenter } from '#animations/presets/scale/index.js';
-import { addDelayedToggleController } from '#internals/controllers/delayed-toggle.js';
-import { addInternalsController } from '#internals/controllers/internals.js';
 import {
-  coercedProperty,
-  type CoercedPropertyConfig,
-} from '#internals/decorators/coerced-property.js';
+  addDelayedToggleController,
+  delayProperty,
+} from '#internals/controllers/delayed-toggle.js';
+import { addInternalsController } from '#internals/controllers/internals.js';
+import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import hintStack from '#internals/hint-stack.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
@@ -19,15 +19,17 @@ import {
   getDeepActiveElement,
   getRoot,
   isLTR,
-  setOrRemoveAttribute,
+  toggleIdRef,
 } from '#internals/utils/dom.js';
-import { asNumber } from '#internals/utils/math.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import type { PopoverPlacement } from '../popover/popover.js';
 import { getAlignedArrowOffset } from '../popover/position/arrow.js';
 import { NativePositionStrategy } from '../popover/position/native.js';
-import type { PopoverPositionHost } from '../popover/position/types.js';
+import {
+  type PopoverPositionHost,
+  resolvePlacement,
+} from '../popover/position/types.js';
 import { addHoverCardInterest } from './interest.js';
 import { styles } from './themes/hover-card.base.css.js';
 
@@ -43,31 +45,26 @@ const hideAnimation = fadeOut({ duration: 75, easing: EaseOut.Sine });
 
 const nextHoverCardId = createIdGenerator('igc-hover-card');
 
-type PositionReaders = {
-  placement: () => PopoverPlacement | null | undefined;
-  offset: () => number;
-  arrow: () => HTMLElement | null;
-  arrowOffset: () => number;
-  open: () => boolean;
-};
-
 /** The inputs of the position strategy. The card flips and hides with its source. */
-function createPositionHost(read: PositionReaders): PopoverPositionHost {
+function createPositionHost(
+  card: IgcHoverCardComponent,
+  arrow: () => HTMLElement | null
+): PopoverPositionHost {
   return {
     get placement() {
-      return read.placement();
+      return card.placement;
     },
     get offset() {
-      return read.offset();
+      return card.offset;
     },
     get arrow() {
-      return read.arrow();
+      return arrow();
     },
     get arrowOffset() {
-      return read.arrowOffset();
+      return getAlignedArrowOffset(resolvePlacement(this), isLTR(card));
     },
     get open() {
-      return read.open();
+      return card.open;
     },
     flip: true,
     sameWidth: false,
@@ -104,20 +101,12 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
   public static readonly tagName = 'igc-hover-card';
   public static override styles = [componentBase, styles];
 
-  /** Shared config for the delay properties - a negative delay is no delay. */
-  private static readonly _delay: CoercedPropertyConfig<
-    number,
-    IgcHoverCardComponent
-  > = {
-    transform: ({ value }) => Math.max(0, asNumber(value)),
-  };
-
   /* blazorSuppress */
   public static register(): void {
     registerComponent(IgcHoverCardComponent);
   }
 
-  //#region Internal state
+  //#region Internal state and properties
 
   private readonly _baseRef = createRef<HTMLElement>();
   private readonly _arrowRef = createRef<HTMLElement>();
@@ -127,15 +116,14 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     player: this._player,
     showAnimation,
     hideAnimation,
-    delay: (show) => (show ? this.showDelay : this.hideDelay),
     commit: (open) => this._commitOpen(open),
     emit: (name) => this._emitEvent(name),
-    onUserShow: () => hintStack.showByInterest(this, this._target),
+    anchor: () => this._currentSource,
   });
 
   private readonly _interest = addHoverCardInterest(this, {
     match: (target) => this._match(target),
-    current: () => this._target,
+    current: () => this._currentSource,
     onInterest: (source) => this._handleInterest(source),
     onCardEnter: () => this._keepOpen(),
     onInterestLost: (immediate) =>
@@ -144,32 +132,34 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
         withDelay: !immediate,
         withEvents: true,
       }),
-    onActivate: () => this._closeNow(),
-    onOutsidePress: () => this._closeNow(),
+    onClose: () => this._closeNow(),
   });
+
+  private readonly _positionHost = createPositionHost(this, () =>
+    this.withArrow ? (this._arrowRef.value ?? null) : null
+  );
 
   /** Created on the first show. A server render has no `MutationObserver`. */
   private _strategy?: NativePositionStrategy;
 
+  /**
+   * The committed state. The toggle controller commits it through
+   * `_commitOpen()`, and the `open` setter ends the transition first.
+   */
   private _open = false;
 
   /** The source of the shown card, or of the show in progress. */
-  private _target: HTMLElement | null = null;
+  private _currentSource: HTMLElement | null = null;
 
   /** The source that the card showed for last. */
-  private _last: HTMLElement | null = null;
-
-  /** The source that the position strategy is attached to. */
-  private _attached: HTMLElement | null = null;
+  private _lastSource: HTMLElement | null = null;
 
   /** The sources that have the ARIA of the card. */
   private readonly _marked = new Set<HTMLElement>();
 
-  private readonly _dismissCallback = () => this._dismiss();
-
   //#endregion
 
-  //#region Public properties and attributes
+  //#region Public attributes and properties
 
   /**
    * Whether the card is showing.
@@ -202,7 +192,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
    *
    * @attr sources
    */
-  @property({ reflect: true })
+  @property()
   public sources = '';
 
   /**
@@ -240,7 +230,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
    * @default 600
    */
   @property({ attribute: 'show-delay', type: Number })
-  @coercedProperty(IgcHoverCardComponent._delay)
+  @coercedProperty(delayProperty)
   public showDelay = 600;
 
   /**
@@ -251,12 +241,12 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
    * @default 200
    */
   @property({ attribute: 'hide-delay', type: Number })
-  @coercedProperty(IgcHoverCardComponent._delay)
+  @coercedProperty(delayProperty)
   public hideDelay = 200;
 
   /** The source that the card shows for, or `null` while it is closed. */
   public get source(): Element | null {
-    return this._open ? this._target : null;
+    return this._open ? this._currentSource : null;
   }
 
   //#endregion
@@ -272,7 +262,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     });
   }
 
-  //#region Life-cycle hooks
+  //#region Lit lifecycle methods
 
   /** @internal */
   public override connectedCallback(): void {
@@ -291,7 +281,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     }
 
     if (this._open) {
-      hintStack.add(this, this._dismissCallback, () => this.source);
+      this._addHint();
       this._syncPosition();
     }
   }
@@ -309,8 +299,8 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
   protected override firstUpdated(): void {
     // A source that renders after the card.
-    if (this._open && !this._target) {
-      this._target = this._defaultSource();
+    if (this._open && !this._currentSource) {
+      this._currentSource = this._defaultSource();
       this._syncExpanded();
       this._syncPosition();
     }
@@ -323,6 +313,13 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('sources')) {
       this._markSources();
+
+      // A source that no longer matches is gone, as one that leaves the DOM.
+      const current = this._currentSource;
+
+      if (this._open && current && this._match(current) !== current) {
+        this._dismiss();
+      }
     }
 
     if (
@@ -340,24 +337,23 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
   //#region Sources
 
+  private _isSource(element: Element | null): element is HTMLElement {
+    return element instanceof HTMLElement && !containsComposed(this, element);
+  }
+
   /** The source of `target`: a match of `sources` outside the card, or `null`. */
   private _match(target: EventTarget | null): HTMLElement | null {
     if (!(this.sources && target instanceof Element)) {
       return null;
     }
 
-    let element: Element | null;
-
     try {
-      element = target.closest(this.sources);
+      const element = target.closest(this.sources);
+      return this._isSource(element) ? element : null;
     } catch {
       // Not a valid selector.
       return null;
     }
-
-    return element instanceof HTMLElement && !containsComposed(this, element)
-      ? element
-      : null;
   }
 
   private _allSources(): HTMLElement[] {
@@ -368,20 +364,24 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     }
 
     try {
-      return Array.from(root.querySelectorAll(this.sources)).filter(
-        (element): element is HTMLElement =>
-          element instanceof HTMLElement && !containsComposed(this, element)
+      return Array.from(root.querySelectorAll(this.sources)).filter((element) =>
+        this._isSource(element)
       );
     } catch {
       return [];
     }
   }
 
-  /** The current source, else the last one, else the first in document order. */
+  /**
+   * The current source while a show or the open state is in effect, else the
+   * last source, else the first in document order.
+   */
   private _defaultSource(): HTMLElement | null {
+    const current = this._toggle.requested ? this._currentSource : null;
+
     return (
-      (this._target?.isConnected && this._target) ||
-      (this._last?.isConnected && this._last) ||
+      (current?.isConnected && current) ||
+      (this._lastSource?.isConnected && this._lastSource) ||
       this._allSources()[0] ||
       null
     );
@@ -391,40 +391,29 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
   //#region ARIA of the sources
 
-  private _toggleDetails(source: HTMLElement, state: boolean): void {
-    const tokens = new Set(
-      (source.getAttribute('aria-details') ?? '').split(/\s+/).filter(Boolean)
-    );
-
-    state ? tokens.add(this.id) : tokens.delete(this.id);
-
-    setOrRemoveAttribute(
-      source,
-      'aria-details',
-      tokens.size > 0 ? Array.from(tokens).join(' ') : null
-    );
-  }
-
   private _mark(source: HTMLElement): void {
     if (this._marked.has(source)) {
       return;
     }
 
     this._marked.add(source);
-    this._toggleDetails(source, true);
+    toggleIdRef(source, 'aria-details', this.id, true);
     source.setAttribute(
       'aria-expanded',
-      String(this._open && source === this._target)
+      String(this._open && source === this._currentSource)
     );
   }
 
   private _unmark(source: HTMLElement): void {
     this._marked.delete(source);
-    this._toggleDetails(source, false);
+    toggleIdRef(source, 'aria-details', this.id, false);
     source.removeAttribute('aria-expanded');
   }
 
-  /** Marks the sources that match now, and unmarks the ones that no longer match. */
+  /**
+   * Marks the sources that match now, and unmarks the ones that no longer
+   * match or left the root.
+   */
   private _markSources(): void {
     const sources = new Set(this._allSources());
 
@@ -440,13 +429,19 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
   }
 
   private _syncExpanded(previous?: HTMLElement | null): void {
+    const current = this._currentSource;
+
     if (previous && this._marked.has(previous)) {
       previous.setAttribute('aria-expanded', 'false');
     }
 
-    if (this._target) {
-      this._mark(this._target);
-      this._target.setAttribute('aria-expanded', String(this._open));
+    // A source that the app added after the last scan.
+    if (current && this._match(current) === current) {
+      this._mark(current);
+    }
+
+    if (current && this._marked.has(current)) {
+      current.setAttribute('aria-expanded', String(this._open));
     }
   }
 
@@ -455,12 +450,12 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
   //#region Position
 
   private _syncPlacement(): void {
-    this.setAttribute('data-placement', this.placement ?? 'bottom-start');
+    this.setAttribute('data-placement', resolvePlacement(this._positionHost));
   }
 
   /** Shows the host in the top layer against the source, or hides it. */
   private _syncPosition(): void {
-    const target = this._open && this.isConnected ? this._target : null;
+    const target = this._open && this.isConnected ? this._currentSource : null;
 
     if (isServer || !target?.isConnected) {
       this._detach();
@@ -469,30 +464,16 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
     this._syncPlacement();
 
-    this._strategy ??= new NativePositionStrategy(
-      createPositionHost({
-        placement: () => this.placement,
-        offset: () => this.offset,
-        arrow: () => (this.withArrow ? (this._arrowRef.value ?? null) : null),
-        arrowOffset: () =>
-          getAlignedArrowOffset(this.placement ?? 'bottom-start', isLTR(this)),
-        open: () => this.open,
-      }),
-      () => this._dismiss()
+    this._strategy ??= new NativePositionStrategy(this._positionHost, () =>
+      this._dismiss()
     );
-
-    if (this._attached !== target) {
-      this._strategy.attach(target, this);
-      this._attached = target;
-    }
-
+    this._strategy.attach(target, this);
     this._strategy.show();
   }
 
   private _detach(): void {
     this._strategy?.detach();
     this._strategy?.hide();
-    this._attached = null;
   }
 
   //#endregion
@@ -502,7 +483,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
   private _emitEvent(name: keyof IgcHoverCardComponentEventMap): boolean {
     return this.emitEvent(name, {
       cancelable: name === 'igcOpening' || name === 'igcClosing',
-      detail: this._target ?? undefined,
+      detail: this._currentSource ?? undefined,
     });
   }
 
@@ -515,12 +496,12 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     this._open = open;
 
     if (open) {
-      this._target = this._defaultSource();
-      this._last = this._target;
+      this._currentSource = this._defaultSource();
+      this._lastSource = this._currentSource;
 
       // `connectedCallback` adds a card that opens before it connects.
       if (this.isConnected) {
-        hintStack.add(this, this._dismissCallback, () => this.source);
+        this._addHint();
       }
     } else {
       hintStack.remove(this);
@@ -533,7 +514,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
   /** Moves the focus from the card to its source, so it does not fall to `<body>`. */
   private _returnFocus(): void {
-    const target = this._target;
+    const target = this._currentSource;
     const active = getDeepActiveElement();
 
     if (target && active && containsComposed(this, active)) {
@@ -543,26 +524,28 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
   /** Ends a queued or running hide, so the open card stays. */
   private _keepOpen(): void {
-    if (this._open && !this._toggle.requested) {
+    if (this._toggle.hiding) {
       this._toggle.cancel();
     }
   }
 
   private _handleInterest(source: HTMLElement): void {
-    this._mark(source);
+    this._markSources();
 
     if (this._open) {
-      source === this._target ? this._keepOpen() : this._moveTo(source, true);
+      source === this._currentSource
+        ? this._keepOpen()
+        : this._moveTo(source, true);
       return;
     }
 
     // A show for this source is already in progress.
-    if (this._toggle.requested && source === this._target) {
+    if (this._toggle.requested && source === this._currentSource) {
       return;
     }
 
     this._toggle.cancel();
-    this._target = source;
+    this._currentSource = source;
     this._toggle.request({
       show: true,
       // Another card is open, so the user scans: no delay.
@@ -579,11 +562,11 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     }
 
     this._toggle.cancel();
-    const previous = this._target;
-    this._target = source;
+    const previous = this._currentSource;
+    this._currentSource = source;
 
     if (withEvents && !this._emitEvent('igcOpening')) {
-      this._target = previous;
+      this._currentSource = previous;
       this.hide().then((closed) => {
         if (closed) {
           this._emitEvent('igcClosed');
@@ -592,15 +575,15 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
       return;
     }
 
-    this._last = source;
+    this._lastSource = source;
     this._syncExpanded(previous);
     this._syncPosition();
     this.requestUpdate();
 
     if (withEvents) {
-      hintStack.showByInterest(this, source);
+      hintStack.dismissOthers(this, source);
       this.updateComplete.then(() => {
-        if (this._open && this._target === source) {
+        if (this._open && this._currentSource === source) {
           this._emitEvent('igcOpened');
         }
       });
@@ -609,7 +592,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
 
   /** Closes the card at once with events, also during a queued hide. */
   private _closeNow(): void {
-    if (this._open && !this._toggle.requested) {
+    if (this._toggle.hiding) {
       // The `igcClosing` of the queued hide went out already.
       this._dismiss();
       return;
@@ -620,20 +603,22 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
   }
 
   /** Closes the card for the `Escape` key or another hint the user shows. */
-  private async _dismiss(): Promise<void> {
+  private _dismiss(): Promise<void> {
     this._returnFocus();
+    return this._toggle.dismiss();
+  }
 
-    // A queued hide waits for its delay. Close at once instead.
-    this._toggle.cancel();
-
-    if (await this._toggle.request({ show: false })) {
-      this._emitEvent('igcClosed');
-    }
+  private _addHint(): void {
+    hintStack.add(
+      this,
+      () => this._dismiss(),
+      () => this.source
+    );
   }
 
   //#endregion
 
-  //#region Public methods
+  //#region Public API
 
   /**
    * Shows the card for `source`, or moves the open card there. Without a
@@ -648,7 +633,7 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     const target = source instanceof HTMLElement ? source : null;
 
     if (this._open) {
-      if (target && target !== this._target) {
+      if (target && target !== this._currentSource) {
         this._moveTo(target, false);
       }
 
@@ -658,9 +643,9 @@ export default class IgcHoverCardComponent extends EventEmitterMixin<IgcHoverCar
     if (target) {
       // Replaces a show that waits for its delay.
       this._toggle.cancel();
-      this._target = target;
+      this._currentSource = target;
     } else if (!this._toggle.requested) {
-      this._target = this._defaultSource();
+      this._currentSource = this._defaultSource();
     }
 
     return await this._toggle.request({ show: true });

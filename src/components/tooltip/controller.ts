@@ -1,10 +1,7 @@
 import type { ReactiveController } from 'lit';
 import { createAbortHandle } from '#internals/abort-handler.js';
 import hintStack from '#internals/hint-stack.js';
-import {
-  getElementByIdFromRoot,
-  setOrRemoveAttribute,
-} from '#internals/utils/dom.js';
+import { getElementByIdFromRoot, toggleIdRef } from '#internals/utils/dom.js';
 import { addWeakEventListener } from '#internals/utils/events.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
 import { isString } from '#internals/utils/types.js';
@@ -211,19 +208,11 @@ class TooltipController implements ReactiveController {
   }
 
   private _toggleDescribedBy(element: Element, state: boolean): void {
-    const id = (this._host.id ||= nextTooltipId());
-    const tokens = new Set(
-      (element.getAttribute('aria-describedby') ?? '')
-        .split(/\s+/)
-        .filter(Boolean)
-    );
-
-    state ? tokens.add(id) : tokens.delete(id);
-
-    setOrRemoveAttribute(
+    toggleIdRef(
       element,
       'aria-describedby',
-      tokens.size > 0 ? Array.from(tokens).join(' ') : null
+      (this._host.id ||= nextTooltipId()),
+      state
     );
   }
 

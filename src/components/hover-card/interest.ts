@@ -1,7 +1,9 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { createAbortHandle } from '#internals/abort-handler.js';
+import { isInsideHost } from '#internals/controllers/root-click.js';
 import { createTimer } from '#internals/timing.js';
 import { containsComposed, getRoot } from '#internals/utils/dom.js';
+import { addSafeEventListeners } from '#internals/utils/events.js';
 
 type Point = { x: number; y: number };
 
@@ -24,10 +26,8 @@ type HoverCardInterestCallbacks = {
   onCardEnter: () => void;
   /** The interest ended. With `immediate`, the pointer rested for the hide delay already. */
   onInterestLost: (immediate: boolean) => void;
-  /** The user activated `source`, for example with a click. */
-  onActivate: (source: HTMLElement) => void;
-  /** A press outside the open card and its source. */
-  onOutsidePress: () => void;
+  /** A click on a source, or a press outside the open card and its source. */
+  onClose: () => void;
 };
 
 /** The near edge of `rect` as seen from `point`, or `null` for a point inside it. */
@@ -83,19 +83,17 @@ function isInTriangle(p: Point, [a, b, c]: Triangle): boolean {
 
 /**
  * Tracks the interest of the user in the sources of a hover card and in the
- * card itself: a mouse or pen pointer, or the focus. A touch is not interest.
+ * card: a mouse or pen pointer, or the focus. A touch is not interest.
  *
  * @remarks
- * The listeners are on the root node of the card, so the sources that the app
- * adds later need no binding. The interest is the union of the pointer (on the
- * current source, on the card, or in the safe triangle) and the focus (on the
- * current source, or in the card).
+ * The listeners are on the root node of the card, so sources that the app adds
+ * later need no binding. The interest is the pointer on the current source, on
+ * the card or in the safe triangle, or the focus on the current source or in
+ * the card.
  *
- * The safe triangle goes from the point where the pointer left the current
- * source to the near edge of the open card. While the pointer moves inside it,
- * the card stays open and other sources get no interest. A pointer that rests
- * there for the hide delay ends the interest; a pointer that leaves it ends
- * the interest after the hide delay.
+ * The safe triangle goes from where the pointer left the current source to the
+ * near edge of the open card. Inside it, other sources get no interest. A
+ * pointer that rests there for the hide delay, or leaves it, ends the interest.
  */
 class HoverCardInterestController implements ReactiveController {
   private readonly _host: HoverCardInterestHost;
@@ -105,7 +103,7 @@ class HoverCardInterestController implements ReactiveController {
   private readonly _travelAbortHandle = createAbortHandle();
 
   /** Runs when the pointer rests in the safe triangle for the hide delay. */
-  private readonly _rest = createTimer(() => {
+  private readonly _restTimer = createTimer(() => {
     this._endTravel();
 
     if (!this._hasInterest()) {
@@ -123,7 +121,7 @@ class HoverCardInterestController implements ReactiveController {
   private _activated: HTMLElement | null = null;
 
   /** Whether the last press was a touch. A focus after it is no interest. */
-  private _touch = false;
+  private _touchPress = false;
 
   /** Whether the card moves the focus itself, which is no interest. */
   private _ignoreFocus = false;
@@ -167,9 +165,16 @@ class HoverCardInterestController implements ReactiveController {
     );
   }
 
-  private _evaluate(): void {
+  private _endIfNoInterest(): void {
     if (!this._hasInterest()) {
       this._callbacks.onInterestLost(false);
+    }
+  }
+
+  /** Ends the interest, unless `related` is a source: its `pointerover` comes next. */
+  private _endUnlessOnSource(related: Node | null): void {
+    if (!(related && this._callbacks.match(related))) {
+      this._endIfNoInterest();
     }
   }
 
@@ -185,19 +190,43 @@ class HoverCardInterestController implements ReactiveController {
       passive: true,
       signal: this._travelAbortHandle.signal,
     });
-    this._rest.start(this._host.hideDelay);
+    this._restTimer.start(this._host.hideDelay);
   }
 
   private _endTravel(): void {
     this._triangle = null;
     this._travelAbortHandle.abort();
-    this._rest.stop();
+    this._restTimer.stop();
   }
 
   private _isInTriangle(event: PointerEvent): boolean {
     return (
       this._triangle !== null &&
       isInTriangle({ x: event.clientX, y: event.clientY }, this._triangle)
+    );
+  }
+
+  /** The pointer is on `source`, which takes the interest. */
+  private _pointerInterest(source: HTMLElement): void {
+    this._endTravel();
+    this._pointerSource = source;
+
+    if (this._activated === source) {
+      this._activated = null;
+    }
+
+    this._callbacks.onInterest(source);
+  }
+
+  /** The target of a document listener's `event` in the tree of the card. */
+  private _targetInRoot(event: Event): EventTarget | null {
+    const root = getRoot(this._host);
+
+    return (
+      event
+        .composedPath()
+        .find((node) => node instanceof Node && node.getRootNode() === root) ??
+      null
     );
   }
 
@@ -217,17 +246,14 @@ class HoverCardInterestController implements ReactiveController {
       return;
     }
 
-    this._endTravel();
-    this._pointerSource = source;
-
-    if (this._activated === source) {
-      this._activated = null;
-    }
-
-    this._callbacks.onInterest(source);
+    this._pointerInterest(source);
   }
 
   private _handlePointerOut(event: PointerEvent): void {
+    if (!this._pointerSource) {
+      return;
+    }
+
     const source = this._callbacks.match(event.target);
     const related = event.relatedTarget as Node | null;
 
@@ -252,9 +278,7 @@ class HoverCardInterestController implements ReactiveController {
       this._startTravel({ x: event.clientX, y: event.clientY });
     }
 
-    if (!(related && this._callbacks.match(related))) {
-      this._evaluate();
-    }
+    this._endUnlessOnSource(related);
   }
 
   private _handleCardEnter(): void {
@@ -265,22 +289,25 @@ class HoverCardInterestController implements ReactiveController {
 
   private _handleCardLeave(event: PointerEvent): void {
     this._pointerOnCard = false;
-    const related = event.relatedTarget as Node | null;
-
-    // Back on the current source: its `pointerover` keeps the interest.
-    if (!(related && this._callbacks.match(related))) {
-      this._evaluate();
-    }
+    this._endUnlessOnSource(event.relatedTarget as Node | null);
   }
 
   private _handlePointerMove(event: PointerEvent): void {
     if (this._isInTriangle(event)) {
-      this._rest.start(this._host.hideDelay);
+      this._restTimer.start(this._host.hideDelay);
       return;
     }
 
     this._endTravel();
-    this._evaluate();
+
+    // A source that the pointer crossed in the triangle had no `pointerover`.
+    const source = this._callbacks.match(this._targetInRoot(event));
+
+    if (source && source !== this._pointerSource) {
+      this._pointerInterest(source);
+    } else {
+      this._endIfNoInterest();
+    }
   }
 
   private _handleFocusIn(event: FocusEvent): void {
@@ -291,7 +318,7 @@ class HoverCardInterestController implements ReactiveController {
       return;
     }
 
-    const source = this._touch ? null : this._callbacks.match(target);
+    const source = this._touchPress ? null : this._callbacks.match(target);
 
     if (!source || this._ignoreFocus) {
       return;
@@ -305,7 +332,7 @@ class HoverCardInterestController implements ReactiveController {
   private _handleFocusOut(event: FocusEvent): void {
     const related = event.relatedTarget as Node | null;
     const nextSource =
-      related && !this._touch ? this._callbacks.match(related) : null;
+      related && !this._touchPress ? this._callbacks.match(related) : null;
 
     this._focusInCard =
       related !== null && containsComposed(this._host, related);
@@ -313,7 +340,7 @@ class HoverCardInterestController implements ReactiveController {
 
     // The `focusin` of the next source comes next and takes the interest.
     if (!nextSource) {
-      this._evaluate();
+      this._endIfNoInterest();
     }
   }
 
@@ -330,21 +357,20 @@ class HoverCardInterestController implements ReactiveController {
       this._focusSource = null;
     }
 
-    this._callbacks.onActivate(source);
+    this._callbacks.onClose();
   }
 
   private _handlePointerDown(event: PointerEvent): void {
-    this._touch = event.pointerType === 'touch';
+    this._touchPress = event.pointerType === 'touch';
 
     if (!this._host.open) {
       return;
     }
 
-    const path = event.composedPath();
-    const current = this._callbacks.current();
-
-    if (!(path.includes(this._host) || (current && path.includes(current)))) {
-      this._callbacks.onOutsidePress();
+    if (
+      !isInsideHost(event.composedPath(), this._host, this._callbacks.current())
+    ) {
+      this._callbacks.onClose();
     }
   }
 
@@ -390,7 +416,7 @@ class HoverCardInterestController implements ReactiveController {
         this._handleClick(event as MouseEvent);
         break;
       case 'keydown':
-        this._touch = false;
+        this._touchPress = false;
         break;
     }
   }
@@ -409,23 +435,29 @@ class HoverCardInterestController implements ReactiveController {
 
     const { signal } = this._abortHandle;
 
-    for (const type of [
-      'pointerover',
-      'pointerout',
-      'focusin',
-      'focusout',
-      'click',
-    ]) {
-      root.addEventListener(type, this, { signal });
-    }
-
-    for (const type of ['pointerenter', 'pointerleave']) {
-      this._host.addEventListener(type, this, { signal });
-    }
+    addSafeEventListeners(
+      root,
+      ['pointerover', 'pointerout', 'focusin', 'focusout', 'click'],
+      this,
+      { signal }
+    );
+    addSafeEventListeners(this._host, ['pointerenter', 'pointerleave'], this, {
+      signal,
+    });
 
     // A press anywhere, also in another shadow root, can be outside the card.
-    document.addEventListener('pointerdown', this, { capture: true, signal });
-    document.addEventListener('keydown', this, { capture: true, signal });
+    addSafeEventListeners(document, ['pointerdown', 'keydown'], this, {
+      capture: true,
+      signal,
+    });
+  }
+
+  /** @internal */
+  public hostUpdated(): void {
+    // The travel ends when the card closes, also on `Escape` or `hide()`.
+    if (this._triangle && !this._host.open) {
+      this._endTravel();
+    }
   }
 
   /** @internal */

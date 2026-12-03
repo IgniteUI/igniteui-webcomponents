@@ -41,6 +41,7 @@
     - [State transitions](#state-transitions)
     - [Events tests](#events-tests)
     - [Keyboard interaction tests](#keyboard-interaction-tests)
+    - [Interest group tests](#interest-group-tests)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)

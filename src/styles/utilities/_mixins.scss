@@ -1,5 +1,4 @@
 @use 'sass:list';
-@use 'sass:string';
 @use 'functions' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
 @use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
@@ -91,7 +90,7 @@
             $selector: ':host(#{$host-condition}) #{$compound}';
         }
 
-        $selectors: list.append($selectors, string.unquote($selector), comma);
+        $selectors: list.append($selectors, $selector, comma);
     }
 
     @return $selectors;

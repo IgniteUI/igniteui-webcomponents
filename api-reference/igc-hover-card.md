@@ -16,7 +16,7 @@ defineComponents(IgcHoverCardComponent);
 
 - `open`: `boolean`. Default: `false`. Attribute: `open`, reflected.
   Whether the card is showing.
-- `sources`: `string`. Default: `''`. Attribute: `sources`, reflected.
+- `sources`: `string`. Default: `''`. Attribute: `sources`.
   A CSS selector for the sources of the card, matched in the DOM root of the
   card. A source must be a link or a button, so that the keyboard reaches
   it. Elements that match later are sources too.

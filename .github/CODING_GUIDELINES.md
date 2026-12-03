@@ -64,6 +64,7 @@ src/
 | `utils/`           | Helpers split by domain: `arrays`, `dom`, `events`, `lit`, `math`, `objects`, `strings`, `types`    |
 | `abort-handler.ts` | `createAbortHandle`, a resettable `AbortController`                                                 |
 | `context.ts`       | The Lit context keys that components share                                                          |
+| `hint-stack.ts`    | The open hints of the page: the routing of the Escape key, and closing the other hints              |
 | `mask-history.ts`  | `createMaskHistory`, the undo and redo history of the mask editors                                  |
 | `part-map.ts`      | The `partMap` directive                                                                             |
 | `timing.ts`        | `createTimer`, a restartable timeout                                                                |
@@ -275,6 +276,7 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addRovingFocusController`                                    | `#internals/controllers/roving-focus.js`    | Arrow-key focus movement between items (roving tab index)      |
 | `addAriaTarget` / `addAriaProjector` / `ariaBindings` / `hostAria` | `#internals/controllers/aria-projection.js` | Projecting composite ARIA across shadow roots, and forwarding the host name and description |
 | `addToggleController`                                         | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts         |
+| `addDelayedToggleController`                                  | `#internals/controllers/delayed-toggle.js`  | The delayed, animated show and hide of hints, such as the tooltip and the hover card |
 | `addToggleCommands`                                           | `#internals/controllers/command.js`         | The `--show`, `--hide` and `--toggle` invoker commands         |
 | `addIdRefResolver`                                            | `#internals/controllers/id-resolver.js`     | Resolving IDREF attributes to elements                         |
 | `addRootClickController`                                      | `#internals/controllers/root-click.js`      | Closing overlays on an outside click                           |

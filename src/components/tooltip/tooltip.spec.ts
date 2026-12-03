@@ -18,6 +18,7 @@ import {
 } from '#internals/testing/helpers.spec.js';
 import {
   simulateBlur,
+  simulateCancelableKeydown,
   simulateClick,
   simulateFocus,
   simulateKeyboard,
@@ -46,7 +47,7 @@ describe('Tooltip', () => {
   const DEFAULT_HIDE_DELAY = 300;
 
   before(() => {
-    defineComponents(IgcTooltipComponent);
+    defineComponents(IgcTooltipComponent, IgcDropdownComponent);
   });
 
   async function showComplete(instance: IgcTooltipComponent = tooltip) {
@@ -2294,8 +2295,6 @@ describe('Tooltip', () => {
     });
 
     it('Escape closes a tooltip and not the dropdown that holds its anchor', async () => {
-      defineComponents(IgcDropdownComponent);
-
       const container = await fixture(html`
         <div>
           <igc-dropdown open>
@@ -2361,15 +2360,7 @@ describe('Tooltip', () => {
       await tooltip.show();
       await showComplete(tooltip);
 
-      // A real key event is cancelable; the one of `simulateKeyboard` is not.
-      input.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: escapeKey,
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        })
-      );
+      simulateCancelableKeydown(input, escapeKey);
       await hideComplete(tooltip);
 
       expect(tooltip.open).to.be.true;

@@ -1,23 +1,30 @@
 import type { AnimationController } from '#animations/player.js';
 import type { AnimationReferenceMetadata } from '#animations/types.js';
+import type { CoercedPropertyConfig } from '../decorators/coerced-property.js';
+import hintStack from '../hint-stack.js';
+import { asNumber } from '../utils/math.js';
 import type { ToggleEventMap } from './toggle.js';
 
 /** A host that the {@link DelayedToggleController} shows and hides. */
-type DelayedToggleHost = HTMLElement & { readonly open: boolean };
+type DelayedToggleHost = HTMLElement & {
+  readonly open: boolean;
+  /** The delay before a user show, in milliseconds. */
+  readonly showDelay: number;
+  /** The delay before a user hide, in milliseconds. */
+  readonly hideDelay: number;
+};
 
 type DelayedToggleOptions = {
   /** The player of the element that animates. */
   player: AnimationController;
   showAnimation: AnimationReferenceMetadata;
   hideAnimation: AnimationReferenceMetadata;
-  /** The delay before a user show (`true`) or hide (`false`), in milliseconds. */
-  delay: (show: boolean) => number;
   /** Commits the open state of the host. It must not end a transition. */
   commit: (open: boolean) => void;
   /** Sends a toggle event. Gives `false` when a handler cancels it. */
   emit: (name: keyof ToggleEventMap) => boolean;
-  /** Runs when a show with events starts, after the host commits `open`. */
-  onUserShow?: () => void;
+  /** The element that the host shows for. A user show keeps the hints that hold it. */
+  anchor: () => Element | null | undefined;
 };
 
 type DelayedToggleRequest = {
@@ -28,22 +35,23 @@ type DelayedToggleRequest = {
   withEvents?: boolean;
 };
 
+/** Coerces a delay property: a negative delay is no delay. */
+export const delayProperty: CoercedPropertyConfig<number, object> = {
+  transform: ({ value }) => Math.max(0, asNumber(value)),
+};
+
 /**
- * Runs the delayed and animated show and hide of an overlay that opens on user
- * interest, such as the tooltip.
+ * Runs the delayed and animated show and hide of a hint, such as the tooltip.
  *
  * @remarks
  * The cancelable `igcOpening` or `igcClosing` event comes before the delay. A
- * request for the opposite state during the delay of a request drops that
- * request, and the host keeps its state with no events. The host is `inert`
- * while it animates, which stops a show and hide loop when it overlaps the
- * element that shows it.
+ * request for the opposite state during the delay drops that request, with no
+ * events. The host is `inert` while it animates, which stops a show and hide
+ * loop when it overlaps the element that shows it.
  *
  * Not {@link ./toggle.js#ToggleController | ToggleController}: that one sends
- * `igcOpening` again when a show ends a queued hide.
- *
- * The controller has no life cycle, so the host does not register it. The host
- * calls {@link DelayedToggleController.cancel} from its `open` setter.
+ * `igcOpening` again when a show ends a queued hide. The controller has no life
+ * cycle, so the host does not register it.
  */
 class DelayedToggleController {
   private readonly _host: DelayedToggleHost;
@@ -80,6 +88,11 @@ class DelayedToggleController {
     return this._requestedState;
   }
 
+  /** Whether a hide is queued or animates, so the host is still open. */
+  public get hiding(): boolean {
+    return this._host.open && !this._requestedState;
+  }
+
   /**
    * Cancels the queued or running transition, resolves a delayed one with
    * `false` and stops its animation. The caller settles the state.
@@ -104,14 +117,14 @@ class DelayedToggleController {
     withEvents: boolean,
     id: number
   ): Promise<boolean> {
-    const { player, showAnimation, hideAnimation, commit, emit, onUserShow } =
+    const { player, showAnimation, hideAnimation, commit, emit } =
       this._options;
 
     if (show) {
       commit(true);
 
       if (withEvents) {
-        onUserShow?.();
+        hintStack.dismissOthers(this._host, this._options.anchor());
       }
     }
 
@@ -197,13 +210,28 @@ class DelayedToggleController {
     }
 
     return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        this._pending = undefined;
-        this._commitTransition(show, withEvents, id).then(resolve);
-      }, this._options.delay(show));
+      const timer = setTimeout(
+        () => {
+          this._pending = undefined;
+          this._commitTransition(show, withEvents, id).then(resolve);
+        },
+        this._host[show ? 'showDelay' : 'hideDelay']
+      );
 
       this._pending = { timer, resolve };
     });
+  }
+
+  /**
+   * Hides the host at once, also during a queued hide, for the `Escape` key or
+   * another hint that the user shows. Sends only `igcClosed`.
+   */
+  public async dismiss(): Promise<void> {
+    this.cancel();
+
+    if (await this.request({ show: false })) {
+      this._options.emit('igcClosed');
+    }
   }
 }
 
@@ -215,4 +243,4 @@ export function addDelayedToggleController(
   return new DelayedToggleController(host, options);
 }
 
-export type { DelayedToggleController, DelayedToggleOptions };
+export type { DelayedToggleController };

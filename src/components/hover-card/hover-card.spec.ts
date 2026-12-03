@@ -15,10 +15,11 @@ import {
   finishAnimationsFor,
 } from '#internals/testing/helpers.spec.js';
 import {
+  simulateClick,
   simulateKeyboard,
   simulateScroll,
 } from '#internals/testing/simulate.spec.js';
-import { getDeepActiveElement } from '#internals/utils/dom.js';
+import { getCenterPoint, getDeepActiveElement } from '#internals/utils/dom.js';
 import IgcDropdownComponent from '../dropdown/dropdown.js';
 import IgcTooltipComponent from '../tooltip/tooltip.js';
 import IgcHoverCardComponent from './hover-card.js';
@@ -38,11 +39,6 @@ function pointer(type: string, target: EventTarget, init: PointerInit = {}) {
       ...init,
     })
   );
-}
-
-function center(element: Element) {
-  const { left, top, width, height } = element.getBoundingClientRect();
-  return { x: left + width / 2, y: top + height / 2 };
 }
 
 function enterSource(source: Element, init: PointerInit = {}) {
@@ -115,6 +111,18 @@ describe('Hover card', () => {
     await showComplete();
   }
 
+  /** A point `ratio` of the way from the bottom of `source` to the card center. */
+  function towardCard(source: Element, ratio: number): PointerInit {
+    const { x, y } = getCenterPoint(card);
+    const { left, bottom, width } = source.getBoundingClientRect();
+    const startX = left + width / 2;
+
+    return {
+      clientX: startX + (x - startX) * ratio,
+      clientY: bottom + (y - bottom) * ratio,
+    };
+  }
+
   function createList(extra = html``) {
     return html`
       <div>
@@ -144,7 +152,7 @@ describe('Hover card', () => {
   }
 
   beforeEach(() => {
-    clock = useFakeTimers({ toFake: ['setTimeout'] });
+    clock = useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
 
   afterEach(() => {
@@ -166,6 +174,22 @@ describe('Hover card', () => {
       expect(card.withArrow).to.be.false;
       expect(card.matches(':popover-open')).to.be.false;
       expect(internalsOf(card)?.getARIA('role')).to.equal('group');
+    });
+
+    it('is named by its source while it is open', async () => {
+      await setup();
+      const labelledBy = () =>
+        internalsOf(card)?.getARIA('ariaLabelledByElements') ?? [];
+
+      expect(labelledBy()).to.be.empty;
+
+      await card.show(ana);
+      await showComplete();
+      expect(labelledBy()).to.have.ordered.members([ana]);
+
+      await card.hide();
+      await hideComplete();
+      expect(labelledBy()).to.be.empty;
     });
 
     it('passes the accessibility audit, closed and open', async () => {
@@ -240,6 +264,34 @@ describe('Hover card', () => {
       expect(ana.hasAttribute('aria-expanded')).to.be.false;
       expect(ben.hasAttribute('aria-details')).to.be.false;
       expect(other.getAttribute('aria-details')).to.equal(card.id);
+    });
+
+    it('a source that no longer matches loses its ARIA at the next interest', async () => {
+      await setup();
+      ana.classList.remove('user');
+
+      enterSource(ben);
+
+      expect(ana.hasAttribute('aria-details')).to.be.false;
+      expect(ana.hasAttribute('aria-expanded')).to.be.false;
+      expect(ben.getAttribute('aria-details')).to.equal(card.id);
+    });
+
+    it('clearing `sources` closes the open card and unmarks its sources', async () => {
+      await setup();
+      const closed = spy();
+      card.addEventListener('igcClosed', closed);
+      await card.show(ana);
+      await showComplete();
+
+      card.sources = '';
+      await elementUpdated(card);
+      await hideComplete();
+
+      expect(card.open).to.be.false;
+      expect(closed.calledOnce).to.be.true;
+      expect(ana.hasAttribute('aria-details')).to.be.false;
+      expect(ana.hasAttribute('aria-expanded')).to.be.false;
     });
 
     it('removes the ARIA of the sources when it disconnects', async () => {
@@ -341,7 +393,7 @@ describe('Hover card', () => {
       await setup();
       await showByPointer();
 
-      const { x, y } = center(card);
+      const { x, y } = getCenterPoint(card);
       const start = ana.getBoundingClientRect();
       leaveSource(ana, document.body);
 
@@ -369,7 +421,7 @@ describe('Hover card', () => {
       await setup();
       await showByPointer();
 
-      const { x, y } = center(card);
+      const { x, y } = getCenterPoint(card);
       const start = ana.getBoundingClientRect();
       leaveSource(ana, ben);
       enterSource(ben, {
@@ -381,6 +433,44 @@ describe('Hover card', () => {
       });
 
       expect(card.source).to.equal(ana);
+    });
+
+    it('a pointer that leaves the safe triangle over another source moves the card there', async () => {
+      await setup();
+      await showByPointer();
+
+      const start = ana.getBoundingClientRect();
+      leaveSource(ana, ben);
+      enterSource(ben, towardCard(ana, 0.1));
+      expect(card.source).to.equal(ana);
+
+      // Still on Ben, straight up and out of the triangle.
+      pointer('pointermove', ben, {
+        clientX: start.left,
+        clientY: start.top - 40,
+      });
+      expect(card.source).to.equal(ben);
+
+      await clock.tickAsync(HIDE_DELAY);
+      expect(card.open).to.be.true;
+    });
+
+    it('Escape during the travel lets the next source take interest at once', async () => {
+      await setup();
+      await showByPointer();
+
+      // In the triangle, read while the card is open.
+      const inTriangle = towardCard(ana, 0.1);
+      leaveSource(ana, ben);
+      simulateKeyboard(ana, escapeKey);
+      await hideComplete();
+      expect(card.open).to.be.false;
+
+      enterSource(ben, inTriangle);
+      await clock.tickAsync(SHOW_DELAY);
+      await showComplete();
+
+      expect(card.source).to.equal(ben);
     });
 
     it('a pointer that leaves the safe triangle hides the card after the hide delay', async () => {
@@ -460,6 +550,17 @@ describe('Hover card', () => {
       expect(card.open).to.be.true;
     });
 
+    it('Tab past the last control goes to the element after the source', async () => {
+      await setup();
+      await card.show(ana);
+      await showComplete();
+      card.querySelector<HTMLButtonElement>('#message')!.focus();
+
+      await sendKeys({ press: 'Tab' });
+
+      expect(getDeepActiveElement()).to.equal(ben);
+    });
+
     it('Escape in the card closes it and returns the focus to the source', async () => {
       await setup();
       await card.show(ana);
@@ -486,7 +587,10 @@ describe('Hover card', () => {
         clientX: anaRect.right,
         clientY: anaRect.top + anaRect.height / 2,
       });
-      enterSource(ben, { clientX: center(ben).x, clientY: center(ben).y });
+      enterSource(ben, {
+        clientX: getCenterPoint(ben).x,
+        clientY: getCenterPoint(ben).y,
+      });
       await elementUpdated(card);
 
       expect(card.source).to.equal(ben);
@@ -513,7 +617,10 @@ describe('Hover card', () => {
         once: true,
       });
 
-      enterSource(ben, { clientX: center(ben).x, clientY: center(ben).y });
+      enterSource(ben, {
+        clientX: getCenterPoint(ben).x,
+        clientY: getCenterPoint(ben).y,
+      });
       await hideComplete();
 
       expect(card.open).to.be.false;
@@ -530,7 +637,10 @@ describe('Hover card', () => {
       await showComplete();
       card.querySelector<HTMLButtonElement>('#follow')!.focus();
 
-      enterSource(ben, { clientX: center(ben).x, clientY: center(ben).y });
+      enterSource(ben, {
+        clientX: getCenterPoint(ben).x,
+        clientY: getCenterPoint(ben).y,
+      });
 
       expect(card.source).to.equal(ana);
     });
@@ -627,6 +737,21 @@ describe('Hover card', () => {
       expect(card.source).to.equal(ben);
     });
 
+    it('show() after an abandoned show opens at the last source', async () => {
+      await setup();
+      await card.show(ana);
+      await card.hide();
+
+      enterSource(ben);
+      await clock.tickAsync(SHOW_DELAY / 2);
+      leaveAway(ben);
+      await clock.tickAsync(SHOW_DELAY);
+      expect(card.open).to.be.false;
+
+      await card.show();
+      expect(card.source).to.equal(ana);
+    });
+
     it('show(source) on an open card moves it, with no events', async () => {
       await setup();
       await card.show(ana);
@@ -673,7 +798,7 @@ describe('Hover card', () => {
       await showByPointer();
 
       ana.focus();
-      ana.click();
+      simulateClick(ana);
       await hideComplete();
       expect(card.open).to.be.false;
 
@@ -700,6 +825,18 @@ describe('Hover card', () => {
 
       expect(card.open).to.be.true;
     });
+
+    it('closes when its source leaves the DOM', async () => {
+      await setup();
+      await card.show(ana);
+      await showComplete();
+
+      ana.remove();
+      await elementUpdated(card);
+      await hideComplete();
+
+      expect(card.open).to.be.false;
+    });
   });
 
   describe('Interest group', () => {
@@ -719,6 +856,24 @@ describe('Hover card', () => {
       await nextFrame();
 
       expect(tooltip.open).to.be.false;
+    });
+
+    it('show() closes no tooltip', async () => {
+      const root = await setup(
+        createList(html`
+          <button id="tip-anchor">Tip</button>
+          <igc-tooltip anchor="tip-anchor">Tip</igc-tooltip>
+        `)
+      );
+      const tooltip = root.querySelector(IgcTooltipComponent.tagName)!;
+      await tooltip.show();
+
+      await card.show(ana);
+      await showComplete();
+      await elementUpdated(tooltip);
+
+      expect(tooltip.open).to.be.true;
+      expect(card.open).to.be.true;
     });
 
     it('a tooltip on a control in the card keeps the card open', async () => {
@@ -781,7 +936,7 @@ describe('Hover card', () => {
 
       const follow = card.querySelector<HTMLButtonElement>('#follow')!;
       pointer('pointerdown', follow);
-      follow.click();
+      simulateClick(follow);
       await elementUpdated(dropdown);
 
       expect(dropdown.open).to.be.true;
@@ -809,6 +964,31 @@ describe('Hover card', () => {
       expect(card.open).to.be.false;
       expect(dropdown.open).to.be.true;
     });
+
+    it('a press in a card keeps open the card that holds its source', async () => {
+      const root = await setup(html`
+        <div>
+          <a id="ana" class="user" href="#ana">Ana</a>
+          <igc-hover-card sources="a.user">
+            <a class="team" href="#team">Team</a>
+          </igc-hover-card>
+          <igc-hover-card id="inner" sources="a.team">
+            <button id="join">Join</button>
+          </igc-hover-card>
+        </div>
+      `);
+      const inner = root.querySelector<IgcHoverCardComponent>('#inner')!;
+      await card.show(ana);
+      await showComplete();
+      await inner.show();
+      await elementUpdated(inner);
+
+      pointer('pointerdown', inner.querySelector('#join')!);
+      await hideComplete();
+
+      expect(card.open).to.be.true;
+      expect(inner.open).to.be.true;
+    });
   });
 
   describe('Position', () => {
@@ -826,6 +1006,31 @@ describe('Hover card', () => {
 
       expect(cardRect.top).to.be.closeTo(sourceRect.bottom + 12, 1);
       expect(cardRect.right).to.be.closeTo(sourceRect.right, 1);
+    });
+
+    it('flips above a source with no room below', async () => {
+      await setup(html`
+        <div>
+          <a
+            id="ana"
+            class="user"
+            href="#ana"
+            style="position: fixed; left: 20px; bottom: 4px"
+            >Ana</a
+          >
+          <igc-hover-card sources="a.user">
+            <p style="margin: 0; height: 100px">About Ana</p>
+          </igc-hover-card>
+        </div>
+      `);
+      await card.show(ana);
+      await showComplete();
+      await nextFrame();
+
+      const sourceRect = ana.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+
+      expect(cardRect.bottom).to.be.closeTo(sourceRect.top - 8, 1);
     });
 
     it('aligns a `-start` placement to the inline start in RTL', async () => {
@@ -877,7 +1082,7 @@ describe('Hover card', () => {
       // `checkVisibility()` and the computed styles miss the hidden state of
       // `position-visibility`. A hit-test sees it.
       const isHitTestable = () => {
-        const { x, y } = center(content);
+        const { x, y } = getCenterPoint(content);
         return document.elementFromPoint(x, y) === content;
       };
 
