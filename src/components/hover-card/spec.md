@@ -352,6 +352,13 @@ The suite lives in [`hover-card.spec.ts`](./hover-card.spec.ts) and runs in a re
 40. The card follows `placement` and `offset`.
 41. A `-start` placement aligns to the inline start in RTL.
 42. With `withArrow`, the arrow points at the source.
+43. The card hides while its source is scrolled out of view, stays open, and shows again when the source scrolls
+    back.
+
+### Motion
+
+44. With reduced motion, the show and the hide take no animation time.
+45. With motion, the show and the hide animate, and a move does not.
 
 ## Assumptions and limitations
 
@@ -362,8 +369,8 @@ The suite lives in [`hover-card.spec.ts`](./hover-card.spec.ts) and runs in a re
 - The card marks the sources that match when it connects and when `sources` changes. An element that starts to match
   later, through a new class for example, gets its ARIA on its first interest.
 - An open card with no source shows nothing until it gets one.
-- In Firefox, a `-start` or `-end` placement aligns as in a left-to-right layout also in RTL. The internal popover has
-  the same limitation.
+- In Firefox, a `-start` or `-end` placement aligns as in a left-to-right layout also in RTL, and the card stays
+  visible while its source is scrolled out of view. The internal popover has the same limitations.
 - The styles are temporary until the `hover-card` schema of igniteui-theming ships.
 
 ## Accessibility

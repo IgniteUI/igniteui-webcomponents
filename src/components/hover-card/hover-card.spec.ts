@@ -10,8 +10,14 @@ import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
 import { internalsOf } from '#internals/controllers/internals.js';
 import { escapeKey } from '#internals/controllers/keys.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { finishAnimationsFor } from '#internals/testing/helpers.spec.js';
-import { simulateKeyboard } from '#internals/testing/simulate.spec.js';
+import {
+  allowMotion,
+  finishAnimationsFor,
+} from '#internals/testing/helpers.spec.js';
+import {
+  simulateKeyboard,
+  simulateScroll,
+} from '#internals/testing/simulate.spec.js';
 import { getDeepActiveElement } from '#internals/utils/dom.js';
 import IgcDropdownComponent from '../dropdown/dropdown.js';
 import IgcTooltipComponent from '../tooltip/tooltip.js';
@@ -845,6 +851,98 @@ describe('Hover card', () => {
 
       const arrow = card.renderRoot.querySelector<HTMLElement>('#arrow')!;
       expect(arrow.part.contains('bottom')).to.be.true;
+    });
+
+    it('hides while its source is out of view, and shows again', async () => {
+      // The scroller sits mid-viewport, so the card stays in the viewport and
+      // the hit-test sees only the hidden state.
+      const root = await setup(html`
+        <div>
+          <div
+            id="scroller"
+            style="height: 150px; overflow: auto; margin-top: 300px"
+          >
+            <div style="height: 600px; padding-top: 25px">
+              <a id="ana" class="user" href="#ana">Ana</a>
+            </div>
+          </div>
+          <igc-hover-card sources="a.user">
+            <p id="content" style="margin: 0">About Ana</p>
+          </igc-hover-card>
+        </div>
+      `);
+      const scroller = root.querySelector<HTMLElement>('#scroller')!;
+      const content = root.querySelector<HTMLElement>('#content')!;
+
+      // `checkVisibility()` and the computed styles miss the hidden state of
+      // `position-visibility`. A hit-test sees it.
+      const isHitTestable = () => {
+        const { x, y } = center(content);
+        return document.elementFromPoint(x, y) === content;
+      };
+
+      await card.show(ana);
+      await showComplete();
+      await nextFrame();
+      expect(isHitTestable()).to.be.true;
+
+      await simulateScroll(scroller, { top: 150 });
+      await nextFrame();
+      expect(card.open).to.be.true;
+      expect(isHitTestable()).to.be.false;
+
+      await simulateScroll(scroller, { top: 0 });
+      await nextFrame();
+      expect(isHitTestable()).to.be.true;
+    });
+  });
+
+  describe('Motion', () => {
+    /** Spies on `animate()` of the surface, which the card animates. */
+    function spyOnAnimate() {
+      const base =
+        card.renderRoot.querySelector<HTMLElement>('[part~="base"]')!;
+      return spy(base, 'animate');
+    }
+
+    function lastDuration(animate: ReturnType<typeof spyOnAnimate>) {
+      return (animate.lastCall.args[1] as KeyframeAnimationOptions).duration;
+    }
+
+    it('reduced motion shows and hides the card with no animation time', async () => {
+      await setup();
+      const animate = spyOnAnimate();
+
+      const shown = card.show(ana);
+      expect(lastDuration(animate)).to.equal(0);
+      expect(await shown).to.be.true;
+
+      const hidden = card.hide();
+      expect(lastDuration(animate)).to.equal(0);
+      expect(await hidden).to.be.true;
+    });
+
+    describe('with motion', () => {
+      allowMotion();
+
+      it('animates the show and the hide, and a move does not animate', async () => {
+        await setup();
+        const animate = spyOnAnimate();
+
+        const shown = card.show(ana);
+        expect(lastDuration(animate)).to.equal(150);
+        await showComplete();
+        expect(await shown).to.be.true;
+
+        await card.show(ben);
+        expect(card.source).to.equal(ben);
+        expect(animate.callCount).to.equal(1);
+
+        const hidden = card.hide();
+        expect(lastDuration(animate)).to.equal(75);
+        await hideComplete();
+        expect(await hidden).to.be.true;
+      });
     });
   });
 });
