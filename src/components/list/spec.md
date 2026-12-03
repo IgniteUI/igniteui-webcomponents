@@ -60,6 +60,7 @@ This directory hosts three public components: [`igc-list`](#igc-list), [`igc-lis
 |      10 | 2026-11-26 | The focus ring shows only in a list with navigation and uses the system highlight color in forced colors mode; an element that becomes focusable in a grid row leaves the tab order |
 |      11 | 2026-11-27 | In a grid, a control with a composite role is one control, entered at its own tab stop, also after a change of its role; native radios are entered at the checked radio; a control that turns up with no mutation leaves the tab order when its row takes the focus; a focused control that can no longer take the focus gives it to its row |
 |      12 | 2026-12-03 | Items with `hidden` do not count: a list whose items all have `hidden` shows the `empty` content and is a tab stop; a focused item that gets `hidden` gives the focus to the next item, as a removal does |
+|      13 | 2026-12-03 | Scenario 22 follows the tab stop rule; a `tabindex` that the app sets on an item or a grid control while the list navigates adds no tab stop, and is the value that the list gives back |
 
 ## Overview
 
@@ -132,8 +133,10 @@ The list renders its items stacked vertically. Each item shows its start content
 or the custom content, and finally the end content. Headers separate the sections.
 
 **Keyboard navigation.** In a list with `navigation="listbox"`, Tab reaches one item: the item focused last, else the
-first selected item, else the first item. The arrow keys, Home, End and typed letters move the focus between the
-items, and Enter or Space activates the focused item. The next Tab leaves the list. The focused item shows a focus
+first selected item, else the first item. Items with the `hidden` attribute do not count. The list sets the
+`tabindex` of the items. A `tabindex` that the app sets on an item later does not add a tab stop, and the item gets it
+back when the navigation ends. The arrow keys, Home, End and typed letters move the focus between the items, and
+Enter or Space activates the focused item. The next Tab leaves the list. The focused item shows a focus
 ring, also when it is selected. A static list leaves the focus ring of a focusable item to the browser.
 
 **Grid navigation.** In a list with `navigation="grid"`, the keys of the listbox move between the items. Right and Left
@@ -236,7 +239,8 @@ the selection. In a list with keyboard navigation, `selected` is also the state 
 ```
 
 - The list sets `tabindex="-1"` on the controls of the items, and gives the app its own value back when the mode
-  changes or a control leaves the list. For a component that renders its control in its shadow root, such as
+  changes or a control leaves the list. A `tabindex` that the app sets on a control later keeps the control out of the
+  tab order, and becomes the value that the control gets back. For a component that renders its control in its shadow root, such as
   `igc-button` or `igc-checkbox`, the value goes on the component. Controls that arrive later, and elements that
   become focusable through `href`, `tabindex`, `contenteditable` or `role`, are handled too. A control that turns up
   with no change in the DOM of the row, such as a custom element that is defined after it joins the row, leaves the
@@ -418,7 +422,8 @@ Tab stop:
 19. The first selected item is the tab stop.
 20. The item focused last keeps the tab stop, also after a selection elsewhere.
 21. An item with the `hidden` attribute is not the tab stop.
-22. A tab stop item that gets the `hidden` attribute gives the tab stop to the next item.
+22. A tab stop item that gets the `hidden` attribute gives the tab stop to the first selected item, else to the first
+    item.
 23. One Tab reaches the list and the next leaves it, in both directions (real key presses).
 
 Keyboard:
@@ -470,7 +475,8 @@ Ownership:
 Change of the navigation:
 
 52. The navigation turns on at runtime.
-53. Turning it off removes every role, state and `tabindex` that the list set, and gives back the app's `tabindex`.
+53. Turning it off removes every role, state and `tabindex` that the list set, and gives back the app's `tabindex`,
+    also one that the app set while the list navigated, which did not add a tab stop.
 
 Focus ring:
 
@@ -575,7 +581,8 @@ Empty list:
 Change of the navigation:
 
 105. A grid turns into a listbox: the roles change, the item renders no cell, the controls get their `tabindex` back,
-     and Left and Right do nothing.
+     and Left and Right do nothing. A `tabindex` that the app sets on a control keeps it out of the tab order until
+     the grid turns off, and the control gets that value back.
 
 ### Value state motion
 

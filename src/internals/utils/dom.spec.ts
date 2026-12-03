@@ -2,19 +2,16 @@ import { expect, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import {
   canTakeFocus,
-  claimTabIndex,
   getDeepActiveElement,
   getFocusableElements,
   getScaleFactor,
   getVisibleAncestor,
   hasNegativeTabIndex,
   isAssignedTo,
-  isTabStopWithout,
   iterNodes,
   normalizedTextContent,
   pointToFraction,
   readWithStyles,
-  releaseTabIndex,
   resolveCssLength,
   roundByDPR,
   setOrRemoveAttribute,
@@ -457,38 +454,6 @@ describe('DOM utilities', () => {
         false,
         false,
       ]);
-    });
-  });
-
-  describe('claimTabIndex', () => {
-    it('lets a -1 from any owner win, and gives the app its value back after the last release', () => {
-      const element = document.createElement('div');
-      const [outer, inner] = [{}, {}];
-      element.setAttribute('tabindex', '2');
-
-      claimTabIndex(element, '0', inner);
-      expect(element.getAttribute('tabindex')).to.equal('0');
-
-      claimTabIndex(element, '-1', outer);
-      expect(element.getAttribute('tabindex')).to.equal('-1');
-      expect(isTabStopWithout(element, outer)).to.be.true;
-      expect(isTabStopWithout(element, inner)).to.be.false;
-
-      releaseTabIndex(element, outer);
-      expect(element.getAttribute('tabindex')).to.equal('0');
-
-      releaseTabIndex(element, inner);
-      expect(element.getAttribute('tabindex')).to.equal('2');
-    });
-
-    it('changes nothing for an owner without a claim', () => {
-      const element = document.createElement('div');
-      claimTabIndex(element, '-1', element);
-
-      releaseTabIndex(element, {});
-
-      expect(element.getAttribute('tabindex')).to.equal('-1');
-      expect(isTabStopWithout(element, element)).to.be.false;
     });
   });
 

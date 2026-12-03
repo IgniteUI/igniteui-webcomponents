@@ -16,17 +16,19 @@ import type { MutationControllerParams } from '#internals/controllers/mutation-o
 import { isEmpty } from '#internals/utils/arrays.js';
 import {
   canTakeFocus,
-  claimTabIndex,
   FOCUSABLE_SELECTOR,
   getFocusableElements,
   isElement,
   isInShadowTreeOf,
   isLTR,
   isRadioGroupStop,
-  isTabStopWithout,
-  releaseTabIndex,
 } from '#internals/utils/dom.js';
 import { wrap } from '#internals/utils/math.js';
+import {
+  claimTabIndex,
+  isTabStopWithout,
+  releaseTabIndex,
+} from '#internals/utils/tab-index.js';
 import IgcListItemComponent from './list-item.js';
 
 /** The `<input>` types that take no arrow key. */
@@ -160,7 +162,7 @@ type ControlSearchResult = {
  */
 function findControls(
   item: Element,
-  isKnown: (element: HTMLElement) => boolean
+  isSticky: (element: HTMLElement) => boolean
 ): ControlSearchResult {
   const controls: HTMLElement[] = [];
   const pending: ReactiveElement[] = [];
@@ -171,14 +173,14 @@ function findControls(
       return;
     }
 
-    const known = isKnown(element);
+    const sticky = isSticky(element);
 
-    if ((known && element.shadowRoot) || isHostControl(element)) {
+    if ((sticky && element.shadowRoot) || isHostControl(element)) {
       controls.push(element);
       return;
     }
 
-    if (known || element.matches(FOCUSABLE_SELECTOR)) {
+    if (sticky || element.matches(FOCUSABLE_SELECTOR)) {
       controls.push(element);
     } else if (isPendingHost(element)) {
       // A first render, or a re-render after a `disabled` change.
@@ -247,7 +249,7 @@ class ListGrid {
   >();
 
   /** Controls found before stay controls, so that their own `-1` does not hide them; composites do not. */
-  private readonly _isKnown = (element: HTMLElement): boolean =>
+  private readonly _isSticky = (element: HTMLElement): boolean =>
     this._controls.has(element) && !this._composites.has(element);
 
   constructor(host: ReactiveElement & HTMLElement, options: ListGridOptions) {
@@ -298,7 +300,7 @@ class ListGrid {
       return;
     }
 
-    const controls = findControls(row, this._isKnown).controls.filter(
+    const controls = findControls(row, this._isSticky).controls.filter(
       canTakeFocus
     );
     // 0 is the row, also for a focused element outside the controls.
@@ -454,7 +456,7 @@ class ListGrid {
 
     for (const row of inGrid ? rows : []) {
       if (rowOf(row) === row) {
-        const search = findControls(row, this._isKnown);
+        const search = findControls(row, this._isSticky);
         search.controls.forEach((control) => found.add(control));
         pending.push(...search.pending);
         this._candidates.set(row, search.candidates);

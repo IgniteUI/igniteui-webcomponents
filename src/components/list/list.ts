@@ -22,31 +22,32 @@ import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { createTypeahead } from '#internals/typeahead.js';
 import { firstOf, isEmpty } from '#internals/utils/arrays.js';
-import {
-  claimTabIndex,
-  getRoot,
-  isElement,
-  releaseTabIndex,
-} from '#internals/utils/dom.js';
+import { getRoot, isElement } from '#internals/utils/dom.js';
 import {
   addSafeEventListener,
   focusLeftHost,
 } from '#internals/utils/events.js';
+import {
+  claimTabIndex,
+  releaseTabIndex,
+  syncTabIndex,
+} from '#internals/utils/tab-index.js';
 import { all } from '#themes/list/themes/container.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import type { ListNavigation } from '../types.js';
-import {
-  CONTROL_ATTRIBUTES,
-  createListGrid,
-  type ListGrid,
-} from './list-grid.js';
+import { CONTROL_ATTRIBUTES, createListGrid } from './list-grid.js';
 import IgcListHeaderComponent from './list-header.js';
 import IgcListItemComponent from './list-item.js';
 import { styles } from './themes/container.base.css.js';
 import { styles as shared } from './themes/shared/container/list.common.css.js';
 
 const OWN_CHILDREN = `${IgcListItemComponent.tagName},${IgcListHeaderComponent.tagName}`;
+
+/** Whether `item` renders. The keys and the focus move skip items that do not. */
+function isRendered(item: Element): boolean {
+  return item.checkVisibility();
+}
 
 const ROLES = {
   none: { list: 'list', item: 'listitem' },
@@ -82,7 +83,11 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
   /** In document order. A nested list keeps its own items. */
   private _items: IgcListItemComponent[] = [];
 
-  /** The items without `hidden`, as of the last collection. */
+  /**
+   * The items without `hidden`, as of the last collection. Only they can hold
+   * the tab stop or end the empty state. The keys skip every item that does not
+   * render instead (`_renderedItems`).
+   */
   private _shownItems: IgcListItemComponent[] = [];
 
   private _headers = new Map<IgcListItemComponent, IgcListHeaderComponent>();
@@ -108,12 +113,16 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
   };
 
   private readonly _typeahead = createTypeahead<IgcListItemComponent>({
-    items: () => this._visibleItems,
+    items: () => this._renderedItems,
     text: (item) => item._searchText,
     spaceStartsSearch: false,
   });
 
-  private readonly _grid: ListGrid;
+  private readonly _grid = createListGrid(this, {
+    active: () => this._isGrid,
+    rows: () => this._items,
+    rowOf: (node) => this._rowOf(node),
+  });
 
   private readonly _slots = addSlotController(this, {
     slots: setSlots('empty'),
@@ -136,8 +145,8 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
     return ROLES[this.navigation] ?? ROLES.none;
   }
 
-  private get _visibleItems(): IgcListItemComponent[] {
-    return this._items.filter((item) => item.checkVisibility());
+  private get _renderedItems(): IgcListItemComponent[] {
+    return this._items.filter(isRendered);
   }
 
   private get _activeElement(): Element | null | undefined {
@@ -204,15 +213,9 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
       horizontal: false,
       vertical: true,
       wrap: false,
-      items: () => this._visibleItems,
+      items: () => this._renderedItems,
       focusItem: (item) => item.focus(),
       activateItem: (item) => item.click(),
-    });
-
-    this._grid = createListGrid(this, {
-      active: () => this._isGrid,
-      rows: () => this._items,
-      rowOf: (node) => this._rowOf(node),
     });
 
     addSafeEventListener(this, 'keydown', this._handleTypeahead);
@@ -248,6 +251,10 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
     super.update(changedProperties);
   }
 
+  //#endregion
+
+  //#region Event handlers
+
   /** `aria-multiselectable` changes the selected state of the rows. @internal */
   protected override _handleHostAriaChange(name: string): void {
     if (name === 'aria-multiselectable' && this._isGrid) {
@@ -256,10 +263,6 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
       }
     }
   }
-
-  //#endregion
-
-  //#region Event handlers
 
   private _handleTypeahead(event: KeyboardEvent): void {
     const item = event.target as Element;
@@ -328,6 +331,13 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
     const index = focused ? this._items.indexOf(focused) : -1;
     // Read first: the host stops being focusable once items arrive.
     const hostFocused = this._activeElement === this;
+
+    // A `tabindex` of the app on a claimed item or control is kept for later.
+    for (const { node, attributeName } of changes.attributes) {
+      if (attributeName === 'tabindex') {
+        syncTabIndex(node as Element);
+      }
+    }
 
     const itemsChanged =
       changes.attributes.some(
@@ -417,10 +427,9 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
         this._focusIsLost() ||
         focused.contains(this._activeElement ?? null)
       ) {
-        const visible = (item: IgcListItemComponent) => item.checkVisibility();
         const next =
-          this._items.slice(index).find(visible) ??
-          this._items.slice(0, index).findLast(visible);
+          this._items.slice(index).find(isRendered) ??
+          this._items.slice(0, index).findLast(isRendered);
 
         (next ?? this).focus();
       }

@@ -20,7 +20,7 @@ import { isEmpty } from '#internals/utils/arrays.js';
 import { normalizedTextContent } from '#internals/utils/dom.js';
 import { all } from '#themes/list/themes/item.js';
 import { addThemingController } from '#theming/theming-controller.js';
-import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as hidden } from '../../styles/common/hidden.css.js';
 import { styles } from './themes/item.base.css.js';
 import { styles as shared } from './themes/shared/item/list-item.common.css.js';
 
@@ -45,7 +45,7 @@ import { styles as shared } from './themes/shared/item/list-item.common.css.js';
  */
 export default class IgcListItemComponent extends HostAriaMixin(LitElement) {
   public static readonly tagName = 'igc-list-item';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [hidden, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -116,9 +116,9 @@ export default class IgcListItemComponent extends HostAriaMixin(LitElement) {
   //#region Internal API
 
   /**
-   * @hidden @internal
    * The text that a type-ahead search of the list matches: the title, else the
    * whole content.
+   * @hidden @internal
    */
   public get _searchText(): string {
     const titles = this._titles;

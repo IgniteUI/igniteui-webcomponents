@@ -29,9 +29,9 @@ import {
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
 import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
+import { configureTheme } from '#theming/config.js';
 import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
 import { styles as indigo } from '../../styles/themes/light/indigo.css.js';
-import { configureTheme } from '../../theming/config.js';
 import IgcButtonGroupComponent from '../button-group/button-group.js';
 import IgcButtonComponent from '../button/button.js';
 import IgcCheckboxComponent from '../checkbox/checkbox.js';
@@ -416,6 +416,21 @@ describe('List', () => {
         await settle();
 
         expect(tabIndexes()).to.eql(['-1', '0', '-1', '-1']);
+      });
+
+      it('moves off a hidden item to the first selected item, else to the first item', async () => {
+        await create(people);
+        items[2].focus();
+        items[2].blur();
+        await settle();
+
+        items[2].hidden = true;
+        await settle();
+        expect(tabIndexes()).to.eql(['0', '-1', '-1', '-1']);
+
+        items[3].selected = true;
+        await settle();
+        expect(tabIndexes()).to.eql(['-1', '-1', '-1', '0']);
       });
 
       it('is reached with one Tab and left with the next', async () => {
@@ -918,6 +933,18 @@ describe('List', () => {
         }
         expect(items[0].getAttribute('tabindex')).to.equal('3');
         expect(items[1].hasAttribute('tabindex')).to.be.false;
+      });
+
+      it('keeps one tab stop when the app sets a tabindex on an item, and gives it back when it turns off', async () => {
+        await create(people);
+
+        items[1].setAttribute('tabindex', '0');
+        await settle();
+        expect(tabIndexes()).to.eql(['0', '-1', '-1', '-1']);
+
+        list.navigation = 'none';
+        await settle();
+        expect(tabIndexes()).to.eql([null, '0', null, null]);
       });
     });
 
@@ -2228,6 +2255,18 @@ describe('List', () => {
         items[0].focus();
         pressOnFocused('ArrowRight');
         expect(isFocused(items[0])).to.be.true;
+      });
+
+      it('keeps a control out of the tab order when the app sets its tabindex, and gives it back when it turns off', async () => {
+        await createContacts();
+
+        remove.setAttribute('tabindex', '0');
+        await settle();
+        expect(remove.getAttribute('tabindex')).to.equal('-1');
+
+        list.navigation = 'none';
+        await settle();
+        expect(remove.getAttribute('tabindex')).to.equal('0');
       });
     });
   });
