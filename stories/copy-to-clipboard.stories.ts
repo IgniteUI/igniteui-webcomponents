@@ -86,6 +86,20 @@ type Story = StoryObj<IgcCopyToClipboardArgs>;
 
 // endregion
 
+Object.assign(metadata.argTypes!, {
+  errorStatus: {
+    type: 'boolean',
+    description: 'Makes the next copy fail, to show the error status.',
+    control: 'boolean',
+  },
+});
+
+Object.assign(metadata.args!, { errorStatus: false });
+
+type CopyToClipboardStory = StoryObj<
+  IgcCopyToClipboardArgs & { errorStatus: boolean }
+>;
+
 const styles = html`
   ${storyStyles}
   <style>
@@ -133,12 +147,22 @@ const styles = html`
   </style>
 `;
 
-export const Default: Story = {
+/** Makes the next clipboard write fail, as when the browser blocks clipboard access. */
+const failNextCopy = () => {
+  const { clipboard } = navigator;
+  const writeText = clipboard.writeText;
+  clipboard.writeText = () => {
+    clipboard.writeText = writeText;
+    return Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
+  };
+};
+
+export const Default: CopyToClipboardStory = {
   parameters: {
     docs: {
       description: {
         story:
-          'An automatic reply that the user copies into a mail client. The copy button shows while the pointer is on the reply or the focus is in it, and always on a device without hover. With the `plain` format, the copied text has one line break between paragraphs. With `preserve`, the empty line between paragraphs stays. Paste into the field to compare. The Actions panel logs the `igcCopy` event with its status and text. Use the controls panel to change the format or to hide the button.',
+          'An automatic reply that the user copies into a mail client. The copy button shows while the pointer is on the reply or the focus is in it, and always on a device without hover. With the `plain` format, the copied text has one line break between paragraphs. With `preserve`, the empty line between paragraphs stays. Paste into the field to compare. The Actions panel logs the `igcCopy` event with its status and text. Turn on `errorStatus` to make the copy fail and see the error status. Use the controls panel to change the format or to hide the button.',
       },
     },
   },
@@ -155,6 +179,7 @@ export const Default: Story = {
       <igc-copy-to-clipboard
         ?disable-interaction=${args.disableInteraction}
         .format=${args.format}
+        @click=${{ capture: true, handleEvent: () => args.errorStatus && failNextCopy() }}
       >
         <div class="cc-box cc-reply">
           <p>Hello,</p>
@@ -305,7 +330,7 @@ export const ShareInvite: Story = {
     docs: {
       description: {
         story:
-          'The invite panel of a workspace. A `::part(button)` rule keeps the copy button visible, because users look for it next to a link. The `copy-icon` and `success-icon` slots replace the default icons with a link icon and a done icon, and a `:state(ig-success)::part(button)` rule gives the button the success color while the done icon shows. A `:state(ig-success)` rule outlines the link for the same time. The component reads the text at the time of the copy, so after "Reset link" it copies the new link.',
+          'The invite panel of a workspace. A `::part(button)` rule keeps the copy button visible, because users look for it next to a link. The `copy-icon` and `success-icon` slots replace the default icons with a link icon and a done icon, and the `success-*` theme tokens give the button the success color while the done icon shows. A `:state(ig-success)` rule outlines the link for the same time. The component reads the text at the time of the copy, so after "Reset link" it copies the new link.',
       },
     },
   },
@@ -350,19 +375,12 @@ export const ShareInvite: Story = {
           pointer-events: auto;
         }
 
-        .cc-invite:state(ig-success)::part(button) {
-          --cc-bg: var(--ig-success-500);
-          --cc-fg: var(--ig-success-500-contrast);
-          --ig-contained-icon-button-background: var(--cc-bg);
-          --ig-contained-icon-button-hover-background: var(--cc-bg);
-          --ig-contained-icon-button-focus-background: var(--cc-bg);
-          --ig-contained-icon-button-focus-hover-background: var(--cc-bg);
-          --ig-contained-icon-button-active-background: var(--cc-bg);
-          --ig-contained-icon-button-foreground: var(--cc-fg);
-          --ig-contained-icon-button-hover-foreground: var(--cc-fg);
-          --ig-contained-icon-button-focus-foreground: var(--cc-fg);
-          --ig-contained-icon-button-focus-hover-foreground: var(--cc-fg);
-          --ig-contained-icon-button-active-foreground: var(--cc-fg);
+        .cc-invite {
+          --ig-copy-to-clipboard-success-background: var(--ig-success-500);
+          --ig-copy-to-clipboard-success-foreground: var(
+            --ig-success-500-contrast
+          );
+          --ig-copy-to-clipboard-success-border-color: var(--ig-success-500);
         }
 
         .cc-invite:state(ig-success) .cc-box {
@@ -578,7 +596,11 @@ export const RecoveryCodes: Story = {
       const copied = status === 'success';
 
       return html`
-        <igc-button command="--copy" commandfor="cc-recovery-codes">
+        <igc-button
+          variant="outlined"
+          command="--copy"
+          commandfor="cc-recovery-codes"
+        >
           <igc-icon slot="prefix" name=${copied ? 'done' : 'copy'}></igc-icon>
           ${copied ? 'Copied' : 'Copy'}
         </igc-button>

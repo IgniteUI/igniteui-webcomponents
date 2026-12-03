@@ -53,6 +53,7 @@
 | ------: | ---------- | -------------------------------------------------------------------------------------------------- |
 |       1 | 2026-10-14 | Initial specification                                                                              |
 |       2 | 2026-11-17 | `copy()`, `focus()` and `blur()`; resource strings; no status parts; announcement and status rules |
+|       3 | 2026-12-03 | Own theme and status tokens; close icon for the error status                                       |
 
 ## Overview
 
@@ -244,15 +245,52 @@ igc-copy-to-clipboard::part(button) {
 }
 ```
 
-The `ig-success` and `ig-error` custom states style the content and the button while the status icon shows:
+The component has its own theme, `copy-to-clipboard-theme()` in `igniteui-theming`. Its tokens style the button in
+every state. In Sass, the primary token depends on the design system, and the theme function derives the other
+colors from it:
+
+| Design system | Primary token | Derives like              |
+| ------------- | ------------- | ------------------------- |
+| Material      | `background`  | the contained icon button |
+| Fluent        | `foreground`  | the outlined icon button  |
+| Bootstrap     | `foreground`  | the outlined icon button  |
+| Indigo        | `foreground`  | the outlined icon button  |
+
+Some tokens exist only in the design systems that draw that element:
+
+| Token                            | Design systems            | Element                                                                        |
+| -------------------------------- | ------------------------- | ------------------------------------------------------------------------------ |
+| `border-color`                   | Fluent, Bootstrap, Indigo | the border (Fluent: every state; Bootstrap: idle only; Indigo: idle and focus) |
+| `success-`, `error-border-color` | Fluent, Bootstrap, Indigo | the border while a status shows                                                |
+| `focus-border-color`             | Fluent, Indigo            | Fluent: the inner border on focus; Indigo: the focus ring                      |
+| `shadow-color`                   | Bootstrap                 | the focus ring                                                                 |
+
+In Indigo, the border takes `foreground` on hover and press, as on the outlined icon button.
+
+The `--ig-copy-to-clipboard-*` custom properties override one token each; a CSS override doesn't update the derived
+tokens, only a Sass theme call does.
+
+```css
+igc-copy-to-clipboard {
+  --ig-copy-to-clipboard-foreground: var(--ig-primary-500);
+}
+```
+
+By default the button keeps its idle look while the status icon shows. The `success-*` and `error-*` tokens give each
+status its own look, and they apply in every interaction state:
+
+```css
+igc-copy-to-clipboard {
+  --ig-copy-to-clipboard-success-foreground: var(--ig-success-500);
+  --ig-copy-to-clipboard-error-foreground: var(--ig-error-500);
+}
+```
+
+The `ig-success` and `ig-error` custom states also style the content while the status icon shows:
 
 ```css
 igc-copy-to-clipboard:state(ig-success) pre {
   outline: 2px solid var(--ig-success-500);
-}
-
-igc-copy-to-clipboard:state(ig-success)::part(button) {
-  --ig-contained-icon-button-background: var(--ig-success-500);
 }
 ```
 

@@ -15,17 +15,20 @@ import { I18nMixin } from '#internals/mixins/i18n.js';
 import { createTimer, type Timer } from '#internals/timing.js';
 import { addSafeEventListeners } from '#internals/utils/events.js';
 import { bindIf } from '#internals/utils/lit.js';
+import { all } from '#themes/copy-to-clipboard/themes/themes.js';
+import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import type { CopyToClipboardFormat } from '../types.js';
 import { formatCopiedText } from './format.js';
 import { styles } from './themes/copy-to-clipboard.base.css.js';
+import { styles as shared } from './themes/shared/copy-to-clipboard.common.css.js';
 
 /** The built-in icon and the announcement string of each status. */
 const STATUSES = {
   copy: { icon: 'copy_content', message: undefined },
   success: { icon: 'copy_success', message: 'copy_to_clipboard_success' },
-  error: { icon: 'error', message: 'copy_to_clipboard_error' },
+  error: { icon: 'copy_error', message: 'copy_to_clipboard_error' },
 } as const;
 
 type CopyStatus = keyof typeof STATUSES;
@@ -103,7 +106,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
   i18n
 ) {
   public static readonly tagName = 'igc-copy-to-clipboard';
-  public static override styles = [componentBase, styles];
+  public static override styles = [componentBase, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -160,6 +163,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   constructor() {
     super();
+    addThemingController(this, all);
     addSafeEventListeners(this, ['command'], this._handleCommand);
   }
 
