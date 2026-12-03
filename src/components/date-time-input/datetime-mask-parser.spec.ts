@@ -117,21 +117,21 @@ describe('DateTimeMaskParser', () => {
       const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
       const date = new Date(2023, 11, 25); // Dec 25, 2023
 
-      expect(parser.formatDate(date)).to.equal('12/25/2023');
+      expect(parser.formatValue(date)).to.equal('12/25/2023');
     });
 
     it('formats date with leading zeros', () => {
       const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
       const date = new Date(2023, 0, 5); // Jan 5, 2023
 
-      expect(parser.formatDate(date)).to.equal('01/05/2023');
+      expect(parser.formatValue(date)).to.equal('01/05/2023');
     });
 
     it('formats time correctly', () => {
       const parser = new DateTimeMaskParser({ format: 'HH:mm:ss' });
       const date = new Date(2023, 0, 1, 14, 30, 45);
 
-      expect(parser.formatDate(date)).to.equal('14:30:45');
+      expect(parser.formatValue(date)).to.equal('14:30:45');
     });
 
     it('formats 12-hour time with AM/PM', () => {
@@ -139,13 +139,75 @@ describe('DateTimeMaskParser', () => {
       const pmDate = new Date(2023, 0, 1, 14, 30, 0);
       const amDate = new Date(2023, 0, 1, 9, 30, 0);
 
-      expect(parser.formatDate(pmDate)).to.equal('02:30 PM');
-      expect(parser.formatDate(amDate)).to.equal('09:30 AM');
+      expect(parser.formatValue(pmDate)).to.equal('02:30 PM');
+      expect(parser.formatValue(amDate)).to.equal('09:30 AM');
     });
 
     it('returns empty mask for null date', () => {
       const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
-      expect(parser.formatDate(null)).to.equal('__/__/____');
+      expect(parser.formatValue(null)).to.equal('__/__/____');
+    });
+
+    it('widens the year part for a year past 9999, and narrows it again', () => {
+      const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
+      const year = () => parser.getPartByType(DatePartType.Year)!;
+
+      expect(parser.formatValue(new Date(10_000, 0, 1))).to.equal(
+        '01/01/10000'
+      );
+      expect(parser.mask).to.equal('MM/dd/yyyy');
+      expect(parser.fittedFormat).to.equal('MM/dd/yyyyy');
+      expect([year().start, year().end]).to.eql([6, 11]);
+      expect(parser.parseValue('01/01/10000', true)!.getFullYear()).to.equal(
+        10_000
+      );
+
+      expect(parser.formatValue(new Date(275_760, 8, 13))).to.equal(
+        '09/13/275760'
+      );
+      expect(parser.formatValue(new Date(2026, 0, 1))).to.equal('01/01/2026');
+      expect([year().start, year().end]).to.eql([6, 10]);
+      expect(parser.formatValue(null)).to.equal('__/__/____');
+    });
+
+    it('shows a year before 1 with a sign, and keeps it through an edit', () => {
+      const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
+      const date = new Date(2000, 0, 1);
+      date.setFullYear(-1);
+
+      const masked = parser.formatValue(date);
+      expect(masked).to.equal('01/01/-0001');
+
+      const edited = parser.parseValue(
+        parser.replace(masked, '02', 0, 2).value,
+        true
+      )!;
+      expect(edited.getFullYear()).to.equal(-1);
+      expect(edited.getMonth()).to.equal(1);
+    });
+
+    it('keeps at most four typed digits in a widened year part', () => {
+      const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
+      const masked = parser.formatValue(new Date(10_000, 0, 1));
+
+      // An edit in a year from code replaces the whole part.
+      expect(parser.replace(masked, '9', 6, 6).value).to.equal('01/01/9____');
+      expect(parser.replace(masked, '98765', 6, 11).value).to.equal(
+        '01/01/9876_'
+      );
+      // An edit of another part keeps the year from code.
+      expect(parser.replace(masked, '02', 0, 2).value).to.equal('02/01/10000');
+    });
+
+    it('counts a wide year part as complete with four typed digits', () => {
+      const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
+      parser.formatValue(new Date(10_000, 0, 1));
+
+      expect(parser.isComplete('01/01/2026_')).to.be.true;
+      expect(parser.parseValue('01/01/2026_', true)!.getFullYear()).to.equal(
+        2026
+      );
+      expect(parser.isComplete('01/01/202__')).to.be.false;
     });
   });
 
@@ -238,6 +300,48 @@ describe('DateTimeMaskParser', () => {
 
       expect(parser.parseDate('01/01/24__')!.getFullYear()).to.equal(2024);
       expect(parser.parseDate('01/01/75__')!.getFullYear()).to.equal(1975);
+    });
+  });
+
+  describe('Edit Parsing', () => {
+    const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
+    const previous = new Date(2020, 0, 1);
+
+    it('gives the date of a complete mask', () => {
+      const date = parser.parseEdit('12/25/2023', previous);
+
+      expect(date?.getTime()).to.equal(new Date(2023, 11, 25).getTime());
+    });
+
+    it('keeps the previous date while the date is incomplete', () => {
+      expect(parser.parseEdit('12/25/20__', previous)).to.equal(previous);
+      expect(parser.parseEdit('1_/__/____', previous)).to.equal(previous);
+      expect(parser.parseEdit('12/25/20__', null)).to.be.null;
+    });
+
+    it('keeps the previous date for an invalid date', () => {
+      expect(parser.parseEdit('02/30/2023', previous)).to.equal(previous);
+    });
+
+    it('gives null for a blank mask', () => {
+      expect(parser.parseEdit('__/__/____', previous)).to.be.null;
+      expect(parser.parseEdit('', previous)).to.be.null;
+    });
+
+    it('parses a complete mask when a literal is the prompt', () => {
+      const dashed = new DateTimeMaskParser({
+        format: 'yyyy-MM-dd',
+        promptCharacter: '-',
+      });
+      const date = new Date(2023, 11, 25);
+
+      expect(dashed.parseValue('2023-12-25', true)?.getTime()).to.equal(
+        date.getTime()
+      );
+      expect(dashed.parseEdit('2023-12-25', previous)?.getTime()).to.equal(
+        date.getTime()
+      );
+      expect(dashed.parseEdit('2023-12---', previous)).to.equal(previous);
     });
   });
 

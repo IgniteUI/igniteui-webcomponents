@@ -1,5 +1,11 @@
 import { ColorPickerResourceStringsEN } from 'igniteui-i18n-core';
-import { html, LitElement, type PropertyValues } from 'lit';
+import {
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import {
@@ -8,17 +14,25 @@ import {
   arrowLeft,
   arrowRight,
   arrowUp,
+  endKey,
+  homeKey,
+  pageDownKey,
+  pageUpKey,
+  shiftKey,
 } from '#internals/controllers/key-bindings.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { partMap } from '#internals/part-map.js';
+import { lastOf } from '#internals/utils/arrays.js';
 import {
   addSafeEventListener,
   preventDefault,
 } from '#internals/utils/events.js';
-import { asPercent, clamp } from '#internals/utils/math.js';
+import { asPercent, clamp, roundPrecise } from '#internals/utils/math.js';
 import { formatString } from '#internals/utils/strings.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import type { Gamut } from './converters.js';
+import { type GamutEdgePoint, gamutEdge } from './gamut.js';
 import { styles } from './themes/picker-canvas.base.css.js';
 
 export interface IgcPickerCanvasEventMap {
@@ -36,20 +50,86 @@ type CanvasGeometry = {
   marker: { width: number; height: number };
 };
 
+/**
+ * The keys that move the marker, and their steps in percent of each axis.
+ * An arrow moves the marker in its own direction, also in RTL, because the
+ * plane does not mirror.
+ */
+const KEY_STEPS: ReadonlyArray<
+  readonly [keys: string | string[], dx: number, dy: number]
+> = [
+  [arrowLeft, -1, 0],
+  [arrowRight, 1, 0],
+  [arrowUp, 0, -1],
+  [arrowDown, 0, 1],
+  [[shiftKey, arrowLeft], -10, 0],
+  [[shiftKey, arrowRight], 10, 0],
+  [[shiftKey, arrowUp], 0, -10],
+  [[shiftKey, arrowDown], 0, 10],
+  [pageUpKey, 0, -10],
+  [pageDownKey, 0, 10],
+  [homeKey, -10, 0],
+  [endKey, 10, 0],
+];
+
+/**
+ * Moves a marker offset by `delta` percent of `size`, to a whole percent
+ * within the canvas. `half` is the half-marker offset of the axis.
+ */
+function stepOffset(
+  offset: number,
+  half: number,
+  size: number,
+  delta: number
+): number {
+  const percent = clamp(
+    Math.round(asPercent(offset + half, size) + delta),
+    0,
+    100
+  );
+
+  return (percent / 100) * size - half;
+}
+
+/** The bottom band of the area, in percent, where the gamut edge label sits. */
+const LABEL_BAND = 10;
+
+/** The SVG points of a gamut edge, and the offset of its label from the right. */
+function drawEdge(edge: GamutEdgePoint[]): EdgeDrawing | undefined {
+  if (!edge.length) return undefined;
+
+  // The label goes left of the line in the band. An edge that ends at the
+  // right side, as at pure blue, has no point there: its last point is lowest.
+  const anchor = Math.min(
+    ...edge.filter(([, v]) => v <= LABEL_BAND).map(([s]) => s),
+    lastOf(edge)[0]
+  );
+
+  return {
+    points: edge
+      .map(([s, v]) => `${roundPrecise(s, 2)},${roundPrecise(100 - v, 2)}`)
+      .join(' '),
+    labelRight: `${roundPrecise(100 - anchor, 2)}%`,
+  };
+}
+
+type EdgeDrawing = { points: string; labelRight: string };
+
 /* blazorSuppress */
 /**
- * The saturation/value plane of {@link IgcColorPickerComponent} and the marker
- * that moves across it.
+ * The area of the color panel and its marker: HSV saturation by value at a
+ * hue, in sRGB, or in display-p3 with the gamut edge of sRGB.
  *
- * An internal building block of `igc-color-picker` - it is registered so the
- * picker can render it, but it is not part of the public component surface and
+ * An internal building block of the color panel - it is registered so the
+ * panel can render it, but it is not part of the public component surface and
  * is not exported from the package entry point.
  *
  * @element igc-picker-canvas
  *
  * @fires igcColorPicked - Emitted when a color is picked on the canvas. Does not bubble.
+ * @fires change - Emitted when a change ends, as for a range input: at the end of a drag and after each key.
  *
- * @csspart marker - The draggable marker indicating the picked saturation/value.
+ * @csspart marker - The draggable marker on the area that shows the picked color.
  * @csspart dragging - Present on the marker while it is being dragged.
  */
 export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPickerCanvasEventMap>(
@@ -67,8 +147,18 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
 
   private _dragGeometry?: CanvasGeometry;
 
+  private _edge?: EdgeDrawing;
+
   @state()
   private _dragging = false;
+
+  /** The gamut of the area. In display-p3, it draws the gamut edge of sRGB. */
+  @property({ reflect: true })
+  public gamut: Gamut = 'srgb';
+
+  /** The HSV hue of the area in its gamut. The gamut edge depends on it. */
+  @property({ type: Number, attribute: false })
+  public hue = 0;
 
   @property()
   public currentColor = '';
@@ -76,8 +166,8 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
   /**
    * The color the marker is filled with.
    *
-   * Distinct from `currentColor`: that one is the pure hue the saturation/value
-   * plane is built from, while this is the color actually picked out of it.
+   * Distinct from `currentColor`: that one is the pure hue the area is built
+   * from, while this is the color actually picked out of it.
    */
   @property()
   public markerColor = '';
@@ -89,17 +179,16 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
   public y = 0;
 
   /**
-   * The HSV saturation the marker currently sits at (0-100).
-   *
-   * The canvas positions the marker in pixels and has no notion of the color
-   * space behind it, so the owning picker feeds the saturation/value pair back
-   * in purely to give the marker an announceable value.
+   * How far across the area the marker sits (0-100), the `aria-valuenow` of
+   * the marker: the HSV saturation in the gamut of the area. The canvas
+   * positions the marker in pixels, so the color panel gives it both axes.
    */
   @property({ type: Number, attribute: false })
   public saturation = 0;
 
   /**
-   * The HSV value the marker currently sits at (0-100).
+   * How far up the area the marker sits (0-100): the HSV value in the gamut of
+   * the area.
    *
    * Named for the B of HSB rather than the V of HSV - on a custom element a
    * bare `value` reads as a form value, which this is not.
@@ -113,12 +202,11 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     ColorPickerResourceStringsEN.color_picker_canvas_label!;
 
   /**
-   * The format of the marker `aria-valuetext`. `{0}` is the saturation and
-   * `{1}` the brightness, both as whole percentages.
+   * The `aria-valuetext` of the marker. Without it, the marker gives the
+   * saturation and the brightness in English.
    */
   @property()
-  public markerValueFormat: string =
-    ColorPickerResourceStringsEN.color_picker_canvas_value!;
+  public markerValueText?: string;
 
   constructor() {
     super();
@@ -131,11 +219,20 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
       this._handleLostPointerCapture
     );
 
-    addKeybindings(this, { bindingDefaults: { repeat: true } })
-      .set(arrowDown, this._onArrowKey.bind(this, { dx: 0, dy: 1 }))
-      .set(arrowUp, this._onArrowKey.bind(this, { dx: 0, dy: -1 }))
-      .set(arrowLeft, this._onArrowKey.bind(this, { dx: -1, dy: 0 }))
-      .set(arrowRight, this._onArrowKey.bind(this, { dx: 1, dy: 0 }));
+    const bindings = addKeybindings(this, {
+      bindingDefaults: { repeat: true },
+    });
+
+    for (const [keys, dx, dy] of KEY_STEPS) {
+      bindings.set(keys, () => this._step(dx, dy));
+    }
+  }
+
+  protected override willUpdate(properties: PropertyValues<this>): void {
+    if (properties.has('gamut') || properties.has('hue')) {
+      this._edge =
+        this.gamut === 'display-p3' ? drawEdge(gamutEdge(this.hue)) : undefined;
+    }
   }
 
   protected override updated(properties: PropertyValues<this>): void {
@@ -186,8 +283,29 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     this.y = nextY;
   }
 
-  private _onArrowKey({ dx, dy }: { dx: number; dy: number }): void {
-    this._commitPosition(this.x + dx, this.y + dy, this._measure());
+  /**
+   * Moves the marker by percentages of the canvas, so a step is the same at
+   * every canvas size. Only the axis that moves snaps to a whole percent.
+   */
+  private _step(dx: number, dy: number): void {
+    const geometry = this._measure();
+    const { rect, marker } = geometry;
+
+    // A hidden canvas has no size to step against.
+    if (!(rect.width && rect.height)) {
+      return;
+    }
+
+    this._commitPosition(
+      dx ? stepOffset(this.x, marker.width, rect.width, dx) : this.x,
+      dy ? stepOffset(this.y, marker.height, rect.height, dy) : this.y,
+      geometry
+    );
+    this._emitChange();
+  }
+
+  private _emitChange(): void {
+    this.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   private _move(event: PointerEvent): void {
@@ -218,6 +336,7 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     this._dragGeometry = undefined;
     this._dragging = false;
     this._marker?.focus();
+    this._emitChange();
   }
 
   public getMarkerDimensions(): { width: number; height: number } {
@@ -228,6 +347,25 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     return marker
       ? { width: marker.offsetWidth / 2, height: marker.offsetHeight / 2 }
       : { width: 0, height: 0 };
+  }
+
+  /** The gamut edge and its label. They only show: the marker crosses them. */
+  private _renderGamutEdge(): TemplateResult | typeof nothing {
+    if (!this._edge) return nothing;
+
+    // "sRGB" is a fixed literal, not a resource string: it is the name of a
+    // standard in every language, and the label is hidden from assistive
+    // technology.
+    return html`
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points=${this._edge.points}></polyline>
+      </svg>
+      <span
+        aria-hidden="true"
+        style=${styleMap({ right: this._edge.labelRight })}
+        >sRGB</span
+      >
+    `;
   }
 
   protected override render() {
@@ -242,6 +380,7 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     // ARIA has no 2D slider, so `aria-valuetext` carries both axes.
     // Otherwise a vertical move is announced as "no change".
     return html`
+      ${this._renderGamutEdge()}
       <div
         part=${partMap({ marker: true, dragging: this._dragging })}
         style=${styles}
@@ -251,11 +390,14 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow=${saturation}
-        aria-valuetext=${formatString(
-          this.markerValueFormat,
-          saturation,
-          brightness
-        )}
+        aria-valuetext=${
+          this.markerValueText ??
+          formatString(
+            ColorPickerResourceStringsEN.color_picker_canvas_value!,
+            saturation,
+            brightness
+          )
+        }
       ></div>
     `;
   }

@@ -87,16 +87,16 @@ const metadata: Meta<IgcSelectComponent> = {
       type: {
         name: 'enum',
         value: [
-          'bottom',
           'top',
           'top-start',
           'top-end',
+          'bottom',
           'bottom-start',
           'bottom-end',
-          'left',
           'right',
           'right-start',
           'right-end',
+          'left',
           'left-start',
           'left-end',
         ],
@@ -104,16 +104,16 @@ const metadata: Meta<IgcSelectComponent> = {
       description:
         'The preferred placement of the select dropdown around its input.',
       options: [
-        'bottom',
         'top',
         'top-start',
         'top-end',
+        'bottom',
         'bottom-start',
         'bottom-end',
-        'left',
         'right',
         'right-start',
         'right-end',
+        'left',
         'left-start',
         'left-end',
       ],
@@ -162,7 +162,8 @@ const metadata: Meta<IgcSelectComponent> = {
     },
     open: {
       type: 'boolean',
-      description: 'Whether the component is open.',
+      description:
+        'Whether the component is open. A disabled form control stays closed.',
       control: 'boolean',
       table: { defaultValue: { summary: 'false' } },
     },
@@ -207,16 +208,16 @@ interface IgcSelectArgs {
   placeholder: string;
   /** The preferred placement of the select dropdown around its input. */
   placement:
-    | 'bottom'
     | 'top'
     | 'top-start'
     | 'top-end'
+    | 'bottom'
     | 'bottom-start'
     | 'bottom-end'
-    | 'left'
     | 'right'
     | 'right-start'
     | 'right-end'
+    | 'left'
     | 'left-start'
     | 'left-end';
   /**
@@ -240,7 +241,7 @@ interface IgcSelectArgs {
   keepOpenOnSelect: boolean;
   /** Whether the component stays open when the user clicks outside of it. */
   keepOpenOnOutsideClick: boolean;
-  /** Whether the component is open. */
+  /** Whether the component is open. A disabled form control stays closed. */
   open: boolean;
   /**
    * The behavior of the component when a parent container scrolls.

@@ -40,13 +40,14 @@ const metadata: Meta<IgcRangeSliderComponent> = {
   argTypes: {
     lower: {
       type: 'number',
-      description: 'The current value of the lower thumb.',
+      description:
+        'The current value of the lower thumb. Until it is set, it follows\n`lowerBound`, or the nearest step inside the bounds when `lowerBound` is\noff the steps. The removal of the attribute, or a `null` value, unsets it\nagain.',
       control: 'number',
     },
     upper: {
       type: 'number',
       description:
-        'The current value of the upper thumb. Until it is set, and after the\nattribute is removed, it follows `upperBound`.',
+        'The current value of the upper thumb. Until it is set, it follows\n`upperBound`, or the nearest step inside the bounds when `upperBound` is\noff the steps. The removal of the attribute, or a `null` value, unsets it\nagain.',
       control: 'number',
     },
     thumbLabelLower: {
@@ -125,10 +126,10 @@ const metadata: Meta<IgcRangeSliderComponent> = {
       table: { defaultValue: { summary: '0' } },
     },
     tickOrientation: {
-      type: { name: 'enum', value: ['start', 'end', 'mirror'] },
+      type: { name: 'enum', value: ['end', 'mirror', 'start'] },
       description:
         'Where the ticks are drawn: before the track (`start`), after it (`end`),\nor on both sides (`mirror`).',
-      options: ['start', 'end', 'mirror'],
+      options: ['end', 'mirror', 'start'],
       control: { type: 'inline-radio' },
       table: { defaultValue: { summary: 'end' } },
     },
@@ -184,11 +185,18 @@ const metadata: Meta<IgcRangeSliderComponent> = {
 export default metadata;
 
 interface IgcRangeSliderArgs {
-  /** The current value of the lower thumb. */
+  /**
+   * The current value of the lower thumb. Until it is set, it follows
+   * `lowerBound`, or the nearest step inside the bounds when `lowerBound` is
+   * off the steps. The removal of the attribute, or a `null` value, unsets it
+   * again.
+   */
   lower: number;
   /**
-   * The current value of the upper thumb. Until it is set, and after the
-   * attribute is removed, it follows `upperBound`.
+   * The current value of the upper thumb. Until it is set, it follows
+   * `upperBound`, or the nearest step inside the bounds when `upperBound` is
+   * off the steps. The removal of the attribute, or a `null` value, unsets it
+   * again.
    */
   upper: number;
   /** The accessible name of the lower thumb. */
@@ -249,7 +257,7 @@ interface IgcRangeSliderArgs {
    * Where the ticks are drawn: before the track (`start`), after it (`end`),
    * or on both sides (`mirror`).
    */
-  tickOrientation: 'start' | 'end' | 'mirror';
+  tickOrientation: 'end' | 'mirror' | 'start';
   /** Whether the labels of the primary ticks are hidden. */
   hidePrimaryLabels: boolean;
   /** Whether the labels of the secondary ticks are hidden. */

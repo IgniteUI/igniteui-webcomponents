@@ -1,5 +1,6 @@
 import { LitElement } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
+import { addValueStateMotion } from '#animations/value-state.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
 import {
   addSlotController,
@@ -44,39 +45,28 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
     return checkBoxValidators;
   }
 
-  protected readonly _slots = addSlotController(this, {
-    slots: Slots,
-    onChange: this._handleSlotChange,
-  });
+  protected readonly _slots = addSlotController(this, { slots: Slots });
 
   protected readonly _focusRingManager = addKeyboardFocusRing(this);
   protected override readonly _formValue = createFormValueState(this, {
     initialValue: false,
     transformers: FormValueBooleanTransformers,
   });
-  protected _value!: string;
 
   @query('input', true)
   protected readonly _input!: HTMLInputElement;
 
-  @state()
-  protected _hideLabel = true;
+  /** Whether the label slot is empty. */
+  protected get _hideLabel(): boolean {
+    return !this._slots.hasAssignedNodes(DefaultSlot);
+  }
 
   /**
    * The value of the control, submitted when the control is checked.
    * @attr
    */
   @property()
-  public set value(value: string) {
-    this._value = value;
-    if (this.checked) {
-      this._formValue.setValueAndFormState(this.checked);
-    }
-  }
-
-  public get value(): string {
-    return this._value;
-  }
+  public value!: string;
 
   /* @tsTwoWayProperty(true, "igcChange", "detail.checked", false) */
   /**
@@ -98,6 +88,18 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
    */
   @property({ reflect: true, attribute: 'label-position' })
   public labelPosition: ToggleLabelPosition = 'after';
+
+  constructor() {
+    super();
+    addValueStateMotion(this, {
+      watch: () => this._watchedState(),
+    });
+  }
+
+  /** The watched values. The checkbox adds `indeterminate`. */
+  protected _watchedState(): unknown[] {
+    return [this.checked, this.disabled];
+  }
 
   /** Simulates a click on the control. */
   public override click(): void {
@@ -124,15 +126,12 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
     this._input.click();
   }
 
-  protected _handleSlotChange(): void {
-    this._hideLabel = !this._slots.hasAssignedNodes(DefaultSlot);
-  }
-
   protected _handleClick(event: PointerEvent): void {
     event.stopPropagation();
 
-    this._setTouchedState();
-    this.checked = !this.checked;
+    this._writeFrom('user', () => {
+      this.checked = !this.checked;
+    });
     this.emitEvent('igcChange', {
       detail: { checked: this.checked, value: this.value },
     });

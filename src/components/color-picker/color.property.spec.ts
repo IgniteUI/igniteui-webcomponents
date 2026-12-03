@@ -4,8 +4,15 @@ import { fc } from '#internals/testing/fast-check-setup.spec.js';
 import { expectCloseTo } from '#internals/testing/helpers.spec.js';
 import type { ColorFormat } from '../types.js';
 import { isValidColor, normalizeColor, parseColor } from './common.js';
-import { converter, type RGB } from './converters.js';
-import { ColorModel, getContext } from './model.js';
+import { converter, type Gamut, type RGB } from './converters.js';
+import { isInGamut, toGamut } from './gamut.js';
+import {
+  ColorModel,
+  colorFormats,
+  colorKey,
+  getContext,
+  keepsColor,
+} from './model.js';
 
 const EPSILON = 1e-6;
 
@@ -20,6 +27,7 @@ const tenths = (max: number) =>
  */
 const channel = tenths(2550);
 const byte = fc.integer({ min: 0, max: 255 });
+const bytes = fc.tuple(byte, byte, byte);
 const alpha = fc.double({ min: 0, max: 1, noNaN: true });
 const rgb = fc.tuple(channel, channel, channel);
 const hsl = fc.tuple(tenths(3599), tenths(1000), tenths(1000));
@@ -49,6 +57,16 @@ const operation = fc.oneof(
   fc.record({ key: fc.constant('sv'), value: fc.tuple(number, number) })
 );
 
+/**
+ * Whether the engine converts OKLCH with the CSS Color 4 matrices. Chromium
+ * does not, so a channel near 0 can come back one step off there. This color
+ * shows it.
+ */
+function hasSpecOklab(): boolean {
+  const color = ColorModel.parse('oklch(67.93% 0.22066 143.91)');
+  return color.asString('hex') === '#01b825';
+}
+
 function expectInRange(values: number[], max: number[]) {
   values.forEach((value, i) => {
     expect(Number.isNaN(value), `${values}`).to.be.false;
@@ -59,10 +77,10 @@ function expectInRange(values: number[], max: number[]) {
 describe('Color properties', () => {
   const ctx = getContext();
 
-  describe('Converters', () => {
+  describe('Color converters', () => {
     it('round-trips integer channels through hex exactly', () => {
       fc.assert(
-        fc.property(fc.tuple(byte, byte, byte), (value) => {
+        fc.property(bytes, (value) => {
           const hex = converter.rgb.hex(value);
 
           expect(hex).to.match(/^[0-9a-f]{6}$/);
@@ -123,12 +141,57 @@ describe('Color properties', () => {
           expectInRange(converter.rgb.hsv(rgbValue), [360, 100, 100]);
           expectInRange(converter.hsl.rgb(hslValue), [255, 255, 255]);
           expectInRange(converter.hsl.hsv(hslValue), [360, 100, 100]);
+          expectInRange(converter.rgb.oklch(rgbValue), [100, 0.33, 360]);
         })
       );
     });
   });
 
-  describe('Parsing', () => {
+  describe('Gamut copies', () => {
+    const gamut = fc.constantFrom<Gamut>('srgb', 'display-p3');
+    // Lightness inside black and white, chroma past every gamut.
+    const oklch = fc.tuple(
+      fc.integer({ min: 1, max: 99 }),
+      fc.integer({ min: 0, max: 500 }).map((c) => c / 1000),
+      fc.integer({ min: 0, max: 3599 }).map((h) => h / 10)
+    );
+
+    it('gives every color a copy inside a gamut, with its lightness and hue', () => {
+      fc.assert(
+        fc.property(oklch, gamut, ([l, c, h], target) => {
+          const rgb = converter.oklch.rgb([l, c, h]);
+          const copy = toGamut(rgb, target);
+          const back = target === 'srgb' ? copy : converter.p3.rgb(copy);
+          const [lightness, chroma, hue] = converter.rgb.oklch(back);
+
+          expectInRange(copy, [255, 255, 255]);
+          expect(chroma).to.be.at.most(c + EPSILON);
+          expect(lightness).to.be.closeTo(l, 1e-3);
+
+          // A copy with almost no chroma has no stable hue.
+          if (chroma > 1e-3) {
+            const turn = Math.abs(hue - h) % 360;
+            expect(Math.min(turn, 360 - turn)).to.be.below(0.01);
+          }
+        })
+      );
+    });
+
+    it('keeps a color inside a gamut', () => {
+      fc.assert(
+        fc.property(rgb, (value) => {
+          expectCloseTo(toGamut(value as RGB, 'srgb'), value, EPSILON);
+          expectCloseTo(
+            converter.p3.rgb(toGamut(value as RGB, 'display-p3')),
+            value,
+            1e-6
+          );
+        })
+      );
+    });
+  });
+
+  describe('Color parsing', () => {
     it('never throws and returns channels in range for any string', () => {
       fc.assert(
         fc.property(colorString, (value) => {
@@ -154,18 +217,84 @@ describe('Color properties', () => {
       );
     });
 
+    it('keeps any `color(srgb)` color, also with channels outside 0-1', () => {
+      // A channel outside 0-1 is outside the sRGB gamut, and stays there.
+      const unit = fc.integer({ min: -500, max: 1500 }).map((v) => v / 1000);
+
+      fc.assert(
+        fc.property(fc.tuple(unit, unit, unit), alpha, (channels, a) => {
+          const [r, g, b] = channels;
+          const parsed = parseColor(`color(srgb ${r} ${g} ${b} / ${a})`, ctx);
+
+          expectCloseTo(
+            parsed.value,
+            channels.map((channel) => channel * 255),
+            0.01
+          );
+          expect(parsed.alpha).to.be.closeTo(a, 1 / 255 + EPSILON);
+        })
+      );
+    });
+
+    it('parses any color outside the legacy syntax into sRGB', () => {
+      const unit = fc.integer({ min: 0, max: 1000 }).map((v) => v / 1000);
+      const modernColor = fc.oneof(
+        fc
+          .tuple(
+            fc.integer({ min: 0, max: 100 }),
+            fc.integer({ min: 0, max: 400 }).map((v) => v / 1000),
+            fc.integer({ min: 0, max: 360 })
+          )
+          .map(([l, c, h]) => `oklch(${l}% ${c} ${h})`),
+        fc
+          .tuple(
+            fc.integer({ min: 0, max: 100 }),
+            fc.integer({ min: -150, max: 150 }),
+            fc.integer({ min: -150, max: 150 })
+          )
+          .map(([l, a, b]) => `lab(${l}% ${a} ${b})`),
+        fc
+          .tuple(
+            fc.constantFrom(
+              'display-p3',
+              'rec2020',
+              'a98-rgb',
+              'prophoto-rgb',
+              'srgb-linear',
+              'xyz'
+            ),
+            unit,
+            unit,
+            unit
+          )
+          .map(([space, ...values]) => `color(${space} ${values.join(' ')})`)
+      );
+
+      fc.assert(
+        fc.property(modernColor, (value) => {
+          const model = ColorModel.parse(value);
+
+          expect(model.isEmpty, value).to.be.false;
+          expect(model.asString('hex'), value).to.match(/^#[0-9a-f]{6}$/);
+        })
+      );
+    });
+
     it('parses the string of a color model back to the same color', () => {
       const tolerance: Record<ColorFormat, number> = {
         hex: 0.5,
         rgb: 0.5,
         hsl: 5,
+        // Half a step to the whole channel, up to 0.46 of a step from the
+        // decimals, and up to 0.47 more in Chromium.
+        oklch: hasSpecOklab() ? 1 : 1.5,
       };
 
       fc.assert(
         fc.property(
           rgb,
           alpha,
-          fc.constantFrom<ColorFormat>('hex', 'rgb', 'hsl'),
+          fc.constantFrom(...colorFormats),
           fc.boolean(),
           (value, a, format, forceAlpha) => {
             const model = new ColorModel(value as RGB, a);
@@ -178,9 +307,22 @@ describe('Color properties', () => {
         )
       );
     });
+
+    it('gives an 8-bit color back from its oklch string', () => {
+      const tolerance = hasSpecOklab() ? 0 : 1;
+
+      fc.assert(
+        fc.property(bytes, (value) => {
+          const text = new ColorModel(value).asString('oklch');
+          const back = ColorModel.parse(text).toRGB().map(Math.round);
+
+          expectCloseTo(back, value, tolerance);
+        })
+      );
+    });
   });
 
-  describe('Model', () => {
+  describe('Color model', () => {
     it('keeps every color space in range for any sequence of writes', () => {
       fc.assert(
         fc.property(fc.array(operation, { maxLength: 10 }), (operations) => {
@@ -199,6 +341,56 @@ describe('Color properties', () => {
             expectInRange(model.toHSV(), [360, 100, 100]);
             expectInRange([model.alpha], [1]);
           }
+        })
+      );
+    });
+
+    it('keeps both gamuts in range for any sequence of display-p3 and sRGB writes', () => {
+      const p3Write = fc.tuple(number, number, number);
+
+      fc.assert(
+        fc.property(
+          fc.array(fc.oneof(p3Write, fc.constant(null)), { maxLength: 8 }),
+          (writes) => {
+            const model = ColorModel.default();
+
+            for (const write of writes) {
+              if (write) {
+                const [h, s, v] = write;
+                model.setHue(h, 'display-p3');
+                model.setSaturationAndValue(s, v, 'display-p3');
+              } else {
+                model.setSaturationAndValue(50, 50);
+              }
+
+              expect(isInGamut(model.toExtendedRGB(), 'display-p3')).to.be.true;
+              expectInRange(model.toRGB(), [255, 255, 255]);
+              expectInRange(model.toHSV('display-p3'), [360, 100, 100]);
+              expectInRange(model.toHSV(), [360, 100, 100]);
+              expectInRange(model.toHSL(), [360, 100, 100]);
+            }
+          }
+        )
+      );
+    });
+
+    it('keeps a color for a write of its sRGB copy, and not the other way', () => {
+      const wide = fc
+        .tuple(
+          fc.integer({ min: 1, max: 99 }),
+          fc.integer({ min: 0, max: 400 }).map((c) => c / 1000),
+          fc.integer({ min: 0, max: 359 })
+        )
+        .map(([l, c, h]) => new ColorModel(converter.oklch.rgb([l, c, h])));
+
+      fc.assert(
+        fc.property(wide, (color) => {
+          const copy = new ColorModel(color.toRGB());
+
+          expect(keepsColor(color, copy)).to.be.true;
+          expect(keepsColor(copy, color)).to.equal(
+            colorKey(copy) === colorKey(color)
+          );
         })
       );
     });

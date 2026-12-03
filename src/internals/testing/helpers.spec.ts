@@ -1,9 +1,33 @@
 import { expect, nextFrame } from '@open-wc/testing';
 import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
-import { stub } from 'sinon';
+import { type SinonSpy, stub } from 'sinon';
 import { type CalendarDay, toCalendarDay } from '../date/model.js';
 import { getCenterPoint } from '../utils/dom.js';
 import { toKebabCase } from '../utils/strings.js';
+
+/** The shadow roots of `root` and its descendants, nested ones included. */
+export function shadowRootsIn(root: Element | ShadowRoot): ShadowRoot[] {
+  return [root, ...root.querySelectorAll('*')].flatMap((node) => {
+    const shadow = (node as Element).shadowRoot;
+    return shadow ? [shadow, ...shadowRootsIn(shadow)] : [];
+  });
+}
+
+/** The elements in `root` and in every shadow tree under it. */
+export function elementsIn(root: Element | ShadowRoot): Element[] {
+  return [root, ...shadowRootsIn(root)].flatMap((node) => [
+    ...node.querySelectorAll('*'),
+  ]);
+}
+
+/** Names `element` in test output as `localName[part="…"]::pseudo`. */
+export function partLabel(
+  element: Element,
+  pseudoElement?: string | null
+): string {
+  const part = element.getAttribute('part');
+  return `${element.localName}${part ? `[part="${part}"]` : ''}${pseudoElement ?? ''}`;
+}
 
 /** Returns the animations of the element and, optionally, its descendants. */
 export function getAnimationsFor(
@@ -52,11 +76,18 @@ export function finishBackdrop(dialog: HTMLDialogElement): CSSStyleDeclaration {
   return getComputedStyle(dialog, '::backdrop');
 }
 
-/** Waits two animation frames, so a started view transition settles. */
-export async function viewTransitionComplete(): Promise<void> {
+/**
+ * Waits until the browser paints a frame, so that a later style change can
+ * transition from the painted styles. One `nextFrame()` resumes before its
+ * frame computes the styles.
+ */
+export async function painted(): Promise<void> {
   await nextFrame();
   await nextFrame();
 }
+
+/** Waits two animation frames, so a started view transition settles. */
+export const viewTransitionComplete = painted;
 
 /**
  * Clicks the center of `element` with real mouse input. A link click reveals
@@ -65,8 +96,49 @@ export async function viewTransitionComplete(): Promise<void> {
  */
 export async function clickWithMouse(element: Element): Promise<void> {
   element.scrollIntoView({ block: 'nearest' });
+  await sendMouse({ type: 'click', position: centerOf(element) });
+}
+
+/** Moves the real mouse over the center of `element`. */
+export async function hoverWithMouse(element: Element): Promise<void> {
+  await sendMouse({ type: 'move', position: centerOf(element) });
+}
+
+function centerOf(element: Element): [number, number] {
   const { x, y } = getCenterPoint(element);
-  await sendMouse({ type: 'click', position: [Math.round(x), Math.round(y)] });
+  return [Math.round(x), Math.round(y)];
+}
+
+export const INTERACTION_STATES = ['idle', 'focused', 'hovered'] as const;
+
+export type InteractionState = (typeof INTERACTION_STATES)[number];
+
+/**
+ * Puts `element` in `state`, also after the states before it in
+ * `INTERACTION_STATES`. Idle moves the pointer away only when it hovers the
+ * element. Hover changes in a frame, so synchronous checks right after idle
+ * see no hover; hovered waits one frame when the hover is not there yet.
+ */
+export async function enterState(
+  state: InteractionState,
+  element: HTMLElement
+): Promise<void> {
+  if (state === 'focused') {
+    element.focus();
+    return;
+  }
+
+  element.blur();
+
+  if (state === 'hovered') {
+    await hoverWithMouse(element);
+
+    if (!element.matches(':hover')) {
+      await nextFrame();
+    }
+  } else if (element.matches(':hover')) {
+    await sendMouse({ type: 'move', position: [0, 0] });
+  }
 }
 
 /** Removes the fragment and the scroll that a link to an element left. */
@@ -104,6 +176,11 @@ export function isUnderPageLayer(element: Element, target: Element): boolean {
   layer.remove();
   parent.style.removeProperty('position');
   return hit === layer;
+}
+
+/** Returns whether the `transform` of `element` flips it horizontally. */
+export function isMirrored(element: Element): boolean {
+  return new DOMMatrix(getComputedStyle(element).transform).a === -1;
 }
 
 export function isFocused(element?: Element): boolean {
@@ -154,15 +231,15 @@ export function suppressResizeObserverLoopError(): void {
 }
 
 /** Runs `fn` with `sheets` added to the document, then restores its style sheets. */
-export async function withDocumentSheets(
+export async function withDocumentSheets<R>(
   sheets: CSSStyleSheet[],
-  fn: () => unknown
-): Promise<void> {
+  fn: () => R | Promise<R>
+): Promise<R> {
   const adopted = [...document.adoptedStyleSheets];
   document.adoptedStyleSheets = [...adopted, ...sheets];
 
   try {
-    await fn();
+    return await fn();
   } finally {
     document.adoptedStyleSheets = adopted;
   }
@@ -213,6 +290,37 @@ export function catchListenerErrors(fn: () => void): unknown[] {
 }
 
 /**
+ * The name and the detail of each call of a spy on `emitEvent`. With `names`,
+ * only the events of these names.
+ */
+export function emittedEvents(
+  eventSpy: SinonSpy,
+  names?: readonly string[]
+): [string, unknown][] {
+  return eventSpy
+    .getCalls()
+    .filter(({ args }) => !names || names.includes(args[0]))
+    .map(({ args }) => [args[0], args[1]?.detail]);
+}
+
+/** Runs `fn` and returns the number of writes of `attribute` on `element`. */
+export function attributeWrites(
+  element: Element,
+  attribute: string,
+  fn: () => void
+): number {
+  const observer = new MutationObserver(() => {});
+  observer.observe(element, { attributeFilter: [attribute] });
+
+  try {
+    fn();
+    return observer.takeRecords().length;
+  } finally {
+    observer.disconnect();
+  }
+}
+
+/**
  * Axe options for components that publish required ARIA relations through
  * ARIA element reflection. Reflection blanks the content attribute that axe
  * reads, so axe trips `aria-required-attr`. Assert such a relation by element
@@ -220,4 +328,23 @@ export function catchListenerErrors(fn: () => void): unknown[] {
  */
 export const axeReflectedRelationsOptions = {
   ignoredRules: ['aria-required-attr'],
+};
+
+/**
+ * Axe options for components with a visually hidden `<label>`, such as the
+ * format select of the color panel. The `label-title-only` rule expects a
+ * visible label.
+ */
+export const axeHiddenLabelOptions = {
+  ignoredRules: ['label-title-only'],
+};
+
+/**
+ * Axe options for a list with keyboard navigation. The list and its items
+ * take their roles through `ElementInternals`, which axe does not read, so
+ * axe sees an option or a grid cell without its required parent and trips
+ * `aria-required-parent`. Assert the roles through `internalsOf()` instead.
+ */
+export const axeListInternalsRolesOptions = {
+  ignoredRules: ['aria-required-parent'],
 };

@@ -2,6 +2,7 @@ import { ChipResourceStringsEN } from 'igniteui-i18n-core';
 import { html, LitElement, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
 import { createRef, ref } from 'lit/directives/ref.js';
+import { addValueStateMotion } from '#animations/value-state.js';
 import {
   ariaBindings,
   HOST_DISCLOSURE_ATTRIBUTES,
@@ -21,6 +22,7 @@ import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { renderSlottedIcon } from '#internals/templates/slotted-icon.js';
+import { markUserChange } from '#internals/user-change.js';
 import { all } from '#themes/chip/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -78,8 +80,18 @@ export default class IgcChipComponent extends I18nMixin(
     registerComponent(IgcChipComponent, IgcIconComponent);
   }
 
+  private readonly _baseRef = createRef<HTMLElement>();
   private readonly _removePartRef = createRef<HTMLSlotElement>();
   private readonly _slots = addSlotController(this, { slots: Slots });
+
+  private readonly _motion = addValueStateMotion(this, {
+    target: () => this._baseRef.value,
+    watch: () => [this.selected, this.variant, this.outlined, this.disabled],
+    // The indicator shows or goes at once, also during a selection by the user.
+    instant: () => [this.selectable],
+    // The indicator of a deselected chip stays until its exit ends.
+    settled: () => this.requestUpdate(),
+  });
 
   /**
    * Whether the chip is disabled.
@@ -147,12 +159,9 @@ export default class IgcChipComponent extends I18nMixin(
     }).setActivateHandler(this._handleRemove);
   }
 
-  private _hasSlotted(...slots: InferSlotNames<typeof Slots>[]): boolean {
-    return slots.some((slot) => this._slots.hasAssignedElements(slot));
-  }
-
   protected _handleSelect(): void {
     if (this.selectable) {
+      markUserChange(this);
       this.selected = !this.selected;
       this.emitEvent('igcSelect', { detail: this.selected });
     }
@@ -161,6 +170,10 @@ export default class IgcChipComponent extends I18nMixin(
   protected _handleRemove(event: Event): void {
     event.stopPropagation();
     this.emitEvent('igcRemove');
+  }
+
+  private _hasSlotted(...slots: InferSlotNames<typeof Slots>[]): boolean {
+    return slots.some((slot) => this._slots.hasAssignedElements(slot));
   }
 
   /* alternateName: focusComponent */
@@ -178,16 +191,24 @@ export default class IgcChipComponent extends I18nMixin(
   }
 
   protected _renderPrefix() {
-    const showSelected = this.selectable && this.selected;
+    const hasPrefix = this._hasSlotted('start', 'prefix');
+    const animated = this._motion.userAnimating;
+    const hasIndicator = this.selectable && (this.selected || animated);
 
     return html`
-      <span
-        part="prefix"
-        ?hidden=${!showSelected && !this._hasSlotted('start', 'prefix')}
-      >
+      <span part="prefix" ?hidden=${!hasIndicator && !hasPrefix}>
         ${
-          showSelected
-            ? renderSlottedIcon({ slot: 'select', icon: 'selected' })
+          hasIndicator
+            ? html`
+                <span
+                  data-indicator
+                  ?data-entering=${animated && this.selected}
+                  ?data-leaving=${!this.selected}
+                  ?data-gap=${hasPrefix}
+                >
+                  ${renderSlottedIcon({ slot: 'select', icon: 'selected' })}
+                </span>
+              `
             : nothing
         }
         <slot name="start"></slot>
@@ -233,7 +254,7 @@ export default class IgcChipComponent extends I18nMixin(
     const ariaPressed = this.selectable ? this.selected.toString() : null;
 
     return html`
-      <div part="base">
+      <div ${ref(this._baseRef)} part="base">
         <button
           ${ariaBindings({ ...hostAria(this), ...hostDisclosure(this) })}
           part="action"

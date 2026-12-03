@@ -6,6 +6,7 @@ import { ref } from 'lit/directives/ref.js';
 
 import {
   IgcButtonComponent,
+  IgcColorPanelComponent,
   IgcColorPickerComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
@@ -15,7 +16,11 @@ import {
   formSubmitHandler,
 } from './story.js';
 
-defineComponents(IgcColorPickerComponent, IgcButtonComponent);
+defineComponents(
+  IgcColorPickerComponent,
+  IgcColorPanelComponent,
+  IgcButtonComponent
+);
 
 // region default
 const metadata: Meta<IgcColorPickerComponent> = {
@@ -25,7 +30,7 @@ const metadata: Meta<IgcColorPickerComponent> = {
     docs: {
       description: {
         component:
-          'Color input component.\n\nThe user picks a color with the HSV saturation/value canvas, the hue slider\nand the optional alpha slider. The user can also type a color string: hex,\nrgb(a), hsl(a) or a named CSS color.\n\nThe component supports pre-defined swatches and the native EyeDropper API,\nwhere the browser provides one. The anchor is a trigger button\n(`mode="default"`) or an editable text field (`mode="input"`).',
+          'Color input component.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value. In the `oklch` format it spans\nthe display-p3 gamut, and a line marks where the sRGB gamut ends. The user\ncan also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`\nor a named color.\n\nThe component supports pre-defined swatches and the native EyeDropper API,\nwhere the browser provides one. The anchor is a trigger button\n(`mode="default"`) or an editable text field (`mode="input"`).',
       },
     },
     actions: {
@@ -49,15 +54,15 @@ const metadata: Meta<IgcColorPickerComponent> = {
     value: {
       type: 'string',
       description:
-        'The value of the component as a CSS color string. Accepts hex, rgb(a),\nhsl(a) and named colors.\n\nAn empty, whitespace-only or invalid string clears the value.',
+        'The value of the component as a CSS color string. Accepts any CSS color,\nsuch as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.\n\nThe component keeps a color outside the sRGB gamut. The `hex`, `rgb` and\n`hsl` formats give its sRGB copy: the same OKLCH lightness and hue with\nless chroma. A write of that copy keeps the color, so a framework that\nwrites the value back does not drop it.\n\nAn empty, whitespace-only or invalid string clears the value. So does a\ncolor that depends on its context: `currentcolor`, `var()`, `light-dark()`\nor a system color.',
       control: 'text',
     },
     format: {
-      type: { name: 'enum', value: ['hex', 'rgb', 'hsl'] },
+      type: { name: 'enum', value: ['hex', 'rgb', 'hsl', 'oklch'] },
       description:
-        'The color format of the string value.\n\nA format change renders `value` in the new notation. The color does not\nchange, so the component emits no `igcInput` or `igcChange`.',
-      options: ['hex', 'rgb', 'hsl'],
-      control: { type: 'inline-radio' },
+        'The color format of the string value.\n\nA format change renders `value` in the new notation. The color does not\nchange, so the component emits no `igcInput` or `igcChange`. A color\noutside the sRGB gamut stays, so a switch back to `oklch` shows it again.',
+      options: ['hex', 'rgb', 'hsl', 'oklch'],
+      control: { type: 'select' },
       table: { defaultValue: { summary: 'hex' } },
     },
     hideFormats: {
@@ -79,6 +84,36 @@ const metadata: Meta<IgcColorPickerComponent> = {
       options: ['default', 'input'],
       control: { type: 'inline-radio' },
       table: { defaultValue: { summary: 'default' } },
+    },
+    selectionCommit: {
+      type: { name: 'enum', value: ['immediate', 'confirm'] },
+      description:
+        'When the changes of the user in the popup apply. With `confirm`, they\nchange a draft: `value` keeps its color, and the popup shows the initial\ncolor beside the draft. Apply, or Enter on the canvas marker, a slider or\na swatch, applies the draft with one `igcChange`. Cancel and every other\nclose drop it.',
+      options: ['immediate', 'confirm'],
+      control: { type: 'inline-radio' },
+      table: { defaultValue: { summary: 'immediate' } },
+    },
+    views: {
+      type: 'string',
+      description:
+        'The views of the popup, as a space-separated list of `gradient` and\n`swatches`. With both views, a view switcher shows at the top.\n\nWith only the gradient view, the swatch list shows below the gradient\ncontrols. With the swatch view, the swatch list shows only in that view.',
+      control: 'text',
+      table: { defaultValue: { summary: 'gradient' } },
+    },
+    activeView: {
+      type: { name: 'enum', value: ['gradient', 'swatches'] },
+      description:
+        'The view on screen in the popup: `gradient` or `swatches`. The view\nswitcher sets it and emits no event. A view that `views` does not have\ngives the first view of `views`.',
+      options: ['gradient', 'swatches'],
+      control: { type: 'inline-radio' },
+      table: { defaultValue: { summary: 'gradient' } },
+    },
+    contrastAgainst: {
+      type: 'string',
+      description:
+        'The background color of the contrast readout in the popup, as any CSS\ncolor. A color that depends on its context, such as a `var()`, resolves\nfrom the popup. The readout shows the WCAG 2 contrast ratio of the value\nover this color, with the AA and AAA levels for normal text. An empty or\ninvalid color hides it.',
+      control: 'text',
+      table: { defaultValue: { summary: '' } },
     },
     locale: {
       type: 'string',
@@ -114,7 +149,8 @@ const metadata: Meta<IgcColorPickerComponent> = {
     },
     open: {
       type: 'boolean',
-      description: 'Whether the component is open.',
+      description:
+        'Whether the component is open. A disabled form control stays closed.',
       control: 'boolean',
       table: { defaultValue: { summary: 'false' } },
     },
@@ -132,6 +168,10 @@ const metadata: Meta<IgcColorPickerComponent> = {
     hideFormats: false,
     showAlpha: false,
     mode: 'default',
+    selectionCommit: 'immediate',
+    views: 'gradient',
+    activeView: 'gradient',
+    contrastAgainst: '',
     required: false,
     disabled: false,
     invalid: false,
@@ -151,19 +191,27 @@ interface IgcColorPickerArgs {
    */
   label: string;
   /**
-   * The value of the component as a CSS color string. Accepts hex, rgb(a),
-   * hsl(a) and named colors.
+   * The value of the component as a CSS color string. Accepts any CSS color,
+   * such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.
    *
-   * An empty, whitespace-only or invalid string clears the value.
+   * The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
+   * `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
+   * less chroma. A write of that copy keeps the color, so a framework that
+   * writes the value back does not drop it.
+   *
+   * An empty, whitespace-only or invalid string clears the value. So does a
+   * color that depends on its context: `currentcolor`, `var()`, `light-dark()`
+   * or a system color.
    */
   value: string;
   /**
    * The color format of the string value.
    *
    * A format change renders `value` in the new notation. The color does not
-   * change, so the component emits no `igcInput` or `igcChange`.
+   * change, so the component emits no `igcInput` or `igcChange`. A color
+   * outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
    */
-  format: 'hex' | 'rgb' | 'hsl';
+  format: 'hex' | 'rgb' | 'hsl' | 'oklch';
   /** Whether the format select is hidden. */
   hideFormats: boolean;
   /** Whether to show the alpha slider and input. */
@@ -176,6 +224,36 @@ interface IgcColorPickerArgs {
    * also opens the picker.
    */
   mode: 'default' | 'input';
+  /**
+   * When the changes of the user in the popup apply. With `confirm`, they
+   * change a draft: `value` keeps its color, and the popup shows the initial
+   * color beside the draft. Apply, or Enter on the canvas marker, a slider or
+   * a swatch, applies the draft with one `igcChange`. Cancel and every other
+   * close drop it.
+   */
+  selectionCommit: 'immediate' | 'confirm';
+  /**
+   * The views of the popup, as a space-separated list of `gradient` and
+   * `swatches`. With both views, a view switcher shows at the top.
+   *
+   * With only the gradient view, the swatch list shows below the gradient
+   * controls. With the swatch view, the swatch list shows only in that view.
+   */
+  views: string;
+  /**
+   * The view on screen in the popup: `gradient` or `swatches`. The view
+   * switcher sets it and emits no event. A view that `views` does not have
+   * gives the first view of `views`.
+   */
+  activeView: 'gradient' | 'swatches';
+  /**
+   * The background color of the contrast readout in the popup, as any CSS
+   * color. A color that depends on its context, such as a `var()`, resolves
+   * from the popup. The readout shows the WCAG 2 contrast ratio of the value
+   * over this color, with the AA and AAA levels for normal text. An empty or
+   * invalid color hides it.
+   */
+  contrastAgainst: string;
   /**
    * The locale of the component. Without it, the component takes its own
    * `lang`, else the locale of the nearest ancestor that has a `locale` (a
@@ -199,7 +277,7 @@ interface IgcColorPickerArgs {
    * state, not the validity.
    */
   invalid: boolean;
-  /** Whether the component is open. */
+  /** Whether the component is open. A disabled form control stays closed. */
   open: boolean;
   /**
    * The behavior of the component when a parent container scrolls.
@@ -267,35 +345,15 @@ function showValue(picker: IgcColorPickerComponent): void {
   }
 }
 
-/** The WCAG relative luminance of a `#rrggbb` color. */
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((start) => {
-    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-/** The WCAG contrast ratio of two `#rrggbb` colors. */
-function contrastRatio(first: string, second: string): number {
-  const [light, dark] = [luminance(first), luminance(second)].sort(
-    (a, b) => b - a
-  );
-
-  return (light + 0.05) / (dark + 0.05);
-}
-
 export const Default: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'A fully interactive color picker. Use the controls panel to explore `mode`, `format`, `showAlpha`, `hideFormats`, `scrollStrategy` and the validation properties.',
+          'A fully interactive color picker. Use the controls panel to explore `mode`, `format`, `showAlpha`, `hideFormats`, `selectionCommit`, `scrollStrategy` and the validation properties.',
       },
     },
+    actions: { handles: [] },
   },
   args: {
     label: 'Pick a color',
@@ -310,7 +368,11 @@ export const Default: Story = {
         .name=${args.name}
         .format=${args.format}
         .mode=${args.mode}
+        .selectionCommit=${args.selectionCommit}
         .scrollStrategy=${args.scrollStrategy}
+        .views=${args.views}
+        .activeView=${args.activeView}
+        .contrastAgainst=${args.contrastAgainst}
         locale=${ifDefined(args.locale)}
         ?hide-formats=${args.hideFormats}
         ?show-alpha=${args.showAlpha}
@@ -320,6 +382,12 @@ export const Default: Story = {
         ?open=${args.open}
       >
         <p slot="helper-text">Opens on click or with Alt + Arrow Down.</p>
+        <igc-color-swatch></igc-color-swatch>
+        <igc-color-swatch color="rebeccapurple"></igc-color-swatch>
+        <igc-color-swatch color="#e63946"></igc-color-swatch>
+        <igc-color-swatch color="#f4a261"></igc-color-swatch>
+        <igc-color-swatch color="#2a9d8f"></igc-color-swatch>
+        <igc-color-swatch color="#264653"></igc-color-swatch>
       </igc-color-picker>
     </div>
   `,
@@ -331,7 +399,7 @@ export const Formats: Story = {
     docs: {
       description: {
         story:
-          '`format` sets the notation of `value`. The first three pickers hold the same translucent color, and the text under each one shows the `value` string that the component reports. The format switcher in the picker changes the notation, not the color, so it emits no `igcInput` or `igcChange`. `hide-formats` removes the switcher and locks the notation, as in the last picker. `show-alpha` adds the alpha slider and input in whole percent. The anchor then shows the opaque color over its left half and the real opacity over the full surface.',
+          '`format` sets the notation of `value`. The first four pickers hold the same translucent color, and the text under each one shows the `value` string that the component reports. The format switcher in the picker changes the notation, not the color, so it emits no `igcInput` or `igcChange`. `hide-formats` removes the switcher and locks the notation, as in the last picker. `show-alpha` adds the alpha slider and input in whole percent. The anchor then shows the opaque color over its left half and the real opacity over the full surface.',
       },
     },
     actions: { handles: [] },
@@ -356,6 +424,7 @@ export const Formats: Story = {
             ['Hex', 'hex', false],
             ['RGB', 'rgb', false],
             ['HSL', 'hsl', false],
+            ['OKLCH', 'oklch', false],
             ['HSL only', 'hsl', true],
           ] as const
         ).map(
@@ -508,13 +577,121 @@ export const Swatches: Story = {
   },
 };
 
+export const RecentColors: Story = {
+  argTypes: disableStoryControls(metadata),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Recent colors that the app keeps. The `igcChange` handler adds each committed color to the start of the "Recent" swatch group, and keeps at most 8. The component has no API for recent colors: the swatch groups are light DOM children, so the app owns the list, its order and its storage. The "Palette" group stays the same, and its first swatch has no color.',
+      },
+    },
+    actions: { handles: [] },
+  },
+  render: () => {
+    const limit = 8;
+
+    const addRecent = (event: CustomEvent<string>) => {
+      const picker = event.currentTarget as IgcColorPickerComponent;
+      const group = picker.querySelector('#recent-colors');
+      const color = event.detail;
+
+      if (!(color && group)) {
+        return;
+      }
+
+      // The same color moves to the start.
+      for (const swatch of group.querySelectorAll('igc-color-swatch')) {
+        if (swatch.color === color) {
+          swatch.remove();
+        }
+      }
+
+      const swatch = document.createElement('igc-color-swatch');
+      swatch.color = color;
+      group.querySelector('[slot="label"]')?.after(swatch);
+
+      for (const extra of Array.from(
+        group.querySelectorAll('igc-color-swatch')
+      ).slice(limit)) {
+        extra.remove();
+      }
+    };
+
+    return html`
+      ${samples}
+      <div class="samples">
+        <igc-color-picker
+          label="Text color"
+          value="#264653"
+          @igcChange=${addRecent}
+        >
+          <p slot="helper-text">Commit a color to add it to "Recent".</p>
+          <igc-color-swatch-group id="recent-colors">
+            <span slot="label">Recent</span>
+          </igc-color-swatch-group>
+          <igc-color-swatch-group>
+            <span slot="label">Palette</span>
+            <igc-color-swatch></igc-color-swatch>
+            <igc-color-swatch
+              color="#264653"
+              label="Charcoal"
+            ></igc-color-swatch>
+            <igc-color-swatch color="#2a9d8f" label="Teal"></igc-color-swatch>
+            <igc-color-swatch
+              color="#e9c46a"
+              label="Saffron"
+            ></igc-color-swatch>
+            <igc-color-swatch color="#f4a261" label="Sandy"></igc-color-swatch>
+            <igc-color-swatch color="#e76f51" label="Coral"></igc-color-swatch>
+            <igc-color-swatch color="#ffffff" label="White"></igc-color-swatch>
+            <igc-color-swatch color="#000000" label="Black"></igc-color-swatch>
+          </igc-color-swatch-group>
+        </igc-color-picker>
+      </div>
+    `;
+  },
+};
+
+export const ConfirmMode: Story = {
+  argTypes: disableStoryControls(metadata),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `selection-commit="confirm"`, the changes in the popup are a draft. `value`, shown under the picker, keeps its color, and the picker emits no `igcInput`. Apply, or <kbd>Enter</kbd> on the canvas marker, a slider or a swatch, applies the draft with one `igcChange`. Cancel, <kbd>Escape</kbd> and an outside click drop it. The preview shows the initial color first and the draft second; a click on the initial color restores it. The text in the popup comes from the `footer` slot.',
+      },
+    },
+    actions: { handles: [] },
+  },
+  render: () => html`
+    ${samples}
+    <div class="samples">
+      <div>
+        <igc-color-picker
+          label="Brand color"
+          value="#2a9d8f"
+          selection-commit="confirm"
+          show-alpha
+          .swatches=${palette}
+          @igcChange=${(event: Event) =>
+            showValue(event.currentTarget as IgcColorPickerComponent)}
+        >
+          <small slot="footer">Enter applies. Escape cancels.</small>
+        </igc-color-picker>
+        <output>#2a9d8f</output>
+      </div>
+    </div>
+  `,
+};
+
 export const ThemeEditor: Story = {
   argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'A theme editor with a live preview. Each picker writes its value to a CSS custom property on `igcInput`, so the preview follows every drag. The editor also checks the WCAG contrast ratio of the text on the surface and of the white button label on the primary color. If a ratio is less than 4.5:1, it calls `setCustomValidity()` and the `custom-error` slot shows the ratio. The message shows when focus leaves the changed picker.',
+          'A theme editor with a live preview. The surface is a color panel. The Primary and Text pickers validate their contrast against the surface value: below 4.5:1, a picker is invalid and its `custom-error` slot shows the ratio. A change of the surface validates both pickers again.',
       },
     },
     actions: { handles: [] },
@@ -522,41 +699,45 @@ export const ThemeEditor: Story = {
   render: () => {
     const minimum = 4.5;
 
-    const check = (
-      picker: IgcColorPickerComponent,
-      background: string,
-      foreground: string
-    ) => {
-      const ratio = contrastRatio(background, foreground);
+    // `contrastRatio` reads `var(--surface)` again, so it sees a new surface.
+    const check = (picker: IgcColorPickerComponent) => {
+      const ratio = picker.contrastRatio;
       const message =
-        ratio < minimum
+        ratio !== null && ratio < minimum
           ? `The contrast ratio is ${ratio.toFixed(2)}:1. WCAG AA requires ${minimum}:1.`
           : '';
 
       picker.setCustomValidity(message);
+      // A surface change can fail a picker that the user has not touched yet.
+      picker.invalid = Boolean(message);
       picker.querySelector('[slot="custom-error"]')!.textContent = message;
     };
 
-    const update = (event: Event) => {
-      const editor = (event.currentTarget as HTMLElement).closest<HTMLElement>(
-        '.theme-editor'
-      )!;
-      const [primary, surface, text] = Array.from(
-        editor.querySelectorAll('igc-color-picker')
-      );
+    const editorOf = (element: Element) =>
+      element.closest<HTMLElement>('.theme-editor')!;
 
-      for (const picker of [primary, surface, text]) {
-        if (picker.value) {
-          editor.style.setProperty(`--${picker.name}`, picker.value);
-        }
+    const setColor = (editor: HTMLElement, name: string, value: string) => {
+      if (value) {
+        editor.style.setProperty(`--${name}`, value);
       }
+    };
 
-      if (primary.value) {
-        check(primary, primary.value, '#ffffff');
-      }
+    const updatePicker = (event: Event) => {
+      const picker = event.currentTarget as IgcColorPickerComponent;
 
-      if (surface.value && text.value) {
-        check(text, surface.value, text.value);
+      setColor(editorOf(picker), picker.name, picker.value);
+      check(picker);
+    };
+
+    // A new surface changes the contrast of every picker.
+    const updateSurface = (event: Event) => {
+      const surface = event.currentTarget as IgcColorPanelComponent;
+      const editor = editorOf(surface);
+
+      setColor(editor, 'surface', surface.value);
+
+      for (const picker of editor.querySelectorAll('igc-color-picker')) {
+        check(picker);
       }
     };
 
@@ -580,6 +761,16 @@ export const ThemeEditor: Story = {
           width: 18rem;
         }
 
+        .theme-editor .surface {
+          display: grid;
+          gap: 0.5rem;
+        }
+
+        .theme-editor .surface p {
+          margin: 0;
+          font-size: 0.875rem;
+        }
+
         .theme-editor .preview {
           width: 20rem;
           padding: 1.5rem;
@@ -600,40 +791,43 @@ export const ThemeEditor: Story = {
           border: none;
           border-radius: 4px;
           background: var(--primary);
-          color: #fff;
+          color: var(--surface);
           font: inherit;
         }
       </style>
 
       <div class="theme-editor">
         <div class="settings">
+          <div class="surface">
+            <span id="theme-editor-surface">Surface</span>
+            <igc-color-panel
+              aria-labelledby="theme-editor-surface"
+              value="#fafafa"
+              .swatches=${['#ffffff', '#fafafa', '#f5f5f5', '#eceff1', '#263238']}
+              @igcInput=${updateSurface}
+            ></igc-color-panel>
+            <p>The card background and the button label.</p>
+          </div>
+
           <igc-color-picker
             name="primary"
             label="Primary"
             value="#3f51b5"
+            contrast-against="var(--surface)"
             .swatches=${palette}
-            @igcInput=${update}
+            @igcInput=${updatePicker}
           >
             <p slot="helper-text">Buttons, links and headings.</p>
             <p slot="custom-error"></p>
           </igc-color-picker>
 
           <igc-color-picker
-            name="surface"
-            label="Surface"
-            value="#fafafa"
-            .swatches=${['#ffffff', '#fafafa', '#f5f5f5', '#eceff1', '#263238']}
-            @igcInput=${update}
-          >
-            <p slot="helper-text">The card background.</p>
-          </igc-color-picker>
-
-          <igc-color-picker
             name="text"
             label="Text"
             value="#212121"
+            contrast-against="var(--surface)"
             .swatches=${['#000000', '#212121', '#424242', '#757575', '#ffffff']}
-            @igcInput=${update}
+            @igcInput=${updatePicker}
           >
             <p slot="helper-text">The body text on the surface.</p>
             <p slot="custom-error"></p>

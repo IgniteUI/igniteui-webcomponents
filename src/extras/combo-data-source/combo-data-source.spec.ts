@@ -13,10 +13,10 @@ import {
   simulateClick,
   simulateInput,
 } from '#internals/testing/simulate.spec.js';
-import IgcComboComponent from '../components/combo/combo.js';
-import { newResultsHints } from '../components/combo/controllers/results-hint.js';
-import type IgcInputComponent from '../components/input/input.js';
-import type IgcVirtualScrollComponent from '../components/virtualization/virtualization.js';
+import IgcComboComponent from '../../components/combo/combo.js';
+import { newResultsHints } from '../../components/combo/controllers/results-hint.js';
+import type IgcInputComponent from '../../components/input/input.js';
+import type IgcVirtualScrollComponent from '../../components/virtualization/virtualization.js';
 import {
   bindComboDataSource,
   type ComboDataBinding,
@@ -126,6 +126,10 @@ describe('Combo data source binding', () => {
     }));
 
   const ids = (items: Place[]) => items.map(({ id }) => id);
+
+  /** The places of `values`, as a `resolve` loads them. */
+  const placesOf = (values: unknown[]) =>
+    PLACES.filter(({ id }) => values.includes(id));
 
   before(() => {
     defineComponents(IgcComboComponent);
@@ -553,9 +557,7 @@ describe('Combo data source binding', () => {
 
   it('selects the items of preset values one time', async () => {
     const resolve = spy(async (values: unknown[]) =>
-      PLACES.filter(({ id }) => values.includes(id)).map((place) => ({
-        ...place,
-      }))
+      placesOf(values).map((place) => ({ ...place }))
     );
 
     combo.value = ['OSL', 'AMS'];
@@ -576,8 +578,7 @@ describe('Combo data source binding', () => {
   });
 
   it('selects the items of values set later when the list opens', async () => {
-    source.resolve = async (values) =>
-      PLACES.filter(({ id }) => values.includes(id));
+    source.resolve = async (values) => placesOf(values);
     bind();
     await open();
     await answer(0);
@@ -588,6 +589,77 @@ describe('Combo data source binding', () => {
     await waitUntil(() => input.value === 'Oslo');
 
     expect(ids(combo.selection)).to.eql(['OSL']);
+  });
+
+  it('selects the items of keys from select() and value at once (issue 2672)', async () => {
+    const resolve = spy(async (values: unknown[]) => placesOf(values));
+
+    source.resolve = resolve;
+    bind();
+
+    combo.select('OSL');
+    await waitUntil(() => input.value === 'Oslo');
+
+    combo.value = ['OSL', 'AMS'];
+    await waitUntil(() => input.value === 'Oslo, Amsterdam');
+
+    expect(resolve.args.map(([values]) => values)).to.eql([['OSL'], ['AMS']]);
+    expect(combo.open).to.be.false;
+    expect(requests).to.be.empty;
+  });
+
+  it('selects the item of a key from select() in single selection', async () => {
+    source.resolve = async (values) => placesOf(values);
+    combo.singleSelect = true;
+    combo.value = ['AMS'];
+    bind();
+    await waitUntil(() => input.value === 'Amsterdam');
+
+    combo.select('OSL');
+    await waitUntil(() => input.value === 'Oslo');
+
+    expect(combo.value).to.eql(['OSL']);
+    expect(ids(combo.selection)).to.eql(['OSL']);
+  });
+
+  it('resolves a value again for a new binding after a dispose', async () => {
+    const resolve = spy(async () => []);
+
+    source.resolve = resolve;
+    bind();
+    combo.value = ['OSL'];
+    await waitUntil(() => resolve.calledOnce);
+
+    binding.dispose();
+    combo.value = [];
+    bind();
+    // The start of the binding sees no values, so only the hook can call resolve.
+    await flush();
+    combo.value = ['OSL'];
+    await waitUntil(() => resolve.calledTwice);
+
+    expect(resolve.secondCall).calledWith(['OSL']);
+  });
+
+  it('stops the resolves of new values on dispose, and keeps the ones of a newer binding', async () => {
+    const resolve = spy(async () => []);
+
+    source.resolve = resolve;
+    bind().dispose();
+    combo.value = ['OSL'];
+    await flush();
+
+    expect(resolve).not.called;
+
+    // Each binding starts with no values, so only the hook can call resolve.
+    combo.value = [];
+    const older = bindComboDataSource(combo, source);
+    bind();
+    older.dispose();
+    combo.value = ['AMS'];
+    await waitUntil(() => resolve.called);
+
+    expect(resolve).calledOnceWith(['AMS']);
   });
 
   it('loads the first page again on refresh', async () => {
@@ -657,9 +729,7 @@ describe('Combo data source binding', () => {
       answers = [];
       source.resolve = (values) =>
         new Promise((resolve) => {
-          answers.push(() =>
-            resolve(PLACES.filter(({ id }) => values.includes(id)))
-          );
+          answers.push(() => resolve(placesOf(values)));
         });
     });
 
@@ -739,7 +809,7 @@ describe('Combo data source binding', () => {
         fails = false;
         throw new Error('The server is down.');
       }
-      return PLACES.filter(({ id }) => values.includes(id));
+      return placesOf(values);
     };
 
     combo.value = ['OSL'];

@@ -5,7 +5,11 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { buttonGroupContext } from '#internals/context.js';
+import { addValueStateMotion } from '#animations/value-state.js';
+import {
+  type ButtonGroupContext,
+  buttonGroupContext,
+} from '#internals/context.js';
 import {
   ariaBindings,
   hostAria,
@@ -17,8 +21,8 @@ import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
-import { setOrRemoveAttribute } from '#internals/utils/dom.js';
 import { bindIf } from '#internals/utils/lit.js';
+import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import { all } from '#themes/button-group/themes/button.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -51,7 +55,9 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   private readonly _focusRingManager = addKeyboardFocusRing(this);
   private readonly _context = addAsyncContextConsumer(this, buttonGroupContext);
 
-  private _ownTabIndex?: string | null;
+  private get _group(): ButtonGroupContext['instance'] | undefined {
+    return this._context.value?.instance;
+  }
 
   @query('[part~="toggle"]', true)
   private readonly _nativeButton?: HTMLButtonElement;
@@ -84,10 +90,14 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   constructor() {
     super();
     addThemingController(this, all);
+    addValueStateMotion(this, {
+      target: () => this._nativeButton,
+      watch: () => [this.selected, this.disabled, this._group?.disabled],
+    });
   }
 
   public override disconnectedCallback(): void {
-    this._releaseTabIndex();
+    releaseTabIndex(this, this);
     super.disconnectedCallback();
   }
 
@@ -98,22 +108,7 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
       return;
     }
 
-    if (this._ownTabIndex === undefined) {
-      this._ownTabIndex = this.getAttribute('tabindex');
-    }
-
-    setOrRemoveAttribute(this, 'tabindex', group.isTabStop(this) ? null : '-1');
-  }
-
-  /** Restores the `tabindex` that the group took over. */
-  private _releaseTabIndex(): void {
-    if (this._ownTabIndex === undefined) {
-      return;
-    }
-
-    setOrRemoveAttribute(this, 'tabindex', this._ownTabIndex);
-
-    this._ownTabIndex = undefined;
+    claimTabIndex(this, group.isTabStop(this) ? null : '-1', this);
   }
 
   protected override updated(changedProperties: PropertyValues<this>): void {
@@ -145,7 +140,7 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   }
 
   protected override render(): TemplateResult {
-    const group = this._context.value?.instance;
+    const group = this._group;
 
     // In a single selection group the button is a radio. The group can also disable it.
     const isRadio = group != null && group.selection !== 'multiple';

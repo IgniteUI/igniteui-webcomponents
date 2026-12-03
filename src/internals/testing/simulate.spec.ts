@@ -37,6 +37,16 @@ export function simulateBlur(node: Element): void {
   node.dispatchEvent(new FocusEvent('blur'));
 }
 
+/**
+ * Dispatches a bubbling `focusout` without `relatedTarget`, as when the window
+ * loses the focus and the element keeps it.
+ */
+export function simulateFocusOut(node: Element): void {
+  node.dispatchEvent(
+    new FocusEvent('focusout', { bubbles: true, composed: true })
+  );
+}
+
 export function simulatePointerDown(
   node: Element,
   options?: PointerEventInit,
@@ -139,18 +149,58 @@ export function simulateInput(
   input.dispatchEvent(new InputEvent('input', options));
 }
 
+/** A masked editor, such as the date-time input, that renders a native `input`. */
+type MaskedEditor = HTMLElement & {
+  renderRoot: HTMLElement | DocumentFragment;
+  setSelectionRange(start: number, end: number): void;
+};
+
+/** Focuses `editor`, selects all of its text and types `text` over it. */
+export async function simulateTypingOver(
+  editor: MaskedEditor,
+  text: string
+): Promise<void> {
+  const input = editor.renderRoot.querySelector('input')!;
+
+  editor.focus();
+  await elementUpdated(editor);
+
+  editor.setSelectionRange(0, input.value.length);
+  simulateInput(input, { value: text, inputType: 'insertText' });
+  await elementUpdated(editor);
+}
+
+/** Selects the text from `start` to `end` in the focused `editor` and deletes it with Backspace. */
+export async function simulateBackspaceOver(
+  editor: MaskedEditor,
+  start: number,
+  end: number
+): Promise<void> {
+  const input = editor.renderRoot.querySelector('input')!;
+
+  editor.setSelectionRange(start, end);
+  simulateKeyboard(input, 'Backspace');
+  simulateInput(input, {
+    inputType: 'deleteContentBackward',
+    skipValueProperty: true,
+  });
+  await elementUpdated(editor);
+}
+
 /**
  * Simulates keyboard interaction on a given element node.
  *
  * @param times - how many times to simulate keydown with the passed key(s). Defaults to 1.
+ * @param options.repeat - whether each keydown is an auto-repeat of a held key.
  */
 export function simulateKeyboard(
   node: Element,
   key: string | string[],
-  times = 1
+  times = 1,
+  { repeat = false }: { repeat?: boolean } = {}
 ): void {
   const { keys, modifiers } = parseKeys(key);
-  const eventOptions: Record<string, boolean> = {};
+  const eventOptions: Record<string, boolean> = { repeat };
 
   for (const each of modifiers) {
     eventOptions[MODIFIER_EVENT_KEYS[each]] = true;

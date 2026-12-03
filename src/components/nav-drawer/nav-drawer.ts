@@ -3,6 +3,11 @@ import { property } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 import {
+  finishCSSTransitions,
+  getCSSTransitions,
+  transitionsSettled,
+} from '#animations/css-transitions.js';
+import {
   type ARIABindings,
   ariaBindings,
   hostAria,
@@ -201,7 +206,7 @@ export default class IgcNavDrawerComponent extends EventEmitterMixin<IgcNavDrawe
     super.update(properties);
   }
 
-  protected override updated(): void {
+  protected override updated(properties: PropertyValues<this>): void {
     // The opener can be in the mini variant, so hide the mini variant after the dialog opens,
     // and show it before the dialog closes. A slot change also requests an update.
     if (this.open) {
@@ -210,6 +215,19 @@ export default class IgcNavDrawerComponent extends EventEmitterMixin<IgcNavDrawe
     } else {
       this._handleMiniState();
       this._syncDialog();
+    }
+
+    // An open drawer shows at once on the first render, except for `show()`.
+    const firstRender =
+      properties.has('open') && properties.get('open') === undefined;
+
+    if (
+      firstRender &&
+      this.open &&
+      this._dialog &&
+      !this._toggleController.opening
+    ) {
+      finishCSSTransitions(this._dialog, { subtree: true });
     }
   }
 
@@ -273,10 +291,7 @@ export default class IgcNavDrawerComponent extends EventEmitterMixin<IgcNavDrawe
    * also without `overlay` support.
    */
   private async _closeAfterExit(dialog: HTMLDialogElement): Promise<void> {
-    const running = () =>
-      dialog
-        .getAnimations({ subtree: true })
-        .filter((animation) => animation instanceof CSSTransition);
+    const running = () => getCSSTransitions(dialog, { subtree: true });
 
     // A reopen or a change of the position replaces the transitions.
     for (
@@ -284,7 +299,7 @@ export default class IgcNavDrawerComponent extends EventEmitterMixin<IgcNavDrawe
       exit.length > 0 && !this.open;
       exit = running()
     ) {
-      await Promise.allSettled(exit.map(({ finished }) => finished));
+      await transitionsSettled(exit);
     }
     this._exit = undefined;
 

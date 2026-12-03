@@ -16,8 +16,12 @@
       "default": "./extras/index.js"
     },
     "./extras/combo-data-source": {
-      "types": "./extras/combo-data-source.d.ts",
-      "default": "./extras/combo-data-source.js"
+      "types": "./extras/combo-data-source/combo-data-source.d.ts",
+      "default": "./extras/combo-data-source/combo-data-source.js"
+    },
+    "./extras/qr-payloads": {
+      "types": "./extras/qr-payloads/qr-payloads.d.ts",
+      "default": "./extras/qr-payloads/qr-payloads.js"
     }
   },
   "imports": {
@@ -106,13 +110,13 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "@lit/context": "^1.1.0",
-    "igniteui-i18n-core": "^2.0.0",
+    "igniteui-i18n-core": "^2.1.0-rc.0",
     "lit": "^3.3.0",
     "tslib": "^2.9.0"
   },
   "peerDependencies": {
     "dompurify": "^3.4.0",
-    "igniteui-i18n-resources": "^2.0.0",
+    "igniteui-i18n-resources": "^2.1.0-rc.0",
     "marked": "^18.0.0",
     "shiki": "^4.5.0"
   },

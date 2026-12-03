@@ -2,6 +2,7 @@ import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { runFirstRenderLabelTests } from '#internals/testing/first-render.spec.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   createFormAssociatedTestBed,
@@ -14,6 +15,7 @@ import {
   runValidationContainerTests,
   type ValidationContainerTestsParams,
 } from '#internals/testing/validity-helpers.spec.js';
+import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import { preventDefault } from '#internals/utils/events.js';
 import IgcRadioGroupComponent from '../radio-group/radio-group.js';
@@ -28,6 +30,18 @@ describe('Radio Component', () => {
   let radio: IgcRadioComponent;
   let input: HTMLInputElement;
 
+  /** Renders `template` and returns its radios in DOM order, after their first update. */
+  async function radiosOf(
+    template: TemplateResult
+  ): Promise<IgcRadioComponent[]> {
+    const container = await fixture<HTMLElement>(template);
+    const radios = Array.from(
+      container.querySelectorAll(IgcRadioComponent.tagName)
+    );
+    await Promise.all(radios.map((radio) => elementUpdated(radio)));
+    return radios;
+  }
+
   const DIFF_OPTIONS = {
     ignoreAttributes: [
       'id',
@@ -40,7 +54,7 @@ describe('Radio Component', () => {
     ],
   };
 
-  describe('', () => {
+  describe('With a label', () => {
     beforeEach(async () => {
       radio = await fixture<IgcRadioComponent>(
         html`<igc-radio>${label}</igc-radio>`
@@ -48,188 +62,196 @@ describe('Radio Component', () => {
       input = radio.renderRoot.querySelector('input')!;
     });
 
-    it('is initialized with the proper default values', async () => {
-      expect(input.id).to.equal('radio-1');
-      expect(radio.name).to.be.undefined;
-      expect(input.name).to.equal('');
-      expect(radio.value).to.be.undefined;
-      expect(input.value).to.equal('on');
-      expect(radio.checked).to.equal(false);
-      expect(input.checked).to.equal(false);
-      expect(radio.invalid).to.equal(false);
-      expect(radio.disabled).to.equal(false);
-      expect(input.disabled).to.equal(false);
-      expect(radio.required).to.equal(false);
-      expect(input.required).to.equal(false);
-      expect(radio.labelPosition).to.equal('after');
-    });
+    describe('Rendering and properties', () => {
+      it('is initialized with the proper default values', async () => {
+        expect(input.id).to.equal('radio-1');
+        expect(radio.name).to.be.undefined;
+        expect(input.name).to.equal('');
+        expect(radio.value).to.be.undefined;
+        expect(input.value).to.equal('on');
+        expect(radio.checked).to.equal(false);
+        expect(input.checked).to.equal(false);
+        expect(radio.invalid).to.equal(false);
+        expect(radio.disabled).to.equal(false);
+        expect(input.disabled).to.equal(false);
+        expect(radio.required).to.equal(false);
+        expect(input.required).to.equal(false);
+        expect(radio.labelPosition).to.equal('after');
+      });
 
-    it('renders a radio element successfully', async () => {
-      await expect(radio).shadowDom.to.be.accessible();
-    });
+      it('renders a radio element successfully', async () => {
+        await expect(radio).shadowDom.to.be.accessible();
+      });
 
-    it('paints the control under an earlier page layer, also in a horizontal group', async () => {
-      const control = (el: IgcRadioComponent) =>
-        el.renderRoot.querySelector('[part~="control"]')!;
+      it('paints the control under an earlier page layer, also in a horizontal group', async () => {
+        const control = (el: IgcRadioComponent) =>
+          el.renderRoot.querySelector('[part~="control"]')!;
 
-      expect(isUnderPageLayer(radio, control(radio))).to.be.true;
+        expect(isUnderPageLayer(radio, control(radio))).to.be.true;
 
-      const group = await fixture<IgcRadioGroupComponent>(
-        html`<igc-radio-group alignment="horizontal"
-          ><igc-radio>${label}</igc-radio></igc-radio-group
-        >`
-      );
-      const grouped = group.querySelector(IgcRadioComponent.tagName)!;
+        const group = await fixture<IgcRadioGroupComponent>(
+          html`<igc-radio-group alignment="horizontal"
+            ><igc-radio>${label}</igc-radio></igc-radio-group
+          >`
+        );
+        const grouped = group.querySelector(IgcRadioComponent.tagName)!;
 
-      expect(isUnderPageLayer(group, control(grouped))).to.be.true;
-    });
+        expect(isUnderPageLayer(group, control(grouped))).to.be.true;
+      });
 
-    it('sets label position properly', async () => {
-      radio.labelPosition = 'before';
-      await elementUpdated(radio);
-      expect(radio).dom.to.equal(
-        `<igc-radio label-position="before">${label}</igc-radio>`
-      );
+      it('sets label position properly', async () => {
+        radio.labelPosition = 'before';
+        await elementUpdated(radio);
+        expect(radio).dom.to.equal(
+          `<igc-radio label-position="before">${label}</igc-radio>`
+        );
 
-      radio.labelPosition = 'after';
-      await elementUpdated(radio);
-      expect(radio).dom.to.equal(
-        `<igc-radio label-position="after">${label}</igc-radio>`
-      );
-    });
+        radio.labelPosition = 'after';
+        await elementUpdated(radio);
+        expect(radio).dom.to.equal(
+          `<igc-radio label-position="after">${label}</igc-radio>`
+        );
+      });
 
-    it('sets the name property successfully', async () => {
-      const name = 'fruit';
+      it('sets the name property successfully', async () => {
+        const name = 'fruit';
 
-      radio.name = name;
-      expect(radio.name).to.equal(name);
+        radio.name = name;
+        expect(radio.name).to.equal(name);
 
-      await elementUpdated(radio);
-      expect(input).dom.to.equal(`<input name="${name}"/>`, DIFF_OPTIONS);
-    });
+        await elementUpdated(radio);
+        expect(input).dom.to.equal(`<input name="${name}"/>`, DIFF_OPTIONS);
+      });
 
-    it('sets the value property successfully', async () => {
-      const value = 'apple';
+      it('sets the value property successfully', async () => {
+        const value = 'apple';
 
-      radio.value = value;
-      expect(radio.value).to.equal(value);
+        radio.value = value;
+        expect(radio.value).to.equal(value);
 
-      await elementUpdated(radio);
-      expect(input).dom.to.equal(`<input value="${value}"/>`, DIFF_OPTIONS);
-    });
+        await elementUpdated(radio);
+        expect(input).dom.to.equal(`<input value="${value}"/>`, DIFF_OPTIONS);
+      });
 
-    it('sets the disabled property successfully', async () => {
-      const DIFF_OPTIONS = {
-        ignoreAttributes: [
-          'id',
-          'part',
-          'aria-checked',
-          'aria-labelledby',
-          'tabindex',
-          'type',
-        ],
-      };
+      it('sets the disabled property successfully', async () => {
+        const DIFF_OPTIONS = {
+          ignoreAttributes: [
+            'id',
+            'part',
+            'aria-checked',
+            'aria-labelledby',
+            'tabindex',
+            'type',
+          ],
+        };
 
-      radio.disabled = true;
-      expect(radio.disabled).to.be.true;
-      await elementUpdated(radio);
-      expect(input).dom.to.equal('<input disabled />', DIFF_OPTIONS);
+        radio.disabled = true;
+        expect(radio.disabled).to.be.true;
+        await elementUpdated(radio);
+        expect(input).dom.to.equal('<input disabled />', DIFF_OPTIONS);
 
-      radio.disabled = false;
-      expect(radio.disabled).to.be.false;
-      await elementUpdated(radio);
+        radio.disabled = false;
+        expect(radio.disabled).to.be.false;
+        await elementUpdated(radio);
 
-      expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
-    });
+        expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
+      });
 
-    it('sets the required property successfully', async () => {
-      radio.required = true;
-      expect(radio.required).to.be.true;
-      await elementUpdated(radio);
-      expect(input).dom.to.equal('<input required />', DIFF_OPTIONS);
+      it('sets the required property successfully', async () => {
+        radio.required = true;
+        expect(radio.required).to.be.true;
+        await elementUpdated(radio);
+        expect(input).dom.to.equal('<input required />', DIFF_OPTIONS);
 
-      radio.required = false;
-      expect(radio.required).to.be.false;
-      await elementUpdated(radio);
+        radio.required = false;
+        expect(radio.required).to.be.false;
+        await elementUpdated(radio);
 
-      expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
-    });
-
-    it('should emit igcChange event when radio is checked', async () => {
-      const eventSpy = spy(radio, 'emitEvent');
-      radio.click();
-
-      await elementUpdated(radio);
-      expect(eventSpy).calledWithExactly('igcChange', {
-        detail: {
-          checked: true,
-          value: undefined,
-        },
+        expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
       });
     });
 
-    it('it should not emit igcChange event on already checked radio', async () => {
-      const eventSpy = spy(radio, 'emitEvent');
+    describe('Interactions and events', () => {
+      it('should emit igcChange event when radio is checked', async () => {
+        const eventSpy = spy(radio, 'emitEvent');
+        radio.click();
 
-      radio.click();
-      await elementUpdated(radio);
-      expect(eventSpy.getCalls()).lengthOf(1);
+        await elementUpdated(radio);
+        expect(eventSpy).calledWithExactly('igcChange', {
+          detail: {
+            checked: true,
+            value: undefined,
+          },
+        });
+      });
 
-      radio.click();
-      await elementUpdated(radio);
-      expect(eventSpy.getCalls()).lengthOf(1);
-    });
+      it('it should not emit igcChange event on already checked radio', async () => {
+        const eventSpy = spy(radio, 'emitEvent');
 
-    it('should be able to use external elements as label', async () => {
-      const labelId = 'my-label';
-      const radio = await fixture<IgcRadioComponent>(
-        html`<igc-radio aria-labelledby=${labelId}></igc-radio>
-          <span id=${labelId}>My Label</span>`
-      );
-      const input = radio.renderRoot.querySelector('input') as HTMLInputElement;
+        radio.click();
+        await elementUpdated(radio);
+        expect(eventSpy.getCalls()).lengthOf(1);
 
-      // An IDREF does not cross the shadow boundary. The host binds the
-      // element by reference.
-      expect(radio.getAttribute('aria-labelledby')).to.equal(labelId);
-      expect(input.ariaLabelledByElements).to.eql([
-        document.getElementById(labelId),
-      ]);
-    });
+        radio.click();
+        await elementUpdated(radio);
+        expect(eventSpy.getCalls()).lengthOf(1);
+      });
 
-    it('should emit click event only once', async () => {
-      const eventSpy = spy(radio, 'click');
+      it('should be able to use external elements as label', async () => {
+        const labelId = 'my-label';
+        const radio = await fixture<IgcRadioComponent>(
+          html`<igc-radio aria-labelledby=${labelId}></igc-radio>
+            <span id=${labelId}>My Label</span>`
+        );
+        const input = radio.renderRoot.querySelector(
+          'input'
+        ) as HTMLInputElement;
 
-      radio.addEventListener('click', eventSpy);
-      simulateClick(radio);
+        // An IDREF does not cross the shadow boundary. The host binds the
+        // element by reference.
+        expect(radio.getAttribute('aria-labelledby')).to.equal(labelId);
+        expect(input.ariaLabelledByElements).to.eql([
+          document.getElementById(labelId),
+        ]);
+      });
 
-      await elementUpdated(radio);
-      expect(eventSpy.callCount).to.equal(1);
-    });
+      it('should emit click event only once', async () => {
+        const eventSpy = spy(radio, 'click');
 
-    it('should update the validity state of the group when a single radio is validated', async () => {
-      const radios = Array.from(
-        (
-          await fixture(html`
-            <div>
-              <igc-radio required name="radio" value="1">1</igc-radio>
-              <igc-radio name="radio" value="1">2</igc-radio>
-              <igc-radio name="radio" value="1">3</igc-radio>
-            </div>
-          `)
-        ).querySelectorAll(IgcRadioComponent.tagName)
-      );
+        radio.addEventListener('click', eventSpy);
+        simulateClick(radio);
 
-      // Initial render - invalid state but no styles applied
-      expect(radios.every((radio) => radio.invalid)).to.be.false;
+        await elementUpdated(radio);
+        expect(eventSpy.callCount).to.equal(1);
+      });
 
-      expect(firstOf(radios).reportValidity()).to.be.false;
-      expect(radios.every((radio) => radio.invalid)).to.be.true;
+      it('should update the validity state of the group when a single radio is validated', async () => {
+        const radios = Array.from(
+          (
+            await fixture(html`
+              <div>
+                <igc-radio required name="radio" value="1">1</igc-radio>
+                <igc-radio name="radio" value="1">2</igc-radio>
+                <igc-radio name="radio" value="1">3</igc-radio>
+              </div>
+            `)
+          ).querySelectorAll(IgcRadioComponent.tagName)
+        );
 
-      firstOf(radios).checked = true;
-      expect(firstOf(radios).reportValidity()).to.be.true;
-      expect(radios.every((radio) => radio.invalid)).to.be.false;
+        // Initial render - invalid state but no styles applied
+        expect(radios.every((radio) => radio.invalid)).to.be.false;
+
+        expect(firstOf(radios).reportValidity()).to.be.false;
+        expect(radios.every((radio) => radio.invalid)).to.be.true;
+
+        firstOf(radios).checked = true;
+        expect(firstOf(radios).reportValidity()).to.be.true;
+        expect(radios.every((radio) => radio.invalid)).to.be.false;
+      });
     });
   });
+
+  runFirstRenderLabelTests(IgcRadioComponent.tagName);
 
   describe('Form integration', () => {
     const values = [1, 2, 3];
@@ -421,27 +443,40 @@ describe('Radio Component', () => {
         lastOf(radios).defaultChecked = true;
         expect(lastOf(radios).checked).to.be.true;
       });
+
+      it('stays pristine after a change of the value', () => {
+        spec.element.value = 'one';
+
+        spec.assertSubmitHasValue('one');
+        spec.assertIsPristine();
+
+        // As for a native radio, a pristine radio takes the new default.
+        spec.element.defaultChecked = false;
+        expect(spec.element.checked).to.be.false;
+      });
     });
   });
 
-  describe('issue-1122', () => {
-    const spec = createFormAssociatedTestBed<IgcRadioComponent>(
-      html`<igc-radio name="selection" value="1" required></igc-radio>`
-    );
+  describe('Regressions', () => {
+    describe('issue-1122', () => {
+      const spec = createFormAssociatedTestBed<IgcRadioComponent>(
+        html`<igc-radio name="selection" value="1" required></igc-radio>`
+      );
 
-    beforeEach(async () => {
-      await spec.setup(IgcRadioComponent.tagName);
-    });
+      beforeEach(async () => {
+        await spec.setup(IgcRadioComponent.tagName);
+      });
 
-    it('synchronously validates component', () => {
-      expect(spec.form.checkValidity()).to.be.false;
-      spec.assertSubmitFails();
+      it('synchronously validates component', () => {
+        expect(spec.form.checkValidity()).to.be.false;
+        spec.assertSubmitFails();
 
-      spec.reset();
+        spec.reset();
 
-      spec.element.click();
-      expect(spec.form.checkValidity()).to.be.true;
-      spec.assertSubmitPasses();
+        spec.element.click();
+        expect(spec.form.checkValidity()).to.be.true;
+        spec.assertSubmitPasses();
+      });
     });
   });
 
@@ -450,13 +485,6 @@ describe('Radio Component', () => {
 
     function tabIndexOf(radio: IgcRadioComponent): number {
       return radio.renderRoot.querySelector('input')!.tabIndex;
-    }
-
-    async function radiosOf(
-      template: TemplateResult
-    ): Promise<IgcRadioComponent[]> {
-      const container = await fixture<HTMLElement>(template);
-      return Array.from(container.querySelectorAll(IgcRadioComponent.tagName));
     }
 
     beforeEach(async () => {
@@ -558,8 +586,8 @@ describe('Radio Component', () => {
       expect(tabIndexOf(orange)).to.equal(0);
       expect(tabIndexOf(apple)).to.equal(-1);
 
-      // The reset restores the default state without the `checked` setter, so only
-      // the group itself can bring the tab stop back to the radio that it belongs to.
+      // The reset restores the default state of each radio, and the group sync
+      // brings the tab stop back to the radio that it belongs to.
       form.reset();
       await Promise.all([apple, orange].map((radio) => elementUpdated(radio)));
 
@@ -664,6 +692,237 @@ describe('Radio Component', () => {
     });
   });
 
+  describe('Group form state', () => {
+    function createRadio(
+      properties: Partial<IgcRadioComponent>
+    ): IgcRadioComponent {
+      return Object.assign(
+        document.createElement(IgcRadioComponent.tagName),
+        properties
+      );
+    }
+
+    function valueMissingOf(radios: IgcRadioComponent[]): boolean[] {
+      return radios.map((radio) => radio.validity.valueMissing);
+    }
+
+    it('drops the required constraint of a radio that leaves the group by name', async () => {
+      const [required, other] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange">Orange</igc-radio>
+        </div>
+      `);
+
+      expect(valueMissingOf([required, other])).to.eql([true, true]);
+
+      // No await: as for a native radio, the group changes with the name.
+      required.name = 'vegetable';
+      expect(other.validity.valueMissing).to.be.false;
+      expect(required.validity.valueMissing).to.be.true;
+    });
+
+    it('drops the required constraint of a radio that is removed', async () => {
+      const [required, other] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange">Orange</igc-radio>
+        </div>
+      `);
+
+      required.remove();
+      expect(other.validity.valueMissing).to.be.false;
+    });
+
+    it('gives a removed radio the state of a group of its own', async () => {
+      const [required, checked, other] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange" checked>Orange</igc-radio>
+          <igc-radio name="fruit" value="mango">Mango</igc-radio>
+        </div>
+      `);
+
+      expect(valueMissingOf([required, other])).to.eql([false, false]);
+
+      // As for a native radio, a removed radio is the only radio of its group.
+      required.remove();
+      expect(required.validity.valueMissing).to.be.true;
+
+      checked.checked = false;
+      checked.required = true;
+      expect(other.validity.valueMissing).to.be.true;
+
+      other.remove();
+      expect(other.validity.valueMissing).to.be.false;
+    });
+
+    it('applies the required constraint of a radio that joins the group', async () => {
+      const radios = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple">Apple</igc-radio>
+          <igc-radio name="fruit" value="orange">Orange</igc-radio>
+        </div>
+      `);
+      const joining = createRadio({
+        name: 'fruit',
+        value: 'mango',
+        required: true,
+      });
+
+      firstOf(radios).parentElement!.append(joining);
+      expect(valueMissingOf([...radios, joining])).to.eql([true, true, true]);
+    });
+
+    it('fails the required constraint when the checked radio leaves the group', async () => {
+      const [required, checked] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange" checked>Orange</igc-radio>
+        </div>
+      `);
+
+      expect(required.validity.valueMissing).to.be.false;
+
+      checked.name = 'vegetable';
+      expect(required.validity.valueMissing).to.be.true;
+    });
+
+    it('validates the whole group on form reset', async () => {
+      const radios = await radiosOf(html`
+        <form>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange">Orange</igc-radio>
+        </form>
+      `);
+
+      lastOf(radios).checked = true;
+      expect(valueMissingOf(radios)).to.eql([false, false]);
+
+      // No await: as for a native radio, the validity follows the reset at once.
+      firstOf(radios).form!.reset();
+      expect(valueMissingOf(radios)).to.eql([true, true]);
+    });
+
+    it('counts a disabled checked radio for the required constraint', async () => {
+      const [required, checked] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange" checked disabled
+            >Orange</igc-radio
+          >
+        </div>
+      `);
+
+      expect(checked.checked).to.be.true;
+      expect(required.validity.valueMissing).to.be.false;
+    });
+
+    it('unchecks the group when a checked radio connects before its checked radio', async () => {
+      const [apple, orange] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple">Apple</igc-radio>
+          <igc-radio name="fruit" value="orange" checked>Orange</igc-radio>
+        </div>
+      `);
+      const joining = createRadio({
+        name: 'fruit',
+        value: 'mango',
+        checked: true,
+      });
+
+      apple.before(joining);
+
+      expect(joining.checked).to.be.true;
+      expect(apple.checked).to.be.false;
+      expect(orange.checked).to.be.false;
+    });
+
+    it('unchecks the group when a checked radio joins it by name', async () => {
+      const [moving, checked] = await radiosOf(html`
+        <div>
+          <igc-radio name="vegetable" value="carrot" checked>Carrot</igc-radio>
+          <igc-radio name="fruit" value="apple" checked>Apple</igc-radio>
+        </div>
+      `);
+
+      // No await: as for a native radio, the radio that moves in wins at once.
+      moving.name = 'fruit';
+
+      expect(moving.checked).to.be.true;
+      expect(checked.checked).to.be.false;
+    });
+
+    it('unchecks the group when a checked radio joins it by form owner', async () => {
+      const [moving, checked] = await radiosOf(html`
+        <div>
+          <form>
+            <igc-radio name="fruit" value="apple" checked>Apple</igc-radio>
+          </form>
+          <form id="other">
+            <igc-radio name="fruit" value="mango" checked>Mango</igc-radio>
+          </form>
+        </div>
+      `);
+
+      moving.setAttribute('form', 'other');
+
+      expect(moving.checked).to.be.true;
+      expect(checked.checked).to.be.false;
+    });
+
+    it('keeps the other radios pristine when the group unchecks them', async () => {
+      const [checked, other] = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" checked>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange">Orange</igc-radio>
+        </div>
+      `);
+
+      // As for a native radio, a pristine radio takes its new default.
+      other.defaultChecked = true;
+
+      expect(other.checked).to.be.true;
+      expect(checked.checked).to.be.false;
+    });
+
+    it('keeps the default of each radio', async () => {
+      const radios = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" checked>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange" checked>Orange</igc-radio>
+        </div>
+      `);
+
+      // As for native radios, the last checked radio wins, and each radio keeps
+      // the default of its `checked` attribute.
+      expect(radios.map((radio) => radio.checked)).to.eql([false, true]);
+      expect(radios.map((radio) => radio.defaultChecked)).to.eql([true, true]);
+    });
+
+    it('emits `invalid` in DOM order from any radio of the group', async () => {
+      const radios = await radiosOf(html`
+        <div>
+          <igc-radio name="fruit" value="apple" required>Apple</igc-radio>
+          <igc-radio name="fruit" value="orange">Orange</igc-radio>
+          <igc-radio name="fruit" value="mango">Mango</igc-radio>
+        </div>
+      `);
+      const order: string[] = [];
+
+      for (const radio of radios) {
+        radio.addEventListener('invalid', () => order.push(radio.value));
+      }
+
+      expect(firstOf(radios).checkValidity()).to.be.false;
+      expect(order).to.eql(['apple', 'orange', 'mango']);
+
+      order.length = 0;
+      expect(radios[1].reportValidity()).to.be.false;
+      expect(order).to.eql(['apple', 'orange', 'mango']);
+    });
+  });
+
   describe('Validation message slots', () => {
     it('', async () => {
       const testParameters: ValidationContainerTestsParams<IgcRadioComponent>[] =
@@ -692,4 +951,15 @@ describe('Radio Component', () => {
   `);
 
   runFocusBeforeRenderTests(html`<igc-radio>Label</igc-radio>`);
+
+  runValueStateMotionTests<IgcRadioComponent>({
+    template: html`<igc-radio>Label</igc-radio>`,
+    changedTemplate: html`<igc-radio checked>Label</igc-radio>`,
+    changeFromCode: (radio) => {
+      radio.checked = true;
+    },
+    changeByUser: (radio) =>
+      simulateClick(radio.renderRoot.querySelector('input')!),
+    userTransitions: ['span[part="control checked"]::before transform'],
+  });
 });

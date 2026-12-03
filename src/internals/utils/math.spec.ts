@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import {
   asNumber,
   asPercent,
+  bisect,
   clamp,
   modulo,
   numberInRangeInclusive,
@@ -93,6 +94,19 @@ describe('Math utilities', () => {
         Number.POSITIVE_INFINITY
       );
       expect(roundPrecise(Number.NaN, 2)).to.be.NaN;
+    });
+  });
+
+  describe('bisect', () => {
+    it('finds where a test changes, from either side', () => {
+      const belowRoot = (x: number) => x * x < 2;
+
+      expect(bisect(0, 2, belowRoot, 1e-9)).to.be.closeTo(Math.SQRT2, 1e-9);
+      expect(bisect(10, 0, (x) => x > 3, 1e-6)).to.be.closeTo(3, 1e-6);
+    });
+
+    it('returns the middle of a range already within the precision', () => {
+      expect(bisect(1, 1.5, () => true, 1)).to.equal(1.25);
     });
   });
 

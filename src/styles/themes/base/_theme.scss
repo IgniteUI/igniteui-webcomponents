@@ -18,11 +18,9 @@
 
     :root {
         @include theme-markers(map.get($palette, '_meta', 'variant'), $variant);
-
-        --ig-scrollbar-size: #{rem(16px)};
     }
 
-    body[dir='rtl'] {
+    body:dir(rtl) {
         --ig-dir: -1;
     }
 

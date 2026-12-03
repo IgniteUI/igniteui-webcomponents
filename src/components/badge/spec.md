@@ -24,7 +24,7 @@
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
   - [Test scenarios](#test-scenarios)
-    - [Default](#default)
+    - [Defaults and appearance](#defaults-and-appearance)
     - [Icon part](#icon-part)
     - [ARIA tests](#aria-tests)
     - [Not covered by the suite](#not-covered-by-the-suite)
@@ -42,6 +42,8 @@
 |       2 | 2026-10-01 | Position the badge in a wrapper; hidden text through CSS |
 |       3 | 2026-10-14 | No role description on the badge                         |
 |       4 | 2026-10-21 | API descriptions aligned with the JSDoc.                 |
+|       5 | 2026-11-25 | The first render sets the `icon` part                    |
+|       6 | 2026-11-27 | The `Default` test scenarios are `Defaults and appearance`, as their `describe` block |
 
 ## Overview
 
@@ -204,7 +206,7 @@ None applicable.
 | ------- | --------------- |
 | `Badge` | `badge.spec.ts` |
 
-### Default
+### Defaults and appearance
 
 1. The component passes the accessibility audit and is initialized with its default values.
 2. Projected content is rendered.
@@ -217,10 +219,11 @@ None applicable.
 6. It is not applied when the icon is accompanied by text, nor for text-only content.
 7. It is cleared when the icon is removed.
 8. A badge that is not icon-only keeps its inline padding.
+9. The first render applies the `icon` part.
 
 ### ARIA tests
 
-9. The badge exposes a status role and no role description.
+10. The badge exposes a status role and no role description.
 
 ### Not covered by the suite
 

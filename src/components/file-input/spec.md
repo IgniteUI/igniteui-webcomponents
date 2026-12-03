@@ -30,9 +30,10 @@
     - [CSS custom states](#css-custom-states)
     - [CSS custom properties](#css-custom-properties)
   - [Test scenarios](#test-scenarios)
-    - [Properties](#properties)
-    - [File type layout](#file-type-layout)
-    - [Events](#events-1)
+    - [File Input component](#file-input-component)
+      - [Properties](#properties)
+      - [File type layout](#file-type-layout)
+      - [Events](#events-1)
     - [Form integration](#form-integration-1)
     - [Validation message slots](#validation-message-slots)
     - [External label association](#external-label-association)
@@ -58,6 +59,12 @@
 |       8 | 2026-10-23 | The file input makes a stacking context, so the z-index of the input and the container does not compete with the layers of the page |
 |       9 | 2026-10-28 | The host combobox state goes to the native input, as in the input |
 |      10 | 2026-11-02 | A `focus()` call before the first render applies after the render |
+|      11 | 2026-11-19 | The files are submitted under the current `name`, also a `name` set after the selection |
+|      12 | 2026-11-20 | A value from code and the first render show at once; no transitions with reduced motion |
+|      13 | 2026-11-25 | `name` updates its attribute at once |
+|      14 | 2026-11-25 | `defaultValue` is always `null`; a file list or a string written to it no longer survives a form reset |
+|      15 | 2026-11-25 | The first render shows the slotted content |
+|      16 | 2026-11-27 | Test scenarios mirror the `File Input component` block; its groups are subsections |
 
 ## Overview
 
@@ -65,7 +72,7 @@ The `igc-file-input` component provides an interactive way for end-users to sele
 same input shell as [`igc-input`](../input/spec.md) - label, prefix, suffix, helper text, theming and validation
 messages - and replaces the editable area with a browse button and the list of selected file names.
 
-The component is form-associated and submits the selected `FileList` with the form.
+The component is form-associated and submits the selected `FileList` with the form, under the current `name`.
 
 ### Key features
 
@@ -143,6 +150,10 @@ After a folder selection, the field shows the name of the folder, not the names 
 
 Dismissing the picker without choosing a file leaves the previous selection intact and marks the control as touched,
 so a required field that is still empty shows its error message.
+
+**Motion.** As for the [input](../input/spec.md), a value from code that fills or empties the field, a change of
+`disabled` or `outlined` from code and the first render show at once. With `prefers-reduced-motion: reduce`, the field
+has no transitions of its own.
 
 ### Developer experience
 
@@ -259,8 +270,8 @@ The component applies the `required` validator, and supports custom errors throu
 ```
 
 - The selected `FileList` is submitted under `name`.
-- A file input has no default selection, so a form reset always clears it. The `value` attribute never contributes a
-  default value.
+- A file input has no default selection, so a form reset always clears it. The `value` attribute and a `defaultValue`
+  write never set a default, so `defaultValue` is always `null`.
 - A disabled control does not submit a value.
 
 As for a native control, a failed submit or `form.reportValidity()` moves the focus to the first invalid control of
@@ -299,6 +310,7 @@ The browse button is excluded from the tab order, so the control is a single tab
 | Property          | Attribute    | Reflected | Type                        | Default | Description                                                                          |
 | ----------------- | ------------ | --------- | --------------------------- | ------- | ------------------------------------------------------------------------------------ |
 | value             | value        | No        | `string`                    | `''`    | The value of the control: the name of the first selected file, as the native file input gives it. As for the native file input, only an empty string can be set. It clears the selection. |
+| defaultValue      | -            | No        | `null`                      | `null`  | The default value of the control. Always `null`: a file input has no default selection, so a form reset clears it. |
 | files             | -            | No        | `FileList`                  | -       | Read-only. The list of selected files.                                               |
 | multiple          | multiple     | Yes       | `boolean`                   | false   | Whether the control allows the user to select more than one file.                    |
 | accept            | accept       | No        | `string`                    | `''`    | The file types the control accepts, as a comma-separated list.                       |
@@ -398,7 +410,11 @@ The suite lives in [`file-input.spec.ts`](./file-input.spec.ts). It runs in a re
 
 The groups below mirror the `describe` blocks of the suite.
 
-### Properties
+### File Input component
+
+The groups follow the nested `describe` blocks of `File Input component`.
+
+#### Properties
 
 1. Sets the `multiple` property.
 2. Sets the `accept` property.
@@ -408,13 +424,13 @@ The groups below mirror the `describe` blocks of the suite.
 6. Shows the folder name, not the file names, for a folder selection, and keeps the `webkitRelativePath` of each file.
 7. Resets the file selection when an empty string is assigned to `value`.
 
-### File type layout
+#### File type layout
 
 8. Renders the publicly documented parts - the browse button and the file names wrapper.
 9. Renders the slotted `file-selector-text` and `file-missing-text` contents.
 10. Truncates overflowing file names with an ellipsis instead of growing the control, in each of the four themes.
 
-### Events
+#### Events
 
 11. Emits `igcChange` when a file is selected.
 12. Emits `igcCancel` when the picker dialog is dismissed.
@@ -427,40 +443,48 @@ Driven by `createFormAssociatedTestBed`.
 14. Correct initial state.
 15. Is form associated.
 16. Is not associated on submit when no file is selected.
-17. Is associated on submit once files are selected.
+17. Is associated on submit once files are selected, also under a `name` that changes or comes after the selection.
 18. Is correctly reset on form reset.
 19. Clears the form value and the validity when an empty string is assigned to `value`.
 20. Ignores the `value` attribute as a default on form reset.
 21. Reflects the disabled state of an ancestor `fieldset`.
 22. Fulfils the required constraint.
 
+#### defaultValue from code
+
+23. A file list written to `defaultValue` is not kept: `defaultValue` stays `null`, and a reset after a selection
+    clears the control and submits no files.
+24. A string written to `defaultValue` is not kept: a reset submits no entries.
+
 ### Validation message slots
 
 Generated by `runValidationContainerTests`.
 
-23. `value-missing` with `required`.
-24. `custom-error` after `setCustomValidity`.
+25. `value-missing` with `required`.
+26. `custom-error` after `setCustomValidity`.
 
 ### External label association
 
 Generated by `runExternalLabelAssociationTests`.
 
-25. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
+27. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
     `ariaLabelledByElements`, and clicking it focuses the control. A `label` added after the first render names the
     control from the first focus, an axe audit passes with only an external `label`, and the host `aria-labelledby` and
     `aria-label` follow the [naming order](../input/spec.md#naming-order).
 
 ### Host ARIA
 
-26. The shared host description suite: the host `aria-describedby` describes the native control after the helper
+28. The shared host description suite: the host `aria-describedby` describes the native control after the helper
     text, and follows a change and a removal.
-27. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+29. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
     that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
     `disabled` set does not cancel an earlier call on another element.
 
 ### Not covered by the suite
+
+The [input suite](../input/spec.md#value-state-motion) covers the motion of the shared input base.
 
 The focus after the form checks and the `invalid` event rules come from the form-associated mixin. The
 [input suite](../input/spec.md#form-validity-checks) covers them.
