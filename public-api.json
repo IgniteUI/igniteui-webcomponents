@@ -139,6 +139,8 @@
     "IgcFileInputComponent",
     "IgcFileInputComponentEventMap",
     "IgcHighlightComponent",
+    "IgcHoverCardComponent",
+    "IgcHoverCardComponentEventMap",
     "IgcIconButtonComponent",
     "IgcIconComponent",
     "IgcInputComponent",
@@ -2425,6 +2427,49 @@
         "--foreground",
         "--foreground-active"
       ]
+    },
+    "igc-hover-card": {
+      "class": "IgcHoverCardComponent",
+      "attributes": {
+        "hide-delay": "number",
+        "offset": "number",
+        "open": "boolean",
+        "placement": "PopoverPlacement ('bottom' | 'bottom-end' | 'bottom-start' | 'left' | 'left-end' | 'left-start' | 'right' | 'right-end' | 'right-start' | 'top' | 'top-end' | 'top-start')",
+        "show-delay": "number",
+        "sources": "string",
+        "with-arrow": "boolean"
+      },
+      "properties": {
+        "hideDelay": "number",
+        "offset": "number",
+        "open": "boolean",
+        "placement": "PopoverPlacement ('bottom' | 'bottom-end' | 'bottom-start' | 'left' | 'left-end' | 'left-start' | 'right' | 'right-end' | 'right-start' | 'top' | 'top-end' | 'top-start')",
+        "showDelay": "number",
+        "source": "readonly Element | null",
+        "sources": "string",
+        "static tagName": "readonly string",
+        "withArrow": "boolean"
+      },
+      "methods": {
+        "hide": "() => Promise<boolean>",
+        "show": "(source?: Element) => Promise<boolean>",
+        "static register": "() => void",
+        "toggle": "(source?: Element) => Promise<boolean>"
+      },
+      "events": {
+        "igcClosed": "unknown",
+        "igcClosing": "unknown",
+        "igcOpened": "unknown",
+        "igcOpening": "unknown"
+      },
+      "slots": [
+        ""
+      ],
+      "cssParts": [
+        "arrow",
+        "base"
+      ],
+      "cssProperties": []
     },
     "igc-icon": {
       "class": "IgcIconComponent",

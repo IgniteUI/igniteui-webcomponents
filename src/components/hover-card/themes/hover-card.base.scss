@@ -1,0 +1,85 @@
+@use 'styles/utilities' as *;
+
+// The host is the popover. Reset the user agent styles of [popover], and the
+// `position: relative` of the common component styles.
+:host {
+    position: fixed;
+    inset: unset;
+    width: fit-content;
+    height: fit-content;
+    overflow: visible;
+    isolation: isolate;
+    border: none;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+}
+
+// Hidden also before the `popover` attribute applies, as in a server render.
+:host(:not(:popover-open)) {
+    display: none;
+}
+
+@include anchored-position($on-host: true);
+
+// Temporary values until the `hover-card` schema of igniteui-theming ships.
+[part~='base'] {
+    @include type-style('body-2');
+
+    position: relative;
+    display: block;
+    max-inline-size: rem(320px);
+    padding: pad-block(rem(16px)) pad-inline(rem(16px));
+    border: rem(1px) solid color(gray, 300);
+    border-radius: rem(8px);
+    background: color(surface, 500);
+    color: color(gray, 900);
+    box-shadow: var(--ig-elevation-8);
+    font-family: var(--ig-font-family);
+    text-align: start;
+}
+
+#arrow {
+    $transparent-border: rem(6px) solid transparent;
+
+    // The border color, so the arrow shows also on a light page.
+    $color-border: rem(6px) solid color(gray, 300);
+
+    position: absolute;
+    width: 0;
+    height: 0;
+
+    &[part~='top'],
+    &[part~='bottom'] {
+        border-left: $transparent-border;
+        border-right: $transparent-border;
+    }
+
+    &[part~='top'] {
+        border-top: $color-border;
+    }
+
+    &[part~='bottom'] {
+        border-bottom: $color-border;
+    }
+
+    &[part~='left'],
+    &[part~='right'] {
+        border-top: $transparent-border;
+        border-bottom: $transparent-border;
+    }
+
+    &[part~='left'] {
+        border-left: $color-border;
+    }
+
+    &[part~='right'] {
+        border-right: $color-border;
+    }
+}
+
+@media (forced-colors: active) {
+    [part~='base'] {
+        border: rem(1px) solid CanvasText;
+    }
+}

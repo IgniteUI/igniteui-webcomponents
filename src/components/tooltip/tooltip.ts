@@ -31,6 +31,7 @@ import IgcIconComponent from '../icon/icon.js';
 import IgcPopoverComponent, {
   type PopoverPlacement,
 } from '../popover/popover.js';
+import { getAlignedArrowOffset } from '../popover/position/arrow.js';
 import type { PopoverScrollStrategy, TooltipRect } from '../types.js';
 import { addTooltipController } from './controller.js';
 import { styles as shared } from './themes/shared/tooltip.common.css.js';
@@ -44,9 +45,6 @@ export interface IgcTooltipComponentEventMap {
   igcClosing: CustomEvent<void>;
   igcClosed: CustomEvent<void>;
 }
-
-/** Additional offset applied to the arrow element for aligned placements. */
-const ARROW_OFFSET = 8;
 
 const showAnimation = scaleInCenter({ duration: 150, easing: EaseOut.Quad });
 const hideAnimation = fadeOut({ duration: 75, easing: EaseOut.Sine });
@@ -136,17 +134,7 @@ export default class IgcTooltipComponent extends I18nMixin(
   }
 
   private get _arrowOffset(): number {
-    const [side, alignment] = this._placement.split('-');
-
-    if (!alignment) {
-      return 0;
-    }
-
-    const offset = alignment === 'start' ? -ARROW_OFFSET : ARROW_OFFSET;
-    const isHorizontal = side === 'left' || side === 'right';
-
-    // Only the vertical placements follow the writing direction.
-    return isHorizontal || isLTR(this) ? offset : -offset;
+    return getAlignedArrowOffset(this._placement, isLTR(this));
   }
 
   /**

@@ -7,6 +7,14 @@ import { toggleEventListener } from './utils/events.js';
 /** Closes a hint for the user, as the `Escape` key does. */
 type HintDismissCallback = () => unknown;
 
+/** Gives the source of a hint that previews a source, such as a hover card. */
+type HintSourceCallback = () => Element | null | undefined;
+
+type HintEntry = {
+  dismiss: HintDismissCallback;
+  source?: HintSourceCallback;
+};
+
 /**
  * The open hints of the page, such as tooltips, in the order they opened. It
  * follows the rules of the native `popover="hint"`:
@@ -19,7 +27,7 @@ type HintDismissCallback = () => unknown;
  */
 class HintStack {
   /** The open hints, oldest first. */
-  private readonly _hints = new Map<HTMLElement, HintDismissCallback>();
+  private readonly _hints = new Map<HTMLElement, HintEntry>();
 
   private _syncListener(): void {
     /* c8 ignore next 3 */
@@ -37,16 +45,23 @@ class HintStack {
     // Also stops the default action, such as the cancel of a modal dialog.
     event.preventDefault();
     event.stopPropagation();
-    this._hints.get(hint)?.();
+    this._hints.get(hint)?.dismiss();
   }
 
-  /** Adds an open hint. A hint that is already in the stack keeps its place. */
-  public add(hint: HTMLElement, dismiss: HintDismissCallback): void {
+  /**
+   * Adds an open hint. A hint that is already in the stack keeps its place.
+   * A hint with a `source` previews that source, as a hover card does.
+   */
+  public add(
+    hint: HTMLElement,
+    dismiss: HintDismissCallback,
+    source?: HintSourceCallback
+  ): void {
     if (this._hints.has(hint)) {
       return;
     }
 
-    this._hints.set(hint, dismiss);
+    this._hints.set(hint, { dismiss, source });
     hint.addEventListener('keydown', this);
     this._syncListener();
   }
@@ -65,11 +80,39 @@ class HintStack {
    */
   public showByInterest(hint: HTMLElement, anchor?: Element | null): void {
     // A dismiss can remove its hint, so the loop runs over a copy.
-    for (const [other, dismiss] of Array.from(this._hints)) {
+    for (const [other, { dismiss }] of Array.from(this._hints)) {
       if (other !== hint && !(anchor && containsComposed(other, anchor))) {
         dismiss();
       }
     }
+  }
+
+  /** Whether a hint with a source, other than `hint`, is open. */
+  public hasOtherSourceHint(hint: HTMLElement): boolean {
+    for (const [other, { source }] of this._hints) {
+      if (other !== hint && source) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Whether `path` goes through an open hint whose source is inside `host`,
+   * such as a hover card for an item of an open dropdown. A click there is not
+   * an outside click for `host`.
+   */
+  public isInsideHintOf(path: EventTarget[], host: Element): boolean {
+    for (const [hint, { source }] of this._hints) {
+      const element = source?.();
+
+      if (element && path.includes(hint) && containsComposed(host, element)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /** @internal */

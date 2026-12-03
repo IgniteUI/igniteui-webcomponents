@@ -73,6 +73,14 @@ class DelayedToggleController {
   }
 
   /**
+   * The state the host moves to: `true` also while a show waits for its delay
+   * or animates, `false` also while a hide does.
+   */
+  public get requested(): boolean {
+    return this._requestedState;
+  }
+
+  /**
    * Cancels the queued or running transition, resolves a delayed one with
    * `false` and stops its animation. The caller settles the state.
    */

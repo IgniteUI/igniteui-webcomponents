@@ -74,6 +74,7 @@ export { default as IgcSplitterComponent } from './components/splitter/splitter.
 export { default as IgcStepperComponent } from './components/stepper/stepper.js';
 export { default as IgcStepComponent } from './components/stepper/step.js';
 export { default as IgcHighlightComponent } from './components/highlight/highlight.js';
+export { default as IgcHoverCardComponent } from './components/hover-card/hover-card.js';
 export { default as IgcTooltipComponent } from './components/tooltip/tooltip.js';
 export { default as IgcThemeProviderComponent } from './components/theme-provider/theme-provider.js';
 export { default as IgcQrCodeComponent } from './components/qr-code/qr-code.js';
@@ -170,6 +171,7 @@ export type { IgcDateTimeInputComponentEventMap } from './components/date-time-i
 export type { IgcDialogComponentEventMap } from './components/dialog/dialog.js';
 export type { IgcDropdownComponentEventMap } from './components/dropdown/dropdown.js';
 export type { IgcExpansionPanelComponentEventMap } from './components/expansion-panel/expansion-panel.js';
+export type { IgcHoverCardComponentEventMap } from './components/hover-card/hover-card.js';
 export type { IgcInputComponentEventMap } from './components/input/input-base.js';
 export type { IgcInputComponentEventMap as IgcMaskInputComponentEventMap } from './components/input/input-base.js';
 export type { IgcNavDrawerComponentEventMap } from './components/nav-drawer/nav-drawer.js';
