@@ -1,5 +1,6 @@
 import type { ReactiveController } from 'lit';
 import { createAbortHandle } from '#internals/abort-handler.js';
+import hintStack from '#internals/hint-stack.js';
 import {
   getElementByIdFromRoot,
   setOrRemoveAttribute,
@@ -8,7 +9,6 @@ import { addWeakEventListener } from '#internals/utils/events.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
 import { isString } from '#internals/utils/types.js';
 import type { PopoverRect } from '../popover/position/types.js';
-import service from './service.js';
 import type IgcTooltipComponent from './tooltip.js';
 
 const DEFAULT_SHOW_TRIGGERS: ReadonlySet<string> = new Set([
@@ -172,7 +172,7 @@ class TooltipController implements ReactiveController {
     // A removed tooltip can still open, at the end of its show animation.
     // `hostConnected` binds the listeners when it connects again.
     if (!(this._open && this._host.isConnected)) {
-      service.remove(this._host);
+      hintStack.remove(this._host);
       return;
     }
 
@@ -184,7 +184,7 @@ class TooltipController implements ReactiveController {
       }
     }
 
-    service.add(this._host, this._options.onEscape);
+    hintStack.add(this._host, this._options.onEscape);
   }
 
   /**
@@ -369,7 +369,7 @@ class TooltipController implements ReactiveController {
     this._initialAbortHandle.abort();
     this._transientAbortHandle.abort();
     this._hostAbortHandle.abort();
-    service.remove(this._host);
+    hintStack.remove(this._host);
     this._anchor = null;
     this._initialAnchor = null;
     this._syncAnchorARIA();

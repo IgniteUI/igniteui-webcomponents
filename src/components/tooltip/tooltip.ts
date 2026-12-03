@@ -6,6 +6,7 @@ import { EaseOut } from '#animations/easings.js';
 import { addAnimationController } from '#animations/player.js';
 import { fadeOut } from '#animations/presets/fade/index.js';
 import { scaleInCenter } from '#animations/presets/scale/index.js';
+import { addDelayedToggleController } from '#internals/controllers/delayed-toggle.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import {
   addSlotController,
@@ -48,12 +49,6 @@ const ARROW_OFFSET = 8;
 
 const showAnimation = scaleInCenter({ duration: 150, easing: EaseOut.Quad });
 const hideAnimation = fadeOut({ duration: 75, easing: EaseOut.Sine });
-
-type TooltipStateOptions = {
-  show: boolean;
-  withDelay?: boolean;
-  withEvents?: boolean;
-};
 
 const i18n = {
   defaultEN: TooltipResourceStringsEN,
@@ -106,8 +101,8 @@ export default class IgcTooltipComponent extends I18nMixin(
     onShow: () => this._showOnInteraction(),
     onHide: () => this._hideOnInteraction(),
     onEscape: () => this._hideOnEscape(),
-    onClick: () => this._cancelTransition(),
-    onReset: () => this._cancelTransition(false),
+    onClick: () => this._toggle.cancel(),
+    onReset: () => this._toggle.cancel(false),
   });
 
   private readonly _containerRef = createRef<HTMLElement>();
@@ -116,25 +111,16 @@ export default class IgcTooltipComponent extends I18nMixin(
     slots: Slots,
   });
 
+  private readonly _toggle = addDelayedToggleController(this, {
+    player: this._player,
+    showAnimation,
+    hideAnimation,
+    delay: (show) => (show ? this.showDelay : this.hideDelay),
+    commit: (open) => this._commitOpen(open),
+    emit: (name) => this._emitEvent(name),
+  });
+
   private _anchorChanged = false;
-
-  /** The queued, not yet committed transition, if a delay is in effect. */
-  private _pending?: {
-    timer: ReturnType<typeof setTimeout>;
-    resolve: (value: boolean) => void;
-  };
-
-  /** A commit that finishes with a stale id has been superseded. */
-  private _transitionId = 0;
-
-  /** Whether a commit animates. The application can also set `inert`. */
-  private _animating = false;
-
-  /**
-   * The state the tooltip moves to. A show commits `open` first, so that the
-   * popover renders. A hide commits it after the animation ends.
-   */
-  private _requestedState = false;
 
   @query('igc-popover', true)
   private readonly _popover!: IgcPopoverComponent;
@@ -184,7 +170,7 @@ export default class IgcTooltipComponent extends I18nMixin(
 
     // Only a change ends a queued or running transition.
     if (state !== this.open) {
-      this._cancelTransition(state);
+      this._toggle.cancel(state);
     }
   }
 
@@ -373,128 +359,11 @@ export default class IgcTooltipComponent extends I18nMixin(
     });
   }
 
-  /**
-   * Cancels the queued or running transition, resolves a delayed one with
-   * `false` and stops its animation. The caller settles the state.
-   */
-  private _abortTransition(): void {
-    this._transitionId++;
-
-    clearTimeout(this._pending?.timer);
-    this._pending?.resolve(false);
-    this._pending = undefined;
-
-    if (this._animating) {
-      this._animating = false;
-      this._player.cancelAll();
-      this.inert = false;
-    }
-  }
-
   /** Commits `open` without ending a transition. */
   private _commitOpen(value: boolean): void {
     const previous = this.open;
     this._controller.open = value;
     this.requestUpdate('open', previous);
-  }
-
-  /**
-   * Drops a queued or running transition and settles on `state`, by default
-   * the committed state.
-   */
-  private _cancelTransition(state = this.open): void {
-    this._abortTransition();
-    this._requestedState = state;
-
-    if (this.open !== state) {
-      this._commitOpen(state);
-    }
-  }
-
-  /** Animates to `show`. Gives `false` when a newer transition supersedes it. */
-  private async _commitTransition(
-    show: boolean,
-    withEvents: boolean,
-    id: number
-  ): Promise<boolean> {
-    if (show) {
-      this._commitOpen(true);
-    }
-
-    // Ignore interactions during the animation. This stops a show/hide loop
-    // when the popover overlaps its anchor.
-    this.inert = true;
-    this._animating = true;
-
-    const animationComplete = await this._player.playExclusive(
-      show ? showAnimation : hideAnimation
-    );
-
-    // Superseded while animating - the newer transition owns the state now.
-    if (id !== this._transitionId) {
-      return false;
-    }
-
-    this._animating = false;
-    this.inert = false;
-    this._commitOpen(show);
-
-    if (animationComplete && withEvents) {
-      this._emitEvent(show ? 'igcOpened' : 'igcClosed');
-    }
-
-    return animationComplete;
-  }
-
-  private async _applyTooltipState({
-    show,
-    withDelay = false,
-    withEvents = false,
-  }: TooltipStateOptions): Promise<boolean> {
-    if (show === this._requestedState) {
-      return false;
-    }
-
-    const queued = this._pending;
-
-    this._abortTransition();
-    this._requestedState = show;
-
-    // A queued transition only delays a state that the tooltip already has.
-    if (queued && show === this.open) {
-      return false;
-    }
-
-    const id = this._transitionId;
-    const allowed =
-      !withEvents || this._emitEvent(show ? 'igcOpening' : 'igcClosing');
-
-    // A handler that changed `open` took over.
-    if (id !== this._transitionId) {
-      return false;
-    }
-
-    // Vetoed. The first guard proves the state was `!show`.
-    if (!allowed) {
-      this._cancelTransition(!show);
-      return false;
-    }
-
-    if (!withDelay) {
-      return this._commitTransition(show, withEvents, id);
-    }
-
-    return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(
-        () => {
-          this._pending = undefined;
-          this._commitTransition(show, withEvents, id).then(resolve);
-        },
-        show ? this.showDelay : this.hideDelay
-      );
-
-      this._pending = { timer, resolve };
-    });
   }
 
   /**
@@ -509,11 +378,11 @@ export default class IgcTooltipComponent extends I18nMixin(
     this._applyPendingAnchor();
 
     if (target) {
-      this._cancelTransition();
+      this._toggle.cancel();
       this._controller.setAnchor(target, true);
     }
 
-    return await this._applyTooltipState({ show: true });
+    return await this._toggle.request({ show: true });
   }
 
   /**
@@ -539,7 +408,7 @@ export default class IgcTooltipComponent extends I18nMixin(
       height: Math.max(0, asNumber(rect?.height)),
     });
 
-    return await this._applyTooltipState({ show: true });
+    return await this._toggle.request({ show: true });
   }
 
   /**
@@ -550,7 +419,7 @@ export default class IgcTooltipComponent extends I18nMixin(
    * Resolves with whether the tooltip transitioned to a hidden state.
    */
   public async hide(): Promise<boolean> {
-    return await this._applyTooltipState({ show: false });
+    return await this._toggle.request({ show: false });
   }
 
   /**
@@ -564,13 +433,13 @@ export default class IgcTooltipComponent extends I18nMixin(
   }
 
   private _showOnInteraction(): void {
-    this._cancelTransition();
-    this._applyTooltipState({ show: true, withDelay: true, withEvents: true });
+    this._toggle.cancel();
+    this._toggle.request({ show: true, withDelay: true, withEvents: true });
   }
 
   private _hideOnInteraction(): void {
     if (!this.sticky) {
-      this._applyTooltipState({
+      this._toggle.request({
         show: false,
         withDelay: true,
         withEvents: true,
@@ -580,7 +449,7 @@ export default class IgcTooltipComponent extends I18nMixin(
 
   /** Closes the tooltip with events. Ignores `hideDelay` and `sticky`. */
   private _hideImmediately(): void {
-    this._applyTooltipState({ show: false, withEvents: true });
+    this._toggle.request({ show: false, withEvents: true });
   }
 
   private async _hideOnEscape(): Promise<void> {
