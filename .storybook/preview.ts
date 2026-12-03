@@ -10,7 +10,7 @@ import {
   ResourceStringsJA,
 } from 'igniteui-i18n-resources';
 import { type CSSResult, html } from 'lit';
-import { withActions } from 'storybook/actions/decorator';
+import { action } from 'storybook/actions';
 import { configureTheme } from '../src/theming/config.js';
 import { THEME_VARIANTS, THEMES } from '../src/theming/types.js';
 
@@ -69,6 +69,46 @@ const themeProvider: Decorator = (story, context) => {
     ${styles}
     <div id="igc-story" dir=${direction ?? 'auto'}>${story()}</div>
   `;
+};
+
+let logEvents = true;
+const listeners = new Map<string, EventListener>();
+const nativeDispatchEvent = EventTarget.prototype.dispatchEvent;
+
+/** Logs each `igc*` event that bubbles to the story root in the Actions panel. */
+EventTarget.prototype.dispatchEvent = function (event: Event): boolean {
+  const { type } = event;
+
+  if (type.startsWith('igc') && !listeners.has(type)) {
+    const root = document.getElementById('storybook-root');
+
+    if (root) {
+      const log = action(type);
+      const listener = (event: Event) => {
+        if (logEvents) {
+          log(event);
+        }
+      };
+      listeners.set(type, listener);
+      root.addEventListener(type, listener);
+    }
+  }
+
+  return nativeDispatchEvent.call(this, event);
+};
+
+// A hot update runs this module again; undo the old hook.
+import.meta.hot?.dispose(() => {
+  EventTarget.prototype.dispatchEvent = nativeDispatchEvent;
+  const root = document.getElementById('storybook-root');
+  for (const [type, listener] of listeners) {
+    root?.removeEventListener(type, listener);
+  }
+});
+
+const eventLogger: Decorator = (story, { parameters }) => {
+  logEvents = !parameters.actions?.disable;
+  return story();
 };
 
 const localeProvider: Decorator = (story, context) => {
@@ -151,8 +191,35 @@ export default {
     backgrounds: {
       disabled: true,
     },
+    // A playground story turns the controls on.
+    controls: {
+      disable: true,
+    },
+    docs: {
+      codePanel: false,
+    },
   },
-  decorators: [themeProvider, withActions, localeProvider],
+  // `controls.include` matches row names, so hide the parts and slots that share the
+  // name of an included property.
+  argTypesEnhancers: [
+    ({ argTypes, parameters }) => {
+      const include: unknown = parameters.controls?.include;
+
+      if (!Array.isArray(include)) {
+        return argTypes;
+      }
+
+      const namesakes = include.flatMap((name: string) =>
+        ['part', 'slot'].map((kind) => {
+          const key = `${name}-${kind}`;
+          return [key, { name: key, table: { disable: true } }];
+        })
+      );
+
+      return { ...Object.fromEntries(namesakes), ...argTypes };
+    },
+  ],
+  decorators: [themeProvider, eventLogger, localeProvider],
   loaders: [
     async (context) => {
       for (const [locale, resources] of LocalizationResources.entries()) {

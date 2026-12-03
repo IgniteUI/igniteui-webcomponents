@@ -11,7 +11,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcBadgeComponent,
@@ -29,67 +29,14 @@ registerMaterialIcons(
   'update'
 );
 
-// region default
 const metadata: Meta<IgcBadgeComponent> = {
   title: 'Badge',
   component: 'igc-badge',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows a status on a related item, or marks an area that needs attention.',
-      },
-    },
-  },
-  argTypes: {
-    variant: {
-      type: {
-        name: 'enum',
-        value: ['primary', 'info', 'success', 'warning', 'danger'],
-      },
-      description: 'The type (style variant) of the badge.',
-      options: ['primary', 'info', 'success', 'warning', 'danger'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'primary' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the badge has an outline.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    shape: {
-      type: { name: 'enum', value: ['rounded', 'square'] },
-      description: 'The shape of the badge.',
-      options: ['rounded', 'square'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'rounded' } },
-    },
-    dot: {
-      type: 'boolean',
-      description: 'Whether the badge renders as a small dot without content.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { variant: 'primary', outlined: false, shape: 'rounded', dot: false },
 };
 
 export default metadata;
 
-interface IgcBadgeArgs {
-  /** The type (style variant) of the badge. */
-  variant: 'primary' | 'info' | 'success' | 'warning' | 'danger';
-  /** Whether the badge has an outline. */
-  outlined: boolean;
-  /** The shape of the badge. */
-  shape: 'rounded' | 'square';
-  /** Whether the badge renders as a small dot without content. */
-  dot: boolean;
-}
-type Story = StoryObj<IgcBadgeArgs>;
-
-// endregion
+type Story = StoryObj<IgcBadgeComponent>;
 
 const variants = ['primary', 'info', 'success', 'warning', 'danger'] as const;
 
@@ -107,6 +54,15 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'variant',
+        'outlined',
+        'shape',
+        'dot',
+      ] satisfies (keyof IgcBadgeComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -117,8 +73,8 @@ export const Default: Story = {
   render: ({ outlined, shape, variant, dot }) => html`
     <igc-badge
       ?outlined=${outlined}
-      shape=${shape}
-      variant=${variant}
+      .shape=${orDefault(shape)}
+      .variant=${orDefault(variant)}
       ?dot=${dot}
     >
       New
@@ -127,7 +83,6 @@ export const Default: Story = {
 };
 
 export const Appearance: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -194,7 +149,6 @@ export const Appearance: Story = {
 const formatCount = (count: number) => (count > 99 ? '99+' : `${count}`);
 
 export const Notifications: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -342,7 +296,6 @@ const orderStatuses: Record<
 };
 
 export const StatusLabels: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -499,7 +452,6 @@ export const StatusLabels: Story = {
 };
 
 export const Navigation: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -606,7 +558,6 @@ export const Navigation: Story = {
 };
 
 export const Styling: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

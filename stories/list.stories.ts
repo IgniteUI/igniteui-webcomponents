@@ -16,11 +16,11 @@ import { repeat } from 'lit/directives/repeat.js';
 import { addMonths, formatDate, today } from './story-dates.js';
 import { type MaterialIconName, registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   dollars,
   plural,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -60,65 +60,22 @@ registerMaterialIcons(
   'volume-up'
 );
 
-// region default
 const metadata: Meta<IgcListComponent> = {
   title: 'List',
   component: 'igc-list',
   parameters: {
-    docs: {
-      description: {
-        component:
-          'Displays a collection of data items in a templatable list format.',
-      },
+    // A list with navigation sets its roles through ElementInternals, which axe
+    // does not read, so axe sees a grid cell or the empty option without its
+    // parent. See `axeListInternalsRolesOptions` in the spec helpers.
+    a11y: {
+      config: { rules: [{ id: 'aria-required-parent', enabled: false }] },
     },
   },
-  argTypes: {
-    navigation: {
-      type: { name: 'enum', value: ['none', 'listbox', 'grid'] },
-      description:
-        'The keyboard navigation of the list.\n\n- `none`: a static list. Its items are not focusable.\n- `listbox`: the list is one tab stop. The arrow keys, Home, End and typed\n  letters move between the items, and Enter or Space clicks the focused\n  item. An item holds no interactive content.\n- `grid`: as `listbox`, for items that hold controls. Left and Right move\n  between an item and its controls, and Escape or F2 returns to the item.\n  A control that uses the arrow keys, such as a text field, keeps them.\n\nThe app owns the selection: it toggles `selected` on the items and sets\n`aria-multiselectable="true"` on the list for a multiple selection. In a\ngrid, an item that is not selected exposes its state only with\n`aria-multiselectable`.',
-      options: ['none', 'listbox', 'grid'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'none' } },
-    },
-  },
-  args: { navigation: 'none' },
 };
 
 export default metadata;
 
-interface IgcListArgs {
-  /**
-   * The keyboard navigation of the list.
-   *
-   * - `none`: a static list. Its items are not focusable.
-   * - `listbox`: the list is one tab stop. The arrow keys, Home, End and typed
-   *   letters move between the items, and Enter or Space clicks the focused
-   *   item. An item holds no interactive content.
-   * - `grid`: as `listbox`, for items that hold controls. Left and Right move
-   *   between an item and its controls, and Escape or F2 returns to the item.
-   *   A control that uses the arrow keys, such as a text field, keeps them.
-   *
-   * The app owns the selection: it toggles `selected` on the items and sets
-   * `aria-multiselectable="true"` on the list for a multiple selection. In a
-   * grid, an item that is not selected exposes its state only with
-   * `aria-multiselectable`.
-   */
-  navigation: 'none' | 'listbox' | 'grid';
-}
-type Story = StoryObj<IgcListArgs>;
-
-// endregion
-
-// A list with navigation sets its roles through ElementInternals, which axe
-// does not read, so axe sees a grid cell or the empty option without its
-// parent. See `axeListInternalsRolesOptions` in the spec helpers.
-metadata.parameters = {
-  ...metadata.parameters,
-  a11y: {
-    config: { rules: [{ id: 'aria-required-parent', enabled: false }] },
-  },
-};
+type Story = StoryObj<IgcListComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -286,6 +243,10 @@ const calls: {
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: ['navigation'] satisfies (keyof IgcListComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -297,7 +258,7 @@ export const Default: Story = {
     ${styles}
     <igc-list
       class="ls-panel"
-      navigation=${navigation}
+      .navigation=${orDefault(navigation)}
       aria-label="Recent calls"
     >
       ${calls.map(({ name, initials, kind, time }) => {
@@ -395,7 +356,6 @@ const settingGroups: {
 ];
 
 export const Settings: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -516,7 +476,6 @@ const openTickets: Ticket[] = [
 ];
 
 export const Tickets: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -684,7 +643,6 @@ const otherFiles = 3.4;
 const gigabytes = (size: number) => `${size.toFixed(1)} GB`;
 
 export const FreeUpSpace: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -827,7 +785,6 @@ const cartLines: CartLine[] = [
 const maxQuantity = 10;
 
 export const Cart: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -937,7 +894,6 @@ const teammates = [
 ];
 
 export const Assignee: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

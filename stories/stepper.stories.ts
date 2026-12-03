@@ -20,13 +20,13 @@ import { addDays, formatDate, today } from './story-dates.js';
 import { type MaterialIconName, registerMaterialIcons } from './story-icons.js';
 import {
   delay,
-  disableStoryControls,
   dollars,
   focusAfterUpdate,
   plural,
   prefersReducedMotion,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -53,114 +53,14 @@ registerMaterialIcons(
   'shopping-cart'
 );
 
-// region default
 const metadata: Meta<IgcStepperComponent> = {
   title: 'Stepper',
   component: 'igc-stepper',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A stepper component that provides a wizard-like workflow by dividing content into logical steps.',
-      },
-    },
-    actions: { handles: ['igcActiveStepChanging', 'igcActiveStepChanged'] },
-  },
-  argTypes: {
-    orientation: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description: 'The orientation of the stepper.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    stepType: {
-      type: { name: 'enum', value: ['full', 'indicator', 'title'] },
-      description: 'The visual type of the steps.',
-      options: ['full', 'indicator', 'title'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'full' } },
-    },
-    linear: {
-      type: 'boolean',
-      description: 'Whether the stepper is linear.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    contentTop: {
-      type: 'boolean',
-      description:
-        'Whether the content is displayed above the steps. Applies only to the\nhorizontal orientation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    verticalAnimation: {
-      type: { name: 'enum', value: ['grow', 'fade', 'none'] },
-      description: 'The animation type when in vertical mode.',
-      options: ['grow', 'fade', 'none'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'grow' } },
-    },
-    horizontalAnimation: {
-      type: { name: 'enum', value: ['slide', 'fade', 'none'] },
-      description: 'The animation type when in horizontal mode.',
-      options: ['slide', 'fade', 'none'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'slide' } },
-    },
-    animationDuration: {
-      type: 'number',
-      description:
-        'The animation duration in either vertical or horizontal mode in milliseconds.',
-      control: 'number',
-      table: { defaultValue: { summary: '320' } },
-    },
-    titlePosition: {
-      type: { name: 'enum', value: ['auto', 'bottom', 'top', 'end', 'start'] },
-      description: 'The position of the steps title.',
-      options: ['auto', 'bottom', 'top', 'end', 'start'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'auto' } },
-    },
-  },
-  args: {
-    orientation: 'horizontal',
-    stepType: 'full',
-    linear: false,
-    contentTop: false,
-    verticalAnimation: 'grow',
-    horizontalAnimation: 'slide',
-    animationDuration: 320,
-    titlePosition: 'auto',
-  },
 };
 
 export default metadata;
 
-interface IgcStepperArgs {
-  /** The orientation of the stepper. */
-  orientation: 'horizontal' | 'vertical';
-  /** The visual type of the steps. */
-  stepType: 'full' | 'indicator' | 'title';
-  /** Whether the stepper is linear. */
-  linear: boolean;
-  /**
-   * Whether the content is displayed above the steps. Applies only to the
-   * horizontal orientation.
-   */
-  contentTop: boolean;
-  /** The animation type when in vertical mode. */
-  verticalAnimation: 'grow' | 'fade' | 'none';
-  /** The animation type when in horizontal mode. */
-  horizontalAnimation: 'slide' | 'fade' | 'none';
-  /** The animation duration in either vertical or horizontal mode in milliseconds. */
-  animationDuration: number;
-  /** The position of the steps title. */
-  titlePosition: 'auto' | 'bottom' | 'top' | 'end' | 'start';
-}
-type Story = StoryObj<IgcStepperArgs>;
-
-// endregion
+type Story = StoryObj<IgcStepperComponent>;
 
 type StepChanging = CustomEvent<IgcActiveStepChangingEventArgs>;
 type StepChanged = CustomEvent<IgcActiveStepChangedEventArgs>;
@@ -224,6 +124,19 @@ async function focusStep(
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'orientation',
+        'stepType',
+        'linear',
+        'contentTop',
+        'verticalAnimation',
+        'horizontalAnimation',
+        'animationDuration',
+        'titlePosition',
+      ] satisfies (keyof IgcStepperComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -234,14 +147,14 @@ export const Default: Story = {
   render: (args) => html`
     <igc-stepper
       aria-label="Job application"
-      .orientation=${args.orientation}
-      .stepType=${args.stepType}
-      .titlePosition=${args.titlePosition}
-      .linear=${args.linear}
-      .contentTop=${args.contentTop}
-      .animationDuration=${args.animationDuration}
-      .verticalAnimation=${args.verticalAnimation}
-      .horizontalAnimation=${args.horizontalAnimation}
+      .orientation=${orDefault(args.orientation)}
+      .stepType=${orDefault(args.stepType)}
+      .titlePosition=${orDefault(args.titlePosition)}
+      .linear=${orDefault(args.linear)}
+      .contentTop=${orDefault(args.contentTop)}
+      .animationDuration=${orDefault(args.animationDuration)}
+      .verticalAnimation=${orDefault(args.verticalAnimation)}
+      .horizontalAnimation=${orDefault(args.horizontalAnimation)}
     >
       <igc-step>
         <span slot="title">Contact details</span>
@@ -307,7 +220,6 @@ function isValid(form?: HTMLFormElement): boolean {
 }
 
 export const Checkout: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -665,7 +577,6 @@ const setupSteps = ['project', 'invite', 'repo', 'alerts', 'deploy'] as const;
 type SetupStep = (typeof setupSteps)[number];
 
 export const SetupChecklist: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1029,7 +940,6 @@ const scanDate = (day: number) =>
   formatDate(addDays(today, day), { month: 'short', day: 'numeric' });
 
 export const PackageTracking: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1188,7 +1098,6 @@ const tourSlides: { title: string; icon: MaterialIconName; text: string }[] = [
 ];
 
 export const FeatureTour: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

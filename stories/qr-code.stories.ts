@@ -18,7 +18,6 @@ import {
 } from 'igniteui-webcomponents/extras/qr-payloads';
 import { html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { disableStoryControls } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -28,307 +27,14 @@ defineComponents(
   IgcSwitchComponent
 );
 
-// region default
 const metadata: Meta<IgcQrCodeComponent> = {
   title: 'QrCode',
   component: 'igc-qr-code',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Generates a QR code from a value and renders it as an SVG image.\nProperties set the size, the shapes, the error correction level and an optional logo.',
-      },
-    },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description:
-        'The value to encode in the QR code. This can be any string, such as a URL, text, or other data.\nWithout a value, the component renders nothing.',
-      control: 'text',
-    },
-    version: {
-      type: 'number',
-      description:
-        'The version of the QR code to generate, which determines the size and data capacity of the QR code.\nValid values are integers from 1 to 40, where each version corresponds to a specific module size and data capacity.\n\nWhen it is not set, or it is not an integer from 1 to 40, the component selects the smallest\nversion that holds the value and that stays readable under the logo. When the value does not\nfit the version, the component renders nothing. On a version that is set, a logo gets smaller\nto keep the code readable.',
-      control: 'number',
-    },
-    errorLevel: {
-      type: { name: 'enum', value: ['L', 'M', 'Q', 'H'] },
-      description:
-        "The error correction level for the QR code, which determines the QR code's ability to be read if it is partially obscured or damaged.\nValid values are 'L', 'M', 'Q', and 'H', where 'L' provides the lowest level of error correction and 'H' provides the highest level.\n\nWhen the level is not set, the code uses 'M'. A logo that is larger than the safe area of 'M'\nraises the level to the smallest level that holds the logo. To restore this behavior, set\n`undefined` or remove the attribute.",
-      options: ['L', 'M', 'Q', 'H'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'M' } },
-    },
-    size: {
-      type: 'number',
-      description:
-        'The size of the QR code in pixels. This determines the width and height of the generated QR code. The default value is 128 pixels.\n\nEach module covers a whole number of pixels, so the edges stay sharp. The pixels that are\nleft over widen the quiet zone, and the code can be smaller than `size`. An exported image\ngets whole pixels at its own size.',
-      control: 'number',
-      table: { defaultValue: { summary: '128' } },
-    },
-    margin: {
-      type: 'number',
-      description:
-        'The margin (quiet zone) around the QR code, expressed as a number of QR code modules rather\nthan pixels. This is the blank border area surrounding the code, which helps ensure that it\ncan be properly scanned. It is a minimum: spare pixels make the quiet zone wider.',
-      control: 'number',
-      table: { defaultValue: { summary: '4' } },
-    },
-    logoSrc: {
-      type: 'string',
-      description:
-        'The source URL of an optional logo image at the center of the QR code.\nThe component does not render a logo that fails to load, a `javascript:` or `vbscript:` URL,\nor a data URI that is not an image.',
-      control: 'text',
-    },
-    logoSize: {
-      type: 'number',
-      description:
-        "The size of the logo, as a ratio of the maximum area that can safely be obscured by a logo\nwhile the QR code remains scannable (up to 9% of the code's area, at the highest error\ncorrection level). The value is a number from 0 to 1, where 0 means no logo and 1\nmeans the logo covers the full safe area (not the entire QR code). Other values are clamped.\nThe default value is 0.4, meaning the logo covers 40% of that safe area (~3.6% of the QR code).\nThe area of the code leaves out the quiet zone, so `margin` does not change the logo.\n\nWhen `error-level` is not set and the logo is larger than the safe area of level 'M', the\ncomponent uses the smallest error correction level that holds the logo. When `error-level`\nis set, the logo does not grow past the safe area of that level.\n\nOn a small code, the logo can hide more codewords than the error correction recovers. The\ncomponent then uses a larger version, or, when `version` is set, a smaller logo.",
-      control: 'number',
-      table: { defaultValue: { summary: '0.4' } },
-    },
-    logoMargin: {
-      type: 'number',
-      description:
-        "The margin around the logo in pixels. This is the whitespace area surrounding the logo within the QR code,\nwhich helps ensure that the logo does not interfere with the QR code's scannability.",
-      control: 'number',
-    },
-    logoShape: {
-      type: {
-        name: 'enum',
-        value: ['square', 'circle', 'rounded', 'squircle'],
-      },
-      description:
-        "The shape of the logo: 'square', 'circle', 'rounded' or 'squircle'. The shape fills the logo\nbox, so a 'circle' logo with a wide image is an ellipse. The image is clipped to the shape,\nand the cutout holds only the modules that the shape covers, in part or in full.",
-      options: ['square', 'circle', 'rounded', 'squircle'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'square' } },
-    },
-    dotStyle: {
-      type: {
-        name: 'enum',
-        value: [
-          'square',
-          'circle',
-          'rounded',
-          'squircle',
-          'diamond',
-          'plus',
-          'liquid',
-          'horizontal-bars',
-          'vertical-bars',
-        ],
-      },
-      description:
-        "The style of the data modules (dots) in the QR code. This can be 'square', 'circle',\n'rounded', 'squircle', 'diamond', 'plus', 'liquid', 'horizontal-bars' or 'vertical-bars'.\n'liquid' is 'rounded' with a smooth fill in the inside corners where modules join. The bar\nstyles draw each run of dark modules in a row or a column as one bar with round ends.\n\nThe inner dot of each finder-pattern corner uses the same style unless `cornerDotStyle` is\nset. It draws 'diamond' and 'plus' as 'square', and 'liquid' and the bar styles as\n'rounded'.",
-      options: [
-        'square',
-        'circle',
-        'rounded',
-        'squircle',
-        'diamond',
-        'plus',
-        'liquid',
-        'horizontal-bars',
-        'vertical-bars',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'square' } },
-    },
-    dotScale: {
-      type: 'number',
-      description:
-        "The size of each data module, as a ratio of its cell in the module grid. The value is a\nnumber from 0.7 to 1. Other values are clamped. A value below 1 leaves a gap between the\nmodules, so 'rounded' modules do not join their neighbors, and 'liquid' draws as 'rounded'.\nFor the bar styles, it sets the thickness of the bars and shortens their ends. The\nfinder-pattern corners keep their full size. A smaller value can make the code harder to\nscan with a camera.",
-      control: 'number',
-      table: { defaultValue: { summary: '1' } },
-    },
-    squareStyle: {
-      type: {
-        name: 'enum',
-        value: ['square', 'circle', 'rounded', 'squircle', 'leaf'],
-      },
-      description:
-        "The style of the corner squares in the QR code. This can be 'square', 'circle', 'rounded',\n'squircle' or 'leaf'. A 'leaf' has two opposite round corners on the diagonal toward the\ncenter of the code. The rings of the alignment patterns use the same style, and a 'leaf'\nring there has the shape of the top-left corner square.",
-      options: ['square', 'circle', 'rounded', 'squircle', 'leaf'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'square' } },
-    },
-    cornerDotStyle: {
-      type: {
-        name: 'enum',
-        value: ['square', 'circle', 'rounded', 'squircle', 'leaf'],
-      },
-      description:
-        "The style of the inner dot of each finder-pattern corner. This can be 'square', 'circle',\n'rounded', 'squircle' or 'leaf'. When it is not set, the inner dot uses `dotStyle`. The\ncenters of the alignment patterns use the same style.\n\nIn a 'circle' corner square, a 'square' or 'leaf' dot draws as 'circle', because scanners\ndo not find the pattern reliably with corners in a round ring.",
-      options: ['square', 'circle', 'rounded', 'squircle', 'leaf'],
-      control: { type: 'select' },
-    },
-    gradient: {
-      type: { name: 'enum', value: ['linear', 'radial'] },
-      description:
-        "The gradient of the dark modules: 'linear' or 'radial'. When it is not set, or has another\nvalue, the modules have one color. The gradient goes from `--ig-qr-code-gradient-start` to\n`--ig-qr-code-gradient-end` over the code without its quiet zone. It also paints the corners,\nunless `--ig-qr-code-corner-square-color` or `--ig-qr-code-corner-dot-color` is set.\n\nKeep both colors much darker than the background.",
-      options: ['linear', 'radial'],
-      control: { type: 'inline-radio' },
-    },
-    gradientAngle: {
-      type: 'number',
-      description:
-        "The angle of a 'linear' gradient in degrees, clockwise. At 0 the gradient goes from left to\nright, and at 90 from top to bottom.",
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-  },
-  args: {
-    errorLevel: 'M',
-    size: 128,
-    margin: 4,
-    logoSize: 0.4,
-    logoShape: 'square',
-    dotStyle: 'square',
-    dotScale: 1,
-    squareStyle: 'square',
-    gradientAngle: 0,
-  },
 };
 
 export default metadata;
 
-interface IgcQrCodeArgs {
-  /**
-   * The value to encode in the QR code. This can be any string, such as a URL, text, or other data.
-   * Without a value, the component renders nothing.
-   */
-  value: string;
-  /**
-   * The version of the QR code to generate, which determines the size and data capacity of the QR code.
-   * Valid values are integers from 1 to 40, where each version corresponds to a specific module size and data capacity.
-   *
-   * When it is not set, or it is not an integer from 1 to 40, the component selects the smallest
-   * version that holds the value and that stays readable under the logo. When the value does not
-   * fit the version, the component renders nothing. On a version that is set, a logo gets smaller
-   * to keep the code readable.
-   */
-  version: number;
-  /**
-   * The error correction level for the QR code, which determines the QR code's ability to be read if it is partially obscured or damaged.
-   * Valid values are 'L', 'M', 'Q', and 'H', where 'L' provides the lowest level of error correction and 'H' provides the highest level.
-   *
-   * When the level is not set, the code uses 'M'. A logo that is larger than the safe area of 'M'
-   * raises the level to the smallest level that holds the logo. To restore this behavior, set
-   * `undefined` or remove the attribute.
-   */
-  errorLevel: 'L' | 'M' | 'Q' | 'H';
-  /**
-   * The size of the QR code in pixels. This determines the width and height of the generated QR code. The default value is 128 pixels.
-   *
-   * Each module covers a whole number of pixels, so the edges stay sharp. The pixels that are
-   * left over widen the quiet zone, and the code can be smaller than `size`. An exported image
-   * gets whole pixels at its own size.
-   */
-  size: number;
-  /**
-   * The margin (quiet zone) around the QR code, expressed as a number of QR code modules rather
-   * than pixels. This is the blank border area surrounding the code, which helps ensure that it
-   * can be properly scanned. It is a minimum: spare pixels make the quiet zone wider.
-   */
-  margin: number;
-  /**
-   * The source URL of an optional logo image at the center of the QR code.
-   * The component does not render a logo that fails to load, a `javascript:` or `vbscript:` URL,
-   * or a data URI that is not an image.
-   */
-  logoSrc: string;
-  /**
-   * The size of the logo, as a ratio of the maximum area that can safely be obscured by a logo
-   * while the QR code remains scannable (up to 9% of the code's area, at the highest error
-   * correction level). The value is a number from 0 to 1, where 0 means no logo and 1
-   * means the logo covers the full safe area (not the entire QR code). Other values are clamped.
-   * The default value is 0.4, meaning the logo covers 40% of that safe area (~3.6% of the QR code).
-   * The area of the code leaves out the quiet zone, so `margin` does not change the logo.
-   *
-   * When `error-level` is not set and the logo is larger than the safe area of level 'M', the
-   * component uses the smallest error correction level that holds the logo. When `error-level`
-   * is set, the logo does not grow past the safe area of that level.
-   *
-   * On a small code, the logo can hide more codewords than the error correction recovers. The
-   * component then uses a larger version, or, when `version` is set, a smaller logo.
-   */
-  logoSize: number;
-  /**
-   * The margin around the logo in pixels. This is the whitespace area surrounding the logo within the QR code,
-   * which helps ensure that the logo does not interfere with the QR code's scannability.
-   */
-  logoMargin: number;
-  /**
-   * The shape of the logo: 'square', 'circle', 'rounded' or 'squircle'. The shape fills the logo
-   * box, so a 'circle' logo with a wide image is an ellipse. The image is clipped to the shape,
-   * and the cutout holds only the modules that the shape covers, in part or in full.
-   */
-  logoShape: 'square' | 'circle' | 'rounded' | 'squircle';
-  /**
-   * The style of the data modules (dots) in the QR code. This can be 'square', 'circle',
-   * 'rounded', 'squircle', 'diamond', 'plus', 'liquid', 'horizontal-bars' or 'vertical-bars'.
-   * 'liquid' is 'rounded' with a smooth fill in the inside corners where modules join. The bar
-   * styles draw each run of dark modules in a row or a column as one bar with round ends.
-   *
-   * The inner dot of each finder-pattern corner uses the same style unless `cornerDotStyle` is
-   * set. It draws 'diamond' and 'plus' as 'square', and 'liquid' and the bar styles as
-   * 'rounded'.
-   */
-  dotStyle:
-    | 'square'
-    | 'circle'
-    | 'rounded'
-    | 'squircle'
-    | 'diamond'
-    | 'plus'
-    | 'liquid'
-    | 'horizontal-bars'
-    | 'vertical-bars';
-  /**
-   * The size of each data module, as a ratio of its cell in the module grid. The value is a
-   * number from 0.7 to 1. Other values are clamped. A value below 1 leaves a gap between the
-   * modules, so 'rounded' modules do not join their neighbors, and 'liquid' draws as 'rounded'.
-   * For the bar styles, it sets the thickness of the bars and shortens their ends. The
-   * finder-pattern corners keep their full size. A smaller value can make the code harder to
-   * scan with a camera.
-   */
-  dotScale: number;
-  /**
-   * The style of the corner squares in the QR code. This can be 'square', 'circle', 'rounded',
-   * 'squircle' or 'leaf'. A 'leaf' has two opposite round corners on the diagonal toward the
-   * center of the code. The rings of the alignment patterns use the same style, and a 'leaf'
-   * ring there has the shape of the top-left corner square.
-   */
-  squareStyle: 'square' | 'circle' | 'rounded' | 'squircle' | 'leaf';
-  /**
-   * The style of the inner dot of each finder-pattern corner. This can be 'square', 'circle',
-   * 'rounded', 'squircle' or 'leaf'. When it is not set, the inner dot uses `dotStyle`. The
-   * centers of the alignment patterns use the same style.
-   *
-   * In a 'circle' corner square, a 'square' or 'leaf' dot draws as 'circle', because scanners
-   * do not find the pattern reliably with corners in a round ring.
-   */
-  cornerDotStyle: 'square' | 'circle' | 'rounded' | 'squircle' | 'leaf';
-  /**
-   * The gradient of the dark modules: 'linear' or 'radial'. When it is not set, or has another
-   * value, the modules have one color. The gradient goes from `--ig-qr-code-gradient-start` to
-   * `--ig-qr-code-gradient-end` over the code without its quiet zone. It also paints the corners,
-   * unless `--ig-qr-code-corner-square-color` or `--ig-qr-code-corner-dot-color` is set.
-   *
-   * Keep both colors much darker than the background.
-   */
-  gradient: 'linear' | 'radial';
-  /**
-   * The angle of a 'linear' gradient in degrees, clockwise. At 0 the gradient goes from left to
-   * right, and at 90 from top to bottom.
-   */
-  gradientAngle: number;
-}
-type Story = StoryObj<IgcQrCodeArgs>;
-
-// endregion
+type Story = StoryObj<IgcQrCodeComponent>;
 
 const productUrl =
   'https://www.infragistics.com/products/ignite-ui-web-components';
@@ -399,6 +105,26 @@ function sample(caption: unknown, code: unknown) {
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'version',
+        'errorLevel',
+        'size',
+        'margin',
+        'logoSrc',
+        'logoSize',
+        'logoMargin',
+        'logoShape',
+        'dotStyle',
+        'dotScale',
+        'squareStyle',
+        'cornerDotStyle',
+        'gradient',
+        'gradientAngle',
+      ] satisfies (keyof IgcQrCodeComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -413,7 +139,6 @@ export const Default: Story = {
 };
 
 export const Shapes: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -563,7 +288,6 @@ export const Shapes: Story = {
 };
 
 export const Colors: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -644,7 +368,7 @@ export const Colors: Story = {
               size="220"
               dot-style="rounded"
               square-style="rounded"
-              gradient=${ifDefined(gradient)}
+              gradient=${gradient}
               gradient-angle=${ifDefined(angle)}
               style=${style}
             ></igc-qr-code>`
@@ -655,17 +379,16 @@ export const Colors: Story = {
   },
 };
 
-/** The gradient colors are CSS custom properties, not attributes, so they are not in the generated args. */
-type GradientStory = StoryObj<
-  IgcQrCodeArgs & { gradientStart: string; gradientEnd: string }
->;
+/** The gradient colors are CSS custom properties, not properties of the component. */
+type GradientArgs = IgcQrCodeComponent & {
+  gradientStart: string;
+  gradientEnd: string;
+};
+type GradientStory = StoryObj<GradientArgs>;
 
 export const Gradient: GradientStory = {
   argTypes: {
-    ...disableStoryControls(metadata),
-    gradient: metadata.argTypes!.gradient,
     gradientAngle: {
-      ...metadata.argTypes!.gradientAngle,
       control: { type: 'range', min: 0, max: 360, step: 15 },
     },
     gradientStart: {
@@ -676,8 +399,6 @@ export const Gradient: GradientStory = {
       control: 'color',
       description: 'The value of `--ig-qr-code-gradient-end`.',
     },
-    dotStyle: metadata.argTypes!.dotStyle,
-    squareStyle: metadata.argTypes!.squareStyle,
   },
   args: {
     gradient: 'linear',
@@ -688,6 +409,17 @@ export const Gradient: GradientStory = {
     squareStyle: 'rounded',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'gradient',
+        'gradientAngle',
+        'gradientStart',
+        'gradientEnd',
+        'dotStyle',
+        'squareStyle',
+      ] satisfies (keyof GradientArgs)[],
+    },
     docs: {
       description: {
         story:
@@ -706,7 +438,7 @@ export const Gradient: GradientStory = {
     <igc-qr-code
       value=${productUrl}
       size="320"
-      gradient=${ifDefined(gradient)}
+      gradient=${gradient}
       gradient-angle=${gradientAngle}
       dot-style=${dotStyle}
       square-style=${squareStyle}
@@ -716,7 +448,6 @@ export const Gradient: GradientStory = {
 };
 
 export const ErrorCorrection: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -788,7 +519,6 @@ export const ErrorCorrection: Story = {
 };
 
 export const WithLogo: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -980,7 +710,6 @@ const payloads: Record<
 };
 
 export const Generator: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1229,7 +958,6 @@ export const Generator: Story = {
 };
 
 export const PhoneActions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1270,7 +998,6 @@ export const PhoneActions: Story = {
 };
 
 export const Tickets: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1367,7 +1094,6 @@ export const Tickets: Story = {
 };
 
 export const TableCard: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1416,7 +1142,6 @@ export const TableCard: Story = {
 };
 
 export const Export: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

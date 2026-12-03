@@ -34,25 +34,14 @@ registerMaterialIcons(
   'settings'
 );
 
-// region default
 const metadata: Meta<IgcNavbarComponent> = {
   title: 'Navbar',
   component: 'igc-navbar',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A navigation bar component is used to facilitate navigation through\na series of hierarchical screens within an app.',
-      },
-    },
-  },
 };
 
 export default metadata;
 
-type Story = StoryObj;
-
-// endregion
+type Story = StoryObj<IgcNavbarComponent>;
 
 const styles = html`
   ${storyStyles}
