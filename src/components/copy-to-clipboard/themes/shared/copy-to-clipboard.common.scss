@@ -1,0 +1,57 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $material;
+
+[part~='button'] {
+    &::part(base) {
+        color: var-get($theme, 'foreground');
+        background: var-get($theme, 'background');
+    }
+
+    &::part(icon) {
+        color: inherit;
+    }
+
+    &::part(base):hover {
+        color: var-get($theme, 'hover-foreground');
+        background: var-get($theme, 'hover-background');
+    }
+
+    &::part(base):active {
+        color: var-get($theme, 'active-foreground');
+        background: var-get($theme, 'active-background');
+    }
+
+    &::part(focused) {
+        color: var-get($theme, 'focus-foreground');
+        background: var-get($theme, 'focus-background');
+    }
+
+    &::part(focused):hover {
+        color: var-get($theme, 'focus-hover-foreground');
+        background: var-get($theme, 'focus-hover-background');
+    }
+
+    &::part(focused):active {
+        color: var-get($theme, 'focus-active-foreground');
+        background: var-get($theme, 'focus-active-background');
+    }
+}
+
+:host(:state(ig-success)) [part~='button']::part(base) {
+    color: var-get($theme, 'success-foreground');
+    background: var-get($theme, 'success-background');
+}
+
+:host(:state(ig-error)) [part~='button']::part(base) {
+    color: var-get($theme, 'error-foreground');
+    background: var-get($theme, 'error-background');
+}
+
+@media (forced-colors: active) {
+    [part~='button']::part(focused) {
+        outline: rem(2px) solid Highlight;
+        outline-offset: rem(-1px);
+    }
+}

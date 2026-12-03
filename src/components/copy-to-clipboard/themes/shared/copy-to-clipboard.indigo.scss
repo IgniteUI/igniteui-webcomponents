@@ -1,0 +1,34 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $indigo;
+
+[part~='button'] {
+    &::part(base) {
+        border-width: rem(2px);
+        border-color: var-get($theme, 'border-color');
+    }
+
+    &::part(base):hover,
+    &::part(base):active {
+        border-color: var-get($theme, 'foreground');
+    }
+
+    &::part(focused) {
+        border-color: var-get($theme, 'border-color');
+        box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-border-color');
+    }
+
+    &::part(focused):hover,
+    &::part(focused):active {
+        border-color: var-get($theme, 'foreground');
+    }
+}
+
+:host(:state(ig-success)) [part~='button']::part(base) {
+    border-color: var-get($theme, 'success-border-color');
+}
+
+:host(:state(ig-error)) [part~='button']::part(base) {
+    border-color: var-get($theme, 'error-border-color');
+}
