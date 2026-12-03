@@ -10,7 +10,7 @@ import {
  * The type parser writes a warning for each type it does not expand: recursive DOM
  * interfaces, types above its property limit, and each component class it reaches as
  * a member type. A run writes approximately 35 of them, and all of them are about
- * expansions {@link pruneExpandedTypesPlugin} removes.
+ * expansions {@link pruneParsedTypesPlugin} removes.
  *
  * The `debug` option does not gate `Logger.warn`, so no plugin option stops them, and
  * `cem:watch` puts them in the Storybook output. Only the analyzer CLI loads this
@@ -258,7 +258,7 @@ function* moduleEntries(moduleDoc) {
 /**
  * Fields wrapped by the coerced-property decorator must keep an explicit
  * `= undefined` initializer. The analyzer records it as `default: "undefined"`, which
- * downstream consumers (the story generator among them) show as the literal string or
+ * downstream consumers (the Storybook Controls among them) show as the literal string or
  * change to `NaN`. These fields shipped without a default as accessor pairs, so drop
  * the entry from the member and from the attribute that mirrors it.
  */
@@ -283,15 +283,16 @@ function stripUndefinedDefaultsPlugin() {
  * narrows literal-valued fields (`tagName: string` -> `'igc-icon'`) and splits
  * `boolean` into `false | true`.
  *
- * The manifest carries `expandedType` for one consumer: the story generator reads it
- * to turn an aliased union of literals into a set of control values. Every other
- * expansion is noise or a worse form of `type.text`, so keep only literal unions.
+ * The manifest carries `parsedType` for an aliased union of literals: the Storybook
+ * docgen turns it into control values, and the public API check and the LLM docs show
+ * its members. Every other expansion is noise or a worse form of `type.text`, so keep
+ * only literal unions.
  *
  * The checker orders union members by type creation, so any literal can reorder
  * them. An inline union drops its expansion, because `type.text` is its source. An
  * alias takes the order of its declaration.
  */
-function pruneExpandedTypesPlugin() {
+function pruneParsedTypesPlugin() {
   const LITERAL = /^(['"]).*\1$|^-?\d+(\.\d+)?$|^(null|undefined)$/;
 
   const membersOf = (text) =>
@@ -398,15 +399,15 @@ function pruneExpandedTypesPlugin() {
   };
 
   return {
-    name: 'IGC - PRUNE EXPANDED TYPES',
+    name: 'IGC - PRUNE PARSED TYPES',
 
     moduleLinkPhase({ moduleDoc }) {
       for (const entry of moduleEntries(moduleDoc)) {
         if (
-          !isLiteralUnion(entry.expandedType?.text) ||
+          !isLiteralUnion(entry.parsedType?.text) ||
           isLiteralUnion(entry.type?.text)
         ) {
-          delete entry.expandedType;
+          delete entry.parsedType;
         }
       }
     },
@@ -423,7 +424,7 @@ function pruneExpandedTypesPlugin() {
           ...(declaration.members ?? []),
           ...(declaration.attributes ?? []),
         ]) {
-          if (!entry.expandedType) {
+          if (!entry.parsedType) {
             continue;
           }
 
@@ -438,7 +439,7 @@ function pruneExpandedTypesPlugin() {
             continue;
           }
 
-          const members = membersOf(entry.expandedType.text);
+          const members = membersOf(entry.parsedType.text);
 
           // A member the declaration does not name, such as the `undefined`
           // of an optional field, goes last.
@@ -447,7 +448,7 @@ function pruneExpandedTypesPlugin() {
             return index < 0 ? order.length : index;
           };
 
-          entry.expandedType = {
+          entry.parsedType = {
             text: members.toSorted((a, b) => rank(a) - rank(b)).join(' | '),
           };
         }
@@ -475,9 +476,9 @@ export default {
     resolveSubpathImportsPlugin(),
     typeParserPlugin({
       parseObjectTypes: 'none',
-      propertyName: 'expandedType',
+      propertyName: 'parsedType',
     }),
-    pruneExpandedTypesPlugin(),
+    pruneParsedTypesPlugin(),
     stripUndefinedDefaultsPlugin(),
     resolveMemberTypesPlugin(),
   ],

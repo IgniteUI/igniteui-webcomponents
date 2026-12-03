@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 
 import {
   IgcColorPanelComponent,
@@ -8,7 +7,7 @@ import {
   IgcColorSwatchGroupComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
-import { disableStoryControls } from './story.js';
+import { orDefault } from './story.js';
 
 defineComponents(
   IgcColorPanelComponent,
@@ -16,157 +15,38 @@ defineComponents(
   IgcColorSwatchGroupComponent
 );
 
-// region default
 const metadata: Meta<IgcColorPanelComponent> = {
   title: 'ColorPanel',
   component: 'igc-color-panel',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A color selection surface that stays in the page.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value. In the `oklch` format it spans\nthe display-p3 gamut, and a line marks where the sRGB gamut ends. The user\ncan also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`\nor a named color, pick a swatch, or pick a color from the screen with the\nnative EyeDropper API, where the browser provides one.\n\nThe panel is not a form control. The color picker shows it in a popup.',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description:
-        'The value of the component as a CSS color string, in `format`. Accepts any\nCSS color, such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named\ncolor.\n\nThe component keeps a color outside the sRGB gamut. The `hex`, `rgb` and\n`hsl` formats give its sRGB copy: the same OKLCH lightness and hue with\nless chroma. A write of that copy keeps the color, so a framework that\nwrites the value back does not drop it.\n\nAn empty, whitespace-only or invalid string clears the value. So does a\ncolor that depends on its context: `currentcolor`, `var()`, `light-dark()`\nor a system color.',
-      control: 'text',
-    },
-    format: {
-      type: { name: 'enum', value: ['hex', 'rgb', 'hsl', 'oklch'] },
-      description:
-        'The color format of the string value.\n\nA format change renders `value` in the new notation. The color does not\nchange, so the component emits no `igcInput` or `igcChange`. A color\noutside the sRGB gamut stays, so a switch back to `oklch` shows it again.',
-      options: ['hex', 'rgb', 'hsl', 'oklch'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'hex' } },
-    },
-    hideFormats: {
-      type: 'boolean',
-      description: 'Whether the format select is hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    showAlpha: {
-      type: 'boolean',
-      description: 'Whether to show the alpha slider and input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    views: {
-      type: 'string',
-      description:
-        'The views of the component, as a space-separated list of `gradient` and\n`swatches`. With both views, a view switcher shows at the top.\n\nWith only the gradient view, the swatch list shows below the gradient\ncontrols. With the swatch view, the swatch list shows only in that view.',
-      control: 'text',
-      table: { defaultValue: { summary: 'gradient' } },
-    },
-    activeView: {
-      type: { name: 'enum', value: ['gradient', 'swatches'] },
-      description:
-        'The view on screen: `gradient` or `swatches`. The view switcher sets it\nand emits no event. A view that `views` does not have gives the first\nview of `views`.',
-      options: ['gradient', 'swatches'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'gradient' } },
-    },
-    contrastAgainst: {
-      type: 'string',
-      description:
-        'The background color of the contrast readout, as any CSS color. A color\nthat depends on its context, such as a `var()`, resolves from the\ncomponent. The readout shows the WCAG 2 contrast ratio of the value over\nthis color, with the AA and AAA levels for normal text. An empty or\ninvalid color hides it.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    format: 'hex',
-    hideFormats: false,
-    showAlpha: false,
-    views: 'gradient',
-    activeView: 'gradient',
-    contrastAgainst: '',
-  },
+  // A drag sends `igcInput` on each move, and the actions panel slows the page down.
+  parameters: { actions: { disable: true } },
 };
 
 export default metadata;
 
-interface IgcColorPanelArgs {
-  /**
-   * The value of the component as a CSS color string, in `format`. Accepts any
-   * CSS color, such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named
-   * color.
-   *
-   * The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
-   * `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
-   * less chroma. A write of that copy keeps the color, so a framework that
-   * writes the value back does not drop it.
-   *
-   * An empty, whitespace-only or invalid string clears the value. So does a
-   * color that depends on its context: `currentcolor`, `var()`, `light-dark()`
-   * or a system color.
-   */
-  value: string;
-  /**
-   * The color format of the string value.
-   *
-   * A format change renders `value` in the new notation. The color does not
-   * change, so the component emits no `igcInput` or `igcChange`. A color
-   * outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
-   */
-  format: 'hex' | 'rgb' | 'hsl' | 'oklch';
-  /** Whether the format select is hidden. */
-  hideFormats: boolean;
-  /** Whether to show the alpha slider and input. */
-  showAlpha: boolean;
-  /**
-   * The views of the component, as a space-separated list of `gradient` and
-   * `swatches`. With both views, a view switcher shows at the top.
-   *
-   * With only the gradient view, the swatch list shows below the gradient
-   * controls. With the swatch view, the swatch list shows only in that view.
-   */
-  views: string;
-  /**
-   * The view on screen: `gradient` or `swatches`. The view switcher sets it
-   * and emits no event. A view that `views` does not have gives the first
-   * view of `views`.
-   */
-  activeView: 'gradient' | 'swatches';
-  /**
-   * The background color of the contrast readout, as any CSS color. A color
-   * that depends on its context, such as a `var()`, resolves from the
-   * component. The readout shows the WCAG 2 contrast ratio of the value over
-   * this color, with the AA and AAA levels for normal text. An empty or
-   * invalid color hides it.
-   */
-  contrastAgainst: string;
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcColorPanelArgs>;
-
-// endregion
+type Story = StoryObj<IgcColorPanelComponent>;
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'format',
+        'hideFormats',
+        'showAlpha',
+        'views',
+        'activeView',
+        'contrastAgainst',
+        'locale',
+      ] satisfies (keyof IgcColorPanelComponent)[],
+    },
     docs: {
       description: {
         story:
           'The color panel stays in the page. Use the controls panel to explore `format`, `showAlpha`, `hideFormats` and `contrastAgainst`. The actions panel shows `igcInput` while a gesture runs and `igcChange` when it ends.',
       },
     },
-    actions: { handles: [] },
   },
   args: {
     value: 'rebeccapurple',
@@ -174,11 +54,11 @@ export const Default: Story = {
   render: (args) => html`
     <igc-color-panel
       .value=${args.value ?? ''}
-      .format=${args.format}
-      .views=${args.views}
-      .activeView=${args.activeView}
-      .contrastAgainst=${args.contrastAgainst}
-      locale=${ifDefined(args.locale)}
+      .format=${orDefault(args.format)}
+      .views=${orDefault(args.views)}
+      .activeView=${orDefault(args.activeView)}
+      .contrastAgainst=${orDefault(args.contrastAgainst)}
+      .locale=${orDefault(args.locale)}
       ?show-alpha=${args.showAlpha}
       ?hide-formats=${args.hideFormats}
     >
@@ -194,7 +74,6 @@ export const Default: Story = {
 };
 
 export const SwatchView: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -202,7 +81,6 @@ export const SwatchView: Story = {
           'A panel with both views. The swatch view opens first, and the switcher at the top changes the view. The swatches are light DOM children in labelled groups. The first swatch has no color: a pick clears the value. The brand swatches use `var()`, so they follow the custom properties of the page, and a pick writes the resolved color.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => html`
     <style>
@@ -249,7 +127,6 @@ export const SwatchView: Story = {
 };
 
 export const LivePreview: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -257,7 +134,6 @@ export const LivePreview: Story = {
           'A theme editor. `igcInput` paints the preview while the user drags, and `igcChange` logs each finished change, for example to save it.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => {
     const preview = (event: CustomEvent<string>) => {

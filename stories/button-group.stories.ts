@@ -10,7 +10,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -36,58 +36,14 @@ registerMaterialIcons(
   'underline'
 );
 
-// region default
 const metadata: Meta<IgcButtonGroupComponent> = {
   title: 'ButtonGroup',
   component: 'igc-button-group',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Groups a series of toggle buttons together, exposing features such as layout and selection.',
-      },
-    },
-    actions: { handles: ['igcSelect', 'igcDeselect'] },
-  },
-  argTypes: {
-    disabled: {
-      type: 'boolean',
-      description: 'Whether all buttons in the group are disabled.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    alignment: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description: 'The orientation of the buttons in the group.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    selection: {
-      type: { name: 'enum', value: ['single', 'single-required', 'multiple'] },
-      description:
-        'The selection mode of the group. A change of the mode clears the selection.',
-      options: ['single', 'single-required', 'multiple'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'single' } },
-    },
-  },
-  args: { disabled: false, alignment: 'horizontal', selection: 'single' },
 };
 
 export default metadata;
 
-interface IgcButtonGroupArgs {
-  /** Whether all buttons in the group are disabled. */
-  disabled: boolean;
-  /** The orientation of the buttons in the group. */
-  alignment: 'horizontal' | 'vertical';
-  /** The selection mode of the group. A change of the mode clears the selection. */
-  selection: 'single' | 'single-required' | 'multiple';
-}
-type Story = StoryObj<IgcButtonGroupArgs>;
-
-// endregion
+type Story = StoryObj<IgcButtonGroupComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -126,6 +82,14 @@ const styles = html`
 export const Default: Story = {
   args: { selection: 'single-required' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'disabled',
+        'alignment',
+        'selection',
+      ] satisfies (keyof IgcButtonGroupComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -137,8 +101,8 @@ export const Default: Story = {
     <igc-button-group
       aria-label="Calendar view"
       .selection=${selection}
-      .disabled=${disabled}
-      .alignment=${alignment}
+      .disabled=${orDefault(disabled)}
+      .alignment=${orDefault(alignment)}
     >
       <igc-toggle-button value="day">Day</igc-toggle-button>
       <igc-toggle-button value="week" selected>Week</igc-toggle-button>
@@ -149,7 +113,6 @@ export const Default: Story = {
 };
 
 export const TextEditor: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -315,7 +278,6 @@ const tools = [
 ];
 
 export const ToolPalette: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -433,7 +395,6 @@ const amenities = [
 ];
 
 export const SearchFilters: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -541,7 +502,6 @@ export const SearchFilters: Story = {
 };
 
 export const NotificationSettings: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

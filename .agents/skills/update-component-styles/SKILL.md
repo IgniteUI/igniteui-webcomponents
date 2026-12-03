@@ -92,7 +92,7 @@ the two bases: `dark-overrides(light.$bootstrap, $theme, $base, light.$base)` (s
  */
 ```
 
-Run `npm run cem && npm run build:meta`. Parts and custom properties are public API, so also
+Run `npm run cem`. Parts and custom properties are public API, so also
 add a row to `### CSS Shadow parts` or `### CSS custom properties` in `spec.md`, add a TOC entry
 for a new section, and add a row to `## Revision history`. A visual change that adds no part or
 property does not change the spec, unless it contradicts documented behavior.

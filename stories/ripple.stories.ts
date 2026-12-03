@@ -26,25 +26,14 @@ registerMaterialIcons(
   'work'
 );
 
-// region default
 const metadata: Meta<IgcRippleComponent> = {
   title: 'Ripple',
   component: 'igc-ripple',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows a ripple wave on a pointer press, to mark an element as an\ninteractive surface.',
-      },
-    },
-  },
 };
 
 export default metadata;
 
-type Story = StoryObj;
-
-// endregion
+type Story = StoryObj<IgcRippleComponent>;
 
 const styles = html`
   ${storyStyles}

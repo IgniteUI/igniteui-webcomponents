@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -15,11 +14,11 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   formSubmitHandler,
   plural,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -32,171 +31,14 @@ defineComponents(
 );
 registerMaterialIcons('alert-error');
 
-// region default
 const metadata: Meta<IgcRatingComponent> = {
   title: 'Rating',
   component: 'igc-rating',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A rating component that allows users to view and provide ratings using customizable symbols.\nIt supports fractional values, hover previews, keyboard navigation, single-selection mode,\nand integrates with forms as a number input.',
-      },
-    },
-    actions: { handles: ['igcChange', 'igcHover'] },
-  },
-  argTypes: {
-    max: {
-      type: 'number',
-      description:
-        'The maximum value for the rating.\n\nWith projected symbols, the maximum value is the number of symbols. A\nmaximum below the value also lowers the value.',
-      control: 'number',
-      table: { defaultValue: { summary: '5' } },
-    },
-    step: {
-      type: 'number',
-      description:
-        'The minimum value change allowed.\n\nValid values are in the interval between 0.001 and 1 inclusive.\nThe component clamps a value outside of the interval to the closest bound.\nIn single selection mode, the step is always 1.',
-      control: 'number',
-      table: { defaultValue: { summary: '1' } },
-    },
-    label: {
-      type: 'string',
-      description: 'The label of the control.',
-      control: 'text',
-    },
-    valueFormat: {
-      type: 'string',
-      description:
-        'The format of the `aria-valuetext` of the rating. `{0}` stands for the\nvalue and `{1}` for the maximum value.\n\nUse it for screen readers and for localization.',
-      control: 'text',
-    },
-    value: {
-      type: 'number',
-      description: 'The value of the rating, clamped between 0 and `max`.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    hoverPreview: {
-      type: 'boolean',
-      description:
-        'Whether to show a preview of the value when hovering over the symbols.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    readOnly: {
-      type: 'boolean',
-      description:
-        'Whether the rating is read-only. A read-only rating shows its value but\nignores user input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    single: {
-      type: 'boolean',
-      description:
-        'Whether only the symbol at the value is full, instead of all symbols up\nto it. It also sets `step` to 1 and rounds the value up.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    allowReset: {
-      type: 'boolean',
-      description:
-        'Whether to reset the rating when the user selects the same value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: {
-    max: 5,
-    step: 1,
-    value: 0,
-    hoverPreview: false,
-    readOnly: false,
-    single: false,
-    allowReset: false,
-    disabled: false,
-    invalid: false,
-  },
 };
 
 export default metadata;
 
-interface IgcRatingArgs {
-  /**
-   * The maximum value for the rating.
-   *
-   * With projected symbols, the maximum value is the number of symbols. A
-   * maximum below the value also lowers the value.
-   */
-  max: number;
-  /**
-   * The minimum value change allowed.
-   *
-   * Valid values are in the interval between 0.001 and 1 inclusive.
-   * The component clamps a value outside of the interval to the closest bound.
-   * In single selection mode, the step is always 1.
-   */
-  step: number;
-  /** The label of the control. */
-  label: string;
-  /**
-   * The format of the `aria-valuetext` of the rating. `{0}` stands for the
-   * value and `{1}` for the maximum value.
-   *
-   * Use it for screen readers and for localization.
-   */
-  valueFormat: string;
-  /** The value of the rating, clamped between 0 and `max`. */
-  value: number;
-  /** Whether to show a preview of the value when hovering over the symbols. */
-  hoverPreview: boolean;
-  /**
-   * Whether the rating is read-only. A read-only rating shows its value but
-   * ignores user input.
-   */
-  readOnly: boolean;
-  /**
-   * Whether only the symbol at the value is full, instead of all symbols up
-   * to it. It also sets `step` to 1 and rounds the value up.
-   */
-  single: boolean;
-  /** Whether to reset the rating when the user selects the same value. */
-  allowReset: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-}
-type Story = StoryObj<IgcRatingArgs>;
-
-// endregion
+type Story = StoryObj<IgcRatingComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -257,6 +99,23 @@ export const Default: Story = {
     valueFormat: '{0} of {1} stars',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'max',
+        'step',
+        'label',
+        'valueFormat',
+        'value',
+        'hoverPreview',
+        'readOnly',
+        'single',
+        'allowReset',
+        'name',
+        'disabled',
+        'invalid',
+      ] satisfies (keyof IgcRatingComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -266,18 +125,18 @@ export const Default: Story = {
   },
   render: (args) => html`
     <igc-rating
-      label=${ifDefined(args.label)}
-      name=${ifDefined(args.name)}
-      value-format=${ifDefined(args.valueFormat)}
+      label=${args.label}
+      .name=${orDefault(args.name)}
+      value-format=${args.valueFormat}
       ?single=${args.single}
       ?allow-reset=${args.allowReset}
       ?hover-preview=${args.hoverPreview}
       ?readonly=${args.readOnly}
       ?disabled=${args.disabled}
-      .invalid=${args.invalid}
-      .max=${args.max}
-      .step=${args.step}
-      .value=${args.value}
+      .invalid=${orDefault(args.invalid)}
+      .max=${orDefault(args.max)}
+      .step=${orDefault(args.step)}
+      .value=${orDefault(args.value)}
     ></igc-rating>
   `,
 };
@@ -336,7 +195,6 @@ const recentReviews = [
 ];
 
 export const CustomerReviews: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -515,7 +373,6 @@ function requireRating(rating: IgcRatingComponent): void {
 }
 
 export const WriteReview: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -678,7 +535,6 @@ const supportProblems = [
 ];
 
 export const SupportFeedback: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -828,7 +684,6 @@ function starsText(stars: number): string {
 }
 
 export const RestaurantFilters: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

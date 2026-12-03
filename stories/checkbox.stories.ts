@@ -10,10 +10,10 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import {
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -23,115 +23,14 @@ defineComponents(
   IgcLinearProgressComponent
 );
 
-// region default
 const metadata: Meta<IgcCheckboxComponent> = {
   title: 'Checkbox',
   component: 'igc-checkbox',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A check box allowing single values to be selected/deselected.',
-      },
-    },
-    actions: { handles: ['igcChange'] },
-  },
-  argTypes: {
-    indeterminate: {
-      type: 'boolean',
-      description:
-        'Whether the checkbox is in the indeterminate state. A user click clears it.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    value: {
-      type: 'string',
-      description:
-        'The value of the control, submitted when the control is checked.',
-      control: 'text',
-    },
-    checked: {
-      type: 'boolean',
-      description: 'Whether the control is checked.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    labelPosition: {
-      type: { name: 'enum', value: ['after', 'before'] },
-      description: 'The label position of the control.',
-      options: ['after', 'before'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'after' } },
-    },
-  },
-  args: {
-    indeterminate: false,
-    required: false,
-    disabled: false,
-    invalid: false,
-    checked: false,
-    labelPosition: 'after',
-  },
 };
 
 export default metadata;
 
-interface IgcCheckboxArgs {
-  /** Whether the checkbox is in the indeterminate state. A user click clears it. */
-  indeterminate: boolean;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** The value of the control, submitted when the control is checked. */
-  value: string;
-  /** Whether the control is checked. */
-  checked: boolean;
-  /** The label position of the control. */
-  labelPosition: 'after' | 'before';
-}
-type Story = StoryObj<IgcCheckboxArgs>;
-
-// endregion
+type Story = StoryObj<IgcCheckboxComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -165,6 +64,19 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'indeterminate',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'value',
+        'checked',
+        'labelPosition',
+      ] satisfies (keyof IgcCheckboxComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -177,11 +89,11 @@ export const Default: Story = {
       ?checked=${args.checked}
       ?disabled=${args.disabled}
       ?required=${args.required}
-      .value=${args.value}
-      .name=${args.name}
-      .labelPosition=${args.labelPosition}
-      .invalid=${args.invalid}
-      .indeterminate=${args.indeterminate}
+      .value=${orDefault(args.value)}
+      .name=${orDefault(args.name)}
+      .labelPosition=${orDefault(args.labelPosition)}
+      .invalid=${orDefault(args.invalid)}
+      .indeterminate=${orDefault(args.indeterminate)}
     >
       Email me about new features
       <span slot="helper-text">We send at most one email a month.</span>
@@ -202,7 +114,6 @@ const inbox = [
 ];
 
 export const Inbox: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -375,7 +286,6 @@ const cookies = [
 ];
 
 export const CookiePreferences: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -467,7 +377,6 @@ export const CookiePreferences: Story = {
 };
 
 export const SignUp: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -567,7 +476,6 @@ const launch = [
 ];
 
 export const Checklist: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
