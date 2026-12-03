@@ -185,6 +185,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+- #### Dropdown, Select, Tooltip
+  - A `left-start`, `left-end`, `right-start` or `right-end` placement that does not fit at the top or bottom edge of the viewport changes to the other alignment. The dropdown does this with `flip`. Before, on a page that scrolls, the popup was cut off at the edge in Chromium and Safari.
 - #### Dropdown, Tooltip
   - In Firefox, an open popup that gets a new anchor, as with `show(target)`, moves to it. Before, it stayed at the previous anchor.
 - #### File input

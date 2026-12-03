@@ -176,6 +176,14 @@
         "#{$anchored}[data-placement^='left']",
         "#{$anchored}[data-placement^='right']"
     );
+    $centered-inline-sides: (
+        "#{$anchored}[data-placement='left']",
+        "#{$anchored}[data-placement='right']"
+    );
+    $aligned-inline-sides: (
+        "#{$anchored}[data-placement^='left-']",
+        "#{$anchored}[data-placement^='right-']"
+    );
 
     // Symmetric margins on the main axis make the offset. The margin on the
     // anchor side makes the gap. The margin on the far side has no effect, so
@@ -192,14 +200,23 @@
         margin-right: var(--_igc-popover-offset, 0);
     }
 
-    // The element flips only to the opposite side on the main axis, as the
-    // flip() middleware of the fallback does. Neither one flips across the axes.
+    // Flip to the opposite side on the main axis, as the fallback's flip()
+    // middleware does.
     #{_anchored-selector($on-host, $block-sides, $flip-condition)} {
         position-try-fallbacks: flip-block;
     }
 
-    #{_anchored-selector($on-host, $inline-sides, $flip-condition)} {
+    #{_anchored-selector($on-host, $centered-inline-sides, $flip-condition)} {
         position-try-fallbacks: flip-inline;
+    }
+
+    // An aligned side placement first swaps -start and -end, else Chromium and
+    // WebKit let it overflow a scrolling viewport (css-align-3, 4.4.1.2).
+    #{_anchored-selector($on-host, $aligned-inline-sides, $flip-condition)} {
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
     }
 }
 

@@ -1033,6 +1033,32 @@ describe('Hover card', () => {
       expect(cardRect.bottom).to.be.closeTo(sourceRect.top - 8, 1);
     });
 
+    it('swaps a side placement to the other alignment at the bottom edge', async () => {
+      await setup(html`
+        <div style="height: 200vh">
+          <a
+            id="ana"
+            class="user"
+            href="#ana"
+            style="position: absolute; left: 40%; top: calc(100vh - 40px)"
+            >Ana</a
+          >
+          <igc-hover-card sources="a.user" placement="right-start">
+            <p style="margin: 0; height: 200px">About Ana</p>
+          </igc-hover-card>
+        </div>
+      `);
+      await card.show(ana);
+      await showComplete();
+      await nextFrame();
+
+      const sourceRect = ana.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+
+      expect(cardRect.bottom).to.be.closeTo(sourceRect.bottom, 1);
+      expect(cardRect.left).to.be.closeTo(sourceRect.right + 8, 1);
+    });
+
     it('aligns a `-start` placement to the inline start in RTL', async () => {
       const root = await setup();
       root.dir = 'rtl';

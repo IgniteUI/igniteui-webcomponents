@@ -5,6 +5,7 @@ import {
   html,
   nextFrame,
 } from '@open-wc/testing';
+import { nothing } from 'lit';
 import { spy } from 'sinon';
 
 import { defineComponents } from '#internals/definitions/defineComponents.js';
@@ -81,6 +82,45 @@ function createAnchorlessPopover() {
 }
 
 function definePositioningSuites(mode: PositionMode) {
+  /** A side placement on a page that scrolls, with the anchor at `anchorStyle`. */
+  async function sidePlacementFixture(
+    placement: PopoverPlacement,
+    anchorStyle: string,
+    withArrow = false
+  ) {
+    const root = await fixture<HTMLElement>(html`
+      <div style="height: 200vh">
+        <button
+          id="btn"
+          type="button"
+          style="position: absolute; ${anchorStyle}"
+        >
+          Show message
+        </button>
+        <igc-popover open flip anchor="btn" placement=${placement}>
+          <div style="height: 200px; width: 100px">Message</div>
+          ${
+            withArrow
+              ? html`<div
+                  id="arrow"
+                  style="position: absolute; width: 10px; height: 10px"
+                ></div>`
+              : nothing
+          }
+        </igc-popover>
+      </div>
+    `);
+    const popover = queryPopover(root);
+    popover.arrow = root.querySelector<HTMLElement>('#arrow');
+    await waitForPaint(popover);
+
+    return {
+      popover,
+      floater: getFloater(popover).getBoundingClientRect(),
+      anchor: root.querySelector('#btn')!.getBoundingClientRect(),
+    };
+  }
+
   describe('Slotted anchor element', () => {
     let popover: IgcPopoverComponent;
     let anchor: HTMLButtonElement;
@@ -675,6 +715,26 @@ function definePositioningSuites(mode: PositionMode) {
         ).to.be.at.most(anchor.getBoundingClientRect().top + 1);
       });
     }
+
+    // A side placement on a page that scrolls ends at the right of the anchor,
+    // and the edge of the swapped alignment lines up with the anchor.
+    const SIDE_SWAPS: Array<[PopoverPlacement, string, 'top' | 'bottom']> = [
+      ['right-start', 'top: calc(100vh - 40px); left: 40%', 'bottom'],
+      ['right-end', 'top: 16px; left: 40%', 'top'],
+      ['left-start', 'top: calc(100vh - 40px); left: 8px', 'bottom'],
+    ];
+
+    for (const [placement, anchorStyle, edge] of SIDE_SWAPS) {
+      it(`swaps the alignment of \`${placement}\` at the edge of a scrolling page`, async () => {
+        const { floater, anchor } = await sidePlacementFixture(
+          placement,
+          anchorStyle
+        );
+
+        expect(floater[edge]).to.be.closeTo(anchor[edge], 1);
+        expect(floater.left).to.be.closeTo(anchor.right, 1);
+      });
+    }
   });
 
   describe('Arrow element', () => {
@@ -853,6 +913,19 @@ function definePositioningSuites(mode: PositionMode) {
 
       // The anchor now sits near the viewport top - back below it.
       expect(popover.arrow.part.contains('bottom')).to.be.true;
+    });
+
+    it('points at the anchor after a side placement swaps its alignment', async () => {
+      const { popover, floater, anchor } = await sidePlacementFixture(
+        'right-start',
+        'top: calc(100vh - 40px); left: 40%',
+        true
+      );
+      const arrow = popover.arrow!;
+
+      expect(floater.bottom).to.be.closeTo(anchor.bottom, 1);
+      expect(arrow.part.contains('right')).to.be.true;
+      expect(getCenterPoint(arrow).y).to.be.within(anchor.top, anchor.bottom);
     });
   });
 
