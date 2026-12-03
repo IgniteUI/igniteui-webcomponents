@@ -338,3 +338,13 @@ export const axeReflectedRelationsOptions = {
 export const axeHiddenLabelOptions = {
   ignoredRules: ['label-title-only'],
 };
+
+/**
+ * Axe options for a list with keyboard navigation. The list and its items
+ * take their roles through `ElementInternals`, which axe does not read, so
+ * axe sees an option or a grid cell without its required parent and trips
+ * `aria-required-parent`. Assert the roles through `internalsOf()` instead.
+ */
+export const axeListInternalsRolesOptions = {
+  ignoredRules: ['aria-required-parent'],
+};
