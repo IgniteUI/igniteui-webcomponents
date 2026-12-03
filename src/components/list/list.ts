@@ -61,7 +61,7 @@ const ROLES = {
  * @element igc-list
  *
  * @slot - Renders the list items and list headers inside default slot.
- * @slot empty - Renders content while the list has no items, such as a "No results" message.
+ * @slot empty - Renders content while the list has no items, or only items with `hidden`, such as a "No results" message.
  */
 export default class IgcListComponent extends LitElement {
   public static readonly tagName = 'igc-list';
@@ -84,6 +84,12 @@ export default class IgcListComponent extends LitElement {
   private _headers = new Map<IgcListItemComponent, IgcListHeaderComponent>();
 
   private _hasEmptyContent = false;
+
+  /**
+   * Whether every item has `hidden`, or there is no item. Kept from the last
+   * collection: a `hidden` change has already changed the items when it is read.
+   */
+  private _isEmpty = true;
 
   private _tabStop?: IgcListItemComponent;
   private _lastFocused?: IgcListItemComponent;
@@ -338,8 +344,9 @@ export default class IgcListComponent extends LitElement {
       }
     }
 
+    const hiddenChanged = !isEmpty(changed('hidden'));
     const itemsChanged =
-      !isEmpty(changed('hidden')) ||
+      hiddenChanged ||
       nodes.some(({ node, target }) => this._affectsItems(node, target));
 
     if (itemsChanged) {
@@ -356,7 +363,7 @@ export default class IgcListComponent extends LitElement {
 
     if (this._navigable) {
       this._restoreFocus(
-        { focused, index, hostFocused },
+        { focused, index, hostFocused, hiddenChanged },
         changes.removed.map(({ target }) => target)
       );
     }
@@ -401,18 +408,20 @@ export default class IgcListComponent extends LitElement {
 
   /**
    * Puts the focus back after a mutation: on the next item when the focused
-   * item left, on the tab stop when items arrive in a focused empty list, and
-   * on the row when its focused control left (`parents` of removed elements).
+   * item left or stopped rendering after a `hidden` change, on the tab stop
+   * when items arrive in a focused empty list, and on the row when its focused
+   * control left (`parents` of removed elements).
    */
   private _restoreFocus(
     before: {
       focused?: IgcListItemComponent;
       index: number;
       hostFocused: boolean;
+      hiddenChanged: boolean;
     },
     parents: Element[]
   ): void {
-    const { focused, index, hostFocused } = before;
+    const { focused, index, hostFocused, hiddenChanged } = before;
     // A nested list that navigates keeps the focus in its own rows.
     const fromRow = (parent: Element): boolean => {
       const list = parent.closest(IgcListComponent.tagName)!;
@@ -421,10 +430,20 @@ export default class IgcListComponent extends LitElement {
       );
     };
 
-    if (focused && !this._owns(focused)) {
+    const left = focused && !this._owns(focused);
+    // The browser moves the focus off a hidden item later, so the focus can
+    // still be inside it.
+    const hidden =
+      focused &&
+      !left &&
+      hiddenChanged &&
+      !focused.checkVisibility() &&
+      (this._focusIsLost() || focused.contains(this._activeElement ?? null));
+
+    if (left || hidden) {
       this._focused = undefined;
 
-      if (this._focusIsLost()) {
+      if (hidden || this._focusIsLost()) {
         const visible = (item: IgcListItemComponent) => item.checkVisibility();
         const next =
           this._items.slice(index).find(visible) ??
@@ -477,11 +496,9 @@ export default class IgcListComponent extends LitElement {
 
     // Also before the first render, so it reads the host children.
     const hasEmptyContent = !isEmpty(getSlottedChildren(this, 'empty'));
+    const empty = items.every((item) => item.hidden);
 
-    if (
-      isEmpty(items) !== isEmpty(this._items) ||
-      hasEmptyContent !== this._hasEmptyContent
-    ) {
+    if (empty !== this._isEmpty || hasEmptyContent !== this._hasEmptyContent) {
       this.requestUpdate();
     }
 
@@ -496,9 +513,13 @@ export default class IgcListComponent extends LitElement {
     this._items = items;
     this._headers = headers;
     this._hasEmptyContent = hasEmptyContent;
+    this._isEmpty = empty;
   }
 
-  /** Gives the tab stop to one item, else to an empty list that navigates. */
+  /**
+   * Gives the tab stop to one item without `hidden`, else to the list that
+   * navigates, as an empty list.
+   */
   private _updateTabStop(): void {
     const navigable = this._navigable;
     const candidates = navigable
@@ -518,7 +539,7 @@ export default class IgcListComponent extends LitElement {
       }
     }
 
-    if (navigable && isEmpty(this._items)) {
+    if (navigable && isEmpty(candidates)) {
       claimTabIndex(this, '0', this);
     } else {
       releaseTabIndex(this, this);
@@ -545,7 +566,7 @@ export default class IgcListComponent extends LitElement {
   protected override render(): TemplateResult {
     return html`
       <slot></slot>
-      ${isEmpty(this._items) ? this._renderEmpty() : nothing}
+      ${this._isEmpty ? this._renderEmpty() : nothing}
     `;
   }
 }

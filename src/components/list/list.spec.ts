@@ -637,6 +637,43 @@ describe('List', () => {
         expect(isFocused(item)).to.be.true;
       });
 
+      it('is reached with one Tab and shows the empty content while every item is hidden', async () => {
+        await create(html`
+          <div>
+            <button id="before">Before</button>
+            <igc-list navigation="listbox" aria-label="Results">
+              <igc-list-item hidden>One</igc-list-item>
+              <igc-list-item hidden>Two</igc-list-item>
+              <span slot="empty">No results</span>
+            </igc-list>
+            <button id="after">After</button>
+          </div>
+        `);
+        list.parentElement!.querySelector<HTMLElement>('#before')!.focus();
+
+        expect(tabIndexes()).to.eql(['-1', '-1']);
+        expect(emptyContainer()?.getAttribute('role')).to.equal('option');
+
+        await sendKeys({ press: 'Tab' });
+        expect(isFocused(list)).to.be.true;
+      });
+
+      it('is empty when the app hides every item, and moves the focus to an item that it shows again', async () => {
+        const item = await append('Kate');
+
+        item.hidden = true;
+        await settle();
+        expect(list.getAttribute('tabindex')).to.equal('0');
+        expect(emptyContainer()?.getAttribute('role')).to.equal('option');
+
+        list.focus();
+        item.hidden = false;
+        await settle();
+        expect(list.hasAttribute('tabindex')).to.be.false;
+        expect(emptyContainer()).to.be.undefined;
+        expect(isFocused(item)).to.be.true;
+      });
+
       it('restores the tabindex of the host', async () => {
         await create(html`
           <igc-list navigation="listbox" tabindex="-1"></igc-list>
@@ -669,7 +706,7 @@ describe('List', () => {
       });
     });
 
-    describe('Removal of the focused item', () => {
+    describe('Removal or hiding of the focused item', () => {
       beforeEach(async () => {
         await create(people);
       });
@@ -699,6 +736,52 @@ describe('List', () => {
 
         expect(isFocused(list)).to.be.true;
         expect(list.getAttribute('tabindex')).to.equal('0');
+      });
+
+      it('moves the focus to the next item when the focused item gets hidden', async () => {
+        items[1].focus();
+        items[1].hidden = true;
+        await settle();
+
+        expect(isFocused(items[2])).to.be.true;
+        expect(tabIndexes()).to.eql(['-1', '-1', '0', '-1']);
+      });
+
+      it('moves the focus to the list when every item gets hidden', async () => {
+        items[3].focus();
+        for (const item of items) {
+          item.hidden = true;
+        }
+        await settle();
+
+        expect(isFocused(list)).to.be.true;
+        expect(list.getAttribute('tabindex')).to.equal('0');
+      });
+
+      it('leaves the focus outside the list when the item focused last gets hidden', async () => {
+        await create(html`
+          <div>
+            ${people}
+            <input aria-label="Filter" />
+          </div>
+        `);
+        const filter = list.parentElement!.querySelector('input')!;
+        items[1].focus();
+        filter.focus();
+        items[1].hidden = true;
+        await settle();
+
+        expect(isFocused(filter)).to.be.true;
+      });
+
+      it('does not take back the focus that went to no element when the item gets hidden', async () => {
+        items[1].focus();
+        items[1].blur();
+        await settle();
+        items[1].hidden = true;
+        await settle();
+
+        expect(document.activeElement).to.equal(document.body);
       });
 
       it('skips a next item that does not render', async () => {
@@ -1493,6 +1576,14 @@ describe('List', () => {
         remove.addEventListener('click', () => items[0].remove());
         remove.focus();
         simulateClick(remove);
+        await settle();
+
+        expect(isFocused(items[1])).to.be.true;
+      });
+
+      it('moves the focus to the next row when the row of a focused control gets hidden', async () => {
+        remove.focus();
+        items[0].hidden = true;
         await settle();
 
         expect(isFocused(items[1])).to.be.true;

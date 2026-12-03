@@ -59,6 +59,7 @@ This directory hosts three public components: [`igc-list`](#igc-list), [`igc-lis
 |       9 | 2026-11-26 | A grid control that removes itself leaves the focus on its row; slotted content with `hidden` does not render |
 |      10 | 2026-11-26 | The focus ring shows only in a list with navigation and uses the system highlight color in forced colors mode; an element that becomes focusable in a grid row leaves the tab order |
 |      11 | 2026-11-27 | In a grid, a control with a composite role is one control, entered at its own tab stop, also after a change of its role; native radios are entered at the checked radio; a control that turns up with no mutation leaves the tab order when its row takes the focus; a focused control that can no longer take the focus gives it to its row |
+|      12 | 2026-12-03 | Items with `hidden` do not count: a list whose items all have `hidden` shows the `empty` content and is a tab stop; a focused item that gets `hidden` gives the focus to the next item, as a removal does |
 
 ## Overview
 
@@ -92,7 +93,7 @@ arrow keys reach. The app still owns the selection.
   pattern, and each item must expose its selected state.
 - With `navigation="grid"`, the list must be one tab stop and follow the APG layout grid pattern with one cell per
   row, and the controls of the items must be reachable with the arrow keys.
-- The list must show the content of the `empty` slot while it has no items.
+- The list must show the content of the `empty` slot while it has no items, or only items with `hidden`.
 - The elements must be integrated and themeable with the theming mechanism of the library.
 - The elements must be WAI-ARIA compliant and support RTL layouts without additional configuration.
 
@@ -266,9 +267,10 @@ the selection. In a list with keyboard navigation, `selected` is also the state 
 </igc-list>
 ```
 
-The `empty` slot renders while the list has no items. Headers do not count. In a list with keyboard navigation, the
-empty list is a tab stop, and its content is read as an option (listbox) or as a row with one cell (grid). When
-items arrive while the list has the focus, the focus moves to them.
+The `empty` slot renders while the list has no items. Headers and items with the `hidden` attribute do not count, so
+an app that filters with `hidden` shows the empty content. In a list with keyboard navigation, the empty list is a
+tab stop, and its content is read as an option (listbox) or as a row with one cell (grid). When items arrive, or lose
+`hidden`, while the list has the focus, the focus moves to them.
 
 ### Localization
 
@@ -307,11 +309,11 @@ arrow keys that it handles, and the others move in the grid: Up and Down move fr
 and Left and Right move from a nested list to the controls of the outer row. The list also leaves alone a key that a
 control already handled.
 
-When the focused item is removed, the focus moves to the item that took its place, else to the next item that
-renders, else to the last item that renders, else to the empty list. In a grid, this also applies when a control of
-the item has the focus, and the focus lands on the item. When a control that has the focus removes itself and not
-its item, the focus moves to the item. After the focus went to no element, as after a click on the page, a removal
-does not take it back.
+When the focused item is removed or gets the `hidden` attribute, the focus moves to the item that took its place,
+else to the next item that renders, else to the last item that renders, else to the empty list. In a grid, this also
+applies when a control of the item has the focus, and the focus lands on the item. When a control that has the focus
+removes itself and not its item, the focus moves to the item. After the focus went to no element, as after a click on
+the page, a removal or a `hidden` change does not take it back.
 
 ## API
 
@@ -326,7 +328,7 @@ Displays a collection of data items in a templatable list format.
 | Slot      | Description                                                                  |
 | --------- | ---------------------------------------------------------------------------- |
 | (default) | Renders the list items and list headers inside the default slot.             |
-| `empty`   | Renders content while the list has no items, such as a "No results" message. |
+| `empty`   | Renders content while the list has no items, or only items with `hidden`, such as a "No results" message. |
 
 ### igc-list-item
 
@@ -438,23 +440,26 @@ Type-ahead:
 
 Empty list:
 
-35. The `empty` content shows as an option while the list has no items, and goes when an item arrives.
-36. The empty list is a tab stop, and gives the tab stop to the first item that arrives.
+35. The `empty` content shows as an option while the list has no items, also while every item has `hidden`, and goes
+    when an item arrives.
+36. The empty list is a tab stop, also while every item has `hidden`, and gives the tab stop and the focus to the
+    first item that arrives or that the app shows again.
 37. The focus moves to the items that arrive while the empty list has it.
 38. The focus also moves to an item that rendered before and comes back.
 39. The list gives back the `tabindex` of its host.
 40. Without content, and in a static list, the empty container has no role.
 41. The empty list passes the accessibility audit (see below).
 
-Removal of the focused item:
+Removal or hiding of the focused item:
 
-42. The focus moves to the item that took its place.
+42. The focus moves to the item that took its place, also when the focused item gets `hidden`.
 43. The focus moves to the new last item.
 44. The focus skips a next item that does not render.
 45. The focus moves to an item that replaces the focused one.
-46. After the focus went to no element, the removal does not take it back.
-47. The focus moves to the list when no item is left.
-48. The removal of another item leaves the focus alone.
+46. After the focus went to no element, the removal does not take it back, nor does a `hidden` change.
+47. The focus moves to the list when no item is left, also when every item gets `hidden`.
+48. The removal of another item leaves the focus alone, and so does a `hidden` change while the focus is outside
+    the list.
 49. The removal of the tab stop item without the focus moves only the tab stop.
 
 Ownership:
@@ -524,9 +529,9 @@ Focus:
 
 84. The row of a focused control is the tab stop.
 85. A window blur does not end the focus of a control, so the removal of its row still moves the focus.
-86. When a control removes its row, the focus moves to the next row. When a control removes itself, also one with a
-    shadow root, the focus moves to its row. The removal of another control leaves the focus alone, and after the
-    focus went to no element, a removal does not take it back.
+86. When a control removes its row, or the row of a focused control gets `hidden`, the focus moves to the next row.
+    When a control removes itself, also one with a shadow root, the focus moves to its row. The removal of another
+    control leaves the focus alone, and after the focus went to no element, a removal does not take it back.
 87. When a focused control becomes disabled, inert, hidden or invisible, or stops rendering, the focus moves to its
     row. After a blur to no element, the focus stays on the page while the control can still take it.
 
@@ -625,7 +630,8 @@ Generated by `runValueStateMotionTests` in the Material theme. A hover is the us
   type-ahead would reach only the rendered items. Do not set `navigation` on such a list.
 - Items have no disabled state. An app that needs one sets `aria-disabled="true"` on the item and ignores its clicks.
 - An item with the `hidden` attribute cannot hold the tab stop. An item hidden in another way, such as with
-  `display: none`, can still hold it, so that Tab skips the list; hide items with `hidden`. The arrow keys, Home, End
+  `display: none`, can still hold it, so that Tab skips the list, and the focus does not move off it; hide items with
+  `hidden`. The arrow keys, Home, End
   and type-ahead skip every item that does not render.
 - Tools that read only ARIA attributes, such as Playwright locators, do not see the names and descriptions that the
   items set through `ElementInternals`.

@@ -29,4 +29,4 @@ defineComponents(IgcListComponent);
 ## Slots
 
 - default: Renders the list items and list headers inside default slot.
-- `empty`: Renders content while the list has no items, such as a "No results" message.
+- `empty`: Renders content while the list has no items, or only items with `hidden`, such as a "No results" message.

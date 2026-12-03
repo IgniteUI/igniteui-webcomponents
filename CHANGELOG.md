@@ -36,8 +36,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
     - `grid`: the list follows the ARIA layout grid pattern, with one cell per item, for items that hold buttons, links or fields. The list takes those controls out of the tab order. Left and Right reach them, Up and Down move from a control to the next or previous item, and Escape or F2 returns to the item. A control that uses the arrow keys, such as a text field, keeps them. A group with its own tab stop, such as a single-selection button group, a radio group, tabs or a nested list with navigation, counts as one control and is entered at that tab stop, such as the selected button. When a focused control becomes disabled or hidden, the focus moves to its item.
     - The app keeps its own selection logic: it toggles `selected` in a `click` handler and sets `aria-multiselectable` on the list.
   - An item with a `title` is named by its title and described by its subtitle and by the header of its group. Headers are hidden from assistive technology in a list with navigation.
-  - The `empty` slot renders while the list has no items, such as a "No results" message. In a list with navigation, the empty list is a tab stop, and the focus moves to the items when they arrive.
-  - When the focused item is removed, the focus moves to the next item.
+  - The `empty` slot renders while the list has no items, such as a "No results" message. Items with `hidden` do not count, so an app that filters with `hidden` shows it. In a list with navigation, the empty list is a tab stop, and the focus moves to the items when they arrive or lose `hidden`.
+  - When the focused item is removed or gets `hidden`, the focus moves to the next item.
 - #### QR code
   - `dot-style`, `square-style` and `corner-dot-style` take `squircle`, a square with soft corners.
   - `corner-dot-style` sets the shape of the inner corner dots. When you do not set it, the inner corner dots use `dot-style`, as before.
