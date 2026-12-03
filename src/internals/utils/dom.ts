@@ -590,13 +590,6 @@ export function isTabStopWithout(element: Element, owner: object): boolean {
   return Number.parseInt(value ?? '', 10) >= 0;
 }
 
-/** Returns the children of `host` that its slot named `slotName` takes. */
-export function getSlottedChildren(host: Element, slotName: string): Element[] {
-  return Array.from(host.children).filter((child) =>
-    isAssignedTo(child, slotName)
-  );
-}
-
 /** Whether the host has `tabindex="-1"`, which its native control follows. */
 export function hasNegativeTabIndex(host: Element): boolean {
   return host.getAttribute('tabindex') === '-1';

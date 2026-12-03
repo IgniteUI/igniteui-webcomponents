@@ -15,6 +15,7 @@ import {
 } from '#internals/controllers/internals.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
+import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { isEmpty } from '#internals/utils/arrays.js';
 import { normalizedTextContent } from '#internals/utils/dom.js';
 import { all } from '#themes/list/themes/item.js';
@@ -42,7 +43,7 @@ import { styles as shared } from './themes/shared/item/list-item.common.css.js';
  * @csspart title - The title container.
  * @csspart subtitle - The subtitle container.
  */
-export default class IgcListItemComponent extends LitElement {
+export default class IgcListItemComponent extends HostAriaMixin(LitElement) {
   public static readonly tagName = 'igc-list-item';
   public static override styles = [componentBase, styles, shared];
 
@@ -124,11 +125,7 @@ export default class IgcListItemComponent extends LitElement {
     return normalizedTextContent(isEmpty(titles) ? [this] : titles);
   }
 
-  /**
-   * In a navigating list: an option or a row, named by its title, unless the
-   * app gives an `aria-label`, and described by its subtitle and its header.
-   * The list updates the item when its `aria-label` changes.
-   */
+  /** The title names the item, unless the app sets an `aria-label`. */
   private _resolveARIA(): ARIAState {
     const list = this._list;
 

@@ -61,6 +61,9 @@ describe('List', () => {
 
   const tabIndexes = () => items.map((item) => item.getAttribute('tabindex'));
 
+  const pressOnFocused = (key: string | string[]) =>
+    simulateKeyboard(document.activeElement!, key);
+
   /** Lets the list, its items and their controls take in the DOM changes. */
   async function settle(): Promise<void> {
     await list.updateComplete;
@@ -447,9 +450,6 @@ describe('List', () => {
         items[0].focus();
       });
 
-      const pressOnFocused = (key: string | string[]) =>
-        simulateKeyboard(document.activeElement!, key);
-
       it('moves with Up and Down over the headers, and stops at the ends', () => {
         pressOnFocused('ArrowUp');
         expect(isFocused(items[0])).to.be.true;
@@ -540,7 +540,7 @@ describe('List', () => {
 
       const type = (text: string) => {
         for (const key of text) {
-          simulateKeyboard(document.activeElement!, key);
+          pressOnFocused(key);
         }
       };
 
@@ -605,9 +605,10 @@ describe('List', () => {
 
       it('shows the empty content as an option while the list has no items', async () => {
         expect(emptyContainer()?.getAttribute('role')).to.equal('option');
+        expect(emptyContainer()?.hidden).to.be.false;
 
         await append('Kate');
-        expect(emptyContainer()).to.be.undefined;
+        expect(emptyContainer()?.hidden).to.be.true;
       });
 
       it('is a tab stop while it has no items', async () => {
@@ -653,6 +654,7 @@ describe('List', () => {
 
         expect(tabIndexes()).to.eql(['-1', '-1']);
         expect(emptyContainer()?.getAttribute('role')).to.equal('option');
+        expect(emptyContainer()?.hidden).to.be.false;
 
         await sendKeys({ press: 'Tab' });
         expect(isFocused(list)).to.be.true;
@@ -665,12 +667,13 @@ describe('List', () => {
         await settle();
         expect(list.getAttribute('tabindex')).to.equal('0');
         expect(emptyContainer()?.getAttribute('role')).to.equal('option');
+        expect(emptyContainer()?.hidden).to.be.false;
 
         list.focus();
         item.hidden = false;
         await settle();
         expect(list.hasAttribute('tabindex')).to.be.false;
-        expect(emptyContainer()).to.be.undefined;
+        expect(emptyContainer()?.hidden).to.be.true;
         expect(isFocused(item)).to.be.true;
       });
 
@@ -1060,9 +1063,6 @@ describe('List', () => {
       item.renderRoot.querySelector<HTMLElement>('[data-cell]');
 
     const press = (key: string) => sendKeys({ press: key });
-
-    const pressOnFocused = (key: string) =>
-      simulateKeyboard(document.activeElement!, key);
 
     // The link comes last in the DOM, but first in the layout of the row.
     const contacts = html`

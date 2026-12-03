@@ -1,7 +1,6 @@
 import {
   html,
   LitElement,
-  nothing,
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
@@ -18,14 +17,14 @@ import {
   type MutationControllerParams,
 } from '#internals/controllers/mutation-observer.js';
 import { addRovingFocusController } from '#internals/controllers/roving-focus.js';
+import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
+import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { createTypeahead } from '#internals/typeahead.js';
 import { firstOf, isEmpty } from '#internals/utils/arrays.js';
 import {
   claimTabIndex,
   getRoot,
-  getSlottedChildren,
-  isAssignedTo,
   isElement,
   releaseTabIndex,
 } from '#internals/utils/dom.js';
@@ -63,7 +62,9 @@ const ROLES = {
  * @slot - Renders the list items and list headers inside default slot.
  * @slot empty - Renders content while the list has no items, or only items with `hidden`, such as a "No results" message.
  */
-export default class IgcListComponent extends LitElement {
+export default class IgcListComponent extends HostAriaMixin(LitElement, [
+  'aria-multiselectable',
+]) {
   public static readonly tagName = 'igc-list';
   public static override styles = [componentBase, styles, shared];
 
@@ -81,17 +82,13 @@ export default class IgcListComponent extends LitElement {
   /** In document order. A nested list keeps its own items. */
   private _items: IgcListItemComponent[] = [];
 
+  /** The items without `hidden`, as of the last collection. */
+  private _shownItems: IgcListItemComponent[] = [];
+
   private _headers = new Map<IgcListItemComponent, IgcListHeaderComponent>();
 
-  private _hasEmptyContent = false;
-
-  /**
-   * Whether every item has `hidden`, or there is no item. Kept from the last
-   * collection: a `hidden` change has already changed the items when it is read.
-   */
-  private _isEmpty = true;
-
   private _tabStop?: IgcListItemComponent;
+  private _tabStopQueued = false;
   private _lastFocused?: IgcListItemComponent;
 
   /**
@@ -107,7 +104,7 @@ export default class IgcListComponent extends LitElement {
     exposesUnselected: () =>
       !this._isGrid || this.hasAttribute('aria-multiselectable'),
     headerOf: (item) => this._headers.get(item),
-    syncState: () => this._updateTabStop(),
+    syncState: () => this._queueTabStop(),
   };
 
   private readonly _typeahead = createTypeahead<IgcListItemComponent>({
@@ -117,6 +114,10 @@ export default class IgcListComponent extends LitElement {
   });
 
   private readonly _grid: ListGrid;
+
+  private readonly _slots = addSlotController(this, {
+    slots: setSlots('empty'),
+  });
 
   private readonly _internals = addInternalsController(this, {
     initialARIA: { role: 'list' },
@@ -186,11 +187,7 @@ export default class IgcListComponent extends LitElement {
       config: {
         childList: true,
         subtree: true,
-        attributeFilter: [
-          ...CONTROL_ATTRIBUTES,
-          'aria-label',
-          'aria-multiselectable',
-        ],
+        attributeFilter: CONTROL_ATTRIBUTES,
       },
       callback: this._handleMutations,
     });
@@ -249,6 +246,15 @@ export default class IgcListComponent extends LitElement {
     }
 
     super.update(changedProperties);
+  }
+
+  /** `aria-multiselectable` changes the selected state of the rows. @internal */
+  protected override _handleHostAriaChange(name: string): void {
+    if (name === 'aria-multiselectable' && this._isGrid) {
+      for (const item of this._items) {
+        item.requestUpdate();
+      }
+    }
   }
 
   //#endregion
@@ -318,36 +324,18 @@ export default class IgcListComponent extends LitElement {
   }
 
   private _handleMutations({ changes }: MutationControllerParams): void {
-    const nodes = [...changes.added, ...changes.removed];
-    const changed = (name: string): Element[] =>
-      changes.attributes
-        .filter(({ attributeName }) => attributeName === name)
-        .map(({ node }) => node as Element);
-
     const focused = this._focused;
     const index = focused ? this._items.indexOf(focused) : -1;
     // Read first: the host stops being focusable once items arrive.
     const hostFocused = this._activeElement === this;
 
-    if (this._navigable) {
-      // An `aria-label` names the item again, and `aria-multiselectable`
-      // changes the selected state of a row.
-      const touched =
-        this._isGrid && changed('aria-multiselectable').includes(this)
-          ? this._items
-          : changed('aria-label');
-
-      for (const element of new Set(touched)) {
-        if (element instanceof IgcListItemComponent && this._owns(element)) {
-          element.requestUpdate();
-        }
-      }
-    }
-
-    const hiddenChanged = !isEmpty(changed('hidden'));
     const itemsChanged =
-      hiddenChanged ||
-      nodes.some(({ node, target }) => this._affectsItems(node, target));
+      changes.attributes.some(
+        ({ attributeName }) => attributeName === 'hidden'
+      ) ||
+      [...changes.added, ...changes.removed].some(({ node }) =>
+        this._affectsItems(node)
+      );
 
     if (itemsChanged) {
       this._collect();
@@ -363,7 +351,7 @@ export default class IgcListComponent extends LitElement {
 
     if (this._navigable) {
       this._restoreFocus(
-        { focused, index, hostFocused, hiddenChanged },
+        { focused, index, hostFocused },
         changes.removed.map(({ target }) => target)
       );
     }
@@ -379,9 +367,7 @@ export default class IgcListComponent extends LitElement {
 
   private _isNavigableItem(node: Element): node is IgcListItemComponent {
     return (
-      this._navigable &&
-      node instanceof IgcListItemComponent &&
-      this._owns(node)
+      node instanceof IgcListItemComponent && this._context.navigates(node)
     );
   }
 
@@ -397,31 +383,23 @@ export default class IgcListComponent extends LitElement {
     return item ?? undefined;
   }
 
-  private _affectsItems(node: Node, target: Element): boolean {
+  private _affectsItems(node: Node): boolean {
     return (
       isElement(node) &&
-      (node.matches(OWN_CHILDREN) ||
-        node.querySelector(OWN_CHILDREN) !== null ||
-        (target === this && isAssignedTo(node, 'empty')))
+      (node.matches(OWN_CHILDREN) || node.querySelector(OWN_CHILDREN) !== null)
     );
   }
 
-  /**
-   * Puts the focus back after a mutation: on the next item when the focused
-   * item left or stopped rendering after a `hidden` change, on the tab stop
-   * when items arrive in a focused empty list, and on the row when its focused
-   * control left (`parents` of removed elements).
-   */
+  /** Puts the focus back after a mutation. `parents` hold the removed nodes. */
   private _restoreFocus(
     before: {
       focused?: IgcListItemComponent;
       index: number;
       hostFocused: boolean;
-      hiddenChanged: boolean;
     },
     parents: Element[]
   ): void {
-    const { focused, index, hostFocused, hiddenChanged } = before;
+    const { focused, index, hostFocused } = before;
     // A nested list that navigates keeps the focus in its own rows.
     const fromRow = (parent: Element): boolean => {
       const list = parent.closest(IgcListComponent.tagName)!;
@@ -430,20 +408,15 @@ export default class IgcListComponent extends LitElement {
       );
     };
 
-    const left = focused && !this._owns(focused);
-    // The browser moves the focus off a hidden item later, so the focus can
-    // still be inside it.
-    const hidden =
-      focused &&
-      !left &&
-      hiddenChanged &&
-      !focused.checkVisibility() &&
-      (this._focusIsLost() || focused.contains(this._activeElement ?? null));
-
-    if (left || hidden) {
+    // Removed or hidden.
+    if (focused && !this._shownItems.includes(focused)) {
       this._focused = undefined;
 
-      if (hidden || this._focusIsLost()) {
+      // The browser moves the focus off a hidden item later.
+      if (
+        this._focusIsLost() ||
+        focused.contains(this._activeElement ?? null)
+      ) {
         const visible = (item: IgcListItemComponent) => item.checkVisibility();
         const next =
           this._items.slice(index).find(visible) ??
@@ -494,11 +467,9 @@ export default class IgcListComponent extends LitElement {
       }
     }
 
-    // Also before the first render, so it reads the host children.
-    const hasEmptyContent = !isEmpty(getSlottedChildren(this, 'empty'));
-    const empty = items.every((item) => item.hidden);
+    const shownItems = items.filter((item) => !item.hidden);
 
-    if (empty !== this._isEmpty || hasEmptyContent !== this._hasEmptyContent) {
+    if (isEmpty(shownItems) !== isEmpty(this._shownItems)) {
       this.requestUpdate();
     }
 
@@ -511,20 +482,25 @@ export default class IgcListComponent extends LitElement {
     }
 
     this._items = items;
+    this._shownItems = shownItems;
     this._headers = headers;
-    this._hasEmptyContent = hasEmptyContent;
-    this._isEmpty = empty;
   }
 
-  /**
-   * Gives the tab stop to one item without `hidden`, else to the list that
-   * navigates, as an empty list.
-   */
+  /** Batches the tab stop updates of the items, as on the first render. */
+  private _queueTabStop(): void {
+    if (!this._tabStopQueued) {
+      this._tabStopQueued = true;
+      queueMicrotask(() => {
+        this._tabStopQueued = false;
+        this._updateTabStop();
+      });
+    }
+  }
+
+  /** One tab stop: an item without `hidden`, else the navigating list. */
   private _updateTabStop(): void {
     const navigable = this._navigable;
-    const candidates = navigable
-      ? this._items.filter((item) => !item.hidden)
-      : [];
+    const candidates = navigable ? this._shownItems : [];
 
     this._tabStop =
       candidates.find((item) => item === this._lastFocused) ??
@@ -551,14 +527,15 @@ export default class IgcListComponent extends LitElement {
   /** In a navigating list, the empty-state content is read as its only item. */
   private _renderEmpty(): TemplateResult {
     const slot = html`<slot name="empty"></slot>`;
+    const hidden = !isEmpty(this._shownItems);
 
-    if (!this._navigable || !this._hasEmptyContent) {
-      return html`<div>${slot}</div>`;
+    if (!this._navigable || !this._slots.hasAssignedElements('empty')) {
+      return html`<div ?hidden=${hidden}>${slot}</div>`;
     }
 
     const { item, cell } = this._roles;
 
-    return html`<div role=${item}>
+    return html`<div role=${item} ?hidden=${hidden}>
       ${cell ? html`<div role=${cell}>${slot}</div>` : slot}
     </div>`;
   }
@@ -566,7 +543,7 @@ export default class IgcListComponent extends LitElement {
   protected override render(): TemplateResult {
     return html`
       <slot></slot>
-      ${this._isEmpty ? this._renderEmpty() : nothing}
+      ${this._renderEmpty()}
     `;
   }
 }

@@ -1,4 +1,4 @@
-import { spaceBar } from './controllers/keys.js';
+import { isKey, spaceBar } from './controllers/keys.js';
 
 /** The pause, in milliseconds, after which the next key starts a new search. */
 const SEARCH_TIMEOUT = 500;
@@ -27,9 +27,8 @@ function defaultText(item: Element): string {
 
 /**
  * Finds an item from the first letters of its text, as the user types them.
- * Keys typed less than half a second apart build one search term; a longer
- * pause starts a new one. The host checks a key with {@link Typeahead.accepts},
- * and then moves to the result of {@link Typeahead.search}.
+ * Check a key with {@link Typeahead.accepts}, then move to the result of
+ * {@link Typeahead.search}.
  */
 class Typeahead<T extends Element> {
   private readonly _options: TypeaheadOptions<T>;
@@ -51,10 +50,7 @@ class Typeahead<T extends Element> {
     return (this._options.text ?? defaultText)(item).toLocaleLowerCase();
   }
 
-  /**
-   * Whether `event` is a key of a search. With `spaceStartsSearch: false`, a
-   * Space counts only while a search runs.
-   */
+  /** Whether `event` is a key of a search. */
   public accepts(event: KeyboardEvent): boolean {
     if (
       event.ctrlKey ||
@@ -66,7 +62,7 @@ class Typeahead<T extends Element> {
     }
 
     return (
-      event.key !== spaceBar ||
+      !isKey(event, spaceBar) ||
       this._options.spaceStartsSearch !== false ||
       this._running
     );
@@ -77,7 +73,7 @@ class Typeahead<T extends Element> {
    * `current`, the search starts there and wraps, and a repeated letter moves
    * to the next item with it.
    */
-  public search(key: string, current?: T | null): T | undefined {
+  public search(key: string, current?: T): T | undefined {
     if (!this._running) {
       this._term = '';
     }

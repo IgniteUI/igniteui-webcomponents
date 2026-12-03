@@ -62,7 +62,6 @@ const ROLE_KINDS = new Map<string, 'arrows' | 'composite'>([
   ['treegrid', 'composite'],
 ]);
 
-/** Whether `element` is a composite control, such as a radio group, tabs or a navigable list. */
 function isComposite(element: Element): boolean {
   return ROLE_KINDS.get(roleOf(element)) === 'composite';
 }
@@ -156,13 +155,8 @@ type ControlSearchResult = {
 };
 
 /**
- * Returns the controls of a list item in the order of its layout: elements
- * focusable by type, composite controls, and hosts with a focusable element in
- * their shadow tree. A `tabindex` on a host also covers its shadow tree and its
- * slotted content, so the search does not enter a host.
- *
- * @param isKnown - Whether an element is a control found before, which its own
- * `tabindex="-1"` may hide now.
+ * The controls of a list item in layout order: focusable elements, composites,
+ * and hosts with a focusable shadow tree.
  */
 function findControls(
   item: Element,
@@ -215,9 +209,7 @@ function findControls(
 }
 
 type ListGridOptions = {
-  /** Whether the list runs the grid mode. */
   active: () => boolean;
-  /** The rows of the list, in order. */
   rows: () => readonly IgcListItemComponent[];
   /** The own row that is `node` or holds it. */
   rowOf: (node: Element) => IgcListItemComponent | undefined;
@@ -426,13 +418,10 @@ class ListGrid {
     }
   }
 
-  /**
-   * Syncs the rows that a mutation touched. With `rowsLeft`, it also releases
-   * the controls of the rows that left the list.
-   */
+  /** Syncs the rows that a mutation touched, and releases the controls of rows that left. */
   public handleMutations(
     changes: MutationControllerParams['changes'],
-    rowsLeft: boolean
+    itemsChanged: boolean
   ): void {
     if (!this._options.active() && this._controls.size === 0) {
       return;
@@ -440,7 +429,7 @@ class ListGrid {
 
     const rows = this._changedRows(changes);
 
-    if (rowsLeft || !isEmpty(rows)) {
+    if (itemsChanged || !isEmpty(rows)) {
       this.sync(rows);
     }
   }
@@ -478,7 +467,6 @@ class ListGrid {
       if (!found.has(control) && (!inGrid || !row || scope.has(row))) {
         releaseTabIndex(control, this._host);
         this._controls.delete(control);
-        this._composites.delete(control);
       }
     }
 

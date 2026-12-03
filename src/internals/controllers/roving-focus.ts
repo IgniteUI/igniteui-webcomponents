@@ -105,7 +105,6 @@ class RovingFocusController<T extends Element> {
     }
 
     if (activateItem) {
-      // A held key activates once, also when the arrows repeat.
       bindings.setActivateHandler(() => this._activate(), { repeat: false });
     }
   }

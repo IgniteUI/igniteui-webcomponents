@@ -25,7 +25,7 @@ describe('Typeahead', () => {
   const type = (
     typeahead: ReturnType<typeof create>,
     text: string,
-    current?: HTMLElement | null
+    current?: HTMLElement
   ) => {
     let result: HTMLElement | undefined;
     for (const key of text) {
