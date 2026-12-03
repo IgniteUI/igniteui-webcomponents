@@ -145,6 +145,17 @@ export function closestComposed(
   return null;
 }
 
+/** Whether `node` is `container` or inside it, also across shadow roots. */
+export function containsComposed(container: Node, node: Node): boolean {
+  for (const ancestor of iterAncestors(node)) {
+    if (ancestor === container) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /** Returns the document or shadow root of the node, or `null` while it is disconnected. */
 export function getRoot(node: Node): Document | ShadowRoot | null {
   return node.isConnected
@@ -501,6 +512,25 @@ export function setOrRemoveAttribute(
   value == null
     ? element.removeAttribute(name)
     : element.setAttribute(name, value);
+}
+
+/** Adds `id` to the ID list in `attribute` of `element`, or removes it. */
+export function toggleIdRef(
+  element: Element,
+  attribute: string,
+  id: string,
+  state: boolean
+): void {
+  const ids = new Set(
+    (element.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean)
+  );
+
+  state ? ids.add(id) : ids.delete(id);
+  setOrRemoveAttribute(
+    element,
+    attribute,
+    ids.size > 0 ? Array.from(ids).join(' ') : null
+  );
 }
 
 /** Whether the host has `tabindex="-1"`, which its native control follows. */

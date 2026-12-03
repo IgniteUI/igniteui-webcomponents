@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - `igcSelectedRangeChange` is emitted before `igcChange` when a commit of the user changes `selectedRange`. The detail has the `key`, the `label` and the `value`. New type: `IgcSelectedRangeChangeEventArgs`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
   - `predefinedRanges` chooses the built-in ranges that `usePredefinedRanges` shows, and their order. The default is the four ranges that the picker showed before. New built-in ranges: `today`, `yesterday`, `lastWeek`, `lastMonth`, `currentQuarter`, `lastQuarter`, `quarterToDate`, `currentYear` and `lastYear`. `lastWeek` starts on `weekStart`, and the quarters are calendar quarters. Their labels come from the resource strings `date_range_picker_today` to `date_range_picker_lastYear`. The languages of `igniteui-i18n-resources` 2.1 translate them. New type: `PredefinedRangeKey`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
   - A range chip is disabled when its range includes a date before `min`, after `max` or in `disabledDates`, so a chip no longer sets a value that is not valid. The picker checks the ranges each time it opens. Thus a relative range follows the day. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+- #### Hover card
+  - New `igc-hover-card` component: a non-modal preview of what a link or a button leads to, such as a profile card on a user link. It shows when the user rests a mouse or pen pointer on a source or focuses it, after `show-delay` (600 ms), and closes after `hide-delay` (200 ms) when the pointer and the focus leave the source and the card. One card serves every element that matches `sources`, a CSS selector, also elements added later. `igcOpening` comes before the show delay with the source as its detail, so the app renders or loads the content for that source. `Tab` from the source goes into the card, `Escape` closes it, and the source gets `aria-details` and `aria-expanded`. In a list of sources the open card follows the pointer with no delay, and a safe triangle keeps it open while the pointer crosses other sources on its way to the card. A touch does not show the card. `show(source)`, `hide()`, `toggle(source)` and `source` give the API, and `placement`, `offset` and `with-arrow` place it. The styles are temporary until the design is ready.
 - #### List
   - `navigation` turns on keyboard navigation, as in the Ignite UI for Angular list. The list stays one tab stop: Tab reaches the item focused last, else the first selected item, else the first item.
     - `listbox`: the list follows the ARIA listbox pattern. Up, Down, Home, End and typed letters move between the items, and Enter or Space dispatches a `click` on the focused item. Each item exposes its `selected` state to assistive technology.
@@ -197,6 +199,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+- #### Dropdown, Select, Tooltip
+  - A `left-start`, `left-end`, `right-start` or `right-end` placement that does not fit at the top or bottom edge of the viewport changes to the other alignment. The dropdown does this with `flip`. Before, on a page that scrolls, the popup was cut off at the edge in Chromium and Safari.
+- #### Dropdown, Tooltip
+  - In Firefox, an open popup that gets a new anchor, as with `show(target)`, moves to it. Before, it stayed at the previous anchor.
 - #### File input
   - A form reset always clears the selection and submits no files, also after code writes `defaultValue`. Before, the form submitted a file list written to `defaultValue` while the control showed no files, and a string one character per entry.
   - The selected files are submitted under the current `name`. Before, a change of `name` kept them under the old name, and a `name` set after the selection submitted no files.
@@ -246,6 +252,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
 - #### Stepper
   - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
+- #### Tooltip
+  - A tooltip that the user shows, on hover or focus, closes the other open tooltips, as a native `popover="hint"` does. Before, a tooltip shown on focus and one shown on hover stayed open together. A tooltip whose anchor is inside an open tooltip leaves that tooltip open, and `show()`, `showAt()` and `open` close no other tooltip.
+  - Escape closes the newest tooltip at once, also during its hide delay, and the key goes no further. Before, an overlay under the tooltip, such as a dropdown that holds its anchor, closed with it.
 
 ## [7.5.0] - 2026-11-16
 ### Added

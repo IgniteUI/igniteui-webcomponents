@@ -1,3 +1,4 @@
+@use 'sass:list';
 @use 'functions' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
 @use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
@@ -74,3 +75,148 @@
         transition: none !important;
     }
 }
+
+/// The selector list of an `anchored-position` rule: each compound on the
+/// host, or on the anchored element under an optional host condition.
+@function _anchored-selector($on-host, $compounds, $host-condition: null) {
+    $selectors: ();
+
+    @each $compound in $compounds {
+        $selector: $compound;
+
+        @if $on-host {
+            $selector: ':host(#{$compound}#{$host-condition})';
+        } @else if $host-condition {
+            $selector: ':host(#{$host-condition}) #{$compound}';
+        }
+
+        $selectors: list.append($selectors, $selector, comma);
+    }
+
+    @return $selectors;
+}
+
+/// The rules of the native position strategy of the popover, for the element
+/// with `[data-anchored]`, which the strategy sets. With `$on-host`, that
+/// element is the host, as for the hover card. The element flips on the main
+/// axis, only under `:host(#{$flip-condition})` when it is set.
+///
+/// A test can force a browser with full support onto the fallback, so the
+/// rules must not use @supports. The anchor is the implicit anchor of
+/// showPopover({ source }); anchor-name is tree-scoped and cannot cross the
+/// shadow boundary.
+///
+/// All rules use the physical keywords. In the top layer the logical keywords
+/// resolve against the writing mode of the root element, and current engines
+/// do not implement the *-self-* keywords. floating-ui resolves -start and
+/// -end from the direction of the floating element, and the :dir() guards
+/// match that. :dir() follows the dir attribute only, so `direction: rtl` in
+/// CSS does not flip these placements. The left and right placements always
+/// use the physical top and bottom, as floating-ui does.
+@mixin anchored-position($on-host: false, $flip-condition: null) {
+    $anchored: '[data-anchored]';
+
+    #{_anchored-selector($on-host, $anchored)} {
+        // Override the `margin: auto` that the user agent sets on [popover]. An
+        // automatic margin breaks anchor-center and the alignment to an edge.
+        margin: 0;
+
+        // Hide the element while the anchor is fully out of view. The fallback
+        // uses the hide() middleware. Safari 26.0 and 26.1 ignore
+        // position-visibility. This is acceptable.
+        position-visibility: anchors-visible;
+    }
+
+    // Each rule sets the alignment. No rule depends on the `normal` alignment
+    // of a spanning area.
+    @each $side in top, bottom {
+        #{_anchored-selector($on-host, "#{$anchored}[data-placement='#{$side}']")} {
+            position-area: #{$side};
+            justify-self: anchor-center;
+        }
+    }
+
+    // The span keyword and the alignment are always on opposite sides.
+    @each $dir, $start, $end in (ltr right left), (rtl left right) {
+        @each $side in top, bottom {
+            #{_anchored-selector($on-host, "#{$anchored}:dir(#{$dir})[data-placement='#{$side}-start']")} {
+                position-area: #{$side} span-#{$start};
+                justify-self: #{$end};
+            }
+
+            #{_anchored-selector($on-host, "#{$anchored}:dir(#{$dir})[data-placement='#{$side}-end']")} {
+                position-area: #{$side} span-#{$end};
+                justify-self: #{$start};
+            }
+        }
+    }
+
+    @each $side in left, right {
+        #{_anchored-selector($on-host, "#{$anchored}[data-placement='#{$side}']")} {
+            position-area: #{$side};
+            align-self: anchor-center;
+        }
+
+        #{_anchored-selector($on-host, "#{$anchored}[data-placement='#{$side}-start']")} {
+            position-area: #{$side} span-bottom;
+            align-self: self-start;
+        }
+
+        #{_anchored-selector($on-host, "#{$anchored}[data-placement='#{$side}-end']")} {
+            position-area: #{$side} span-top;
+            align-self: self-end;
+        }
+    }
+
+    $block-sides: (
+        "#{$anchored}[data-placement^='top']",
+        "#{$anchored}[data-placement^='bottom']"
+    );
+    $inline-sides: (
+        "#{$anchored}[data-placement^='left']",
+        "#{$anchored}[data-placement^='right']"
+    );
+    $centered-inline-sides: (
+        "#{$anchored}[data-placement='left']",
+        "#{$anchored}[data-placement='right']"
+    );
+    $aligned-inline-sides: (
+        "#{$anchored}[data-placement^='left-']",
+        "#{$anchored}[data-placement^='right-']"
+    );
+
+    // Symmetric margins on the main axis make the offset. The margin on the
+    // anchor side makes the gap. The margin on the far side has no effect, so
+    // a flip tactic that transforms the margins keeps the result correct. A
+    // margin on the cross axis breaks the -start and -end alignment. A
+    // negative offset overlaps the anchor, as in floating-ui.
+    #{_anchored-selector($on-host, $block-sides)} {
+        margin-top: var(--_igc-popover-offset, 0);
+        margin-bottom: var(--_igc-popover-offset, 0);
+    }
+
+    #{_anchored-selector($on-host, $inline-sides)} {
+        margin-left: var(--_igc-popover-offset, 0);
+        margin-right: var(--_igc-popover-offset, 0);
+    }
+
+    // Flip to the opposite side on the main axis, as the fallback's flip()
+    // middleware does.
+    #{_anchored-selector($on-host, $block-sides, $flip-condition)} {
+        position-try-fallbacks: flip-block;
+    }
+
+    #{_anchored-selector($on-host, $centered-inline-sides, $flip-condition)} {
+        position-try-fallbacks: flip-inline;
+    }
+
+    // An aligned side placement first swaps -start and -end, else Chromium and
+    // WebKit let it overflow a scrolling viewport (css-align-3, 4.4.1.2).
+    #{_anchored-selector($on-host, $aligned-inline-sides, $flip-condition)} {
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
+    }
+}
+

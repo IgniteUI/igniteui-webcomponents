@@ -38,6 +38,7 @@ import IgcDropdownComponent from '../../components/dropdown/dropdown.js';
 import IgcExpansionPanelComponent from '../../components/expansion-panel/expansion-panel.js';
 import IgcFileInputComponent from '../../components/file-input/file-input.js';
 import IgcHighlightComponent from '../../components/highlight/highlight.js';
+import IgcHoverCardComponent from '../../components/hover-card/hover-card.js';
 import IgcIconComponent from '../../components/icon/icon.js';
 import IgcInputComponent from '../../components/input/input.js';
 import IgcListHeaderComponent from '../../components/list/list-header.js';
@@ -123,6 +124,7 @@ const allComponents: IgniteComponent[] = [
   IgcSwitchComponent,
   IgcExpansionPanelComponent,
   IgcHighlightComponent,
+  IgcHoverCardComponent,
   IgcIconComponent,
   IgcInputComponent,
   IgcListHeaderComponent,

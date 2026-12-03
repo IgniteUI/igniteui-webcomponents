@@ -1,14 +1,11 @@
 import type { ReactiveController } from 'lit';
 import { createAbortHandle } from '#internals/abort-handler.js';
-import {
-  getElementByIdFromRoot,
-  setOrRemoveAttribute,
-} from '#internals/utils/dom.js';
+import hintStack from '#internals/hint-stack.js';
+import { getElementByIdFromRoot, toggleIdRef } from '#internals/utils/dom.js';
 import { addWeakEventListener } from '#internals/utils/events.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
 import { isString } from '#internals/utils/types.js';
 import type { PopoverRect } from '../popover/position/types.js';
-import service from './service.js';
 import type IgcTooltipComponent from './tooltip.js';
 
 const DEFAULT_SHOW_TRIGGERS: ReadonlySet<string> = new Set([
@@ -172,7 +169,7 @@ class TooltipController implements ReactiveController {
     // A removed tooltip can still open, at the end of its show animation.
     // `hostConnected` binds the listeners when it connects again.
     if (!(this._open && this._host.isConnected)) {
-      service.remove(this._host);
+      hintStack.remove(this._host);
       return;
     }
 
@@ -184,7 +181,7 @@ class TooltipController implements ReactiveController {
       }
     }
 
-    service.add(this._host, this._options.onEscape);
+    hintStack.add(this._host, this._options.onDismiss);
   }
 
   /**
@@ -211,19 +208,11 @@ class TooltipController implements ReactiveController {
   }
 
   private _toggleDescribedBy(element: Element, state: boolean): void {
-    const id = (this._host.id ||= nextTooltipId());
-    const tokens = new Set(
-      (element.getAttribute('aria-describedby') ?? '')
-        .split(/\s+/)
-        .filter(Boolean)
-    );
-
-    state ? tokens.add(id) : tokens.delete(id);
-
-    setOrRemoveAttribute(
+    toggleIdRef(
       element,
       'aria-describedby',
-      tokens.size > 0 ? Array.from(tokens).join(' ') : null
+      (this._host.id ||= nextTooltipId()),
+      state
     );
   }
 
@@ -369,7 +358,7 @@ class TooltipController implements ReactiveController {
     this._initialAbortHandle.abort();
     this._transientAbortHandle.abort();
     this._hostAbortHandle.abort();
-    service.remove(this._host);
+    hintStack.remove(this._host);
     this._anchor = null;
     this._initialAnchor = null;
     this._syncAnchorARIA();
@@ -407,8 +396,8 @@ type TooltipCallbacks = {
   onShow: () => unknown;
   /** A hide trigger fired, or the pointer left the tooltip itself. */
   onHide: () => unknown;
-  /** The `Escape` key was pressed while the tooltip is shown. */
-  onEscape: () => unknown;
+  /** The `Escape` key, or a hint that the user shows elsewhere, closes the tooltip. */
+  onDismiss: () => unknown;
   /** The anchor was clicked with `click` bound to neither trigger set. */
   onClick: () => unknown;
   /** The tooltip must drop the anchor it is currently bound to. */

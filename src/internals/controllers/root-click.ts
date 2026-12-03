@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { createAbortHandle } from '../abort-handler.js';
+import hintStack from '../hint-stack.js';
 import { isEmpty } from '../utils/arrays.js';
 
 type RootClickControllerConfig = {
@@ -29,17 +30,22 @@ const HOST_CONFIGURATIONS = new WeakMap<
 const ACTIVE_HOSTS = new Set<RootClickControllerHost>();
 
 /**
- * Whether `path` contains the host or the `target` of its configuration.
+ * Whether `path` contains the host, its `target`, or an open hint whose source
+ * is inside the host.
  *
  * @remarks
  * A path scan beats a set for the one or two hosts that are open together.
  */
-function isInsideHost(
+export function isInsideHost(
   path: EventTarget[],
-  host: RootClickControllerHost,
-  target?: HTMLElement
+  host: Element,
+  target?: Element | null
 ): boolean {
-  return path.includes(host) || (target != null && path.includes(target));
+  return (
+    path.includes(host) ||
+    (target != null && path.includes(target)) ||
+    hintStack.isInsideHintOf(path, host)
+  );
 }
 
 function handlePointerDown(event: PointerEvent): void {

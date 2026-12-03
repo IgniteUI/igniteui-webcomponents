@@ -5,7 +5,6 @@ import { range } from 'lit/directives/range.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
 import {
-  IgcAvatarComponent,
   IgcButtonComponent,
   IgcCardComponent,
   type IgcCheckboxChangeEventArgs,
@@ -21,7 +20,6 @@ import {
 import { disableStoryControls } from './story.js';
 
 defineComponents(
-  IgcAvatarComponent,
   IgcButtonComponent,
   IgcCardComponent,
   IgcIconButtonComponent,
@@ -261,7 +259,6 @@ for (const [name, path] of [
   ['italic', 'editor/svg/production/ic_format_italic_24px.svg'],
   ['link', 'editor/svg/production/ic_insert_link_24px.svg'],
   ['list', 'editor/svg/production/ic_format_list_bulleted_24px.svg'],
-  ['mail', 'communication/svg/production/ic_email_24px.svg'],
   ['quote', 'editor/svg/production/ic_format_quote_24px.svg'],
   ['redo', 'content/svg/production/ic_redo_24px.svg'],
   ['trending_down', 'action/svg/production/ic_trending_down_24px.svg'],
@@ -396,54 +393,6 @@ const scenarioStyles = html`
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-    }
-
-    .thread {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .comment {
-      display: flex;
-      gap: 0.75rem;
-    }
-
-    .comment > div {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .comment small {
-      opacity: 0.7;
-    }
-
-    .mention {
-      color: var(--ig-primary-500, #09f);
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .card::part(base) {
-      max-width: 20rem;
-    }
-
-    .user {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0.25rem 0.75rem;
-      align-items: center;
-    }
-
-    .user igc-avatar {
-      grid-row: span 2;
-    }
-
-    .user-actions {
-      grid-column: span 2;
-      display: flex;
-      gap: 0.5rem;
     }
 
     .cards {
@@ -1078,104 +1027,6 @@ export const ChartPointer: Story = {
       ></igc-tooltip>
     `;
   },
-};
-
-type Person = {
-  id: string;
-  initials: string;
-  name: string;
-  role: string;
-  email: string;
-};
-
-const people: Person[] = [
-  {
-    id: 'mira',
-    initials: 'MK',
-    name: 'Mira Kovacs',
-    role: 'Staff engineer - Search',
-    email: 'mira.kovacs@contoso.com',
-  },
-  {
-    id: 'tom',
-    initials: 'TL',
-    name: 'Tom Larsen',
-    role: 'Product design',
-    email: 'tom.larsen@contoso.com',
-  },
-];
-
-function userCard({ id, initials, name, role, email }: Person) {
-  return html`
-    <igc-tooltip
-      class="card"
-      anchor="mention-${id}"
-      placement="bottom-start"
-      hide-delay="400"
-      with-arrow
-    >
-      <div class="user">
-        <igc-avatar initials=${initials} shape="circle"></igc-avatar>
-        <strong>${name}</strong>
-        <small>${role}</small>
-
-        <div class="user-actions">
-          <igc-button variant="outlined" href="mailto:${email}">
-            <igc-icon slot="prefix" name="mail"></igc-icon>
-            ${email}
-          </igc-button>
-        </div>
-      </div>
-    </igc-tooltip>
-  `;
-}
-
-export const UserHoverCard: Story = {
-  argTypes: disableStoryControls(metadata),
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The hover card behind an @mention. While it is open the tooltip listens for the pointer on itself, so a `hide-delay` long enough to cross the gap turns it into a surface the user can actually reach - the mail button inside stays clickable. Rich content replaces `message`, and the width is capped through `::part(base)` since the `simple-text` cap only applies to plain messages.',
-      },
-    },
-  },
-  render: () => html`
-    ${scenarioStyles}
-    <div class="scenario">
-      <div class="thread">
-        <div class="comment">
-          <igc-avatar initials="AR" shape="circle"></igc-avatar>
-          <div>
-            <small>Alex Rivera - 2 hours ago</small>
-            <p>
-              The indexer rewrite is ready for review -
-              <span class="mention" id="mention-mira" tabindex="0"
-                >@mira.kovacs</span
-              >
-              wrote the batching.
-            </p>
-          </div>
-        </div>
-
-        <div class="comment">
-          <igc-avatar initials="MK" shape="circle"></igc-avatar>
-          <div>
-            <small>Mira Kovacs - an hour ago</small>
-            <p>
-              Ship it.
-              <span class="mention" id="mention-tom" tabindex="0"
-                >@tom.larsen</span
-              >
-              still owes us the empty state copy.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    ${people.map(userCard)}
-  `,
 };
 
 export const StickyCoachMark: Story = {

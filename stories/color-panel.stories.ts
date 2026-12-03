@@ -24,7 +24,7 @@ const metadata: Meta<IgcColorPanelComponent> = {
     docs: {
       description: {
         component:
-          'A color selection surface that stays in the page.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value. In the `oklch` format it spans\nthe display-p3 gamut, and a line marks where the sRGB gamut ends. The user\ncan also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`\nor a named color, pick a swatch, or pick a color from the screen with the\nnative EyeDropper API, where the browser provides one.\n\nThe panel is not a form control. The color picker shows it in a popup.',
+          'A color selection surface that stays in the page.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value. In the `oklch` format it spans\nthe display-p3 gamut, and a line marks where the sRGB gamut ends. The user\ncan also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`\nor a named color, pick a swatch, or pick a color from the screen with the\nnative EyeDropper API, where the browser provides one.\n\nThe panel is not a form control. The color picker shows it in a popup.\nAn `aria-label` or `aria-labelledby` attribute makes the panel a group with\nthat name. Without a name, it has no role.',
       },
     },
     actions: { handles: ['igcInput', 'igcChange'] },

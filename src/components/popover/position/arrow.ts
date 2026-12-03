@@ -1,5 +1,6 @@
 import { getCSSZoom, roundByDPR, setStyles } from '#internals/utils/dom.js';
 import { clamp } from '#internals/utils/math.js';
+import type { PopoverPlacement } from '../popover.js';
 
 export const OPPOSITE_SIDE = {
   top: 'bottom',
@@ -18,6 +19,30 @@ export function getPlacementSide(placement: string): PopoverSide {
 
 export function isBlockSide(side: PopoverSide): boolean {
   return side === 'top' || side === 'bottom';
+}
+
+/** The offset of the arrow from the center for an aligned placement. */
+const ALIGNED_ARROW_OFFSET = 8;
+
+/**
+ * Returns the arrow offset for `placement`: 0 for a centered placement, and
+ * the arrow moves toward the aligned edge for a -start or -end placement.
+ * Only the vertical placements follow the writing direction.
+ */
+export function getAlignedArrowOffset(
+  placement: PopoverPlacement,
+  ltr: boolean
+): number {
+  const alignment = placement.split('-')[1];
+
+  if (!alignment) {
+    return 0;
+  }
+
+  const offset =
+    alignment === 'start' ? -ALIGNED_ARROW_OFFSET : ALIGNED_ARROW_OFFSET;
+
+  return isBlockSide(getPlacementSide(placement)) && !ltr ? -offset : offset;
 }
 
 function setArrowSide(element: HTMLElement, side: PopoverSide): void {

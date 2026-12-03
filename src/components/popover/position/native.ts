@@ -77,6 +77,13 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
     // container can start flipped at the new anchor.
     if (!isPopoverOpen(container) || this._shownSource !== target) {
       this.hide();
+
+      // Firefox keeps the implicit anchor of the previous show until a style
+      // update finds the container hidden.
+      if (this._shownSource && this._shownSource !== target) {
+        container.getBoundingClientRect();
+      }
+
       container.showPopover({ source: target as HTMLElement });
       this._shownSource = target;
     }

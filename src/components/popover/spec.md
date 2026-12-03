@@ -57,6 +57,7 @@
 |       3 | 2026-10-30 | `anchorRect` anchors the content to a viewport rectangle |
 |       4 | 2026-10-30 | `zoom` in the fallback; the arrow stays inside the content    |
 |       5 | 2026-11-27 | Test scenarios mirror the `Popover` block and its groups; `Fallback positioning strategy` block |
+|       6 | 2026-12-03 | With `flip`, a side placement swaps `-start` and `-end` at the top or bottom edge in both strategies |
 
 ## Overview
 
@@ -187,8 +188,10 @@ direction, so the `start` and `end` variants mirror in an RTL context.
 <igc-popover flip>...</igc-popover>
 ```
 
-With `flip`, the popover changes its placement along the main axis to keep the content in view. Shifting along the
-cross axis is applied by the position strategies so the content stays within the viewport.
+With `flip`, the popover changes its placement along the main axis to keep the content in view. A `left` or `right`
+placement with `-start` or `-end` first swaps to the other alignment at the top or bottom edge. Neither strategy shifts
+the content on its own. With the native strategy, the browser slides the content along the cross axis into view,
+except on a page that scrolls in Chromium and Safari. The fallback leaves it where the placement puts it.
 
 #### The arrow element
 
@@ -332,14 +335,16 @@ the same expectations. The groups below mirror the `describe` blocks.
 
 12. Each placement positions the container on the expected side of the anchor.
 13. The offset translates the container along the main axis.
-14. `flip` changes the placement when there is not enough room.
+14. `flip` changes the placement when there is not enough room. A side placement swaps `-start` and `-end` at the top
+    or bottom edge, and in a corner it changes the side and the alignment.
 15. `same-width` matches the container width to the anchor width.
 
 ### Arrow element tests
 
 16. The arrow is positioned against the resolved side of the placement.
 17. The arrow offset is applied.
-18. The arrow follows the placement when it flips.
+18. The arrow follows the placement when it flips, and points at the anchor after a side placement swaps its
+    alignment.
 19. An arrow that its side part sizes is centered on the anchor on the first show and after a change of the axis.
 
 ### Rectangle anchor tests
@@ -408,6 +413,10 @@ The group is skipped in a browser without native CSS anchor positioning.
   side fits again. This is the "last successful position option" of CSS anchor positioning. The next open starts
   from `placement`, if a rendering update finds the content hidden before it. A new anchor while the content shows
   can keep the flip of the previous anchor. The fallback evaluates the placement again at each update.
+- Content that is taller than the room above and below a side anchor is cut off: with the native strategy on a page
+  that scrolls, in Chromium and Safari, and with the fallback on any page.
+- The offset of the arrow for an aligned placement follows the declared placement, also after the alignment swaps,
+  in both strategies. The arrow still points at an anchor that is taller than twice the offset.
 - With an aligned placement (`-start`, `-end`) and a point, the point is at the edge of the content. Both strategies
   keep the arrow inside the content there, up to half its width from the point. `arrowOffset` moves an arrow at an
   edge away from the corner, and the arrow stays inside the content.
