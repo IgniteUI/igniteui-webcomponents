@@ -230,6 +230,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
 - #### Stepper
   - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
+- #### Tooltip
+  - A tooltip that the user shows, on hover or focus, closes the other open tooltips, as a native `popover="hint"` does. Before, a tooltip shown on focus and one shown on hover stayed open together. A tooltip whose anchor is inside an open tooltip leaves that tooltip open, and `show()`, `showAt()` and `open` close no other tooltip.
+  - Escape closes the newest tooltip at once, also during its hide delay, and the key goes no further. Before, an overlay under the tooltip, such as a dropdown that holds its anchor, closed with it.
 
 ## [7.5.0] - 2026-11-16
 ### Added

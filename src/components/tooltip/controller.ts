@@ -184,7 +184,7 @@ class TooltipController implements ReactiveController {
       }
     }
 
-    hintStack.add(this._host, this._options.onEscape);
+    hintStack.add(this._host, this._options.onDismiss);
   }
 
   /**
@@ -407,8 +407,8 @@ type TooltipCallbacks = {
   onShow: () => unknown;
   /** A hide trigger fired, or the pointer left the tooltip itself. */
   onHide: () => unknown;
-  /** The `Escape` key was pressed while the tooltip is shown. */
-  onEscape: () => unknown;
+  /** The `Escape` key, or a hint that the user shows elsewhere, closes the tooltip. */
+  onDismiss: () => unknown;
   /** The anchor was clicked with `click` bound to neither trigger set. */
   onClick: () => unknown;
   /** The tooltip must drop the anchor it is currently bound to. */

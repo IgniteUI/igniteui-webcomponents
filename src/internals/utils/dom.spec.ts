@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import {
+  containsComposed,
   getDeepActiveElement,
   getFocusableElements,
   getScaleFactor,
@@ -430,6 +431,34 @@ describe('DOM utilities', () => {
       parent.append(child);
 
       expect(getVisibleAncestor(child)).to.be.null;
+    });
+  });
+
+  describe('containsComposed', () => {
+    it('crosses shadow roots and takes the node itself', async () => {
+      const outer = document.createElement('div');
+      const host = document.createElement('div');
+      const inner = document.createElement('span');
+      const text = document.createTextNode('text');
+
+      host.attachShadow({ mode: 'open' }).append(inner);
+      inner.append(text);
+      outer.append(host);
+      await fixture(outer);
+
+      expect(outer.contains(inner)).to.be.false;
+      expect(containsComposed(outer, inner)).to.be.true;
+      expect(containsComposed(host, text)).to.be.true;
+      expect(containsComposed(inner, inner)).to.be.true;
+    });
+
+    it('is false for a node outside the container', async () => {
+      const container = await fixture<HTMLDivElement>(html`<div><b></b></div>`);
+      const outside = document.createElement('i');
+
+      expect(containsComposed(container, outside)).to.be.false;
+      expect(containsComposed(container.firstElementChild!, container)).to.be
+        .false;
     });
   });
 });

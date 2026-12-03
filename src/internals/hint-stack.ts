@@ -1,16 +1,25 @@
 import { isServer } from 'lit';
 import { escapeKey, isKey } from './controllers/keys.js';
 import { isEmpty, lastOf } from './utils/arrays.js';
+import { containsComposed } from './utils/dom.js';
 import { toggleEventListener } from './utils/events.js';
 
-type HintHideCallback = () => unknown;
+/** Closes a hint for the user, as the `Escape` key does. */
+type HintDismissCallback = () => unknown;
 
 /**
- * The open hints of the page, such as tooltips, in the order they opened.
- * The `Escape` key hides the newest one.
+ * The open hints of the page, such as tooltips, in the order they opened. It
+ * follows the rules of the native `popover="hint"`:
+ *
+ * - A hint that the user shows closes the other hints, except the ones that
+ *   hold its anchor. See {@link HintStack.showByInterest}.
+ * - The `Escape` key closes the newest hint and ends there, so an overlay
+ *   under it, such as a dropdown that holds its anchor, stays open. With the
+ *   focus inside the newest hint, a control there handles the key first.
  */
 class HintStack {
-  private readonly _collection = new Map<HTMLElement, HintHideCallback>();
+  /** The open hints, oldest first. */
+  private readonly _hints = new Map<HTMLElement, HintDismissCallback>();
 
   private _syncListener(): void {
     /* c8 ignore next 3 */
@@ -18,35 +27,66 @@ class HintStack {
       return;
     }
 
-    toggleEventListener(
-      globalThis,
-      !isEmpty(this._collection),
-      'keydown',
-      this
-    );
+    // The capture phase runs before the overlays under the hint.
+    toggleEventListener(globalThis, !isEmpty(this._hints), 'keydown', this, {
+      capture: true,
+    });
+  }
+
+  private _dismiss(hint: HTMLElement, event: KeyboardEvent): void {
+    // Also stops the default action, such as the cancel of a modal dialog.
+    event.preventDefault();
+    event.stopPropagation();
+    this._hints.get(hint)?.();
   }
 
   /** Adds an open hint. A hint that is already in the stack keeps its place. */
-  public add(hint: HTMLElement, hideCallback: HintHideCallback): void {
-    if (this._collection.has(hint)) {
+  public add(hint: HTMLElement, dismiss: HintDismissCallback): void {
+    if (this._hints.has(hint)) {
       return;
     }
 
-    this._collection.set(hint, hideCallback);
+    this._hints.set(hint, dismiss);
+    hint.addEventListener('keydown', this);
     this._syncListener();
   }
 
   public remove(hint: HTMLElement): void {
-    if (this._collection.delete(hint)) {
+    if (this._hints.delete(hint)) {
+      hint.removeEventListener('keydown', this);
       this._syncListener();
+    }
+  }
+
+  /**
+   * Closes the other hints for a hint that the user shows, except the ones
+   * that hold its `anchor`, such as a tooltip whose anchor is inside an open
+   * tooltip.
+   */
+  public showByInterest(hint: HTMLElement, anchor?: Element | null): void {
+    // A dismiss can remove its hint, so the loop runs over a copy.
+    for (const [other, dismiss] of Array.from(this._hints)) {
+      if (other !== hint && !(anchor && containsComposed(other, anchor))) {
+        dismiss();
+      }
     }
   }
 
   /** @internal */
   public handleEvent(event: KeyboardEvent): void {
-    if (isKey(event, escapeKey)) {
-      // The last registered hint is the last one shown.
-      lastOf(Array.from(this._collection.values()))?.();
+    const newest = lastOf(Array.from(this._hints.keys()));
+
+    if (!(newest && isKey(event, escapeKey))) {
+      return;
+    }
+
+    if (event.currentTarget === newest) {
+      // The focus is inside the newest hint, and no control there took the key.
+      if (!event.defaultPrevented) {
+        this._dismiss(newest, event);
+      }
+    } else if (!event.composedPath().includes(newest)) {
+      this._dismiss(newest, event);
     }
   }
 }

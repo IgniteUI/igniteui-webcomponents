@@ -61,6 +61,7 @@
 |       8 | 2026-11-03 | A change of `open` ends a queued or running transition; a hide trigger during the show animation ends the animation |
 |       9 | 2026-11-03 | White space between the tags no longer hides `message` |
 |      10 | 2026-11-25 | The first render shows the slotted content |
+|      11 | 2026-12-03 | A tooltip that the user shows closes the other tooltips; <kbd>Escape</kbd> goes no further than the newest tooltip |
 
 ## Overview
 
@@ -346,6 +347,12 @@ tooltip.showAt(barRect);
   no ARIA relation, and the pointer on the tooltip does not hide it.
 - A changed `anchor` resolves before `show(target)`, so the target of the later call shows.
 - An event in both trigger lists, such as `click` with `show-triggers="click"`, is handled one time.
+- A tooltip that a show trigger shows closes the other open tooltips, also the ones that `show` opened, except a
+  tooltip that holds its anchor. The closed tooltip emits `igcClosed`, not `igcClosing`. `show`, `showAt` and `open`
+  close no other tooltip.
+- <kbd>Escape</kbd> closes the newest tooltip at once, also during its hide delay, and the key goes no further. An
+  overlay under the tooltip, such as a dropdown that holds its anchor, stays open. With the focus in a tooltip, a
+  control there that takes the key keeps the tooltip open.
 
 ### Localization
 
@@ -361,9 +368,9 @@ The `message` property and the slotted content come from the application.
 
 ### Keyboard interactions
 
-| Key combination   | Result                                                            |
-| ----------------- | ------------------------------------------------------------------ |
-| <kbd>Escape</kbd> | Closes the last shown tooltip on the active page.                  |
+| Key combination   | Result                                                                     |
+| ----------------- | -------------------------------------------------------------------------- |
+| <kbd>Escape</kbd> | Closes the last shown tooltip on the active page. The key goes no further. |
 
 ## API
 
@@ -526,6 +533,18 @@ The group runs with each position strategy forced.
 ### Keyboard interaction tests
 
 57. <kbd>Escape</kbd> closes the last shown tooltip, including in sticky mode.
+58. <kbd>Escape</kbd> closes a tooltip whose anchor is in an open dropdown, and the dropdown stays open. The next
+    <kbd>Escape</kbd> closes the dropdown.
+59. <kbd>Escape</kbd> from a control in a sticky tooltip closes the tooltip.
+60. A control in the tooltip that takes the <kbd>Escape</kbd> key keeps the tooltip open.
+
+### Interest group tests
+
+61. A tooltip that a show trigger shows closes another open tooltip, which emits only `igcClosed`.
+62. A tooltip in its hide delay closes at once when another tooltip shows.
+63. A tooltip that a show trigger shows closes a tooltip that `show` opened.
+64. `show` and `open` close no other tooltip.
+65. A tooltip whose anchor is inside an open tooltip leaves that tooltip open.
 
 ## Assumptions and limitations
 

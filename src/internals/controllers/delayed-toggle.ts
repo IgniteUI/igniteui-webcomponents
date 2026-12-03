@@ -16,6 +16,8 @@ type DelayedToggleOptions = {
   commit: (open: boolean) => void;
   /** Sends a toggle event. Gives `false` when a handler cancels it. */
   emit: (name: keyof ToggleEventMap) => boolean;
+  /** Runs when a show with events starts, after the host commits `open`. */
+  onUserShow?: () => void;
 };
 
 type DelayedToggleRequest = {
@@ -94,11 +96,15 @@ class DelayedToggleController {
     withEvents: boolean,
     id: number
   ): Promise<boolean> {
-    const { player, showAnimation, hideAnimation, commit, emit } =
+    const { player, showAnimation, hideAnimation, commit, emit, onUserShow } =
       this._options;
 
     if (show) {
       commit(true);
+
+      if (withEvents) {
+        onUserShow?.();
+      }
     }
 
     // Ignore interactions during the animation. This stops a show/hide loop

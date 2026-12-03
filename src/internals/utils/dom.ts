@@ -145,6 +145,17 @@ export function closestComposed(
   return null;
 }
 
+/** Whether `node` is `container` or inside it, also across shadow roots. */
+export function containsComposed(container: Node, node: Node): boolean {
+  for (const ancestor of iterAncestors(node)) {
+    if (ancestor === container) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /** Returns the document or shadow root of the node, or `null` while it is disconnected. */
 export function getRoot(node: Node): Document | ShadowRoot | null {
   return node.isConnected

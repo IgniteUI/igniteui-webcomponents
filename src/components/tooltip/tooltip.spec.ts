@@ -9,6 +9,7 @@ import { registerI18n } from 'igniteui-i18n-core';
 import { TooltipResourceStringsBG } from 'igniteui-i18n-resources';
 import { nothing } from 'lit';
 import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
+import { escapeKey } from '#internals/controllers/keys.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
@@ -19,11 +20,13 @@ import {
   simulateBlur,
   simulateClick,
   simulateFocus,
+  simulateKeyboard,
   simulatePointerEnter,
   simulatePointerLeave,
   simulateScroll,
 } from '#internals/testing/simulate.spec.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
+import IgcDropdownComponent from '../dropdown/dropdown.js';
 import { shouldUseNativeAnchorPositioning } from '../popover/position/native.js';
 import { setPopoverPositionStrategy } from '../popover/position/types.js';
 import type { TooltipRect } from '../types.js';
@@ -2288,6 +2291,209 @@ describe('Tooltip', () => {
 
       expect(last.open).to.be.false;
       expect(first.open).to.be.false;
+    });
+
+    it('Escape closes a tooltip and not the dropdown that holds its anchor', async () => {
+      defineComponents(IgcDropdownComponent);
+
+      const container = await fixture(html`
+        <div>
+          <igc-dropdown open>
+            <button slot="target">Menu</button>
+            <igc-dropdown-item id="item-anchor">Item</igc-dropdown-item>
+          </igc-dropdown>
+          <igc-tooltip anchor="item-anchor">About the item</igc-tooltip>
+        </div>
+      `);
+      const dropdown = container.querySelector(IgcDropdownComponent.tagName)!;
+      const item = container.querySelector('#item-anchor')!;
+      const tooltip = container.querySelector(IgcTooltipComponent.tagName)!;
+
+      await tooltip.show();
+      await showComplete(tooltip);
+
+      simulateKeyboard(item, escapeKey);
+      await hideComplete(tooltip);
+      await elementUpdated(dropdown);
+
+      expect(tooltip.open).to.be.false;
+      expect(dropdown.open).to.be.true;
+
+      // With no tooltip open, the key reaches the dropdown.
+      simulateKeyboard(item, escapeKey);
+      await elementUpdated(dropdown);
+
+      expect(dropdown.open).to.be.false;
+    });
+
+    it('Escape from a control in a sticky tooltip closes the tooltip', async () => {
+      const container = await fixture(createTooltips());
+      const [tooltip] = container.querySelectorAll(IgcTooltipComponent.tagName);
+
+      tooltip.sticky = true;
+      await tooltip.show();
+      await showComplete(tooltip);
+
+      const closeButton = tooltip.renderRoot.querySelector<HTMLElement>(
+        '[part="close-button"]'
+      )!;
+
+      simulateKeyboard(closeButton, escapeKey);
+      await hideComplete(tooltip);
+
+      expect(tooltip.open).to.be.false;
+    });
+
+    it('keeps the tooltip open when a control in it takes the Escape key', async () => {
+      const container = await fixture(html`
+        <div>
+          <button id="field-anchor">Anchor</button>
+          <igc-tooltip anchor="field-anchor" sticky>
+            <input />
+          </igc-tooltip>
+        </div>
+      `);
+      const tooltip = container.querySelector(IgcTooltipComponent.tagName)!;
+      const input = tooltip.querySelector('input')!;
+
+      input.addEventListener('keydown', (event) => event.preventDefault());
+
+      await tooltip.show();
+      await showComplete(tooltip);
+
+      // A real key event is cancelable; the one of `simulateKeyboard` is not.
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: escapeKey,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        })
+      );
+      await hideComplete(tooltip);
+
+      expect(tooltip.open).to.be.true;
+    });
+  });
+
+  describe('Interest group', () => {
+    let firstAnchor: HTMLButtonElement;
+    let secondAnchor: HTMLButtonElement;
+    let first: IgcTooltipComponent;
+    let second: IgcTooltipComponent;
+
+    beforeEach(async () => {
+      clock = useFakeTimers({ toFake: ['setTimeout'] });
+
+      const container = await fixture(createTooltips());
+      [firstAnchor, secondAnchor] = container.querySelectorAll('button');
+      [first, second] = container.querySelectorAll(IgcTooltipComponent.tagName);
+    });
+
+    afterEach(() => {
+      clock.restore();
+    });
+
+    async function showByPointer(
+      anchor: HTMLElement,
+      instance: IgcTooltipComponent
+    ) {
+      simulatePointerEnter(anchor);
+      await clock.tickAsync(DEFAULT_SHOW_DELAY);
+      await showComplete(instance);
+    }
+
+    it('a tooltip that a show trigger shows closes another open tooltip', async () => {
+      firstAnchor.dispatchEvent(
+        new FocusEvent('focusin', { bubbles: true, composed: true })
+      );
+      await clock.tickAsync(DEFAULT_SHOW_DELAY);
+      await showComplete(first);
+
+      expect(first.open).to.be.true;
+
+      const eventSpy = spy(first, 'emitEvent');
+
+      // The focus stays on the first anchor, so only the group closes it.
+      await showByPointer(secondAnchor, second);
+      await hideComplete(first);
+
+      expect(second.open).to.be.true;
+      expect(first.open).to.be.false;
+      expect(eventSpy.callCount).to.equal(1);
+      expect(eventSpy.firstCall).calledWith('igcClosed');
+    });
+
+    it('closes a tooltip in its hide delay at once', async () => {
+      await showByPointer(firstAnchor, first);
+
+      expect(first.open).to.be.true;
+
+      simulatePointerLeave(firstAnchor);
+      await showByPointer(secondAnchor, second);
+      await hideComplete(first);
+
+      // The hide delay of the first tooltip has not run out.
+      expect(DEFAULT_SHOW_DELAY).to.be.lessThan(DEFAULT_HIDE_DELAY);
+      expect(first.open).to.be.false;
+      expect(second.open).to.be.true;
+    });
+
+    it('closes a tooltip that `show` opened', async () => {
+      await first.show();
+      await showComplete(first);
+
+      expect(first.open).to.be.true;
+
+      await showByPointer(secondAnchor, second);
+      await hideComplete(first);
+
+      expect(first.open).to.be.false;
+      expect(second.open).to.be.true;
+    });
+
+    it('`show` and `open` close no other tooltip', async () => {
+      await showByPointer(firstAnchor, first);
+
+      await second.show();
+      await showComplete(second);
+
+      expect(first.open).to.be.true;
+
+      await second.hide();
+      await hideComplete(second);
+      second.open = true;
+      await elementUpdated(second);
+
+      expect(first.open).to.be.true;
+      expect(second.open).to.be.true;
+    });
+
+    it('keeps open a tooltip that holds the anchor of the new one', async () => {
+      const container = await fixture(html`
+        <div>
+          <button id="outer-anchor">Outer</button>
+          <igc-tooltip anchor="outer-anchor" sticky>
+            <button id="inner-anchor">Inner</button>
+          </igc-tooltip>
+          <igc-tooltip anchor="inner-anchor"
+            >About the inner button</igc-tooltip
+          >
+        </div>
+      `);
+      const [outer, inner] = container.querySelectorAll(
+        IgcTooltipComponent.tagName
+      );
+      const innerAnchor =
+        container.querySelector<HTMLButtonElement>('#inner-anchor')!;
+
+      await outer.show();
+      await showComplete(outer);
+
+      await showByPointer(innerAnchor, inner);
+
+      expect(inner.open).to.be.true;
+      expect(outer.open).to.be.true;
     });
   });
 });

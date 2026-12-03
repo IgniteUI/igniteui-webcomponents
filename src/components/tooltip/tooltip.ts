@@ -18,6 +18,7 @@ import {
   type CoercedPropertyConfig,
 } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
+import hintStack from '#internals/hint-stack.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
@@ -100,7 +101,7 @@ export default class IgcTooltipComponent extends I18nMixin(
   private readonly _controller = addTooltipController(this, {
     onShow: () => this._showOnInteraction(),
     onHide: () => this._hideOnInteraction(),
-    onEscape: () => this._hideOnEscape(),
+    onDismiss: () => this._dismiss(),
     onClick: () => this._toggle.cancel(),
     onReset: () => this._toggle.cancel(false),
   });
@@ -118,6 +119,7 @@ export default class IgcTooltipComponent extends I18nMixin(
     delay: (show) => (show ? this.showDelay : this.hideDelay),
     commit: (open) => this._commitOpen(open),
     emit: (name) => this._emitEvent(name),
+    onUserShow: () => hintStack.showByInterest(this, this._controller.anchor),
   });
 
   private _anchorChanged = false;
@@ -452,7 +454,11 @@ export default class IgcTooltipComponent extends I18nMixin(
     this._toggle.request({ show: false, withEvents: true });
   }
 
-  private async _hideOnEscape(): Promise<void> {
+  /** Closes the tooltip for the `Escape` key or another hint the user shows. */
+  private async _dismiss(): Promise<void> {
+    // A queued hide waits for its delay. Close at once instead.
+    this._toggle.cancel();
+
     // `hide()` is silent, so announce the close here - if there was one.
     if (await this.hide()) {
       this._emitEvent('igcClosed');
