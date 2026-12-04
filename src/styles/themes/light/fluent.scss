@@ -1,6 +1,3 @@
 @use 'igniteui-theming/sass/color/presets/light/fluent' as *;
 @use '../base/fluent' as base;
-@use 'igniteui-theming/sass/themes/schemas/components/light/scrollbar' as *;
-@use 'styles/utilities' as utils;
 @include base.root-styles($palette, 'light');
-@include utils.scrollbar($fluent-scrollbar, '.ig-scrollbar');
