@@ -1,0 +1,8 @@
+@use 'styles/utilities' as *;
+@use 'igniteui-theming/sass/themes/schemas/components/light/copy-to-clipboard' as *;
+
+$base: digest-schema($light-copy-to-clipboard);
+$material: digest-schema($material-copy-to-clipboard);
+$bootstrap: digest-schema($bootstrap-copy-to-clipboard);
+$fluent: digest-schema($fluent-copy-to-clipboard);
+$indigo: digest-schema($indigo-copy-to-clipboard);
