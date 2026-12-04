@@ -690,6 +690,34 @@ describe('Draggable directive', () => {
       });
     });
 
+    it('should end a match during a view transition of the iframe that holds the drag', async () => {
+      const iframe = document.createElement('iframe');
+      Object.assign(iframe.style, { width: '1000px', height: '1000px' });
+      section.append(iframe);
+
+      const doc = iframe.contentDocument!;
+      const over = spy();
+      renderDraggable({
+        matchTarget: (element) => element.classList.contains('target'),
+        over,
+      });
+      doc.body.append(
+        ...section.querySelectorAll('style, #drag-host, .target')
+      );
+
+      const { x, y } = getCenterPoint(doc.querySelector('.target')!);
+      simulatePointerDown(instance);
+      simulatePointerMove(instance, { clientX: x, clientY: y }, { x: 1 }, 2);
+      expect(over.callCount).to.equal(1);
+
+      const transition = doc.startViewTransition(() => {});
+      await transition.ready;
+      simulatePointerMove(instance, { clientX: x + 5, clientY: y });
+      await transition.finished;
+
+      expect(over.callCount).to.equal(1);
+    });
+
     it('should end a match that `matchTarget` no longer accepts', async () => {
       let accepts = true;
       const { over, x, y } = dragOverTarget(() => accepts);

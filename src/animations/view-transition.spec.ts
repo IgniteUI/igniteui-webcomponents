@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import { withoutActiveViewTransition } from '#internals/testing/helpers.spec.js';
 import {
@@ -67,6 +67,19 @@ describe('View Transitions helpers', () => {
 
         await last.finished;
         expect(getActiveViewTransition()).to.be.null;
+      });
+    });
+
+    it('should give the transition of each document apart in a browser without `activeViewTransition`', async () => {
+      const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+      const doc = iframe.contentDocument!;
+
+      await withoutActiveViewTransition(async () => {
+        const transition = startViewTransition(doc, sinon.spy());
+
+        expect(getActiveViewTransition()).to.be.null;
+        expect(getActiveViewTransition(doc)).to.equal(transition);
+        await transition.finished;
       });
     });
 
