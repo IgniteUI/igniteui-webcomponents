@@ -45,6 +45,7 @@ import {
 } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import IgcButtonComponent from '../button/button.js';
+import { renderConfirmButtons } from '../button/confirm-buttons.js';
 import IgcIconComponent from '../icon/icon.js';
 import IgcInputComponent from '../input/input.js';
 import IgcPopoverComponent from '../popover/popover.js';
@@ -897,7 +898,7 @@ export default class IgcComboComponent<
     }
 
     // Its `igcSearchInput` precedes the change, as with the clear button.
-    if (change.type === 'selection' && this.singleSelect) {
+    if (change.kind === 'records' && change.replaces) {
       this._clearSearchTerm(emit);
     }
 
@@ -1018,22 +1019,22 @@ export default class IgcComboComponent<
   }
 
   /**
-   * Deselects the selected record with `igcChange`. `keepText`, for a clear
-   * while typing, keeps the typed text.
-   * @returns Whether a record was selected.
+   * Deselects the selected value with `igcChange`, also a value without a
+   * record. `keepText`, for a clear while typing, keeps the typed text.
+   * @returns Whether a value was selected.
    */
   private _clearSingleSelection(keepText: boolean): boolean {
-    const [selected] = this._selection.selected;
-
-    if (selected) {
-      this._applyChange(
-        this._selection.propose(selected, 'deselection'),
-        true,
-        keepText
-      );
+    if (isEmpty(this.value)) {
+      return false;
     }
 
-    return selected !== undefined;
+    // Without items, so a key that is an object is not read as a record.
+    this._applyChange(
+      this._selection.propose(undefined, 'deselection'),
+      true,
+      keepText
+    );
+    return true;
   }
 
   //#endregion
@@ -1174,8 +1175,10 @@ export default class IgcComboComponent<
   /**
    * Selects options in the list by reference or by `valueKey` value. It does
    * not emit `igcChange`. An object that `data` does not hold is selected as
-   * it is. Without an argument, it selects all the items of `data`, or clears
-   * the selection in single selection mode.
+   * it is. A `valueKey` value that `data` does not hold goes into `value`, as
+   * when you set `value`, and shows when `data` holds its item. Without an
+   * argument, it selects all the items of `data`, or clears the selection in
+   * single selection mode.
    * @param { Item<T> | Item<T>[] } items - One or more items to select. Pass multiple items as an array.
    * With a `valueKey`, pass the value of an item instead of its reference.
    *
@@ -1553,24 +1556,21 @@ export default class IgcComboComponent<
   }
 
   private _renderActions(): TemplateResult {
-    const indigo = this._themes.theme === 'indigo';
-
     return html`
       <div part="actions">
-        <igc-button
-          part="cancel-button"
-          variant=${indigo ? 'outlined' : 'flat'}
-          @click=${this._handleCancel}
-        >
-          ${this.resourceStrings.combo_cancel}
-        </igc-button>
-        <igc-button
-          part="apply-button"
-          variant=${indigo ? 'contained' : 'flat'}
-          @click=${this._handleApply}
-        >
-          ${this.resourceStrings.combo_apply}
-        </igc-button>
+        ${renderConfirmButtons({
+          theme: this._themes.theme,
+          cancel: {
+            part: 'cancel-button',
+            label: this.resourceStrings.combo_cancel,
+            onClick: this._handleCancel,
+          },
+          confirm: {
+            part: 'apply-button',
+            label: this.resourceStrings.combo_apply,
+            onClick: this._handleApply,
+          },
+        })}
       </div>
     `;
   }

@@ -14,7 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -27,116 +27,14 @@ defineComponents(
 
 registerMaterialIcons('close', 'delete', 'keyboard');
 
-// region default
 const metadata: Meta<IgcDialogComponent> = {
   title: 'Dialog',
   component: 'igc-dialog',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A modal dialog component built on the native `<dialog>` element.\n\nThe dialog traps focus while open and blocks interaction with the rest\nof the page (modal semantics). It supports animated open/close\ntransitions, a backdrop overlay, and multiple content areas\nthrough named slots.\n\nThe component supports the\n[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).\nA button with `command="--show"`, `"--hide"` or `"--toggle"` and a `commandfor`\nthat points to this element calls the matching method.',
-      },
-    },
-    actions: { handles: ['igcClosing', 'igcClosed'] },
-  },
-  argTypes: {
-    keepOpenOnEscape: {
-      type: 'boolean',
-      description:
-        'Whether the dialog stays open when the user presses the `Escape` key.\n\nUse it when the dialog guards unsaved work and needs an explicit user\naction to close.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    closeOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'Whether a click on the backdrop, outside the dialog surface, closes the\ndialog. The close emits the close events.\n\nHas no effect when the dialog is not yet open.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideDefaultAction: {
-      type: 'boolean',
-      description:
-        'Whether the default action button in the footer is hidden.\n\nHas no effect when content is projected into the `footer` slot, because\nthe slot content replaces the default button.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description:
-        'Whether the dialog is open.\n\nSetting it skips the animation and the close events. Use the `show()`,\n`hide()` and `toggle()` methods for an animated transition.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    title: {
-      type: 'string',
-      description:
-        'The title displayed in the dialog header.\n\nOverridden by any content projected into the `title` slot.',
-      control: 'text',
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    keepOpenOnEscape: false,
-    closeOnOutsideClick: false,
-    hideDefaultAction: false,
-    open: false,
-  },
 };
 
 export default metadata;
 
-interface IgcDialogArgs {
-  /**
-   * Whether the dialog stays open when the user presses the `Escape` key.
-   *
-   * Use it when the dialog guards unsaved work and needs an explicit user
-   * action to close.
-   */
-  keepOpenOnEscape: boolean;
-  /**
-   * Whether a click on the backdrop, outside the dialog surface, closes the
-   * dialog. The close emits the close events.
-   *
-   * Has no effect when the dialog is not yet open.
-   */
-  closeOnOutsideClick: boolean;
-  /**
-   * Whether the default action button in the footer is hidden.
-   *
-   * Has no effect when content is projected into the `footer` slot, because
-   * the slot content replaces the default button.
-   */
-  hideDefaultAction: boolean;
-  /**
-   * Whether the dialog is open.
-   *
-   * Setting it skips the animation and the close events. Use the `show()`,
-   * `hide()` and `toggle()` methods for an animated transition.
-   */
-  open: boolean;
-  /**
-   * The title displayed in the dialog header.
-   *
-   * Overridden by any content projected into the `title` slot.
-   */
-  title: string;
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcDialogArgs>;
-
-// endregion
+type Story = StoryObj<IgcDialogComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -261,6 +159,17 @@ const styles = html`
 export const Default: Story = {
   args: { title: 'Export started' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'keepOpenOnEscape',
+        'closeOnOutsideClick',
+        'hideDefaultAction',
+        'open',
+        'title',
+        'locale',
+      ] satisfies (keyof IgcDialogComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -284,8 +193,8 @@ export const Default: Story = {
       ?close-on-outside-click=${args.closeOnOutsideClick}
       ?hide-default-action=${args.hideDefaultAction}
       ?open=${args.open}
-      title=${ifDefined(args.title)}
-      locale=${ifDefined(args.locale)}
+      title=${args.title}
+      .locale=${orDefault(args.locale)}
     >
       <span slot="message">
         We send the report to ana.martins@example.com when it is ready. A large
@@ -310,7 +219,6 @@ const projects: Project[] = [
 ];
 
 export const DeleteProject: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -449,7 +357,6 @@ const countries = [
 ];
 
 export const ShippingAddress: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -629,7 +536,6 @@ export const ShippingAddress: Story = {
 };
 
 export const Terms: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -754,7 +660,6 @@ const shortcuts = [
 ];
 
 export const KeyboardShortcuts: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

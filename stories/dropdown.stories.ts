@@ -17,7 +17,7 @@ import {
   defineComponents,
   registerIcon,
 } from 'igniteui-webcomponents';
-import { disableStoryControls, dollars, renderInto } from './story.js';
+import { dollars, renderInto, orDefault } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -50,173 +50,14 @@ for (const [name, path] of [
   registerIcon(name, `${materialIcons}/${path}`);
 }
 
-// region default
 const metadata: Meta<IgcDropdownComponent> = {
   title: 'Dropdown',
   component: 'igc-dropdown',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows a list of items in a popup next to a target element. The user\nselects one item from the list.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcChange',
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-      ],
-    },
-  },
-  argTypes: {
-    placement: {
-      type: {
-        name: 'enum',
-        value: [
-          'top',
-          'top-start',
-          'top-end',
-          'bottom',
-          'bottom-start',
-          'bottom-end',
-          'right',
-          'right-start',
-          'right-end',
-          'left',
-          'left-start',
-          'left-end',
-        ],
-      },
-      description:
-        'The preferred placement of the component around the target element.',
-      options: [
-        'top',
-        'top-start',
-        'top-end',
-        'bottom',
-        'bottom-start',
-        'bottom-end',
-        'right',
-        'right-start',
-        'right-end',
-        'left',
-        'left-start',
-        'left-end',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'bottom-start' } },
-    },
-    flip: {
-      type: 'boolean',
-      description:
-        'Whether the dropdown flips to the opposite side of the target when it does not fit in the visible area.\nIt flips back when its preferred side has enough space again.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    distance: {
-      type: 'number',
-      description: 'The distance from the target element.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    sameWidth: {
-      type: 'boolean',
-      description: 'Whether the dropdown has the same width as the target.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnSelect: {
-      type: 'boolean',
-      description:
-        'Whether the component stays open after the user selects an item.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'Whether the component stays open when the user clicks outside of it.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description:
-        'Whether the component is open. A disabled form control stays closed.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'The behavior of the component when a parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    placement: 'bottom-start',
-    flip: false,
-    distance: 0,
-    sameWidth: false,
-    keepOpenOnSelect: false,
-    keepOpenOnOutsideClick: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
 };
 
 export default metadata;
 
-interface IgcDropdownArgs {
-  /** The preferred placement of the component around the target element. */
-  placement:
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom'
-    | 'bottom-start'
-    | 'bottom-end'
-    | 'right'
-    | 'right-start'
-    | 'right-end'
-    | 'left'
-    | 'left-start'
-    | 'left-end';
-  /**
-   * Whether the dropdown flips to the opposite side of the target when it does not fit in the visible area.
-   * It flips back when its preferred side has enough space again.
-   */
-  flip: boolean;
-  /** The distance from the target element. */
-  distance: number;
-  /** Whether the dropdown has the same width as the target. */
-  sameWidth: boolean;
-  /** Whether the component stays open after the user selects an item. */
-  keepOpenOnSelect: boolean;
-  /** Whether the component stays open when the user clicks outside of it. */
-  keepOpenOnOutsideClick: boolean;
-  /** Whether the component is open. A disabled form control stays closed. */
-  open: boolean;
-  /**
-   * The behavior of the component when a parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcDropdownArgs>;
-
-// endregion
+type Story = StoryObj<IgcDropdownComponent>;
 
 /** Shared styling for the application-like story scenarios. */
 const scenarioStyles = html`
@@ -329,6 +170,19 @@ const scenarioStyles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'placement',
+        'flip',
+        'distance',
+        'sameWidth',
+        'keepOpenOnSelect',
+        'keepOpenOnOutsideClick',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcDropdownComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -352,9 +206,9 @@ export const Default: Story = {
       ?keep-open-on-outside-click=${keepOpenOnOutsideClick}
       ?keep-open-on-select=${keepOpenOnSelect}
       ?same-width=${sameWidth}
-      .placement=${placement}
-      .distance=${distance}
-      .scrollStrategy=${scrollStrategy}
+      .placement=${orDefault(placement)}
+      .distance=${orDefault(distance)}
+      .scrollStrategy=${orDefault(scrollStrategy)}
     >
       <igc-button slot="target">Move to</igc-button>
 
@@ -468,7 +322,6 @@ function createTableController() {
 }
 
 export const TableActions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -571,7 +424,6 @@ export const TableActions: Story = {
 };
 
 export const AccountMenu: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -649,7 +501,6 @@ const files = [
 ];
 
 export const ContextMenu: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -741,7 +592,6 @@ const languages = [
 const regions = [...new Set(languages.map(({ region }) => region))];
 
 export const LanguagePicker: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -814,7 +664,6 @@ const exportFormats = [
 ];
 
 export const ExportMenu: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -969,11 +818,18 @@ const timeZones = Array.from(range(-11, 13)).flatMap((offset) =>
 );
 
 export const InScrollingPanel: Story = {
-  args: {
-    sameWidth: false,
-    scrollStrategy: 'close',
-  },
+  args: { scrollStrategy: 'close' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'placement',
+        'flip',
+        'distance',
+        'sameWidth',
+        'scrollStrategy',
+      ] satisfies (keyof IgcDropdownComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -1000,8 +856,8 @@ export const InScrollingPanel: Story = {
           id="time-zones"
           ?same-width=${sameWidth}
           ?flip=${flip}
-          .placement=${placement}
-          .distance=${distance}
+          .placement=${orDefault(placement)}
+          .distance=${orDefault(distance)}
           .scrollStrategy=${scrollStrategy}
         >
           <igc-button slot="target">Time zone</igc-button>

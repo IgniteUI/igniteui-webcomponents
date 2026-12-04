@@ -10,12 +10,7 @@ import { html, nothing, render } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 import { registerMaterialIcons } from './story-icons.js';
-import {
-  disableStoryControls,
-  plural,
-  renderInto,
-  storyStyles,
-} from './story.js';
+import { plural, renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -26,167 +21,14 @@ defineComponents(
 
 registerMaterialIcons('description', 'photo');
 
-// region default
 const metadata: Meta<IgcFileInputComponent> = {
   title: 'FileInput',
   component: 'igc-file-input',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A form control that lets the user select one or more files, or a folder.',
-      },
-    },
-    actions: { handles: ['igcChange', 'igcCancel'] },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description:
-        'The value of the control: the name of the first selected file, as the native file input gives it.\nAs for the native file input, only an empty string can be set. It clears the selection.',
-      control: 'text',
-    },
-    multiple: {
-      type: 'boolean',
-      description:
-        'Whether the control allows the user to select more than one file.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    directory: {
-      type: 'boolean',
-      description:
-        'Whether the user selects a folder instead of files. The selection then holds\nevery file in the folder and its subfolders, and the `webkitRelativePath` of\neach file gives its path from the folder.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    accept: {
-      type: 'string',
-      description:
-        'The file types the control accepts, as a comma-separated list.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-    autofocus: {
-      type: 'boolean',
-      description: 'Whether the control receives focus automatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label for the control.',
-      control: 'text',
-    },
-  },
-  args: {
-    multiple: false,
-    directory: false,
-    accept: '',
-    autofocus: false,
-    required: false,
-    disabled: false,
-    invalid: false,
-    outlined: false,
-  },
 };
 
 export default metadata;
 
-interface IgcFileInputArgs {
-  /**
-   * The value of the control: the name of the first selected file, as the native file input gives it.
-   * As for the native file input, only an empty string can be set. It clears the selection.
-   */
-  value: string;
-  /** Whether the control allows the user to select more than one file. */
-  multiple: boolean;
-  /**
-   * Whether the user selects a folder instead of files. The selection then holds
-   * every file in the folder and its subfolders, and the `webkitRelativePath` of
-   * each file gives its path from the folder.
-   */
-  directory: boolean;
-  /** The file types the control accepts, as a comma-separated list. */
-  accept: string;
-  /** Whether the control receives focus automatically. */
-  autofocus: boolean;
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The label for the control. */
-  label: string;
-}
-type Story = StoryObj<IgcFileInputArgs>;
-
-// endregion
+type Story = StoryObj<IgcFileInputComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -283,6 +125,24 @@ function accepts(file: File, accept: string): boolean {
 export const Default: Story = {
   args: { label: 'Resume', accept: '.pdf,.doc,.docx' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'multiple',
+        'directory',
+        'accept',
+        'autofocus',
+        'locale',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'outlined',
+        'placeholder',
+        'label',
+      ] satisfies (keyof IgcFileInputComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -293,12 +153,12 @@ export const Default: Story = {
   render: (args) => html`
     <div style="width: min(100%, 28rem)">
       <igc-file-input
-        name=${ifDefined(args.name)}
-        label=${ifDefined(args.label)}
-        placeholder=${ifDefined(args.placeholder)}
-        value=${ifDefined(args.value)}
+        .name=${orDefault(args.name)}
+        label=${args.label}
+        .placeholder=${orDefault(args.placeholder)}
+        .value=${orDefault(args.value)}
         accept=${ifDefined(args.accept || undefined)}
-        locale=${ifDefined(args.locale)}
+        .locale=${orDefault(args.locale)}
         ?autofocus=${args.autofocus}
         ?directory=${args.directory}
         ?disabled=${args.disabled}
@@ -348,7 +208,6 @@ function samplesError(files: FileList): string {
 }
 
 export const JobApplication: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -510,7 +369,6 @@ function parseCsv(text: string): { columns: string[]; rows: Contact[] } {
 const validEmail = (email: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 
 export const ImportContacts: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -696,7 +554,6 @@ function groupByFolder(files: File[]): FolderGroup[] {
 }
 
 export const PhotoBackup: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

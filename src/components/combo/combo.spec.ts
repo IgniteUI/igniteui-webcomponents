@@ -1979,6 +1979,26 @@ describe('Combo', () => {
 
         expect(combo.value).to.be.empty;
       });
+
+      it('clears a record whose key is an object with the clear button and typing', async () => {
+        const key = { id: 'nested' };
+        const nested = { id: key, name: 'Nested', country: 'Bulgaria' };
+
+        combo.singleSelect = true;
+        combo.data = [nested] as never;
+        combo.value = [key] as never;
+        await elementUpdated(combo);
+        expect(combo.selection).to.eql([nested]);
+
+        simulateClick(dom.clearIcon!);
+        await elementUpdated(combo);
+        expect(combo.value).to.be.empty;
+
+        combo.value = [key] as never;
+        await elementUpdated(combo);
+        await filterCombo('N');
+        expect(combo.value).to.be.empty;
+      });
     });
 
     describe('Grouping and templates', () => {

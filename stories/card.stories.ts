@@ -14,12 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import {
-  disableStoryControls,
-  renderInto,
-  storyStyles,
-  wholeDollars,
-} from './story.js';
+import { renderInto, storyStyles, wholeDollars } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -46,42 +41,14 @@ registerMaterialIcons(
   'share'
 );
 
-// region default
 const metadata: Meta<IgcCardComponent> = {
   title: 'Card',
   component: 'igc-card',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A container component that wraps different elements related to a single subject.\nThe card component provides a flexible container for organizing content such as headers,\nmedia, text content, and actions.',
-      },
-    },
-  },
-  argTypes: {
-    elevated: {
-      type: 'boolean',
-      description:
-        'Whether the card has an elevated appearance with a shadow.\nWhen false, the card uses an outlined style with a border.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { elevated: false },
 };
 
 export default metadata;
 
-interface IgcCardArgs {
-  /**
-   * Whether the card has an elevated appearance with a shadow.
-   * When false, the card uses an outlined style with a border.
-   */
-  elevated: boolean;
-}
-type Story = StoryObj<IgcCardArgs>;
-
-// endregion
+type Story = StoryObj<IgcCardComponent>;
 
 const images = 'https://www.infragistics.com/angular-demos-lob/assets/images';
 const people = 'https://www.infragistics.com/angular-demos/assets/images';
@@ -127,6 +94,10 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: ['elevated'] satisfies (keyof IgcCardComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -240,7 +211,6 @@ const tours = [
 ];
 
 export const Tours: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -416,7 +386,6 @@ const plans = [
 ];
 
 export const Pricing: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -579,7 +548,6 @@ const statusTone: Record<string, string> = {
 };
 
 export const Directory: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -702,7 +670,6 @@ export const Directory: Story = {
 };
 
 export const Post: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

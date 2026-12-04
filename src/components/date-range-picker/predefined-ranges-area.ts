@@ -3,22 +3,27 @@ import { property } from 'lit/decorators.js';
 import { CalendarDay } from '#internals/date/model.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
+import { isEmpty } from '#internals/utils/arrays.js';
+import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/date-range-picker/themes/ranges-themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import type { DateRangeDescriptor, WeekDays } from '../calendar/types.js';
 import IgcChipComponent from '../chip/chip.js';
-import type { CustomDateRange, DateRangeValue } from './date-range-picker.js';
-import {
-  type DateRangePickerResourceStringsType,
-  dateRangeI18nConfig,
-} from './i18n.js';
+import type {
+  CustomDateRange,
+  DateRangeValue,
+  PredefinedRangeKey,
+} from './date-range-picker.js';
+import { dateRangeI18nConfig } from './i18n.js';
 import { styles } from './predefined-ranges-area.base.css.js';
+import {
+  fromCustom,
+  getPredefinedRanges,
+  type RangeChip,
+} from './predefined-ranges.js';
+import { rangeOverlaps } from './range-shape.js';
 import { styles as shared } from './themes/shared/predefined-ranges-area.common.css.js';
-
-type PredefinedRange = {
-  label: string;
-  getDateRange: (today: CalendarDay) => DateRangeValue;
-};
 
 /* blazorSuppress */
 /**
@@ -27,6 +32,8 @@ type PredefinedRange = {
  * a predefined date range value. Users can also provide custom ranges to be displayed as chips.
  *
  * @element igc-predefined-ranges-area
+ *
+ * @fires {CustomEvent} igcRangeSelect - Emitted when the user selects a chip. The detail is the range of the chip.
  */
 export default class IgcPredefinedRangesAreaComponent extends I18nMixin(
   LitElement,
@@ -40,11 +47,8 @@ export default class IgcPredefinedRangesAreaComponent extends I18nMixin(
     registerComponent(IgcPredefinedRangesAreaComponent, IgcChipComponent);
   }
 
-  private get _predefinedRanges(): PredefinedRange[] {
-    return PREDEFINED_RANGES.map(({ resourceKey, getDateRange }) => ({
-      label: this.resourceStrings[resourceKey]!,
-      getDateRange,
-    }));
+  private get _predefinedRanges(): RangeChip[] {
+    return getPredefinedRanges(this, this.predefinedRanges);
   }
 
   /**
@@ -64,38 +68,78 @@ export default class IgcPredefinedRangesAreaComponent extends I18nMixin(
   @property({ attribute: false })
   public customRanges: CustomDateRange[] = [];
 
+  /** The built-in ranges that show, in this order. */
+  @property({ attribute: false })
+  public predefinedRanges: PredefinedRangeKey[] = [
+    'last7Days',
+    'currentMonth',
+    'last30Days',
+    'yearToDate',
+  ];
+
+  /** The first day of the week of the `lastWeek` range. */
+  @property({ attribute: false })
+  public weekStart: WeekDays = 'sunday';
+
+  /** The key of the chip that shows as selected. */
+  @property({ attribute: false })
+  public selectedRange: string | null = null;
+
+  /** The bounds and the disabled dates of the picker. A chip whose range includes one is disabled. */
+  @property({ attribute: false })
+  public dateConstraints: DateRangeDescriptor[] = [];
+
+  /** Whether all the chips are disabled, as in a read-only picker. */
+  @property({ attribute: false })
+  public disabled = false;
+
   constructor() {
     super();
     addThemingController(this, all);
   }
 
-  private _handleRangeSelect(range: DateRangeValue): void {
-    this.dispatchEvent(new CustomEvent('igcRangeSelect', { detail: range }));
+  /** `selectedRange` owns the selection, so undo the toggle of the chip. */
+  private _handleChipSelect(event: CustomEvent<boolean>): void {
+    event.stopPropagation();
+    (event.target as IgcChipComponent).selected = !event.detail;
   }
 
-  private _renderChip(label: string, getRange: () => DateRangeValue) {
+  private _handleRangeSelect(range: DateRangeValue, key: string): void {
+    const event = new CustomEvent('igcRangeSelect', { detail: range });
+    this.dispatchEvent(Object.assign(event, { key }));
+  }
+
+  private _renderChip(
+    { key, label, getDateRange }: RangeChip,
+    today: CalendarDay
+  ) {
+    const disabled =
+      this.disabled ||
+      (!isEmpty(this.dateConstraints) &&
+        rangeOverlaps(getDateRange(today), this.dateConstraints));
+
+    // A click outside the button of a disabled chip still reaches the host.
     return html`
-      <igc-chip @click=${() => this._handleRangeSelect(getRange())}>
+      <igc-chip
+        selectable
+        ?disabled=${disabled}
+        .selected=${key === this.selectedRange}
+        @igcSelect=${this._handleChipSelect}
+        @click=${bindIf(!disabled, () => this._handleRangeSelect(getDateRange(), key))}
+      >
         ${label}
       </igc-chip>
     `;
   }
 
-  protected *_renderDateRanges() {
-    if (this.usePredefinedRanges) {
-      for (const { label, getDateRange } of this._predefinedRanges) {
-        // The click reads today, so that a click after midnight selects the current dates.
-        yield this._renderChip(label, () => getDateRange(CalendarDay.today));
-      }
-    }
-
-    for (const { label, dateRange } of this.customRanges) {
-      yield this._renderChip(label, () => dateRange);
-    }
-  }
-
   protected override render() {
-    return html`<div part="ranges">${this._renderDateRanges()}</div>`;
+    const predefined = this.usePredefinedRanges ? this._predefinedRanges : [];
+    const chips = [...predefined, ...this.customRanges.map(fromCustom)];
+    const today = CalendarDay.today;
+
+    return html`<div part="ranges">
+      ${chips.map((chip) => this._renderChip(chip, today))}
+    </div>`;
   }
 }
 
@@ -104,37 +148,3 @@ declare global {
     'igc-predefined-ranges-area': IgcPredefinedRangesAreaComponent;
   }
 }
-
-const PREDEFINED_RANGES: {
-  resourceKey: keyof DateRangePickerResourceStringsType;
-  getDateRange: PredefinedRange['getDateRange'];
-}[] = [
-  {
-    resourceKey: 'date_range_picker_last7Days',
-    getDateRange: (today) => ({
-      start: today.add('day', -6).native,
-      end: today.native,
-    }),
-  },
-  {
-    resourceKey: 'date_range_picker_currentMonth',
-    getDateRange: (today) => ({
-      start: today.set({ date: 1 }).native,
-      end: today.set({ date: 1 }).add('month', 1).add('day', -1).native,
-    }),
-  },
-  {
-    resourceKey: 'date_range_picker_last30Days',
-    getDateRange: (today) => ({
-      start: today.add('day', -29).native,
-      end: today.native,
-    }),
-  },
-  {
-    resourceKey: 'date_range_picker_yearToDate',
-    getDateRange: (today) => ({
-      start: today.set({ month: 0, date: 1 }).native,
-      end: today.native,
-    }),
-  },
-];

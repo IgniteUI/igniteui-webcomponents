@@ -74,9 +74,9 @@ class AnimationController {
     const { steps, options } = animation;
     const duration = getPrefersReducedMotion() ? 0 : (options?.duration ?? 0);
 
-    if (
-      !(Number.isFinite(duration) && Number.isFinite(options?.iterations ?? 1))
-    ) {
+    if (!(
+      Number.isFinite(duration) && Number.isFinite(options?.iterations ?? 1)
+    )) {
       throw new Error('Promise-based animations must be finite.');
     }
 

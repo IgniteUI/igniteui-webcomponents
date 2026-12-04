@@ -17,9 +17,10 @@ $theme: $base;
     // so it takes no space and has no transitions.
     [part='base'],
     [part='mini'] {
-        --ig-scrollbar-size: rem(8px);
         --_duration: var(--transition-duration);
 
+        // Does not inherit from the host.
+        scrollbar-width: var(--sb-width, thin);
         margin: unset;
         border: unset;
         outline-style: none;
@@ -75,13 +76,13 @@ $theme: $base;
 }
 
 :host([position='start']),
-:host([dir='rtl'][position='end']) {
-    --dir: #{direction($rtl: true)};
+:host(:dir(rtl)[position='end']) {
+    --_closed-translate: -200% 0;
 }
 
 :host([position='end']),
-:host([dir='rtl'][position='start']) {
-    --dir: #{direction($rtl: false)};
+:host(:dir(rtl)[position='start']) {
+    --_closed-translate: 200% 0;
 }
 
 :host([position='top']),
@@ -124,8 +125,6 @@ $theme: $base;
 }
 
 :host(:where([position='start'], [position='end'])) {
-    --_closed-translate: calc(200% * var(--dir)) 0;
-
     [part~='mini'] {
         @starting-style {
             translate: var(--_closed-translate);

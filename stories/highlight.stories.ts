@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing, render } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 
 import {
@@ -15,7 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, storyStyles } from './story.js';
+import { storyStyles } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -30,55 +29,14 @@ defineComponents(
 
 registerMaterialIcons('search', 'arrow-up', 'arrow-down');
 
-// region default
 const metadata: Meta<IgcHighlightComponent> = {
   title: 'Highlight',
   component: 'igc-highlight',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Searches the text projected into its default slot and highlights the matches.\nIt uses the native CSS Custom Highlight API, so it does not change the DOM.\n\nThe component supports case-sensitive matching and programmatic navigation between\nmatches. Navigation scrolls the active match into view. When the content changes,\nthe component searches it again and keeps the active match where it can.',
-      },
-    },
-  },
-  argTypes: {
-    caseSensitive: {
-      type: 'boolean',
-      description:
-        'Whether the matching distinguishes upper and lower case.\nWhen `true`, only exact-case occurrences of `searchText` are highlighted.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    searchText: {
-      type: 'string',
-      description:
-        'The string to search and highlight in the DOM content of the component.\nA change of this property starts a new search.\nAn empty string clears all highlights.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-  },
-  args: { caseSensitive: false, searchText: '' },
 };
 
 export default metadata;
 
-interface IgcHighlightArgs {
-  /**
-   * Whether the matching distinguishes upper and lower case.
-   * When `true`, only exact-case occurrences of `searchText` are highlighted.
-   */
-  caseSensitive: boolean;
-  /**
-   * The string to search and highlight in the DOM content of the component.
-   * A change of this property starts a new search.
-   * An empty string clears all highlights.
-   */
-  searchText: string;
-}
-type Story = StoryObj<IgcHighlightArgs>;
-
-// endregion
+type Story = StoryObj<IgcHighlightComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -284,6 +242,13 @@ function createFinder(
 export const Default: Story = {
   args: { searchText: 'cold brew' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'caseSensitive',
+        'searchText',
+      ] satisfies (keyof IgcHighlightComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -293,10 +258,7 @@ export const Default: Story = {
   },
   render: ({ searchText, caseSensitive }) => html`
     ${styles}
-    <igc-highlight
-      search-text=${ifDefined(searchText)}
-      ?case-sensitive=${caseSensitive}
-    >
+    <igc-highlight search-text=${searchText} ?case-sensitive=${caseSensitive}>
       <p class="hl-text">
         Cold brew is coffee that steeps in cold water for 12 to 24 hours.
         Because the water is cold, less acid comes out of the beans, so cold
@@ -371,7 +333,6 @@ function openPanelsWithMatches(highlight: IgcHighlightComponent) {
 }
 
 export const FindInPage: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -490,7 +451,6 @@ const settings = [
 ];
 
 export const SettingsSearch: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -622,7 +582,6 @@ let log: string[] | undefined;
 const getLog = () => (log ??= createLog(3000));
 
 export const LogViewer: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

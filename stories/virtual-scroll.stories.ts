@@ -24,7 +24,7 @@ import {
   type VirtualScrollState,
   defineComponents,
 } from 'igniteui-webcomponents';
-import { disableStoryControls } from './story.js';
+import { orDefault } from './story.js';
 
 defineComponents(
   IgcVirtualScrollComponent,
@@ -42,66 +42,16 @@ defineComponents(
   IgcRadioComponent
 );
 
-// region default
 const metadata: Meta<IgcVirtualScrollComponent> = {
   title: 'VirtualScroll',
   component: 'igc-virtual-scroll',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A virtual scroll component for large lists. Only the items visible in the\nviewport are rendered.\n\nThe component renders into its light DOM, so `::part()` does not apply to its\nparts. Select them with attribute selectors, such as `[part~="virtualization-track"]`.',
-      },
-    },
-    actions: { handles: ['igcStateChange', 'igcDataRequest'] },
-  },
-  argTypes: {
-    orientation: {
-      type: { name: 'enum', value: ['vertical', 'horizontal'] },
-      description: 'The scroll axis of the component.',
-      options: ['vertical', 'horizontal'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'vertical' } },
-    },
-    overScan: {
-      type: 'number',
-      description:
-        'Number of extra items to render beyond the visible area of the viewport.\nHigher values reduce blank flashes during fast scrolling but can lower performance.',
-      control: 'number',
-      table: { defaultValue: { summary: '2' } },
-    },
-    estimatedItemSize: {
-      type: 'number',
-      description:
-        'Estimated item size in pixels, used before an item is measured in the DOM.\nAfter the first render of an item, the engine replaces the estimate with the measured size.\nThe average measured size also replaces the estimate of the items that are not measured\nyet, so the scrollbar follows the real content.',
-      control: 'number',
-      table: { defaultValue: { summary: '50' } },
-    },
-  },
-  args: { orientation: 'vertical', overScan: 2, estimatedItemSize: 50 },
+  // A scroll sends `igcStateChange` many times, and the actions panel slows the page down.
+  parameters: { actions: { disable: true } },
 };
 
 export default metadata;
 
-interface IgcVirtualScrollArgs {
-  /** The scroll axis of the component. */
-  orientation: 'vertical' | 'horizontal';
-  /**
-   * Number of extra items to render beyond the visible area of the viewport.
-   * Higher values reduce blank flashes during fast scrolling but can lower performance.
-   */
-  overScan: number;
-  /**
-   * Estimated item size in pixels, used before an item is measured in the DOM.
-   * After the first render of an item, the engine replaces the estimate with the measured size.
-   * The average measured size also replaces the estimate of the items that are not measured
-   * yet, so the scrollbar follows the real content.
-   */
-  estimatedItemSize: number;
-}
-type Story = StoryObj<IgcVirtualScrollArgs>;
-
-// endregion
+type Story = StoryObj<IgcVirtualScrollComponent>;
 
 interface Person {
   id: number;
@@ -216,17 +166,20 @@ function storyRoot(event: Event, selector: string): HTMLElement {
 }
 
 export const Default: Story = {
-  argTypes: {
-    orientation: { table: { disable: true } },
-  },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'overScan',
+        'estimatedItemSize',
+      ] satisfies (keyof IgcVirtualScrollComponent)[],
+    },
     docs: {
       description: {
         story:
           'An employee directory of 10,000 people. The component renders only the items in the viewport and `over-scan` extra items on each side, and reuses their elements while the user scrolls. The line above the list shows the rendered window from `igcStateChange`. Use the controls panel to change `overScan` and `estimatedItemSize`.',
       },
     },
-    actions: { handles: [] },
   },
   render: (args) => {
     const showState = (event: CustomEvent<VirtualScrollState>) => {
@@ -243,8 +196,8 @@ export const Default: Story = {
             ><h2>Employees (${people.length})</h2></igc-list-header
           >
           <igc-virtual-scroll
-            over-scan=${args.overScan}
-            estimated-item-size=${args.estimatedItemSize}
+            .overScan=${orDefault(args.overScan)}
+            .estimatedItemSize=${orDefault(args.estimatedItemSize)}
             .data=${people}
             .itemTemplate=${personTemplate as VirtualScrollItemTemplate<unknown>}
             @igcStateChange=${showState}
@@ -257,7 +210,6 @@ export const Default: Story = {
 };
 
 export const Horizontal: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -265,13 +217,8 @@ export const Horizontal: Story = {
           'A horizontal strip of 10,000 team cards, for example a "People you work with" row on a dashboard. `orientation="horizontal"` scrolls on the inline axis, so a wheel scrolls it with <kbd>Shift</kbd>. The cards take the width of their content, and every third card also shows the email. The component measures each rendered card, so the cards can have different widths with no configuration.',
       },
     },
-    actions: { handles: [] },
   },
-  args: {
-    orientation: 'horizontal',
-    estimatedItemSize: 200,
-  },
-  render: (args) => {
+  render: () => {
     const itemTemplate = (ctx: VirtualScrollItemContext<Person>) => {
       const showEmail = ctx.index % 3 === 0;
 
@@ -304,9 +251,8 @@ export const Horizontal: Story = {
 
     return html`
       <igc-virtual-scroll
-        orientation=${args.orientation}
-        over-scan=${args.overScan}
-        estimated-item-size=${args.estimatedItemSize}
+        orientation="horizontal"
+        estimated-item-size="200"
         .data=${people}
         .itemTemplate=${itemTemplate as VirtualScrollItemTemplate<unknown>}
         style="height: 220px;"
@@ -354,7 +300,6 @@ function generateMessages(count: number): Message[] {
 }
 
 export const VariableHeight: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -362,9 +307,8 @@ export const VariableHeight: Story = {
           'A message thread of 5,000 messages with text of different lengths. The component measures the border box of each rendered item, so the items can have any height. The template uses padding, not margins, for the space between messages, because margins are not measured and add up to drift. The thread opens at the newest message: after the first render, `scrollToIndex()` scrolls to the last index with `block: "end"`. The items have no focusable content, so `tabindex="0"` on the host lets a keyboard user focus the thread and scroll it with the arrow keys.',
       },
     },
-    actions: { handles: [] },
   },
-  render: (args) => {
+  render: () => {
     const messages = generateMessages(5_000);
 
     const itemTemplate = (ctx: VirtualScrollItemContext<Message>) => html`
@@ -432,7 +376,6 @@ export const VariableHeight: Story = {
         class="vs-thread"
         tabindex="0"
         aria-label="Message thread"
-        over-scan=${args.overScan}
         estimated-item-size="72"
         .data=${messages}
         .itemTemplate=${itemTemplate as VirtualScrollItemTemplate<unknown>}
@@ -443,7 +386,6 @@ export const VariableHeight: Story = {
 };
 
 export const RemoteData: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -451,9 +393,8 @@ export const RemoteData: Story = {
           'Infinite scrolling from a server. When the rendered window comes within five items of the end of `data`, the component emits `igcDataRequest` with the first missing index and a count. The handler loads the page and assigns a new array, because the component compares `data` by reference. This demo stops at 500 people and simulates the network delay.',
       },
     },
-    actions: { handles: [] },
   },
-  render: (args) => {
+  render: () => {
     const PAGE_SIZE = 50;
     const TOTAL = 500;
     let loading = false;
@@ -505,8 +446,6 @@ export const RemoteData: Story = {
           ><h2>Employees (${PAGE_SIZE} of ${TOTAL} loaded)</h2></igc-list-header
         >
         <igc-virtual-scroll
-          over-scan=${args.overScan}
-          estimated-item-size=${args.estimatedItemSize}
           .data=${generatePeople(PAGE_SIZE)}
           .itemTemplate=${itemTemplate as VirtualScrollItemTemplate<unknown>}
           @igcDataRequest=${loadMore}
@@ -518,7 +457,6 @@ export const RemoteData: Story = {
 };
 
 export const ScrollToIndex: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -526,9 +464,8 @@ export const ScrollToIndex: Story = {
           'A contact directory of 5,824 people, sorted by last name, with a letter bar. A letter calls `scrollToIndex()` with the first index of that letter. The index field jumps to any item. `block` sets the alignment: `nearest` scrolls the smallest distance, and does not scroll when the item is already in view. `behavior: "smooth"` animates the scroll. The items far from the rendered window have only an estimated size, so the component measures the items at the landing point and corrects the offset until it is stable. The returned promise resolves on the final offset, and then the target item flashes.',
       },
     },
-    actions: { handles: [] },
   },
-  render: (args) => {
+  render: () => {
     const letters = Array.from({ length: 26 }, (_, i) =>
       String.fromCharCode(65 + i)
     );
@@ -677,8 +614,6 @@ export const ScrollToIndex: Story = {
             ><h2>Contacts (${directory.length})</h2></igc-list-header
           >
           <igc-virtual-scroll
-            over-scan=${args.overScan}
-            estimated-item-size=${args.estimatedItemSize}
             tabindex="0"
             aria-label="Contacts"
             .data=${directory}
@@ -718,7 +653,6 @@ const PRIORITY_VARIANTS = {
 const taskKey = ((task: Task) => task.id) as VirtualScrollKeyFunction<unknown>;
 
 export const KeyedItems: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -726,9 +660,8 @@ export const KeyedItems: Story = {
           'A task list of 10,000 tasks that the user can sort, filter and complete. The component reuses item elements, so the template binds all item state: `checked` uses `live()`, because the user changes it, and the change handler writes the new state back to the task, because an element that shows the task later reads it from there. `keyFunction` returns the task id, so a task that a sort or a filter moves inside the rendered window keeps its element, together with element state such as focus. Without it, each index keeps its element and shows the new task at that index.',
       },
     },
-    actions: { handles: [] },
   },
-  render: (args) => {
+  render: () => {
     const tasks: Task[] = Array.from({ length: 10_000 }, (_, i) => ({
       id: i + 1,
       title: `${TASK_VERBS[i % TASK_VERBS.length]} ${TASK_TOPICS[i % TASK_TOPICS.length]}`,
@@ -809,8 +742,6 @@ export const KeyedItems: Story = {
         <igc-list>
           <igc-list-header><h2>Tasks</h2></igc-list-header>
           <igc-virtual-scroll
-            over-scan=${args.overScan}
-            estimated-item-size=${args.estimatedItemSize}
             .data=${tasks}
             .keyFunction=${taskKey}
             .itemTemplate=${itemTemplate as VirtualScrollItemTemplate<unknown>}

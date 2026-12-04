@@ -3,6 +3,7 @@ import { css } from 'lit';
 import sinon from 'sinon';
 import {
   adoptStylesOnce,
+  canTakeFocus,
   getDeepActiveElement,
   getFocusableElements,
   getScaleFactor,
@@ -12,6 +13,7 @@ import {
   iterNodes,
   normalizedTextContent,
   pointToFraction,
+  readWithStyles,
   resolveCssLength,
   roundByDPR,
   setOrRemoveAttribute,
@@ -117,6 +119,35 @@ describe('DOM utilities', () => {
     it('should return an empty string for whitespace-only content', () => {
       const nodes = [document.createTextNode(' \n \t ')];
       expect(normalizedTextContent(nodes)).to.equal('');
+    });
+  });
+
+  describe('readWithStyles', () => {
+    it('reads the computed style with the styles, then restores the inline values', async () => {
+      const element = await fixture<HTMLDivElement>(
+        html`<div style="--probe: own !important"></div>`
+      );
+
+      const read = readWithStyles(element, { '--probe': 'set' }, (style) =>
+        style.getPropertyValue('--probe')
+      );
+
+      expect(read).to.equal('set');
+      expect(element.style.getPropertyValue('--probe')).to.equal('own');
+      expect(element.style.getPropertyPriority('--probe')).to.equal(
+        'important'
+      );
+    });
+
+    it('restores the inline values when the read throws', async () => {
+      const element = await fixture<HTMLDivElement>(html`<div></div>`);
+
+      expect(() =>
+        readWithStyles(element, { color: 'red' }, () => {
+          throw new Error('read');
+        })
+      ).to.throw('read');
+      expect(element.style.color).to.equal('');
     });
   });
 
@@ -382,6 +413,49 @@ describe('DOM utilities', () => {
       `);
 
       expect(ids(root)).to.eql(['a', 'b']);
+    });
+
+    it('skips the shadow tree and slotted content of a host with tabindex="-1", also as the root', async () => {
+      const root = await fixture<HTMLElement>(html`
+        <div>
+          <span id="skipped" tabindex="-1"
+            ><button id="slotted">A</button></span
+          >
+          <span id="kept"><button id="shown">B</button></span>
+        </div>
+      `);
+
+      for (const host of root.querySelectorAll('span')) {
+        host.attachShadow({
+          mode: 'open',
+        }).innerHTML = `<button id="${host.id}-inner">Inner</button><slot></slot>`;
+      }
+
+      expect(ids(root)).to.eql(['kept-inner', 'shown']);
+      expect(ids(root.querySelector('#skipped')!)).to.eql([]);
+    });
+  });
+
+  describe('canTakeFocus', () => {
+    it('is false for an element that is disabled, inert, not rendered or invisible', async () => {
+      const root = await fixture<HTMLElement>(html`
+        <div>
+          <button id="shown">Shown</button>
+          <button disabled>Disabled</button>
+          <div inert><button>Inert</button></div>
+          <button style="display: none">Not rendered</button>
+          <button style="visibility: hidden">Invisible</button>
+        </div>
+      `);
+      const buttons = Array.from(root.querySelectorAll('button'));
+
+      expect(buttons.map(canTakeFocus)).to.eql([
+        true,
+        false,
+        false,
+        false,
+        false,
+      ]);
     });
   });
 

@@ -14,12 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { type MaterialIconName, registerMaterialIcons } from './story-icons.js';
-import {
-  delay,
-  disableStoryControls,
-  renderInto,
-  storyStyles,
-} from './story.js';
+import { delay, renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -28,86 +23,14 @@ defineComponents(
   IgcTreeComponent
 );
 
-// region default
 const metadata: Meta<IgcTreeComponent> = {
   title: 'Tree',
   component: 'igc-tree',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The tree allows users to represent hierarchical data in a tree-view structure,\nmaintaining parent-child relationships, as well as to define static tree-view structure without a corresponding data model.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcSelection',
-        'igcItemCollapsed',
-        'igcItemCollapsing',
-        'igcItemExpanded',
-        'igcItemExpanding',
-        'igcActiveItem',
-      ],
-    },
-  },
-  argTypes: {
-    singleBranchExpand: {
-      type: 'boolean',
-      description:
-        'Whether only one branch of the tree can be expanded at a time. When the user\nexpands an item, the items outside its path collapse.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    toggleNodeOnClick: {
-      type: 'boolean',
-      description: 'Whether a click on an item toggles its expanded state.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    selection: {
-      type: { name: 'enum', value: ['none', 'multiple', 'cascade'] },
-      description:
-        'The selection mode of the tree. A change clears the current selection.',
-      options: ['none', 'multiple', 'cascade'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'none' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    singleBranchExpand: false,
-    toggleNodeOnClick: false,
-    selection: 'none',
-  },
 };
 
 export default metadata;
 
-interface IgcTreeArgs {
-  /**
-   * Whether only one branch of the tree can be expanded at a time. When the user
-   * expands an item, the items outside its path collapse.
-   */
-  singleBranchExpand: boolean;
-  /** Whether a click on an item toggles its expanded state. */
-  toggleNodeOnClick: boolean;
-  /** The selection mode of the tree. A change clears the current selection. */
-  selection: 'none' | 'multiple' | 'cascade';
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcTreeArgs>;
-
-// endregion
+type Story = StoryObj<IgcTreeComponent>;
 
 registerMaterialIcons(
   'cloud',
@@ -233,6 +156,15 @@ function fileItem({ name, expanded, children }: FileNode): TemplateResult {
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'singleBranchExpand',
+        'toggleNodeOnClick',
+        'selection',
+        'locale',
+      ] satisfies (keyof IgcTreeComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -251,10 +183,10 @@ export const Default: Story = {
       <h3 id="tr-files-title">Project files</h3>
       <igc-tree
         aria-labelledby="tr-files-title"
-        .selection=${selection}
-        .singleBranchExpand=${singleBranchExpand}
-        .toggleNodeOnClick=${toggleNodeOnClick}
-        .locale=${locale}
+        .selection=${orDefault(selection)}
+        .singleBranchExpand=${orDefault(singleBranchExpand)}
+        .toggleNodeOnClick=${orDefault(toggleNodeOnClick)}
+        .locale=${orDefault(locale)}
       >
         ${projectFiles.map(fileItem)}
       </igc-tree>
@@ -345,7 +277,6 @@ const docPages = new Map(
 );
 
 export const DocsNavigation: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -507,7 +438,6 @@ const editorPermissions = [
 ];
 
 export const RolePermissions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -696,7 +626,6 @@ const removeStrings = new Map(
 );
 
 export const ShareDocument: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -870,7 +799,6 @@ const drive: Record<string, DriveFolder> = {
 type FolderState = 'loading' | 'loaded' | 'failed';
 
 export const CloudDrive: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

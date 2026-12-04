@@ -10,11 +10,11 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import {
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
   wholeDollars,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -24,252 +24,16 @@ defineComponents(
   IgcSwitchComponent
 );
 
-// region default
 const metadata: Meta<IgcRangeSliderComponent> = {
   title: 'RangeSlider',
   component: 'igc-range-slider',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A range slider component used to select two numeric values within a range.',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    lower: {
-      type: 'number',
-      description: 'The current value of the lower thumb.',
-      control: 'number',
-    },
-    upper: {
-      type: 'number',
-      description:
-        'The current value of the upper thumb. Until it is set, and after the\nattribute is removed, it follows `upperBound`.',
-      control: 'number',
-    },
-    thumbLabelLower: {
-      type: 'string',
-      description: 'The accessible name of the lower thumb.',
-      control: 'text',
-    },
-    thumbLabelUpper: {
-      type: 'string',
-      description: 'The accessible name of the upper thumb.',
-      control: 'text',
-    },
-    min: {
-      type: 'number',
-      description:
-        'The minimum value of the slider scale. Defaults to 0.\n\nIf `min` is greater than `max`, the update keeps the previous `min`. The\nupdate checks the values after all of them are set, so the order of the\nattributes has no effect.\n\nWith slider labels in the default slot, `min` is always 0.\n\nIf `lowerBound` is less than `min`, the slider uses `min` as the lower bound.',
-      control: 'number',
-    },
-    max: {
-      type: 'number',
-      description:
-        'The maximum value of the slider scale. Defaults to 100.\n\nIf `max` is less than `min`, the update keeps the previous `max`. The\nupdate checks the values after all of them are set, so the order of the\nattributes has no effect.\n\nWith slider labels in the default slot, `max` is always the number of\nlabels minus one.\n\nIf `upperBound` is greater than `max`, the slider uses `max` as the upper bound.',
-      control: 'number',
-    },
-    lowerBound: {
-      type: 'number',
-      description:
-        'The lower bound of the slider value. If not set, the `min` value is applied.',
-      control: 'number',
-    },
-    upperBound: {
-      type: 'number',
-      description:
-        'The upper bound of the slider value. If not set, the `max` value is applied.',
-      control: 'number',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the slider is disabled. A disabled slider ignores user interaction.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    discreteTrack: {
-      type: 'boolean',
-      description:
-        'Whether the track shows the steps. It has no effect when `step` is 0.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideTooltip: {
-      type: 'boolean',
-      description: 'Whether the thumb tooltip is hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    step: {
-      type: 'number',
-      description:
-        'The interval between two valid values, counted from `min`.\n\nIf set to 0 no stepping is implied and any value in the range is allowed.\nA negative step is not valid, so the previous step stays.\nWith slider labels in the default slot, the step is always 1.',
-      control: 'number',
-      table: { defaultValue: { summary: '1' } },
-    },
-    primaryTicks: {
-      type: 'number',
-      description:
-        'The number of primary ticks. It defaults to 0 which means no primary ticks are displayed.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    secondaryTicks: {
-      type: 'number',
-      description:
-        'The number of secondary ticks between two primary ticks. Without primary\nticks, it is the total number of ticks. The default 0 shows no secondary ticks.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    tickOrientation: {
-      type: { name: 'enum', value: ['end', 'mirror', 'start'] },
-      description:
-        'Where the ticks are drawn: before the track (`start`), after it (`end`),\nor on both sides (`mirror`).',
-      options: ['end', 'mirror', 'start'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'end' } },
-    },
-    hidePrimaryLabels: {
-      type: 'boolean',
-      description: 'Whether the labels of the primary ticks are hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideSecondaryLabels: {
-      type: 'boolean',
-      description: 'Whether the labels of the secondary ticks are hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale used to format the thumb and tick label values in the slider.',
-      control: 'text',
-      table: { defaultValue: { summary: 'en' } },
-    },
-    valueFormat: {
-      type: 'string',
-      description:
-        'String format used for the thumb and tick label values in the slider.\nThe `{0}` placeholder holds the formatted number.',
-      control: 'text',
-    },
-    tickLabelRotation: {
-      type: { name: 'enum', value: [0, 90, -90] },
-      description:
-        'The degrees for the rotation of the tick labels. Defaults to 0.',
-      options: [0, 90, -90],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: '0' } },
-    },
-  },
-  args: {
-    disabled: false,
-    discreteTrack: false,
-    hideTooltip: false,
-    step: 1,
-    primaryTicks: 0,
-    secondaryTicks: 0,
-    tickOrientation: 'end',
-    hidePrimaryLabels: false,
-    hideSecondaryLabels: false,
-    locale: 'en',
-    tickLabelRotation: 0,
-  },
+  // A drag sends `igcInput` on each move, and the actions panel slows the page down.
+  parameters: { actions: { disable: true } },
 };
 
 export default metadata;
 
-interface IgcRangeSliderArgs {
-  /** The current value of the lower thumb. */
-  lower: number;
-  /**
-   * The current value of the upper thumb. Until it is set, and after the
-   * attribute is removed, it follows `upperBound`.
-   */
-  upper: number;
-  /** The accessible name of the lower thumb. */
-  thumbLabelLower: string;
-  /** The accessible name of the upper thumb. */
-  thumbLabelUpper: string;
-  /**
-   * The minimum value of the slider scale. Defaults to 0.
-   *
-   * If `min` is greater than `max`, the update keeps the previous `min`. The
-   * update checks the values after all of them are set, so the order of the
-   * attributes has no effect.
-   *
-   * With slider labels in the default slot, `min` is always 0.
-   *
-   * If `lowerBound` is less than `min`, the slider uses `min` as the lower bound.
-   */
-  min: number;
-  /**
-   * The maximum value of the slider scale. Defaults to 100.
-   *
-   * If `max` is less than `min`, the update keeps the previous `max`. The
-   * update checks the values after all of them are set, so the order of the
-   * attributes has no effect.
-   *
-   * With slider labels in the default slot, `max` is always the number of
-   * labels minus one.
-   *
-   * If `upperBound` is greater than `max`, the slider uses `max` as the upper bound.
-   */
-  max: number;
-  /** The lower bound of the slider value. If not set, the `min` value is applied. */
-  lowerBound: number;
-  /** The upper bound of the slider value. If not set, the `max` value is applied. */
-  upperBound: number;
-  /** Whether the slider is disabled. A disabled slider ignores user interaction. */
-  disabled: boolean;
-  /** Whether the track shows the steps. It has no effect when `step` is 0. */
-  discreteTrack: boolean;
-  /** Whether the thumb tooltip is hidden. */
-  hideTooltip: boolean;
-  /**
-   * The interval between two valid values, counted from `min`.
-   *
-   * If set to 0 no stepping is implied and any value in the range is allowed.
-   * A negative step is not valid, so the previous step stays.
-   * With slider labels in the default slot, the step is always 1.
-   */
-  step: number;
-  /** The number of primary ticks. It defaults to 0 which means no primary ticks are displayed. */
-  primaryTicks: number;
-  /**
-   * The number of secondary ticks between two primary ticks. Without primary
-   * ticks, it is the total number of ticks. The default 0 shows no secondary ticks.
-   */
-  secondaryTicks: number;
-  /**
-   * Where the ticks are drawn: before the track (`start`), after it (`end`),
-   * or on both sides (`mirror`).
-   */
-  tickOrientation: 'end' | 'mirror' | 'start';
-  /** Whether the labels of the primary ticks are hidden. */
-  hidePrimaryLabels: boolean;
-  /** Whether the labels of the secondary ticks are hidden. */
-  hideSecondaryLabels: boolean;
-  /** The locale used to format the thumb and tick label values in the slider. */
-  locale: string;
-  /**
-   * String format used for the thumb and tick label values in the slider.
-   * The `{0}` placeholder holds the formatted number.
-   */
-  valueFormat: string;
-  /** The degrees for the rotation of the tick labels. Defaults to 0. */
-  tickLabelRotation: 0 | 90 | -90;
-}
-type Story = StoryObj<IgcRangeSliderArgs>;
-
-// endregion
-
-// A drag sends `igcInput` on each move, and the actions panel slows the page down.
-metadata.parameters = { ...metadata.parameters, actions: { disable: true } };
+type Story = StoryObj<IgcRangeSliderComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -329,6 +93,31 @@ export const Default: Story = {
     step: 10,
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'lower',
+        'upper',
+        'thumbLabelLower',
+        'thumbLabelUpper',
+        'min',
+        'max',
+        'lowerBound',
+        'upperBound',
+        'disabled',
+        'discreteTrack',
+        'hideTooltip',
+        'step',
+        'primaryTicks',
+        'secondaryTicks',
+        'tickOrientation',
+        'hidePrimaryLabels',
+        'hideSecondaryLabels',
+        'locale',
+        'valueFormat',
+        'tickLabelRotation',
+      ] satisfies (keyof IgcRangeSliderComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -351,25 +140,25 @@ export const Default: Story = {
         aria-labelledby="rs-price-label"
         .thumbLabelLower=${args.thumbLabelLower}
         .thumbLabelUpper=${args.thumbLabelUpper}
-        .lower=${args.lower}
-        .upper=${args.upper}
+        .lower=${orDefault(args.lower)}
+        .upper=${orDefault(args.upper)}
         .valueFormatOptions=${usd}
         ?disabled=${args.disabled}
         ?discrete-track=${args.discreteTrack}
         ?hide-tooltip=${args.hideTooltip}
         ?hide-primary-labels=${args.hidePrimaryLabels}
         ?hide-secondary-labels=${args.hideSecondaryLabels}
-        .step=${args.step}
-        .min=${args.min}
-        .max=${args.max}
-        .locale=${args.locale}
-        .lowerBound=${args.lowerBound}
-        .upperBound=${args.upperBound}
-        .primaryTicks=${args.primaryTicks}
-        .secondaryTicks=${args.secondaryTicks}
-        .tickOrientation=${args.tickOrientation}
-        .tickLabelRotation=${args.tickLabelRotation}
-        .valueFormat=${args.valueFormat}
+        .step=${orDefault(args.step)}
+        .min=${orDefault(args.min)}
+        .max=${orDefault(args.max)}
+        .locale=${orDefault(args.locale)}
+        .lowerBound=${orDefault(args.lowerBound)}
+        .upperBound=${orDefault(args.upperBound)}
+        .primaryTicks=${orDefault(args.primaryTicks)}
+        .secondaryTicks=${orDefault(args.secondaryTicks)}
+        .tickOrientation=${orDefault(args.tickOrientation)}
+        .tickLabelRotation=${orDefault(args.tickLabelRotation)}
+        .valueFormat=${orDefault(args.valueFormat)}
       ></igc-range-slider>
     </div>
   `,
@@ -389,7 +178,6 @@ const headphones = [
 ];
 
 export const ProductFilters: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -519,7 +307,6 @@ const twoDigits: Intl.NumberFormatOptions = { minimumIntegerDigits: 2 };
 const time = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 
 export const OpeningHours: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -669,7 +456,6 @@ const logEntries = [
 ];
 
 export const LogViewer: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

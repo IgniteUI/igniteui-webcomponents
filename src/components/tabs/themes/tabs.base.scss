@@ -55,10 +55,6 @@ $panel-column: auto;
     overflow: scroll hidden;
     scrollbar-width: none;
 
-    &::-webkit-scrollbar {
-        display: none;
-    }
-
     // The scroll buttons and the selection use this behavior.
     @media (prefers-reduced-motion: reduce) {
         scroll-behavior: auto;

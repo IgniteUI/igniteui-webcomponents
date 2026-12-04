@@ -9,7 +9,7 @@ import {
 import { html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { type MaterialIconName, registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcIconButtonComponent,
@@ -36,83 +36,14 @@ registerMaterialIcons(
   'update'
 );
 
-// region default
 const metadata: Meta<IgcNavDrawerComponent> = {
   title: 'NavDrawer',
   component: 'igc-nav-drawer',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A side navigation container that provides\nquick access between views within an application.\n\nThe edge positions (`start`, `end`, `top`, `bottom`) render a modal `<dialog>`\nwith a focus trap and a backdrop. The `relative` position renders an inline\n`<nav>` landmark.\n\nContent in the `mini` slot renders a compact variant, which shows while the\ndrawer is closed.\n\nThe component integrates with the\n[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API):\nan Ignite button or a native `<button>` with `command="--show"` / `"--hide"` / `"--toggle"`\nand `commandfor` pointing to this element calls the corresponding method\ndeclaratively without any JavaScript.',
-      },
-    },
-    actions: { handles: ['igcClosing', 'igcClosed'] },
-  },
-  argTypes: {
-    position: {
-      type: {
-        name: 'enum',
-        value: ['start', 'end', 'top', 'bottom', 'relative'],
-      },
-      description:
-        'The position of the drawer.\n\n- `start` - anchored to the inline-start edge (default).\n- `end` - anchored to the inline-end edge.\n- `top` - anchored to the block-start edge.\n- `bottom` - anchored to the block-end edge.\n- `relative` - rendered inline within the page flow; no modal backdrop.',
-      options: ['start', 'end', 'top', 'bottom', 'relative'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'start' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Whether the drawer is open.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnEscape: {
-      type: 'boolean',
-      description:
-        'Whether the drawer stays open when the user presses Escape. Applies only to the\nedge positions, because Escape does not close a relative drawer.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    label: {
-      type: 'string',
-      description:
-        'The accessible label of the `<dialog>`, or of the `<nav>` landmark in the `relative`\nposition, and of the mini variant. Give each navigation landmark on a page a distinct label.',
-      control: 'text',
-    },
-  },
-  args: { position: 'start', open: false, keepOpenOnEscape: false },
 };
 
 export default metadata;
 
-interface IgcNavDrawerArgs {
-  /**
-   * The position of the drawer.
-   *
-   * - `start` - anchored to the inline-start edge (default).
-   * - `end` - anchored to the inline-end edge.
-   * - `top` - anchored to the block-start edge.
-   * - `bottom` - anchored to the block-end edge.
-   * - `relative` - rendered inline within the page flow; no modal backdrop.
-   */
-  position: 'start' | 'end' | 'top' | 'bottom' | 'relative';
-  /** Whether the drawer is open. */
-  open: boolean;
-  /**
-   * Whether the drawer stays open when the user presses Escape. Applies only to the
-   * edge positions, because Escape does not close a relative drawer.
-   */
-  keepOpenOnEscape: boolean;
-  /**
-   * The accessible label of the `<dialog>`, or of the `<nav>` landmark in the `relative`
-   * position, and of the mini variant. Give each navigation landmark on a page a distinct label.
-   */
-  label: string;
-}
-type Story = StoryObj<IgcNavDrawerArgs>;
-
-// endregion
+type Story = StoryObj<IgcNavDrawerComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -306,6 +237,15 @@ const mailLabels: Destination[] = [
 export const Default: Story = {
   args: { label: 'Mail folders' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'position',
+        'open',
+        'keepOpenOnEscape',
+        'label',
+      ] satisfies (keyof IgcNavDrawerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -346,7 +286,7 @@ export const Default: Story = {
             <igc-nav-drawer
               id="dr-mail"
               label=${ifDefined(label || undefined)}
-              position=${position}
+              .position=${orDefault(position)}
               ?open=${open}
               ?keep-open-on-escape=${keepOpenOnEscape}
             >
@@ -413,7 +353,6 @@ const adminPages: AdminPage[] = [
 ];
 
 export const CollapsibleSidebar: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -501,7 +440,6 @@ const driveFiles: Record<string, [name: string, detail: string][]> = {
 };
 
 export const NavigationRail: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     layout: 'fullscreen',
     docs: {

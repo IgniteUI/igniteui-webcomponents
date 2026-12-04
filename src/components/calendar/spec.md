@@ -70,6 +70,7 @@
 |       7 | 2026-11-20 | The date properties accept an ISO string with a signed six digit year |
 |       8 | 2026-11-27 | The user stays in the years 1 to 9999: the keys stop, the buttons are disabled at the ends, the dates outside are disabled and the years outside are hidden |
 |       9 | 2026-11-27 | Test scenarios mirror each `describe` block of the six suites: one heading for each block, not for each file |
+|      10 | 2026-12-02 | The navigation buttons follow `dir` on any ancestor, also `dir="auto"`, in all browsers |
 
 ## Overview
 
@@ -441,7 +442,7 @@ with `@open-wc/testing` fixtures and assertions:
 
 | Suite | Scope |
 | ----- | ----- |
-| [`calendar-rendering.spec.ts`](./calendar-rendering.spec.ts) | DOM, properties and the active date, change detection, and locale-driven rendering. |
+| [`calendar-rendering.spec.ts`](./calendar-rendering.spec.ts) | DOM, properties and the active date, change detection, locale-driven rendering, and the direction from `dir`. |
 | [`calendar.interaction.spec.ts`](./calendar.interaction.spec.ts) | Pointer interaction, selection and disabled dates, showing a date, and the inner events of the days view. |
 | [`calendar-keyboard-navigation.spec.ts`](./calendar-keyboard-navigation.spec.ts) | Keyboard navigation in all three views, the focus state and more than one visible month. |
 | [`selection.spec.ts`](./selection.spec.ts) | The selection model, independent of the DOM. |
@@ -490,113 +491,120 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 22. Renders the header date in the field order of the locale.
 23. Orders the month and year navigation buttons per locale.
 
+### Calendar Rendering - RTL
+
+24. Mirrors the navigation buttons with `dir="rtl"` on the calendar or an ancestor, and with `dir="auto"` on an
+    ancestor with RTL text, and not inside a nested `dir="ltr"`.
+
 ### Calendar interactions - Selection, navigation and disabled dates
 
-24. Is accessible (axe audit).
-25. Sets `value` and `values` through attributes and through string property bindings.
-26. Clicking the previous and next buttons navigates in the days, months and years views.
-27. Single selection, including a date outside the current month, and issue #1443.
-28. Multiple selection.
-29. Starting and cancelling a range selection, and starting and completing one.
-30. The days view emits `igcActiveDateChange` when the active date is selected, and `igcRangePreviewDateChange`
+25. Is accessible (axe audit).
+26. Sets `value` and `values` through attributes and through string property bindings.
+27. Clicking the previous and next buttons navigates in the days, months and years views.
+28. Single selection, including a date outside the current month, and issue #1443.
+29. Multiple selection.
+30. Starting and cancelling a range selection, and starting and completing one.
+31. The days view emits `igcActiveDateChange` when the active date is selected, and `igcRangePreviewDateChange`
     during a range preview.
-31. Switches to the month of the activated navigation button.
-32. Moves focus along when a date outside the rendered month is selected, and keeps it in place otherwise.
-33. Disables dates for every `DateRangeType` - Before, After, Between, Specific, Weekdays and Weekends - including
+32. Switches to the month of the activated navigation button.
+33. Moves focus along when a date outside the rendered month is selected, and keeps it in place otherwise.
+34. Disables dates for every `DateRangeType` - Before, After, Between, Specific, Weekdays and Weekends - including
     equal boundaries, an inverted range, overlapping ranges and multiple descriptors.
-34. Does not select disabled dates in range selection, and creates no range when the selection is `multiple`.
-35. A click on the selected date emits no `igcChange`, and a click on a disabled date or on a week number does not
+35. Does not select disabled dates in range selection, and creates no range when the selection is `multiple`.
+36. A click on the selected date emits no `igcChange`, and a click on a disabled date or on a week number does not
     change the selection.
-36. The range preview clears when the range is complete, starts only from a day, also under an element with
+37. The range preview clears when the range is complete, starts only from a day, also under an element with
     `data-value`, and marks a previewed date before the range start as its first date.
 
 ### Calendar interactions - Show a date
 
-37. Shows a date with more than one visible month: a date in a shown month keeps the months and makes its month the
+38. Shows a date with more than one visible month: a date in a shown month keeps the months and makes its month the
     active view, a date that is not shown goes in the first month, and `first` always puts it in the first month.
 
 ### Calendar interactions - Inner events
 
-38. The `igcActiveDateChange` and `igcRangePreviewDateChange` events of the days view do not reach a listener on the
+39. The `igcActiveDateChange` and `igcRangePreviewDateChange` events of the days view do not reach a listener on the
     calendar.
 
 ### Calendar keyboard interaction - Focus state
 
-39. Focus is retained when switching to the months and to the years view.
+40. Focus is retained when switching to the months and to the years view.
 
 ### Calendar keyboard interaction - Days view
 
-40. Is accessible; <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and their <kbd>Shift</kbd> variants move by month and by
+41. Is accessible; <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and their <kbd>Shift</kbd> variants move by month and by
     year; the arrow keys move by day and by week; <kbd>Home</kbd> and <kbd>End</kbd> move to the start and the end of
     the month; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
-41. Skips disabled dates, stays put when every date in the direction of travel is disabled, and when both weekdays and
+42. Skips disabled dates, stays put when every date in the direction of travel is disabled, and when both weekdays and
     weekends are disabled.
-42. The keys stop at the first and the last date of the years 1 to 9999, the previous or the next button is disabled
+43. The keys stop at the first and the last date of the years 1 to 9999, the previous or the next button is disabled
     there, the days of January 10000 are disabled, and an active date from code outside the range moves only toward
     it.
 
 ### Calendar keyboard interaction - Months view
 
-43. Is accessible; <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and the arrow keys
+44. Is accessible; <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and the arrow keys
     navigate by month and by row; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
 
 ### Calendar keyboard interaction - Years view
 
-44. Is accessible; <kbd>Home</kbd>, <kbd>End</kbd> and the arrow keys navigate by year and by row; <kbd>Page Up</kbd>
+45. Is accessible; <kbd>Home</kbd>, <kbd>End</kbd> and the arrow keys navigate by year and by row; <kbd>Page Up</kbd>
     and <kbd>Page Down</kbd> move by `yearsPerPage`; <kbd>Enter</kbd> and <kbd>Space</kbd> select. The years view hides
     year 0 and the years past 9999, and <kbd>Page Down</kbd> and <kbd>End</kbd> stop at 9999.
 
 ### Calendar keyboard interaction - Multiple visible months
 
-45. With two visible months, an arrow key that leaves the month of the active view moves the active view along, and
+46. With two visible months, an arrow key that leaves the month of the active view moves the active view along, and
     back. The active view stays while the arrow key stays in its month.
 
 ### Calendar selection - Single selection
 
-46. Selects a date, does not change when the selected date is activated again, and leaves the dates of the other modes
+47. Selects a date, does not change when the selected date is activated again, and leaves the dates of the other modes
     alone.
 
 ### Calendar selection - Multiple selection
 
-47. Adds a date keeping the collection sorted, removes an already selected date, and does not mutate the input.
+48. Adds a date keeping the collection sorted, removes an already selected date, and does not mutate the input.
 
 ### Calendar selection - Range selection
 
-48. Starts a range from one date, expands it over every covered date, handles a backwards selection, clears on
+49. Starts a range from one date, expands it over every covered date, handles a backwards selection, clears on
     re-activating the start, restarts from a completed range, and leaves disabled dates out.
 
 ### Calendar selection - Disabled dates
 
-49. Disabled dates are never selected, while the dates around them are.
+50. Disabled dates are never selected, while the dates around them are.
 
 ### Year and month calendar views - Months view
 
-50. Passes the a11y audit, renders twelve months in rows of three, renders the expected parts and ARIA state on a
+51. Passes the a11y audit, renders twelve months in rows of three, renders the expected parts and ARIA state on a
     cell, marks the current month, exposes a single tab stop, follows `monthFormat` and `locale`, and emits `igcChange`
     with the activated month.
 
 ### Year and month calendar views - Years view
 
-51. Passes the a11y audit, renders a page of years in rows of three, renders the expected parts and ARIA state on a
+52. Passes the a11y audit, renders a page of years in rows of three, renders the expected parts and ARIA state on a
     cell, marks the current year, follows `yearsPerPage`, and emits `igcChange` with the activated year.
 
 ### Calendar helpers - DateRange descriptors
 
-52. The `DateRangeDescriptor` helpers resolve the After, Before, Between, Specific, Weekday and Weekends types.
+53. The `DateRangeDescriptor` helpers resolve the After, Before, Between, Specific, Weekday and Weekends types.
     Weekdays and Weekends ignore a date range, and an unknown descriptor type disables nothing.
 
 ### Calendar helpers - createDateConstraints
 
-53. Returns no constraints without `min`, `max` and disabled dates, and turns `min` and `max` into Before and After
+54. Returns no constraints without `min`, `max` and disabled dates, and turns `min` and `max` into Before and After
     descriptors ahead of the other descriptors.
 
 ### Calendar helpers - getViewElement
 
-54. Returns the value of the activated view element, and -1 when the event path holds no view element.
+55. Returns the value of the activated view element, and -1 when the event path holds no view element.
 
 ### Not covered by the suites
 
 There is no dedicated case for the `resourceStrings` override; the locale group covers the formatting side only.
+
+The suites run only in Chromium. The `dir` mirroring on an ancestor was checked once in Firefox and WebKit.
 
 ## Assumptions and limitations
 
@@ -629,4 +637,5 @@ Already covered by the [relevant section of the specification](#keyboard-interac
 ### Right to Left support
 
 The component works in a Right-to-Left context without additional setup or configuration. The grid direction, the
-order of the navigation buttons and the horizontal arrow navigation follow the inline direction.
+order of the navigation buttons and the horizontal arrow navigation follow the inline direction. The direction comes
+from `dir` on the calendar or on any ancestor, such as `<html>`.

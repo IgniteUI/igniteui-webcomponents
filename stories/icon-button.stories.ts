@@ -13,7 +13,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerExtendedIcons, registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -39,184 +39,15 @@ registerMaterialIcons(
   'volume-up'
 );
 
-// region default
 const metadata: Meta<IgcIconButtonComponent> = {
   title: 'IconButton',
   component: 'igc-icon-button',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A button that displays a single icon, designed for compact, icon-only\ninteractions such as toolbar actions, floating action buttons, or inline\ncontrols.\n\nThe icon is sourced from the icon registry via the `name` and `collection`\nattributes. Like the normal button, it can render as an anchor element when\n`href` is set and is fully form-associated.',
-      },
-    },
-  },
-  argTypes: {
-    name: {
-      type: 'string',
-      description: 'The name of the icon to display.',
-      control: 'text',
-    },
-    collection: {
-      type: 'string',
-      description: 'The collection the icon belongs to.',
-      control: 'text',
-    },
-    mirrored: {
-      type: 'boolean',
-      description:
-        'Whether the icon is flipped horizontally. Use it for a directional icon\nin a right-to-left layout.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    variant: {
-      type: { name: 'enum', value: ['contained', 'flat', 'outlined'] },
-      description:
-        'The variant of the button which determines its visual appearance.\n- `contained` – filled background; highest visual emphasis (default).\n- `outlined` – transparent background with a visible border.\n- `flat` – no background or border; lowest visual emphasis.',
-      options: ['contained', 'flat', 'outlined'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'contained' } },
-    },
-    type: {
-      type: { name: 'enum', value: ['button', 'reset', 'submit'] },
-      description:
-        "The type of the button, which determines its behavior and semantics.\n- `'button'` – no default action; useful for custom JavaScript handlers.\n- `'submit'` – submits the associated form when clicked.\n- `'reset'` – resets the associated form fields to their initial values.\n\nIgnored when the button is rendered as a link (i.e. `href` is set).",
-      options: ['button', 'reset', 'submit'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'button' } },
-    },
-    href: {
-      type: 'string',
-      description:
-        'The URL the button points to. When set, the component renders as an\n`<a>` element instead of a `<button>`, enabling navigation on click.\nUse together with `target`, `download`, and `rel` for full anchor semantics.\nA disabled link renders a disabled `<button>` with the link role, because an\nanchor has no disabled state.',
-      control: 'text',
-    },
-    download: {
-      type: 'string',
-      description:
-        'Prompts the browser to download the linked resource rather than navigating\nto it. The optional value is used as the suggested file name.\nOnly effective when `href` is set.',
-      control: 'text',
-    },
-    target: {
-      type: { name: 'enum', value: ['_blank', '_parent', '_self', '_top'] },
-      description:
-        "Where to open the linked document. Only effective when `href` is set.\n- `'_self'` – current browsing context (default browser behavior).\n- `'_blank'` – new tab or window.\n- `'_parent'` – parent browsing context; falls back to `_self` if none.\n- `'_top'` – top-level browsing context; falls back to `_self` if none.",
-      options: ['_blank', '_parent', '_self', '_top'],
-      control: { type: 'select' },
-    },
-    rel: {
-      type: 'string',
-      description:
-        'The relationship between the current document and the linked URL.\nAccepts a space-separated list of link types (e.g. `\'noopener noreferrer\'`).\nOnly effective when `href` is set. When `target="_blank"` is used,\nsetting `rel="noopener noreferrer"` is strongly recommended for security.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the button is disabled. A disabled button ignores user interaction.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    command: {
-      type: 'string',
-      description:
-        "The command to invoke on the target element specified by `commandfor`.\nPart of the [Invoker Commands](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) API.\nCustom commands must start with two dashes (e.g. `'--my-command'`).",
-      control: 'text',
-    },
-    commandfor: {
-      type: 'string',
-      description:
-        'The ID of the target element for the invoker command.\nPart of the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).',
-      control: 'text',
-    },
-  },
-  args: {
-    mirrored: false,
-    variant: 'contained',
-    type: 'button',
-    disabled: false,
-  },
+  argTypes: { name: { control: 'select', options: icons } },
 };
 
 export default metadata;
 
-interface IgcIconButtonArgs {
-  /** The name of the icon to display. */
-  name: string;
-  /** The collection the icon belongs to. */
-  collection: string;
-  /**
-   * Whether the icon is flipped horizontally. Use it for a directional icon
-   * in a right-to-left layout.
-   */
-  mirrored: boolean;
-  /**
-   * The variant of the button which determines its visual appearance.
-   * - `contained` – filled background; highest visual emphasis (default).
-   * - `outlined` – transparent background with a visible border.
-   * - `flat` – no background or border; lowest visual emphasis.
-   */
-  variant: 'contained' | 'flat' | 'outlined';
-  /**
-   * The type of the button, which determines its behavior and semantics.
-   * - `'button'` – no default action; useful for custom JavaScript handlers.
-   * - `'submit'` – submits the associated form when clicked.
-   * - `'reset'` – resets the associated form fields to their initial values.
-   *
-   * Ignored when the button is rendered as a link (i.e. `href` is set).
-   */
-  type: 'button' | 'reset' | 'submit';
-  /**
-   * The URL the button points to. When set, the component renders as an
-   * `<a>` element instead of a `<button>`, enabling navigation on click.
-   * Use together with `target`, `download`, and `rel` for full anchor semantics.
-   * A disabled link renders a disabled `<button>` with the link role, because an
-   * anchor has no disabled state.
-   */
-  href: string;
-  /**
-   * Prompts the browser to download the linked resource rather than navigating
-   * to it. The optional value is used as the suggested file name.
-   * Only effective when `href` is set.
-   */
-  download: string;
-  /**
-   * Where to open the linked document. Only effective when `href` is set.
-   * - `'_self'` – current browsing context (default browser behavior).
-   * - `'_blank'` – new tab or window.
-   * - `'_parent'` – parent browsing context; falls back to `_self` if none.
-   * - `'_top'` – top-level browsing context; falls back to `_self` if none.
-   */
-  target: '_blank' | '_parent' | '_self' | '_top';
-  /**
-   * The relationship between the current document and the linked URL.
-   * Accepts a space-separated list of link types (e.g. `'noopener noreferrer'`).
-   * Only effective when `href` is set. When `target="_blank"` is used,
-   * setting `rel="noopener noreferrer"` is strongly recommended for security.
-   */
-  rel: string;
-  /** Whether the button is disabled. A disabled button ignores user interaction. */
-  disabled: boolean;
-  /**
-   * The command to invoke on the target element specified by `commandfor`.
-   * Part of the [Invoker Commands](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) API.
-   * Custom commands must start with two dashes (e.g. `'--my-command'`).
-   */
-  command: string;
-  /**
-   * The ID of the target element for the invoker command.
-   * Part of the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).
-   */
-  commandfor: string;
-}
-type Story = StoryObj<IgcIconButtonArgs>;
-
-// endregion
-
-Object.assign(metadata.argTypes!.name!, {
-  control: 'select',
-  options: icons,
-});
+type Story = StoryObj<IgcIconButtonComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -261,6 +92,20 @@ const styles = html`
 export const Default: Story = {
   args: { name: 'add-filter' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'name',
+        'collection',
+        'mirrored',
+        'variant',
+        'href',
+        'download',
+        'target',
+        'rel',
+        'disabled',
+      ] satisfies (keyof IgcIconButtonComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -283,13 +128,13 @@ export const Default: Story = {
       aria-label=${(name ?? 'add-filter').replaceAll('-', ' ')}
       .name=${name ?? 'add-filter'}
       .collection=${collection ?? 'default'}
-      .mirrored=${mirrored}
+      .mirrored=${orDefault(mirrored)}
       href=${ifDefined(href || undefined)}
-      target=${ifDefined(target)}
+      .target=${orDefault(target)}
       rel=${ifDefined(rel || undefined)}
       download=${ifDefined(download || undefined)}
-      variant=${ifDefined(variant)}
-      .disabled=${disabled}
+      .variant=${orDefault(variant)}
+      .disabled=${orDefault(disabled)}
     >
       <igc-ripple></igc-ripple>
     </igc-icon-button>
@@ -310,7 +155,6 @@ function formatTime(seconds: number): string {
 }
 
 export const Player: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -497,7 +341,6 @@ const attachments: Attachment[] = [
 ];
 
 export const Attachments: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

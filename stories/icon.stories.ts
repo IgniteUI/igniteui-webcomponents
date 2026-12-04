@@ -17,7 +17,7 @@ import {
   setIconRef,
 } from 'igniteui-webcomponents';
 import { registerExtendedIcons, registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -30,63 +30,16 @@ defineComponents(
 
 const icons = registerExtendedIcons();
 
-// region default
 const metadata: Meta<IgcIconComponent> = {
   title: 'Icon',
   component: 'igc-icon',
-  parameters: {
-    docs: {
-      description: {
-        component: 'Shows an SVG icon from a collection of registered icons.',
-      },
-    },
-  },
-  argTypes: {
-    name: {
-      type: 'string',
-      description: 'The name of the icon glyph to draw.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-    collection: {
-      type: 'string',
-      description: 'The registered collection to look the icon up in.',
-      control: 'text',
-      table: { defaultValue: { summary: 'default' } },
-    },
-    mirrored: {
-      type: 'boolean',
-      description:
-        'Whether the icon is flipped horizontally, for example for RTL layouts.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { name: '', collection: 'default', mirrored: false },
+  argTypes: { name: { control: 'select', options: icons } },
+  args: { name: 'biking' },
 };
 
 export default metadata;
 
-interface IgcIconArgs {
-  /** The name of the icon glyph to draw. */
-  name: string;
-  /** The registered collection to look the icon up in. */
-  collection: string;
-  /** Whether the icon is flipped horizontally, for example for RTL layouts. */
-  mirrored: boolean;
-}
-type Story = StoryObj<IgcIconArgs>;
-
-// endregion
-
-Object.assign(metadata.argTypes!.name!, {
-  control: 'select',
-  options: icons,
-});
-
-Object.assign(metadata.args!, {
-  name: 'biking',
-});
+type Story = StoryObj<IgcIconComponent>;
 
 registerMaterialIcons(
   'archive',
@@ -197,6 +150,14 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'name',
+        'collection',
+        'mirrored',
+      ] satisfies (keyof IgcIconComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -207,8 +168,8 @@ export const Default: Story = {
   render: ({ name, collection, mirrored }) => html`
     <igc-icon
       .name=${name}
-      .collection=${collection}
-      .mirrored=${mirrored}
+      .collection=${orDefault(collection)}
+      .mirrored=${orDefault(mirrored)}
     ></igc-icon>
   `,
 };
@@ -263,7 +224,6 @@ const services: { name: string; status: Status; label: string }[] = [
 ];
 
 export const Status: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -393,7 +353,6 @@ export const Status: Story = {
 };
 
 export const IconStyles: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -577,7 +536,6 @@ const readerStrings = {
 };
 
 export const RightToLeft: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -676,7 +634,6 @@ const categoryIcons: Record<string, string> = {
 };
 
 export const CategoryPicker: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

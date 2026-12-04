@@ -135,6 +135,7 @@
 |      38 | 2026-11-25 | `name` updates its attribute at once |
 |      39 | 2026-11-25 | The first render shows the slotted content |
 |      40 | 2026-11-27 | Test scenarios mirror the spec files: `Enter submission`, `A write of the same value`, `Primitive data` and `One record for each value` headings, `Placeholders and loading` under `Remote data`, one heading for each block of the unit specs |
+|      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection, also when a record has a nullish key; the clear icon and typing clear a record whose key is an object; in single selection, a key that is an array stays one value; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
 
 ## Overview
 
@@ -285,13 +286,17 @@ user action sends one cancelable `igcChange` before the selection changes. For t
 [Confirm mode](#confirm-mode).
 
 A value of `value` without a record in `data` or in the selection, for example a value of a saved filter that a remote
-page does not hold yet, has no option, so the user cannot deselect it. In multiple selection, it stays in `value` when
-the user or a method changes other items, also in `igcChange.newValue`, `pendingValue` and a commit of the confirm
-mode. `deselect()` with that value or without an argument, `deselectAllItems(true)`, the clear icon and a new `value`
-remove it. In the confirm mode, such a deselection changes the pending selection, so a commit applies it and a cancel
-keeps the value. In single selection, a selection replaces it. It is not in `selection` or in the input text, but the
-clear icon shows for it. `value` lists each value one time. When `data` or `select()` gives it a record, it is a
-selected item again, in the same place in `value`.
+page does not hold yet, has no option, so the user cannot deselect it. With a `valueKey`, `select()` with such a key
+adds it to `value` too, after the records that the call selects. `select()` adds no `null` or `undefined` array item,
+and no key without a `valueKey`, and in single selection such a call keeps the selection. In multiple selection, the
+value stays in `value` when the user or a method changes other items, also in
+`igcChange.newValue`, `pendingValue` and a commit of the confirm mode. `deselect()` with that value or without an
+argument, `deselectAllItems(true)`, the clear icon and a new `value` remove it. In the confirm mode, such a
+deselection changes the pending selection, so a commit applies it and a cancel keeps the value. In single selection,
+a selection replaces it and a canceled change keeps it. There, the clear icon and typing in the input remove it with
+one cancelable `igcChange` of the `deselection` type, with empty `items` and `newValue`. It is not in `selection` or
+in the input text, but the clear icon shows for it. `value` lists each value one time. When `data` or `select()`
+gives it a record, it is a selected item again, in the same place in `value`.
 
 **One record for each value.** The selection holds one record for each value: the first record of the value in `data`,
 or the record that it had before. When `data` repeats a value, the options of all its records show as selected. A click
@@ -510,8 +515,9 @@ know if the server deleted the item or only did not send its page. So when the a
 must remove the selected items that the server no longer has, for example with `deselect()`.
 
 `select()` selects an object that `data` does not hold as it is. So the application can select the records of a saved
-filter before their page loads. With `valueKey`, the combo finds an object by its key first. Without an argument,
-`select()` selects all the items of `data` and keeps the other selected items.
+filter before their page loads. With `valueKey`, the combo finds an object by its key first, and `select()` also
+takes a key that `data` does not hold, as `value` does: the key stays in `value` without a record until a page holds
+its item. Without an argument, `select()` selects all the items of `data` and keeps the other selected items.
 
 **Placeholders.** `totalItemCount` is the number of all the results, when the server knows it. In remote mode, the
 list adds a placeholder option after the groups for each result that a non-empty `data` does not hold. So the
@@ -541,7 +547,8 @@ toggle icon.
 search text and `caseSensitive`. A new search text or a click on the case-sensitive icon loads the first page again.
 After a change of `filteringOptions.caseSensitive` in code, call `refresh()`. The binder tells the combo that each
 first page holds new results and each next page does not, so the combo does not guess: a first page shows from the
-top, also from `refresh()` with the same first item. See the `RemoteData` story.
+top, also from `refresh()` with the same first item. The combo also tells the binder when `value` gets a value without
+a record, from `value`, `select()` or a commit, so its `resolve` loads the item at once. See the `RemoteData` story.
 
 ### Localization
 
@@ -684,7 +691,7 @@ type ComboGroupHeaderTemplate<T extends object> = (props: {
 | show              | `(): Promise<boolean>`                 | Opens the component. It does not emit events. The promise resolves to `false` when the component is already open or is a disabled form control, or when a later call replaces this one.                               |
 | hide              | `(): Promise<boolean>`                 | Closes the component. It does not emit events. The promise resolves to `false` when the component is already closed, or when a later call replaces this one.                                                             |
 | toggle            | `(): Promise<boolean>`                 | Opens the component when it is closed, and closes it when it is open. It does not emit events. The promise resolves to `true` when the state changes.                                         |
-| select            | `(items?: Item<T> \| Item<T>[]): void` | Selects options in the list by reference or by `valueKey` value. It does not emit `igcChange`. An object that `data` does not hold is selected as it is. Without an argument, it selects all the items of `data`, or clears the selection in single selection mode. |
+| select            | `(items?: Item<T> \| Item<T>[]): void` | Selects options in the list by reference or by `valueKey` value. It does not emit `igcChange`. An object that `data` does not hold is selected as it is. A `valueKey` value that `data` does not hold goes into `value`, as when you set `value`, and shows when `data` holds its item. Without an argument, it selects all the items of `data`, or clears the selection in single selection mode. |
 | deselect          | `(items?: Item<T> \| Item<T>[]): void` | Deselects options in the list by reference or by `valueKey` value. It does not emit `igcChange`. Without an argument, it deselects all items. |
 | selectAllItems    | `(ignoreFilter?: boolean): void`       | Selects all the items that the list shows. It does not emit `igcChange`, and does nothing in single selection mode. With `ignoreFilter`, it selects all the items of `data`. |
 | deselectAllItems  | `(ignoreFilter?: boolean): void`       | Deselects all the items that the list shows. It does not emit `igcChange`. With `ignoreFilter`, it deselects all the items. |
@@ -900,7 +907,8 @@ the shadow DOM through `getComboDOM()`.
     state (issue 2221). A selection from a search keeps the active option on the selected item. The first match is
     active in the update of the typed text. The list has no active option while an app keeps it closed during
     typing. When the app cancels a pick or a clear after the user types, the input shows the kept selection again.
-    The clear button clears a value that has no record.
+    The clear button clears a value that has no record. The clear button and typing clear a record whose key is
+    an object.
 
 #### Grouping and templates
 
@@ -981,7 +989,10 @@ the shadow DOM through `getComboDOM()`.
     selection methods and a commit of the confirm mode, also in `igcChange.newValue` and `pendingValue`. It leaves
     `value` when a deselection names it, on `deselect()` without an argument, on the clear icon and on a selection
     in single selection. Each value shows one time, the clear icon shows for such values, and in the confirm mode a
-    commit applies a deselection that names one, and a cancel keeps it.
+    commit applies a deselection that names one, and a cancel keeps it. `select()` adds a key that `data` does not
+    hold, which gets its record from a later `data`, and in single selection replaces the selection with it (issue
+    2672). It adds no nullish key and no key without `valueKey`. In single selection, such a value stays when the
+    app cancels the change of a click, and the clear icon and typing remove it with one `igcChange`.
 32. `igcDataRequest` comes near the end of `data` with `startIndex` equal to `data.length`, also with groups. It does
     not come again until `data` grows. A new search, new results without a search, and a new opening each get their
     own request. A copy of the same records gets none. It does not come in local mode, while the list is closed, or with an
@@ -1180,14 +1191,17 @@ In the Material theme.
 
 85. The value comes from `valueKey`, or is the record, also for a nullish field. The committed selection gives its
     values and its display text.
-86. A value without a record keeps its place, only in multiple selection. A new `valueKey` gives the records their
+86. A value without a record keeps its place, also in single selection. A new `valueKey` gives the records their
     values again.
 
 ### Combo selection - Record resolution
 
 87. Values and objects resolve to the records of `data`, in data order and one time each. A value that `data` repeats
     takes its first record. The selected records and the objects that `data` does not hold come last. The pending
-    record of a value comes before the committed one, and single selection takes only the first item.
+    record of a value comes before the committed one, and single selection takes only the first item. With a
+    `valueKey`, a selection adds a key without a record after the records, in the order of the call. It adds no key
+    without a `valueKey` and no nullish key, also when a record has a nullish key. In single selection, a selection
+    of only such keys keeps the selection.
 
 ### Combo selection - Pending selection
 
@@ -1199,80 +1213,87 @@ In the Material theme.
 
 89. A change previews the selected values first, then the new ones, and only the new value in single selection.
     `newValue` is computed on the first read and kept.
-90. In single selection, a selection replaces the selection, and a selection without items clears it. A toggle turns
-    on the items that are not selected, or turns all of them off when each one is selected. A toggle turns a repeated
-    value off and reads the pending selection.
+90. In single selection, a selection replaces the selection, and a selection without items clears it. A key without a
+    record replaces the selection too, and stays on a resync. A toggle turns on the items that are not selected, or
+    turns all of them off when each one is selected. A toggle turns a repeated value off and reads the pending
+    selection.
 91. Select all selects all the records of `data` and keeps the selected records outside it. In the pending selection,
     it keeps the values without a record after the records.
 92. A committed value without a record gets its record in place, from a pending change and without a pending
     selection. Each value keeps one record, and shows as selected for each of its records.
-93. A deselection removes the named values and forgets the ones without a record. The change lists the records that
-    the pending selection adds or removes, and commits it. Without a pending selection, there is no commit.
+93. A deselection removes the named values and forgets the ones without a record, also in its `newValue`. The change
+    lists the records that the pending selection adds or removes, and commits it. Without a pending selection, there
+    is no commit.
 
 ### Combo selection - Value sync
 
 94. The committed values are written after each change, but not while a selection is pending. `value` is synced with
     the value that was written, until `data`, its length or `valueKey` changes. A change of `value` in place is seen.
-95. Single selection writes one value with one write, and keeps an array that it does not cut. A new `value` drops
-    the pending selection, and the same value keeps it. A new `data` writes nothing unless single selection cuts the
-    value, and a change to single selection cuts the value to one value.
+95. Single selection writes one value with one write, and keeps an array that it does not cut. A key that is an
+    array stays one value. A new `value` drops the pending selection, and the same value keeps it. A new `data`
+    writes nothing unless single selection cuts the value, and a change to single selection cuts the value to one
+    value.
 96. A clear while typing writes an empty value and keeps the text. A canceled change writes the selection again.
+97. The hook of a binder runs when `value` gains a value without a record, also from a commit. The same values, a
+    record, a deselection and a change of the pending selection do not run it. A write without a binder forgets the
+    values, so a new binder hears of them again.
 
 ### Combo selection - Data sync
 
-97. Each value gets its first record, and the records outside `data` stay. A `data` that grows in place finds its
+98. Each value gets its first record, and the records outside `data` stay. A `data` that grows in place finds its
     records, and a replaced record is found only after the index is invalidated.
-98. A new `data` gives the pending selection the records of its values, and keeps the pending records that it does
+99. A new `data` gives the pending selection the records of its values, and keeps the pending records that it does
     not hold. A value that the pending selection dropped stays out when the new `data` gives it a record.
-99. A `data` that starts with the same keys indexes only its new items. A key that changes in place, or a new
+100. A `data` that starts with the same keys indexes only its new items. A key that changes in place, or a new
     `valueKey`, indexes all the items again. A value that a new `valueKey` merges gets its first record in `data`.
 
 ### Combo selection - Selection version
 
-100. The version changes on each change of the selected or the pending records, and the host and the rows render. A
+101. The version changes on each change of the selected or the pending records, and the host and the rows render. A
      read that finds the list closed drops the pending selection without a render. A new text renders only the host.
 
 ### Combo selection properties
 
-101. Over random operations, the values stay unique, each value has one record, in the order of the values, and
+102. Over random operations, the values stay unique, each value has one record, in the order of the values, and
      `value` stays in sync with each write. The pending selection exists only while the list is open in the confirm
      mode, and a change of it keeps the committed values and their order.
-102. Each change previews the values that it makes, in both selection modes.
+103. Each change previews the values that it makes, in both selection modes, also a deselection that forgets values
+     without a record and a clear while typing of such a value.
 
 ### Combo active option - Navigation intents
 
-103. There is no active option at first and after the combo connects. A step goes over the group headers, which are
+104. There is no active option at first and after the combo connects. A step goes over the group headers, which are
      not options, and reports when no option comes in its direction.
-104. `first()` makes the first option active, which is a group header with `groupSelection`, and `last()` makes the
+105. `first()` makes the first option active, which is a group header with `groupSelection`, and `last()` makes the
      last record active, which is a placeholder in remote mode. A new index requests a host update, and each write
      renders the rows.
 
 ### Combo active option - Record anchor
 
-105. The active option follows its record to a new index and reports the move one time. None is active when its
+106. The active option follows its record to a new index and reports the move one time. None is active when its
      record goes, or when a header stops being an option. A change of `groupSelection`, and a select-all option that
      shows or hides, keep the active item. An active placeholder keeps its place for the item that loads there.
 
 ### Combo active option - Resets on close and mode change
 
-106. There is no active option while the list is closed, or after `singleSelect` changes.
+107. There is no active option while the list is closed, or after `singleSelect` changes.
 
 ### Combo active option - Activation after a search
 
-107. After a search, the first option is active in the next update, not the record that was active. A search without
+108. After a search, the first option is active in the next update, not the record that was active. A search without
      filtering changes no records, so it requests the update. A pending search wins over the intents before the
      update. In remote mode, a search leaves no option active. A change of `singleSelect` and a close of the list
      drop a pending search.
 
 ### Combo active option - Random operation invariants
 
-108. Over random intents and changes of `open`, `showSelectAll`, `groupSelection`, `singleSelect` and `groupKey`, the
+109. Over random intents and changes of `open`, `showSelectAll`, `groupSelection`, `singleSelect` and `groupKey`, the
      active option is an option or none, and none while the list is closed. Without an intent, it follows its anchor,
      or none is active.
 
 ### Combo filter operation
 
-109. Without a search term, the input comes back as it is. The match ignores case and diacritics by default, and
+110. Without a search term, the input comes back as it is. The match ignores case and diacritics by default, and
      uses `filterKey`. A change of `caseSensitive`, `matchDiacritics` or `filterKey` between passes normalizes the
      records again.
 
@@ -1292,6 +1313,8 @@ In the Material theme.
 - Without a `valueKey`, `value` contains whole records, not primitive values.
 - A value without a record has no option and no text in the input. The `resolve` option of `bindComboDataSource()`
   gives such values their records.
+- `select()` takes a key that `data` does not hold only with a `valueKey`, and never a `null` or `undefined` array
+  item. `select(null)` is the call without an argument.
 - `singleSelect` overrides `selectionCommit`: in single selection, each change applies at once. A change of
   `selectionCommit` or `singleSelect` while the list is open drops the pending selection.
 

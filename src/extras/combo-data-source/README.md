@@ -36,7 +36,7 @@ A page without `totalCount` keeps the current total, and a next page with no ite
 ## Selected values that are not loaded
 
 A combo with a `valueKey` can have values whose items are not on a loaded page, such as the values of a saved filter.
-Give the binder a `resolve` function that loads these items:
+`value` and `select()` take these keys. Give the binder a `resolve` function that loads their items:
 
 ```ts
 bindComboDataSource(combo, {
@@ -48,7 +48,8 @@ bindComboDataSource(combo, {
 });
 ```
 
-It runs when the binding starts, after each load and when the list opens, one time for each value.
+It runs when the binding starts, after each load, when the list opens and when `value` gets a value without an item,
+for example from `combo.select('OSL')`. It runs one time for each value.
 
 ## Options
 

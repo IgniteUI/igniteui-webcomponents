@@ -8,6 +8,7 @@ import {
   getDayViewDOM,
   getDOMDate,
 } from '#internals/testing/calendar.spec.js';
+import { isMirrored } from '#internals/testing/helpers.spec.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import IgcCalendarComponent from './calendar.js';
 import { type DateRangeDescriptor, DateRangeType } from './types.js';
@@ -846,6 +847,45 @@ describe('Calendar Rendering', () => {
       expect(pickers()).to.eql(['months-navigation', 'years-navigation']);
       expect(dom.navigation.months.textContent!.trim()).to.equal('July');
       expect(dom.navigation.years.textContent!.trim()).to.equal('2025');
+    });
+  });
+
+  describe('RTL', () => {
+    const previous = () => getCalendarDOM(calendar).navigation.previous;
+
+    it('mirrors the navigation buttons with `dir` on an ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="rtl"><igc-calendar></igc-calendar></div>`
+      );
+      calendar = container.querySelector(IgcCalendarComponent.tagName)!;
+
+      expect(isMirrored(previous())).to.be.true;
+
+      container.dir = 'ltr';
+      expect(isMirrored(previous())).to.be.false;
+
+      calendar.dir = 'rtl';
+      expect(isMirrored(previous())).to.be.true;
+    });
+
+    it('follows a nested `dir="ltr"` inside an RTL ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="rtl">
+          <div dir="ltr"><igc-calendar></igc-calendar></div>
+        </div>`
+      );
+      calendar = container.querySelector(IgcCalendarComponent.tagName)!;
+
+      expect(isMirrored(previous())).to.be.false;
+    });
+
+    it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="auto">שלום <igc-calendar></igc-calendar></div>`
+      );
+      calendar = container.querySelector(IgcCalendarComponent.tagName)!;
+
+      expect(isMirrored(previous())).to.be.true;
     });
   });
 });
