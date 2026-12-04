@@ -24,6 +24,21 @@ describe('Themes', () => {
     }
   });
 
+  it('declares the size steps in a shadow root, where @property has no effect', () => {
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [indigo.styleSheet!];
+    document.body.append(host);
+
+    try {
+      expect(property(host, '--ig-size-small')).to.equal('1');
+      expect(property(host, '--ig-size-medium')).to.equal('2');
+      expect(property(host, '--ig-size-large')).to.equal('3');
+    } finally {
+      host.remove();
+    }
+  });
+
   it('applies to the scoping root inside @scope and leaves the page theme', async () => {
     const island = document.createElement('section');
     island.className = 'island';

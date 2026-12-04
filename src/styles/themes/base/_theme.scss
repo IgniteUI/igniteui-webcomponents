@@ -1,9 +1,7 @@
-@use 'sass:map';
 @use 'igniteui-theming/sass/themes/theme' as ig;
-@use 'styles/utilities' as utils;
 
 /// The global part of a theme: `typography()` and `theme()` from the theme entry point,
-/// the `.ig-scrollbar` class from the schema and the RTL direction.
+/// which also styles the `.ig-scrollbar` class, and the RTL direction.
 @mixin global-theme($palette, $schema, $typeface, $type-scale) {
     @include ig.typography($font-family: $typeface, $type-scale: $type-scale, $allow-exclusion: true);
     @include ig.theme($palette: $palette, $schema: $schema);
@@ -11,6 +9,4 @@
     body:dir(rtl) {
         --ig-dir: -1;
     }
-
-    @include utils.scrollbar(map.get($schema, 'scrollbar'), '.ig-scrollbar');
 }
