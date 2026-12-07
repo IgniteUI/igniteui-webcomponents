@@ -315,6 +315,41 @@ describe('Breadcrumbs', () => {
       expect(span.getAttribute('tabindex')).to.equal('0');
     });
 
+    it('keeps the claim on an element with only a tabindex that another owner also holds', async () => {
+      const owner = {};
+      const item = await fixture<IgcBreadcrumbComponent>(html`
+        <igc-breadcrumb disabled>
+          <span tabindex="0">Home</span>
+        </igc-breadcrumb>
+      `);
+      const span = item.querySelector('span')!;
+
+      claimTabIndex(span, '-1', owner);
+      item.append(document.createElement('a'));
+      await elementUpdated(item);
+      await nextFrame();
+      releaseTabIndex(span, owner);
+      expect(span.getAttribute('tabindex')).to.equal('-1');
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(span.getAttribute('tabindex')).to.equal('0');
+    });
+
+    it('gives the tabindex back to an element that leaves the disabled item', async () => {
+      const item = await fixture<IgcBreadcrumbComponent>(html`
+        <igc-breadcrumb disabled>
+          <span tabindex="0">Home</span>
+        </igc-breadcrumb>
+      `);
+      const span = item.querySelector('span')!;
+
+      span.remove();
+      await elementUpdated(item);
+      await nextFrame();
+      expect(span.getAttribute('tabindex')).to.equal('0');
+    });
+
     it('shares the tabindex of a slotted link with another owner', async () => {
       const owner = {};
       const item = await fixture<IgcBreadcrumbComponent>(html`

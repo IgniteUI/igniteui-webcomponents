@@ -278,7 +278,8 @@ None applicable.
     restored when it is enabled again. A tab index that another component holds on a link stays until each one
     releases it.
 11. Links projected after the initialization pick up the disabled state. An element that takes the focus only by its
-    tab index stays out of the tab sequence after a slot change.
+    tab index stays out of the tab sequence after a slot change, also when another component holds it. An element
+    that leaves the item gets its tab index back.
 
 ### Separator property
 
@@ -302,8 +303,9 @@ None applicable.
   there is no per-item separator property.
 - The trail wraps rather than collapsing; there is no overflow or truncation behavior.
 - A `-1` tab index from any component wins over the others. A disabled item does not take out an element that takes
-  the focus only by its tab index when another component already holds it. When that component releases the element,
-  the element is back in the tab sequence, also while the item is disabled.
+  the focus only by its tab index when another component holds it before the item does, such as before the item
+  becomes disabled. When that component releases the element, the element is back in the tab sequence, also while the
+  item is disabled.
 
 ## Accessibility
 

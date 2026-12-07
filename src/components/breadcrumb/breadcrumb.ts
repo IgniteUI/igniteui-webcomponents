@@ -148,16 +148,25 @@ export default class IgcBreadcrumbComponent extends LitElement {
    * `pointer-events: none` alone does not stop Tab.
    */
   private _syncTabbable(): void {
-    // Release first: the query misses a claimed `tabindex`-only element.
+    const assigned = this.disabled
+      ? this._slots.getAssignedElements<HTMLElement>(DefaultSlot)
+      : [];
+
+    // Keep the claims on projected content: the query misses a claimed
+    // `tabindex`-only element.
+    const kept: HTMLElement[] = [];
+
     for (const element of this._claimedTabbables) {
-      releaseTabIndex(element, this);
+      if (assigned.some((root) => root.contains(element))) {
+        kept.push(element);
+      } else {
+        releaseTabIndex(element, this);
+      }
     }
 
-    this._claimedTabbables = this.disabled
-      ? this._slots
-          .getAssignedElements<HTMLElement>(DefaultSlot)
-          .flatMap(getTabbables)
-      : [];
+    this._claimedTabbables = [
+      ...new Set([...kept, ...assigned.flatMap(getTabbables)]),
+    ];
 
     for (const element of this._claimedTabbables) {
       claimTabIndex(element, '-1', this);
