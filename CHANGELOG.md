@@ -102,6 +102,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - `defaultValue` has the type of the default that the control keeps. Before, its type was `unknown`. The type is `string` for the input, textarea, mask input and color picker, `number` for the rating and slider, `string | undefined` for the select, `ComboValue<T>[]` for the combo, `Date | null` for the date time input and date picker, `DateRangeValue | null` for the date range picker, and `null` for the file input. As for `value`, the date controls also accept a string. In TypeScript, a write of another type is now an error.
 - #### Library
   - The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The fallbacks for older browsers are removed, and the styles no longer have vendor prefixes for them.
+  - The custom elements manifest gives the members of an aliased literal union in `parsedType`, the name that `@wc-toolkit/type-parser` and Storybook read. Before, it gave them in `expandedType`.
   - Dependencies:
     - `igniteui-i18n-core` 2.1, for the labels of the new built-in ranges of the date range picker. If you register languages from `igniteui-i18n-resources`, update it to 2.1 too. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
 - #### Mask input

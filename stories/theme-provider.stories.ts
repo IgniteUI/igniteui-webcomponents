@@ -30,12 +30,7 @@ import { styles as indigoLight } from '../src/styles/themes/light/indigo.css.js'
 import { styles as materialLight } from '../src/styles/themes/light/material.css.js';
 import { addDays, formatDate, today } from './story-dates.js';
 import { registerMaterialIcons } from './story-icons.js';
-import {
-  disableStoryControls,
-  plural,
-  renderInto,
-  storyStyles,
-} from './story.js';
+import { plural, renderInto, storyStyles } from './story.js';
 
 // Register the provider first, so that it exists when the components look
 // for its context.
@@ -65,54 +60,17 @@ registerMaterialIcons(
   'settings'
 );
 
-// region default
 const metadata: Meta<IgcThemeProviderComponent> = {
   title: 'ThemeProvider',
   component: 'igc-theme-provider',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Provides a theme to its descendant components through Lit context.\n\nUse it to scope a theme to a part of the page. The library components in\nthe provider use its theme instead of the global theme.',
-      },
-    },
-  },
-  argTypes: {
-    theme: {
-      type: {
-        name: 'enum',
-        value: ['material', 'bootstrap', 'indigo', 'fluent'],
-      },
-      description: 'The theme to provide to descendant components.',
-      options: ['material', 'bootstrap', 'indigo', 'fluent'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'bootstrap' } },
-    },
-    variant: {
-      type: { name: 'enum', value: ['light', 'dark'] },
-      description: 'The theme variant to provide to descendant components.',
-      options: ['light', 'dark'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'light' } },
-    },
-  },
-  args: { theme: 'bootstrap', variant: 'light' },
 };
 
 export default metadata;
 
-interface IgcThemeProviderArgs {
-  /** The theme to provide to descendant components. */
-  theme: 'material' | 'bootstrap' | 'indigo' | 'fluent';
-  /** The theme variant to provide to descendant components. */
-  variant: 'light' | 'dark';
-}
-type Story = StoryObj<IgcThemeProviderArgs>;
+type Story = StoryObj<IgcThemeProviderComponent>;
 
-// endregion
-
-type Theme = IgcThemeProviderArgs['theme'];
-type Variant = IgcThemeProviderArgs['variant'];
+type Theme = IgcThemeProviderComponent['theme'];
+type Variant = IgcThemeProviderComponent['variant'];
 
 const themeSheets: Record<Variant, Record<Theme, CSSResult>> = {
   light: {
@@ -233,7 +191,16 @@ const signInForm = () => html`
 `;
 
 export const Default: Story = {
+  // The render needs both values to scope the provider theme.
+  args: { theme: 'material', variant: 'dark' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'theme',
+        'variant',
+      ] satisfies (keyof IgcThemeProviderComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -292,7 +259,6 @@ const tiles = [
 ];
 
 export const DarkSidebar: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -513,7 +479,6 @@ export const DarkSidebar: Story = {
 };
 
 export const LandingPage: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -669,7 +634,6 @@ const themePreview = (theme: Theme, variant: Variant) => html`
 `;
 
 export const AppearanceSettings: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -855,7 +819,6 @@ const tableTimes = ['6:00 PM', '6:30 PM', '7:30 PM', '8:15 PM'];
 const bookingDate = addDays(today, 2);
 
 export const EmbeddedWidget: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

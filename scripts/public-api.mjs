@@ -52,13 +52,13 @@ const isPublic = (member) => !member.privacy || member.privacy === 'public';
  */
 function typeOf(entry) {
   const text = entry?.type?.text ?? 'unknown';
-  const expanded = entry?.expandedType?.text;
+  const parsed = entry?.parsedType?.text;
 
-  if (!expanded || expanded === text) {
+  if (!parsed || parsed === text) {
     return text;
   }
 
-  const members = expanded
+  const members = parsed
     .split('|')
     .map((/** @type {string} */ member) => member.trim());
   return `${text} (${members.sort().join(' | ')})`;

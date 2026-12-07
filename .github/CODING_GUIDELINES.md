@@ -1017,9 +1017,8 @@ does not need it, for example `slider-label.ts`, which renders only hidden light
 
 ### 6. Editing generated files
 
-The `.css.ts` files and the `// region default` block of a story are build output. Edit the
-`.scss` source or the JSDoc. `npm run build:styles` and `npm run build:meta` overwrite other
-edits.
+The `.css.ts` files are build output. Edit the `.scss` source. `npm run build:styles`
+overwrites other edits.
 
 ## API Documentation
 
@@ -1083,12 +1082,9 @@ edits.
   public updateState(state: T) {}
   ```
 
-- After you change a description, regenerate the derived files and commit them:
-
-  ```bash
-  npm run cem        # custom-elements.json
-  npm run build:meta # the `// region default` block of each story
-  ```
+- After you change a description, run `npm run cem`. Storybook reads the descriptions and
+  the controls from `custom-elements.json`. `npm run public-api:update` rewrites the
+  committed API files.
 
 ## Specifications
 
@@ -1189,47 +1185,61 @@ revision history row.
 
 ## Storybook
 
-Each component has a story in `stories/[component-name].stories.ts`.
+Each component has a story in `stories/[component-name].stories.ts`. Storybook reads
+`custom-elements.json` (the `customElements` field of `package.json`) and makes the rows of the
+Controls panel and the component description from it. `npm run storybook:build` runs
+`npm run cem` first. `npm run storybook` runs it only when the file is missing, and
+`cem:watch` keeps the file current.
 
-- The `metadata` object, the args interface and their descriptions are **generated** into a
-  `// region default … // endregion` block. Do not edit it. Fix the JSDoc and run
-  `npm run cem && npm run build:meta`.
-
-  > [!CAUTION]
-  > The generator skips a story in two cases. If the filename does not match the tag name
-  > (`igc-date-picker` → `date-picker.stories.ts`), it warns. If the region fence is missing,
-  > it does **not** warn. In both cases, the story descriptions do not match the JSDoc.
-
-- The stories outside the region are hand-written. Show the important states and
-  configurations.
+- The meta has only the `title` and the `component` tag, and the overrides that the stories
+  need. Type it with the component class: `Meta<IgcBadgeComponent>` and
+  `StoryObj<IgcBadgeComponent>`.
+- A **scenario story** shows the component in a realistic use. It has no controls: the preview
+  turns them off for every story.
+- A **playground story** turns the controls on with
+  `controls: { disable: false, include: [...] }`. The list names the args that its render
+  reads, with `satisfies (keyof IgcBadgeComponent)[]`, so a renamed property fails
+  `npm run check-stories`.
+- A playground starts from the component defaults. Set `args` only for values that differ from
+  them.
+- Bind an arg to its property with `orDefault()` from `stories/story.ts`, or with `?attr` for a
+  boolean. `orDefault()` leaves an unset arg unbound. When the arg becomes unset again, for
+  example after Reset controls, the property gets its default back.
+- `include` matches the row name. The preview hides the part and slot rows that have the name
+  of an included property, so only the property row shows.
+- When the manifest has no type for a property, docgen gives it no control. Add an `argTypes`
+  override with the control.
+- The preview logs every `igc*` event that reaches the story root in the Actions panel.
+  `parameters: { actions: { disable: true } }` turns this off, for example for an event that
+  fires on each move of a drag.
 
 ```ts
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { defineComponents, IgcBadgeComponent } from 'igniteui-webcomponents';
+import { orDefault } from './story.js';
 
 defineComponents(IgcBadgeComponent);
 
-// region default
 const metadata: Meta<IgcBadgeComponent> = {
   title: 'Badge',
   component: 'igc-badge',
-  argTypes: {
-    variant: {
-      options: ['primary', 'info', 'success', 'warning', 'danger'],
-      control: { type: 'select' },
-    },
-  },
-  args: { variant: 'primary' },
 };
 
 export default metadata;
 
 type Story = StoryObj<IgcBadgeComponent>;
-// endregion
 
-export const Basic: Story = {
-  render: (args) => html`<igc-badge .variant=${args.variant}>Badge</igc-badge>`,
+export const Default: Story = {
+  parameters: {
+    controls: {
+      disable: false,
+      include: ['variant', 'outlined'] satisfies (keyof IgcBadgeComponent)[],
+    },
+  },
+  render: ({ variant, outlined }) => html`
+    <igc-badge .variant=${orDefault(variant)} ?outlined=${outlined}>New</igc-badge>
+  `,
 };
 ```
 
@@ -1247,8 +1257,7 @@ export const Basic: Story = {
 | `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
 | `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
 | `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |
-| `npm run build:meta`           | Regenerates the story metadata regions                                                                              |
-| `npm run storybook`            | Dev server with style, manifest and story watchers                                                                  |
+| `npm run storybook`            | Dev server with style and manifest watchers; writes the manifest first when it is missing                           |
 
 Before you open a PR, run `npm run check`, `npm run lint` and `npm run test`.
 
@@ -1278,7 +1287,7 @@ For a new component or a bug fix, update the
 - [ ] JSDoc for properties, events, slots and parts, with no `igc-` tag names in prose
 - [ ] Events use `EventEmitterMixin` with a typed map
 - [ ] Tests cover the list in [Testing](#testing)
-- [ ] A story with a regenerated `// region default` block
+- [ ] A story with a playground and scenario stories
 - [ ] Exported from `src/index.ts`
 - [ ] CHANGELOG updated
 - [ ] `npm run check`, `npm run lint` and `npm run test` pass

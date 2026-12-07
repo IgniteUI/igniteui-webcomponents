@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 
 import { expectCloseTo } from '#internals/testing/helpers.spec.js';
+import { clamp } from '#internals/utils/math.js';
 import { converter, type RGB } from './converters.js';
 import { gamutEdge, isInGamut, pureHueColor, toGamut } from './gamut.js';
 import { gamutChroma } from './oklch.js';
@@ -68,6 +69,20 @@ describe('Gamut', () => {
 
       expectCloseTo(toGamut(light, 'srgb'), [255, 255, 255], 1e-6);
       expectCloseTo(toGamut(dark, 'srgb'), [0, 0, 0], 1e-6);
+    });
+
+    it('clamps a color within a step of its gamut', () => {
+      // The `oklch()` text of #00002d, just off the black-to-blue spike.
+      const offSpike = converter.oklch.rgb([13.43, 0.09308, 264.05]);
+      const dark = converter.oklch.rgb([1, 0.004, 30.2]);
+
+      expect(isInGamut(offSpike, 'srgb')).to.be.false;
+      expectCloseTo(toGamut(offSpike, 'srgb'), [0, 0, 45], 0.01);
+      expectCloseTo(
+        toGamut(dark, 'srgb'),
+        dark.map((channel) => clamp(channel, 0, 255)),
+        1e-12
+      );
     });
 
     it('treats a channel a float error outside 0-255 as inside', () => {

@@ -12,7 +12,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -24,99 +24,14 @@ defineComponents(
 );
 registerMaterialIcons('check-circle', 'copy', 'warning');
 
-// region default
 const metadata: Meta<IgcToastComponent> = {
   title: 'Toast',
   component: 'igc-toast',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows a brief, non-interactive notification.\n\nThe component supports the\n[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).\nA button with `command="--show"`, `"--hide"` or `"--toggle"` and a\n`commandfor` that points to this element calls the matching method.',
-      },
-    },
-  },
-  argTypes: {
-    open: {
-      type: 'boolean',
-      description:
-        'Whether the component is open.\n\nSetting it skips the fade. Use the `show()`, `hide()` and `toggle()`\nmethods for a fade.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    displayTime: {
-      type: 'number',
-      description:
-        'The time in milliseconds that the component stays visible. The time\nstops while the pointer or the keyboard focus is in the component, and\nstarts again from the full value when both leave. A value of 0 or less\nkeeps the component open.',
-      control: 'number',
-      table: { defaultValue: { summary: '4000' } },
-    },
-    keepOpen: {
-      type: 'boolean',
-      description:
-        'Whether the component stays open after the `displayTime` is over.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    position: {
-      type: { name: 'enum', value: ['bottom', 'middle', 'top'] },
-      description:
-        'The position of the component in the viewport or in the container.',
-      options: ['bottom', 'middle', 'top'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'bottom' } },
-    },
-    positioning: {
-      type: { name: 'enum', value: ['viewport', 'container'] },
-      description:
-        'The positioning strategy of the component.\n\n`viewport` - positions against the viewport, ignoring every ancestor.\n`container` - positions inside the bounding box of the closest visible\nancestor, at the place that `position` sets.',
-      options: ['viewport', 'container'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'viewport' } },
-    },
-  },
-  args: {
-    open: false,
-    displayTime: 4000,
-    keepOpen: false,
-    position: 'bottom',
-    positioning: 'viewport',
-  },
 };
 
 export default metadata;
 
-interface IgcToastArgs {
-  /**
-   * Whether the component is open.
-   *
-   * Setting it skips the fade. Use the `show()`, `hide()` and `toggle()`
-   * methods for a fade.
-   */
-  open: boolean;
-  /**
-   * The time in milliseconds that the component stays visible. The time
-   * stops while the pointer or the keyboard focus is in the component, and
-   * starts again from the full value when both leave. A value of 0 or less
-   * keeps the component open.
-   */
-  displayTime: number;
-  /** Whether the component stays open after the `displayTime` is over. */
-  keepOpen: boolean;
-  /** The position of the component in the viewport or in the container. */
-  position: 'bottom' | 'middle' | 'top';
-  /**
-   * The positioning strategy of the component.
-   *
-   * `viewport` - positions against the viewport, ignoring every ancestor.
-   * `container` - positions inside the bounding box of the closest visible
-   * ancestor, at the place that `position` sets.
-   */
-  positioning: 'viewport' | 'container';
-}
-type Story = StoryObj<IgcToastArgs>;
-
-// endregion
+type Story = StoryObj<IgcToastComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -143,6 +58,16 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'open',
+        'displayTime',
+        'keepOpen',
+        'position',
+        'positioning',
+      ] satisfies (keyof IgcToastComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -155,9 +80,9 @@ export const Default: Story = {
       id="ts-saved"
       ?open=${args.open}
       ?keep-open=${args.keepOpen}
-      .displayTime=${args.displayTime}
-      .position=${args.position}
-      .positioning=${args.positioning}
+      .displayTime=${orDefault(args.displayTime)}
+      .position=${orDefault(args.position)}
+      .positioning=${orDefault(args.positioning)}
     >
       Changes saved
     </igc-toast>
@@ -176,7 +101,6 @@ const meetingDetails = [
 ];
 
 export const ShareMeeting: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -271,7 +195,6 @@ const noteText =
   'Venue: the lake house, two nights.\nBudget: 180 per person, travel included.\nTo do: book the bus, ask about dietary needs, plan one workshop.';
 
 export const Autosave: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -335,7 +258,6 @@ const article = {
 };
 
 export const ReadingMode: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

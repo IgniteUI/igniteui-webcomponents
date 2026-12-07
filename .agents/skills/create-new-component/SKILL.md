@@ -261,17 +261,18 @@ that the suite does not test under `### Not covered by the suite`.
 
 ### 7. Create the Storybook story
 
-Create `stories/[name].stories.ts`. The filename must match the tag name. See
+Create `stories/[name].stories.ts`, named after the tag. Storybook makes the controls and the
+description from `custom-elements.json`. See
 [Storybook](../../../.github/CODING_GUIDELINES.md#storybook) for the full template.
 
 ```ts
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { defineComponents, Igc[Name]Component } from 'igniteui-webcomponents';
+import { orDefault } from './story.js';
 
 defineComponents(Igc[Name]Component);
 
-// region default
 const metadata: Meta<Igc[Name]Component> = {
   title: '[Name]',
   component: 'igc-[name]',
@@ -280,16 +281,22 @@ const metadata: Meta<Igc[Name]Component> = {
 export default metadata;
 
 type Story = StoryObj<Igc[Name]Component>;
-// endregion
 
-export const Basic: Story = {
-  render: (args) => html`<igc-[name] .someProp=${args.someProp}>Content</igc-[name]>`,
+export const Default: Story = {
+  parameters: {
+    controls: {
+      disable: false,
+      include: ['someProp'] satisfies (keyof Igc[Name]Component)[],
+    },
+  },
+  render: (args) =>
+    html`<igc-[name] .someProp=${orDefault(args.someProp)}>Content</igc-[name]>`,
 };
 ```
 
-Step 8 regenerates the `// region default` block. Write only the stories.
+The other stories are scenario stories, with no controls.
 
-### 8. Export and generate metadata
+### 8. Export and update the public API
 
 Add the export to `src/index.ts` in alphabetical order:
 
@@ -301,7 +308,6 @@ Also add the component to the list in `src/internals/definitions/defineAllCompon
 
 ```bash
 npm run public-api:update # custom-elements.json, the new tag and export in public-api.json, the new page in api-reference/
-npm run build:meta        # the story's `// region default` block
 ```
 
 Commit `public-api.json` and the new `api-reference/` page with the component.
@@ -325,9 +331,9 @@ Add a CHANGELOG entry.
       no `igc-` tag names in prose
 - [ ] Complete SCSS scaffold, with every theme file in `themes.ts`, imported through `#themes`
 - [ ] The a11y audit covers the shadow DOM and the light DOM
-- [ ] The story is named after the tag and has the region fence
+- [ ] The story is named after the tag and has a playground story with `controls.include`
 - [ ] Exported from `src/index.ts` and listed in `defineAllComponents.ts`. `public-api:update`
-      and `build:meta` run.
+      runs.
 - [ ] `check`, `lint` and `test` pass. CHANGELOG updated.
 
 ## Common Pitfalls
@@ -337,7 +343,7 @@ Add a CHANGELOG entry.
 | Cannot resolve `./themes/*.css.js`     | `build:styles` did not run, or the `.scss` name is outside the build glob           |
 | Component ignores theme switching      | `addThemingController` is missing, or a file is missing from `themes.ts`            |
 | `[part='base']` stops matching         | `partMap` emits multiple names. Use `[part~='base']`.                               |
-| Story metadata is stale or never made  | The filename does not match the tag, the fence is missing, or the region was edited |
+| Story controls missing or out of date  | `cem` did not run, or the name is not in `controls.include`                         |
 | `npm run check` fails on imports       | A relative import into `internals`/`theming`/`animations`                           |
 | `npm run check` fails on registration  | `register()` lacks a rendered tag, or `defineAllComponents` lacks the component     |
 | `build:publish` fails on theme entries | A relative aggregator import, or a theme sheet imported outside `themes.ts`         |

@@ -1,18 +1,81 @@
-import type { ArgTypes, Meta } from '@storybook/web-components-vite';
-import { html, render } from 'lit';
+import { html, noChange, type PropertyPart, render } from 'lit';
+import {
+  Directive,
+  directive,
+  type PartInfo,
+  PartType,
+} from 'lit/directive.js';
 import { ref } from 'lit/directives/ref.js';
 
 import { IgcDialogComponent, defineComponents } from 'igniteui-webcomponents';
 defineComponents(IgcDialogComponent);
 
-export function disableStoryControls<T>(meta: Meta<T>): Partial<ArgTypes<T>> {
-  return Object.fromEntries(
-    Object.entries(structuredClone(meta.argTypes!)).map(([key, args]) => [
-      key,
-      Object.assign(args as object, { table: { disable: true } }),
-    ])
-  ) as unknown as Partial<ArgTypes<T>>;
+const resetValues = new Map<string, unknown>();
+
+/**
+ * The value that restores a property of a fresh element. A setter that resolves an unset
+ * value, such as a week start from the locale, takes `undefined`; a plain field takes its
+ * initial value.
+ */
+function resetValue(element: Element, name: string): unknown {
+  const key = `${element.localName}.${name}`;
+
+  if (!resetValues.has(key)) {
+    const probe = document.createElement(
+      element.localName
+    ) as unknown as Record<string, unknown>;
+    const initial = probe[name];
+
+    try {
+      probe[name] = undefined;
+      resetValues.set(
+        key,
+        Object.is(probe[name], initial) ? undefined : initial
+      );
+    } catch {
+      resetValues.set(key, initial);
+    }
+  }
+
+  return resetValues.get(key);
 }
+
+class OrDefaultDirective extends Directive {
+  private _bound = false;
+
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.PROPERTY) {
+      throw new Error(
+        'orDefault() binds a property: `.name=${orDefault(value)}`'
+      );
+    }
+  }
+
+  public render(value: unknown): unknown {
+    return value ?? noChange;
+  }
+
+  public override update(part: PropertyPart, [value]: [unknown]): unknown {
+    if (value !== undefined) {
+      this._bound = true;
+      return value;
+    }
+
+    if (!this._bound) {
+      return noChange;
+    }
+
+    this._bound = false;
+    return resetValue(part.element, part.name);
+  }
+}
+
+/**
+ * Binds a story arg to a property. An unset arg leaves the property alone. When a set
+ * arg becomes unset (Reset controls, a cleared number), the property gets its default.
+ */
+export const orDefault = directive(OrDefaultDirective);
 
 function showDialog(data: FormData) {
   const dialog = document.createElement('igc-dialog');

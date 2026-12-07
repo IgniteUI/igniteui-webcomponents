@@ -12,11 +12,11 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   dollars,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -27,109 +27,14 @@ defineComponents(
 );
 registerMaterialIcons('delete');
 
-// region default
 const metadata: Meta<IgcRadioComponent> = {
   title: 'Radio',
   component: 'igc-radio',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Lets the user select one option from a set. Radios with the same `name`\nform a group, and only one radio of the group is checked.',
-      },
-    },
-    actions: { handles: ['igcChange'] },
-  },
-  argTypes: {
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the group of the radio is required. A required group fails\nvalidation while none of its radios is checked.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    value: {
-      type: 'string',
-      description:
-        'The value of the control, submitted when the control is checked.',
-      control: 'text',
-    },
-    checked: {
-      type: 'boolean',
-      description:
-        'Whether the control is checked. A checked radio clears the other radios\nof its group.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    labelPosition: {
-      type: { name: 'enum', value: ['after', 'before'] },
-      description: 'The label position of the radio control.',
-      options: ['after', 'before'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'after' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: {
-    required: false,
-    checked: false,
-    labelPosition: 'after',
-    disabled: false,
-    invalid: false,
-  },
 };
 
 export default metadata;
 
-interface IgcRadioArgs {
-  /**
-   * Whether the group of the radio is required. A required group fails
-   * validation while none of its radios is checked.
-   */
-  required: boolean;
-  /** The value of the control, submitted when the control is checked. */
-  value: string;
-  /**
-   * Whether the control is checked. A checked radio clears the other radios
-   * of its group.
-   */
-  checked: boolean;
-  /** The label position of the radio control. */
-  labelPosition: 'after' | 'before';
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-}
-type Story = StoryObj<IgcRadioArgs>;
-
-// endregion
+type Story = StoryObj<IgcRadioComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -179,6 +84,18 @@ export const Default: Story = {
     value: 'express',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'required',
+        'value',
+        'checked',
+        'labelPosition',
+        'name',
+        'disabled',
+        'invalid',
+      ] satisfies (keyof IgcRadioComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -188,7 +105,7 @@ export const Default: Story = {
   },
   render: (args) => html`
     <igc-radio
-      .labelPosition=${args.labelPosition}
+      .labelPosition=${orDefault(args.labelPosition)}
       .name=${args.name}
       .value=${args.value}
       ?disabled=${args.disabled}
@@ -234,7 +151,6 @@ const subtotal = 84;
 const priceOf = (price: number) => (price ? dollars.format(price) : 'Free');
 
 export const DeliveryOptions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -360,7 +276,6 @@ const addresses = [
 ];
 
 export const SavedAddresses: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -496,7 +411,6 @@ const reasons = [
 ];
 
 export const CancelSubscription: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

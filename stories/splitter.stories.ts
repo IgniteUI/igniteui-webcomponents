@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
 import {
@@ -12,247 +11,25 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import {
-  disableStoryControls,
   readStored,
   renderInto,
   storyStyles,
   writeStored,
+  orDefault,
 } from './story.js';
 
 defineComponents(IgcButtonComponent, IgcInputComponent, IgcSplitterComponent);
 
-// region default
 const metadata: Meta<IgcSplitterComponent> = {
   title: 'Splitter',
   component: 'igc-splitter',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A splitter component that provides a resizable split-pane layout, dividing the view\ninto two panels - *start* and *end* - separated by a draggable bar.\n\nPanels can be resized by dragging the bar, using keyboard shortcuts, or collapsed/expanded\nusing the built-in collapse buttons or the programmatic `toggle()` API.\nNested splitters are supported for more complex layouts.\n\n## Keyboard interactions\n\nWhen the splitter bar is focused:\n\n| Key | Action |\n|---|---|\n| `Arrow Left` / `Arrow Right` | Resize panes (horizontal orientation) |\n| `Arrow Up` / `Arrow Down` | Resize panes (vertical orientation) |\n| `Home` | Snap start pane to its minimum size |\n| `End` | Snap start pane to its maximum size |\n| `Ctrl + Arrow Left` / `Ctrl + Arrow Up` | Expand the end pane if it is collapsed, else toggle the start pane |\n| `Ctrl + Arrow Right` / `Ctrl + Arrow Down` | Expand the start pane if it is collapsed, else toggle the end pane |\n\nIn a right-to-left context, `Arrow Left` and `Arrow Right` swap their actions.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcResizeStart',
-        'igcResizing',
-        'igcResizeEnd',
-        'igcLayoutChanged',
-      ],
-    },
-  },
-  argTypes: {
-    orientation: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description:
-        'The orientation of the splitter, which determines the direction of resizing and collapsing.\n\nChanging the orientation after the initial render returns the panes to the\nsizes set through `startSize` and `endSize`, or to automatic sizing. The\nsizes from a drag, a key press or a collapse were measured on the other\naxis, so they are dropped. The minimum and maximum sizes stay.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    disableCollapse: {
-      type: 'boolean',
-      description:
-        'Whether collapsing either pane is disabled. When `true`, this also hides\nthe expand/collapse buttons on the splitter bar.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disableResize: {
-      type: 'boolean',
-      description:
-        'Whether resizing the panes by dragging the splitter bar or using keyboard\nshortcuts is disabled. When `true`, this also hides the drag handle on the\nsplitter bar.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideCollapseButtons: {
-      type: 'boolean',
-      description:
-        'Whether the expand/collapse buttons on the splitter bar are hidden.\n\nThe buttons are also hidden when `disable-collapse` is true. While a pane\nis collapsed, only its expand button shows.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideDragHandle: {
-      type: 'boolean',
-      description:
-        'Whether the drag handle on the splitter bar is hidden.\n\nThe drag handle is also hidden when `disable-resize` is true.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    startMinSize: {
-      type: 'string',
-      description:
-        'The minimum size of the start pane.\n\nAccepts a CSS length with an explicit unit, e.g. `100px` or `20%`, or a\nunitless `0`. Setting `auto`, any other unitless or unparsable value, a\nnegative value, or a percentage above 100 removes the constraint.',
-      control: 'text',
-    },
-    endMinSize: {
-      type: 'string',
-      description:
-        'The minimum size of the end pane.\n\nAccepts a CSS length with an explicit unit, e.g. `100px` or `20%`, or a\nunitless `0`. Setting `auto`, any other unitless or unparsable value, a\nnegative value, or a percentage above 100 removes the constraint.',
-      control: 'text',
-    },
-    startMaxSize: {
-      type: 'string',
-      description:
-        'The maximum size of the start pane.\n\nAccepts a CSS length with an explicit unit, e.g. `500px` or `80%`, or a\nunitless `0`. Setting `auto`, any other unitless or unparsable value, a\nnegative value, or a percentage above 100 removes the constraint.',
-      control: 'text',
-    },
-    endMaxSize: {
-      type: 'string',
-      description:
-        'The maximum size of the end pane.\n\nAccepts a CSS length with an explicit unit, e.g. `500px` or `80%`, or a\nunitless `0`. Setting `auto`, any other unitless or unparsable value, a\nnegative value, or a percentage above 100 removes the constraint.',
-      control: 'text',
-    },
-    startSize: {
-      type: 'string',
-      description:
-        'The size of the start pane.\n\nAccepts a CSS length with an explicit unit, e.g. `200px` or `50%`, or a\nunitless `0`. Setting `auto`, any other unitless or unparsable value, a\nnegative value, or a percentage above 100 falls back to automatic sizing.',
-      control: 'text',
-    },
-    endSize: {
-      type: 'string',
-      description:
-        'The size of the end pane.\n\nAccepts a CSS length with an explicit unit, e.g. `200px` or `50%`, or a\nunitless `0`. Setting `auto`, any other unitless or unparsable value, a\nnegative value, or a percentage above 100 falls back to automatic sizing.',
-      control: 'text',
-    },
-    startCollapsed: {
-      type: 'boolean',
-      description:
-        'Whether the start pane is currently collapsed. Set this property to\ncollapse or expand the pane programmatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    endCollapsed: {
-      type: 'boolean',
-      description:
-        'Whether the end pane is currently collapsed. Set this property to\ncollapse or expand the pane programmatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    orientation: 'horizontal',
-    disableCollapse: false,
-    disableResize: false,
-    hideCollapseButtons: false,
-    hideDragHandle: false,
-    startCollapsed: false,
-    endCollapsed: false,
-  },
+  // A drag sends `igcResizing` on each move, and the actions panel slows the page down.
+  parameters: { actions: { disable: true } },
 };
 
 export default metadata;
 
-interface IgcSplitterArgs {
-  /**
-   * The orientation of the splitter, which determines the direction of resizing and collapsing.
-   *
-   * Changing the orientation after the initial render returns the panes to the
-   * sizes set through `startSize` and `endSize`, or to automatic sizing. The
-   * sizes from a drag, a key press or a collapse were measured on the other
-   * axis, so they are dropped. The minimum and maximum sizes stay.
-   */
-  orientation: 'horizontal' | 'vertical';
-  /**
-   * Whether collapsing either pane is disabled. When `true`, this also hides
-   * the expand/collapse buttons on the splitter bar.
-   */
-  disableCollapse: boolean;
-  /**
-   * Whether resizing the panes by dragging the splitter bar or using keyboard
-   * shortcuts is disabled. When `true`, this also hides the drag handle on the
-   * splitter bar.
-   */
-  disableResize: boolean;
-  /**
-   * Whether the expand/collapse buttons on the splitter bar are hidden.
-   *
-   * The buttons are also hidden when `disable-collapse` is true. While a pane
-   * is collapsed, only its expand button shows.
-   */
-  hideCollapseButtons: boolean;
-  /**
-   * Whether the drag handle on the splitter bar is hidden.
-   *
-   * The drag handle is also hidden when `disable-resize` is true.
-   */
-  hideDragHandle: boolean;
-  /**
-   * The minimum size of the start pane.
-   *
-   * Accepts a CSS length with an explicit unit, e.g. `100px` or `20%`, or a
-   * unitless `0`. Setting `auto`, any other unitless or unparsable value, a
-   * negative value, or a percentage above 100 removes the constraint.
-   */
-  startMinSize: string;
-  /**
-   * The minimum size of the end pane.
-   *
-   * Accepts a CSS length with an explicit unit, e.g. `100px` or `20%`, or a
-   * unitless `0`. Setting `auto`, any other unitless or unparsable value, a
-   * negative value, or a percentage above 100 removes the constraint.
-   */
-  endMinSize: string;
-  /**
-   * The maximum size of the start pane.
-   *
-   * Accepts a CSS length with an explicit unit, e.g. `500px` or `80%`, or a
-   * unitless `0`. Setting `auto`, any other unitless or unparsable value, a
-   * negative value, or a percentage above 100 removes the constraint.
-   */
-  startMaxSize: string;
-  /**
-   * The maximum size of the end pane.
-   *
-   * Accepts a CSS length with an explicit unit, e.g. `500px` or `80%`, or a
-   * unitless `0`. Setting `auto`, any other unitless or unparsable value, a
-   * negative value, or a percentage above 100 removes the constraint.
-   */
-  endMaxSize: string;
-  /**
-   * The size of the start pane.
-   *
-   * Accepts a CSS length with an explicit unit, e.g. `200px` or `50%`, or a
-   * unitless `0`. Setting `auto`, any other unitless or unparsable value, a
-   * negative value, or a percentage above 100 falls back to automatic sizing.
-   */
-  startSize: string;
-  /**
-   * The size of the end pane.
-   *
-   * Accepts a CSS length with an explicit unit, e.g. `200px` or `50%`, or a
-   * unitless `0`. Setting `auto`, any other unitless or unparsable value, a
-   * negative value, or a percentage above 100 falls back to automatic sizing.
-   */
-  endSize: string;
-  /**
-   * Whether the start pane is currently collapsed. Set this property to
-   * collapse or expand the pane programmatically.
-   */
-  startCollapsed: boolean;
-  /**
-   * Whether the end pane is currently collapsed. Set this property to
-   * collapse or expand the pane programmatically.
-   */
-  endCollapsed: boolean;
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcSplitterArgs>;
-
-// endregion
-
-// A drag sends `igcResizing` on each move, and the actions panel slows the page down.
-metadata.parameters = { ...metadata.parameters, actions: { disable: true } };
+type Story = StoryObj<IgcSplitterComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -318,6 +95,25 @@ export const Default: Story = {
     endMinSize: '16rem',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'orientation',
+        'disableCollapse',
+        'disableResize',
+        'hideCollapseButtons',
+        'hideDragHandle',
+        'startMinSize',
+        'endMinSize',
+        'startMaxSize',
+        'endMaxSize',
+        'startSize',
+        'endSize',
+        'startCollapsed',
+        'endCollapsed',
+        'locale',
+      ] satisfies (keyof IgcSplitterComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -330,20 +126,20 @@ export const Default: Story = {
     <igc-splitter
       class="sp-frame"
       aria-labelledby="sp-inbox-title"
-      .orientation=${args.orientation}
-      .startCollapsed=${args.startCollapsed}
-      .endCollapsed=${args.endCollapsed}
-      .disableCollapse=${args.disableCollapse}
-      .hideCollapseButtons=${args.hideCollapseButtons}
-      .hideDragHandle=${args.hideDragHandle}
-      .disableResize=${args.disableResize}
+      .orientation=${orDefault(args.orientation)}
+      .startCollapsed=${orDefault(args.startCollapsed)}
+      .endCollapsed=${orDefault(args.endCollapsed)}
+      .disableCollapse=${orDefault(args.disableCollapse)}
+      .hideCollapseButtons=${orDefault(args.hideCollapseButtons)}
+      .hideDragHandle=${orDefault(args.hideDragHandle)}
+      .disableResize=${orDefault(args.disableResize)}
       .startSize=${args.startSize}
-      .endSize=${args.endSize}
+      .endSize=${orDefault(args.endSize)}
       .startMinSize=${args.startMinSize}
-      .startMaxSize=${args.startMaxSize}
+      .startMaxSize=${orDefault(args.startMaxSize)}
       .endMinSize=${args.endMinSize}
-      .endMaxSize=${args.endMaxSize}
-      locale=${ifDefined(args.locale)}
+      .endMaxSize=${orDefault(args.endMaxSize)}
+      .locale=${orDefault(args.locale)}
     >
       <section
         slot="start"
@@ -422,7 +218,6 @@ dist/main.js     18.92 kB
 ✓ built in 812ms`;
 
 export const CodeEditor: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -558,7 +353,6 @@ const deviceOf = (width: number) =>
   breakpoints.find(({ min }) => width >= min)!.name;
 
 export const ResponsivePreview: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -757,7 +551,6 @@ const docsSections = [
 ];
 
 export const DocsLayout: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

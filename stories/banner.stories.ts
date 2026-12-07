@@ -14,7 +14,7 @@ import {
   registerIconFromText,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { delay, disableStoryControls, storyStyles } from './story.js';
+import { delay, storyStyles } from './story.js';
 
 defineComponents(
   IgcBannerComponent,
@@ -40,45 +40,14 @@ registerIconFromText(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M22.99 9C19.15 5.16 13.8 3.76 8.84 4.78l2.52 2.52c3.47-.17 6.99 1.05 9.63 3.7l2-2zm-4 4a9.793 9.793 0 0 0-4.49-2.56l3.53 3.53.96-.97zM2 3.05 5.07 6.1C3.6 6.82 2.22 7.78 1 9l1.99 2c1.24-1.24 2.67-2.16 4.2-2.77l2.24 2.24A9.684 9.684 0 0 0 5 13v.01L6.99 15a7.042 7.042 0 0 1 4.92-2.06L18.98 20l1.27-1.26L3.29 1.79 2 3.05zM9 17l3 3 3-3a4.237 4.237 0 0 0-6 0z"/></svg>'
 );
 
-// region default
 const metadata: Meta<IgcBannerComponent> = {
   title: 'Banner',
   component: 'igc-banner',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A non-modal notification banner that displays important, concise messages\nrequiring user acknowledgement.\n\nThe banner slides into view with an animated grow transition and renders\ninline, pushing the surrounding page content rather than overlaying it.\n\nThe component supports the\n[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).\nA button with `command="--show"`, `"--hide"` or `"--toggle"` and a\n`commandfor` that points to this element calls the matching method.',
-      },
-    },
-    actions: { handles: ['igcClosing', 'igcClosed'] },
-  },
-  argTypes: {
-    open: {
-      type: 'boolean',
-      description:
-        'Whether the banner is open.\n\nSetting it skips the animation and the close events. Use the `show()`,\n`hide()` and `toggle()` methods for an animated transition.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { open: false },
 };
 
 export default metadata;
 
-interface IgcBannerArgs {
-  /**
-   * Whether the banner is open.
-   *
-   * Setting it skips the animation and the close events. Use the `show()`,
-   * `hide()` and `toggle()` methods for an animated transition.
-   */
-  open: boolean;
-}
-type Story = StoryObj<IgcBannerArgs>;
-
-// endregion
+type Story = StoryObj<IgcBannerComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -145,6 +114,10 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: ['open'] satisfies (keyof IgcBannerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -176,7 +149,6 @@ export const Default: Story = {
 };
 
 export const Messages: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -256,7 +228,6 @@ export const Messages: Story = {
 };
 
 export const ConnectionStatus: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -383,7 +354,6 @@ export const ConnectionStatus: Story = {
 };
 
 export const TermsUpdate: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

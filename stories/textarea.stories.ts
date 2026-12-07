@@ -11,11 +11,11 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import {
-  disableStoryControls,
   formSubmitHandler,
   plural,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -25,237 +25,14 @@ defineComponents(
   IgcTextareaComponent
 );
 
-// region default
 const metadata: Meta<IgcTextareaComponent> = {
   title: 'Textarea',
   component: 'igc-textarea',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A multi-line plain-text field for a large amount of free-form text,\nfor example a comment in a review or feedback form.',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    autocomplete: {
-      type: 'string',
-      description:
-        'A hint for the browser on how to autofill the control.\nRefer to [this page](https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete) for additional information.',
-      control: 'text',
-    },
-    autocapitalize: {
-      type: 'string',
-      description:
-        'Whether and how the browser capitalizes the text that the user enters.\n\n[MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/autocapitalize).',
-      control: 'text',
-    },
-    inputMode: {
-      type: 'string',
-      description:
-        'A hint to the browser for which virtual keyboard layout to display.\n\n[MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inputmode)',
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label for the control.',
-      control: 'text',
-    },
-    maxLength: {
-      type: 'number',
-      description:
-        "The maximum number of characters (UTF-16 code units) that the user can enter.\nIf this value isn't specified, the user can enter an unlimited number of characters.",
-      control: 'number',
-    },
-    minLength: {
-      type: 'number',
-      description:
-        'The minimum number of characters (UTF-16 code units) that the value must have.',
-      control: 'number',
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    readOnly: {
-      type: 'boolean',
-      description: 'Whether the control is read-only.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    resize: {
-      type: { name: 'enum', value: ['vertical', 'auto', 'none'] },
-      description:
-        'How the user can resize the control.\nWith `auto`, the height of the control fits its content and the resize handle is hidden.',
-      options: ['vertical', 'auto', 'none'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'vertical' } },
-    },
-    rows: {
-      type: 'number',
-      description:
-        'The number of visible text lines of the control. As in the native textarea, a value\nless than 1 shows 2 lines.',
-      control: 'number',
-      table: { defaultValue: { summary: '3' } },
-    },
-    value: {
-      type: 'string',
-      description: 'The value of the component.',
-      control: 'text',
-    },
-    spellcheck: {
-      type: 'boolean',
-      description:
-        'Whether the browser checks the spelling of the value. As for the native attribute,\nonly the `"false"` attribute value turns the check off.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'true' } },
-    },
-    wrap: {
-      type: { name: 'enum', value: ['hard', 'soft', 'off'] },
-      description:
-        'How the control wraps long lines of text. With `off`, the lines do not wrap.\nUnlike the native element, `hard` does not add line breaks to the submitted value.\nRefer to [this page on MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/textarea#attributes)\nfor explanation of the available values.',
-      options: ['hard', 'soft', 'off'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'soft' } },
-    },
-    validateOnly: {
-      type: 'boolean',
-      description:
-        'Whether the validation rules apply without restricting user input. The user can type past `maxLength`.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: {
-    outlined: false,
-    readOnly: false,
-    resize: 'vertical',
-    rows: 3,
-    spellcheck: true,
-    wrap: 'soft',
-    validateOnly: false,
-    required: false,
-    disabled: false,
-    invalid: false,
-  },
 };
 
 export default metadata;
 
-interface IgcTextareaArgs {
-  /**
-   * A hint for the browser on how to autofill the control.
-   * Refer to [this page](https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete) for additional information.
-   */
-  autocomplete: string;
-  /**
-   * Whether and how the browser capitalizes the text that the user enters.
-   *
-   * [MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/autocapitalize).
-   */
-  autocapitalize: string;
-  /**
-   * A hint to the browser for which virtual keyboard layout to display.
-   *
-   * [MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inputmode)
-   */
-  inputMode: string;
-  /** The label for the control. */
-  label: string;
-  /**
-   * The maximum number of characters (UTF-16 code units) that the user can enter.
-   * If this value isn't specified, the user can enter an unlimited number of characters.
-   */
-  maxLength: number;
-  /** The minimum number of characters (UTF-16 code units) that the value must have. */
-  minLength: number;
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** Whether the control is read-only. */
-  readOnly: boolean;
-  /**
-   * How the user can resize the control.
-   * With `auto`, the height of the control fits its content and the resize handle is hidden.
-   */
-  resize: 'vertical' | 'auto' | 'none';
-  /**
-   * The number of visible text lines of the control. As in the native textarea, a value
-   * less than 1 shows 2 lines.
-   */
-  rows: number;
-  /** The value of the component. */
-  value: string;
-  /**
-   * Whether the browser checks the spelling of the value. As for the native attribute,
-   * only the `"false"` attribute value turns the check off.
-   */
-  spellcheck: boolean;
-  /**
-   * How the control wraps long lines of text. With `off`, the lines do not wrap.
-   * Unlike the native element, `hard` does not add line breaks to the submitted value.
-   * Refer to [this page on MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/textarea#attributes)
-   * for explanation of the available values.
-   */
-  wrap: 'hard' | 'soft' | 'off';
-  /** Whether the validation rules apply without restricting user input. The user can type past `maxLength`. */
-  validateOnly: boolean;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-}
-type Story = StoryObj<IgcTextareaArgs>;
-
-// endregion
+type Story = StoryObj<IgcTextareaComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -296,6 +73,30 @@ export const Default: Story = {
     placeholder: 'Where can the courier leave the parcel?',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'autocomplete',
+        'autocapitalize',
+        'inputMode',
+        'label',
+        'maxLength',
+        'minLength',
+        'outlined',
+        'placeholder',
+        'readOnly',
+        'resize',
+        'rows',
+        'value',
+        'spellcheck',
+        'wrap',
+        'validateOnly',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+      ] satisfies (keyof IgcTextareaComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -305,25 +106,25 @@ export const Default: Story = {
   },
   render: (args) => html`
     <igc-textarea
-      label=${ifDefined(args.label)}
+      label=${args.label}
       placeholder=${ifDefined(args.placeholder || undefined)}
-      name=${ifDefined(args.name)}
-      value=${ifDefined(args.value)}
-      autocomplete=${ifDefined(args.autocomplete)}
-      autocapitalize=${ifDefined(args.autocapitalize)}
-      inputmode=${ifDefined(args.inputMode)}
-      rows=${args.rows}
-      resize=${args.resize}
-      wrap=${args.wrap}
-      minlength=${ifDefined(args.minLength)}
-      maxlength=${ifDefined(args.maxLength)}
+      .name=${orDefault(args.name)}
+      .value=${orDefault(args.value)}
+      .autocomplete=${orDefault(args.autocomplete)}
+      .autocapitalize=${orDefault(args.autocapitalize)}
+      .inputMode=${orDefault(args.inputMode)}
+      .rows=${orDefault(args.rows)}
+      .resize=${orDefault(args.resize)}
+      .wrap=${orDefault(args.wrap)}
+      .minLength=${orDefault(args.minLength)}
+      .maxLength=${orDefault(args.maxLength)}
       ?outlined=${args.outlined}
       ?readonly=${args.readOnly}
       ?required=${args.required}
       ?disabled=${args.disabled}
       ?validate-only=${args.validateOnly}
-      .invalid=${args.invalid}
-      .spellcheck=${args.spellcheck}
+      .invalid=${orDefault(args.invalid)}
+      .spellcheck=${orDefault(args.spellcheck)}
     >
       <span slot="helper-text">The courier reads this note at your door.</span>
     </igc-textarea>
@@ -333,7 +134,6 @@ export const Default: Story = {
 const postLimit = 280;
 
 export const PostComposer: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -462,7 +262,6 @@ export const PostComposer: Story = {
 const stepsTemplate = '1. \n2. \n3. ';
 
 export const SupportRequest: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -545,7 +344,6 @@ const order = 'A-10482';
 const placeholder = /\[[^\]\n]+\]/g;
 
 export const CannedReplies: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -727,7 +525,6 @@ const video = {
 };
 
 export const EmbedCode: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

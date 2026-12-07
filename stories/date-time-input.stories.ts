@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 
 import {
@@ -14,10 +13,10 @@ import {
 } from 'igniteui-webcomponents';
 import { dateArg, formatDate, isWeekend, longDate } from './story-dates.js';
 import {
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -29,204 +28,14 @@ defineComponents(
   IgcSwitchComponent
 );
 
-// region default
 const metadata: Meta<IgcDateTimeInputComponent> = {
   title: 'DateTimeInput',
   component: 'igc-date-time-input',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'An input field to enter and edit a date and time value, with configurable input and display formats.',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    value: {
-      type: 'date',
-      description:
-        'The value of the input.\n\nOnly ever holds a committed value. While the user is typing, the intermediate\nstate lives in the masked text and is committed - together with an `igcChange`\nevent - when the edit is committed on blur. Use the `igcInput` event to observe\nthe value as it is being typed.',
-      control: 'date',
-    },
-    readOnly: {
-      type: 'boolean',
-      description:
-        'Whether the control is read-only. The user cannot change its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    mask: {
-      type: 'string',
-      description: 'The mask pattern of the component.',
-      control: 'text',
-    },
-    prompt: {
-      type: 'string',
-      description:
-        'The prompt symbol for the unfilled parts of the mask pattern.',
-      control: 'text',
-      table: { defaultValue: { summary: '_' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label for the control.',
-      control: 'text',
-    },
-    inputFormat: {
-      type: 'string',
-      description:
-        'The date format of the input while the user edits the value.\nWithout it, the input uses the input format of the locale.',
-      control: 'text',
-    },
-    min: {
-      type: 'date',
-      description: 'The minimum value required for the input to remain valid.',
-      control: 'date',
-    },
-    max: {
-      type: 'date',
-      description: 'The maximum value required for the input to remain valid.',
-      control: 'date',
-    },
-    displayFormat: {
-      type: 'string',
-      description:
-        'The format of the value while the input does not have focus.\nWithout it, the input uses `inputFormat` when set, else the display format of the locale.',
-      control: 'text',
-    },
-    spinLoop: {
-      type: 'boolean',
-      description:
-        'Whether a spun date part wraps around at its limits.\nWhen false, the part stops at its minimum or maximum.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'true' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale used to format the display value. Without it, the input takes\nits own `lang`, else the locale of the nearest ancestor that has a\n`locale` (a component) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    readOnly: false,
-    prompt: '_',
-    required: false,
-    disabled: false,
-    invalid: false,
-    outlined: false,
-    spinLoop: true,
-  },
 };
 
 export default metadata;
 
-interface IgcDateTimeInputArgs {
-  /**
-   * The value of the input.
-   *
-   * Only ever holds a committed value. While the user is typing, the intermediate
-   * state lives in the masked text and is committed - together with an `igcChange`
-   * event - when the edit is committed on blur. Use the `igcInput` event to observe
-   * the value as it is being typed.
-   */
-  value: Date;
-  /** Whether the control is read-only. The user cannot change its value. */
-  readOnly: boolean;
-  /** The mask pattern of the component. */
-  mask: string;
-  /** The prompt symbol for the unfilled parts of the mask pattern. */
-  prompt: string;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The label for the control. */
-  label: string;
-  /**
-   * The date format of the input while the user edits the value.
-   * Without it, the input uses the input format of the locale.
-   */
-  inputFormat: string;
-  /** The minimum value required for the input to remain valid. */
-  min: Date;
-  /** The maximum value required for the input to remain valid. */
-  max: Date;
-  /**
-   * The format of the value while the input does not have focus.
-   * Without it, the input uses `inputFormat` when set, else the display format of the locale.
-   */
-  displayFormat: string;
-  /**
-   * Whether a spun date part wraps around at its limits.
-   * When false, the part stops at its minimum or maximum.
-   */
-  spinLoop: boolean;
-  /**
-   * The locale used to format the display value. Without it, the input takes
-   * its own `lang`, else the locale of the nearest ancestor that has a
-   * `locale` (a component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcDateTimeInputArgs>;
-
-// endregion
+type Story = StoryObj<IgcDateTimeInputComponent>;
 
 const MINUTE = 60 * 1000;
 
@@ -311,6 +120,27 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'readOnly',
+        'prompt',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'outlined',
+        'placeholder',
+        'label',
+        'inputFormat',
+        'min',
+        'max',
+        'displayFormat',
+        'spinLoop',
+        'locale',
+      ] satisfies (keyof IgcDateTimeInputComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -326,13 +156,13 @@ export const Default: Story = {
   render: (args) => html`
     <igc-date-time-input
       style="max-width: 20rem"
-      label=${ifDefined(args.label)}
-      name=${ifDefined(args.name)}
-      placeholder=${ifDefined(args.placeholder)}
-      input-format=${ifDefined(args.inputFormat)}
-      display-format=${ifDefined(args.displayFormat)}
-      prompt=${args.prompt}
-      .locale=${args.locale}
+      label=${args.label}
+      .name=${orDefault(args.name)}
+      .placeholder=${orDefault(args.placeholder)}
+      input-format=${args.inputFormat}
+      .displayFormat=${orDefault(args.displayFormat)}
+      .prompt=${orDefault(args.prompt)}
+      .locale=${orDefault(args.locale)}
       .value=${dateArg(args.value)}
       .min=${dateArg(args.min)}
       .max=${dateArg(args.max)}
@@ -349,7 +179,6 @@ export const Default: Story = {
 };
 
 export const Meeting: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -489,7 +318,6 @@ const week = [
 ];
 
 export const OpeningHours: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -652,7 +480,6 @@ function formatMonths(start: Date, end: Date): string {
 }
 
 export const WorkHistory: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -758,7 +585,6 @@ const locales = [
 ];
 
 export const Locales: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -798,7 +624,6 @@ export const Locales: Story = {
 };
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

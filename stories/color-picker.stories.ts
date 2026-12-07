@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { range } from 'lit/directives/range.js';
 import { ref } from 'lit/directives/ref.js';
 
@@ -10,11 +9,7 @@ import {
   IgcColorPickerComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
-import {
-  disableStoryControls,
-  formControls,
-  formSubmitHandler,
-} from './story.js';
+import { formControls, formSubmitHandler, orDefault } from './story.js';
 
 defineComponents(
   IgcColorPickerComponent,
@@ -22,278 +17,17 @@ defineComponents(
   IgcButtonComponent
 );
 
-// region default
 const metadata: Meta<IgcColorPickerComponent> = {
   title: 'ColorPicker',
   component: 'igc-color-picker',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Color input component.\n\nThe user picks a color with the color area, the hue slider and the optional\nalpha slider. The area is saturation by value. In the `oklch` format it spans\nthe display-p3 gamut, and a line marks where the sRGB gamut ends. The user\ncan also type any CSS color string, such as hex, `rgb()`, `hsl()`, `oklch()`\nor a named color.\n\nThe component supports pre-defined swatches and the native EyeDropper API,\nwhere the browser provides one. The anchor is a trigger button\n(`mode="default"`) or an editable text field (`mode="input"`).',
-      },
-    },
-    actions: {
-      handles: [
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-        'igcInput',
-        'igcChange',
-      ],
-    },
-  },
-  argTypes: {
-    label: {
-      type: 'string',
-      description:
-        'The label of the component.\n\nIn `mode="input"` the component forwards the label to the anchor input.\nIn `mode="default"` it renders the label as a separate element.',
-      control: 'text',
-    },
-    value: {
-      type: 'string',
-      description:
-        'The value of the component as a CSS color string. Accepts any CSS color,\nsuch as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.\n\nThe component keeps a color outside the sRGB gamut. The `hex`, `rgb` and\n`hsl` formats give its sRGB copy: the same OKLCH lightness and hue with\nless chroma. A write of that copy keeps the color, so a framework that\nwrites the value back does not drop it.\n\nAn empty, whitespace-only or invalid string clears the value. So does a\ncolor that depends on its context: `currentcolor`, `var()`, `light-dark()`\nor a system color.',
-      control: 'text',
-    },
-    format: {
-      type: { name: 'enum', value: ['hex', 'rgb', 'hsl', 'oklch'] },
-      description:
-        'The color format of the string value.\n\nA format change renders `value` in the new notation. The color does not\nchange, so the component emits no `igcInput` or `igcChange`. A color\noutside the sRGB gamut stays, so a switch back to `oklch` shows it again.',
-      options: ['hex', 'rgb', 'hsl', 'oklch'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'hex' } },
-    },
-    hideFormats: {
-      type: 'boolean',
-      description: 'Whether the format select is hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    showAlpha: {
-      type: 'boolean',
-      description: 'Whether to show the alpha slider and input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    mode: {
-      type: { name: 'enum', value: ['default', 'input'] },
-      description:
-        'The mode of the color picker.\n\nIn `"default"` mode the anchor is a trigger button. In `"input"` mode the\nanchor is an editable text field with a color swatch prefix. The prefix\nalso opens the picker.',
-      options: ['default', 'input'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'default' } },
-    },
-    selectionCommit: {
-      type: { name: 'enum', value: ['immediate', 'confirm'] },
-      description:
-        'When the changes of the user in the popup apply. With `confirm`, they\nchange a draft: `value` keeps its color, and the popup shows the initial\ncolor beside the draft. Apply, or Enter on the canvas marker, a slider or\na swatch, applies the draft with one `igcChange`. Cancel and every other\nclose drop it.',
-      options: ['immediate', 'confirm'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'immediate' } },
-    },
-    views: {
-      type: 'string',
-      description:
-        'The views of the popup, as a space-separated list of `gradient` and\n`swatches`. With both views, a view switcher shows at the top.\n\nWith only the gradient view, the swatch list shows below the gradient\ncontrols. With the swatch view, the swatch list shows only in that view.',
-      control: 'text',
-      table: { defaultValue: { summary: 'gradient' } },
-    },
-    activeView: {
-      type: { name: 'enum', value: ['gradient', 'swatches'] },
-      description:
-        'The view on screen in the popup: `gradient` or `swatches`. The view\nswitcher sets it and emits no event. A view that `views` does not have\ngives the first view of `views`.',
-      options: ['gradient', 'swatches'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'gradient' } },
-    },
-    contrastAgainst: {
-      type: 'string',
-      description:
-        'The background color of the contrast readout in the popup, as any CSS\ncolor. A color that depends on its context, such as a `var()`, resolves\nfrom the popup. The readout shows the WCAG 2 contrast ratio of the value\nover this color, with the AA and AAA levels for normal text. An empty or\ninvalid color hides it.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description:
-        'Whether the component is open. A disabled form control stays closed.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'The behavior of the component when a parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    format: 'hex',
-    hideFormats: false,
-    showAlpha: false,
-    mode: 'default',
-    selectionCommit: 'immediate',
-    views: 'gradient',
-    activeView: 'gradient',
-    contrastAgainst: '',
-    required: false,
-    disabled: false,
-    invalid: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
+  // A drag sends `igcInput` on each move, and the actions panel slows the page down.
+  // The Events story logs them.
+  parameters: { actions: { disable: true } },
 };
 
 export default metadata;
 
-interface IgcColorPickerArgs {
-  /**
-   * The label of the component.
-   *
-   * In `mode="input"` the component forwards the label to the anchor input.
-   * In `mode="default"` it renders the label as a separate element.
-   */
-  label: string;
-  /**
-   * The value of the component as a CSS color string. Accepts any CSS color,
-   * such as hex, `rgb()`, `hsl()`, `oklch()`, `color()` or a named color.
-   *
-   * The component keeps a color outside the sRGB gamut. The `hex`, `rgb` and
-   * `hsl` formats give its sRGB copy: the same OKLCH lightness and hue with
-   * less chroma. A write of that copy keeps the color, so a framework that
-   * writes the value back does not drop it.
-   *
-   * An empty, whitespace-only or invalid string clears the value. So does a
-   * color that depends on its context: `currentcolor`, `var()`, `light-dark()`
-   * or a system color.
-   */
-  value: string;
-  /**
-   * The color format of the string value.
-   *
-   * A format change renders `value` in the new notation. The color does not
-   * change, so the component emits no `igcInput` or `igcChange`. A color
-   * outside the sRGB gamut stays, so a switch back to `oklch` shows it again.
-   */
-  format: 'hex' | 'rgb' | 'hsl' | 'oklch';
-  /** Whether the format select is hidden. */
-  hideFormats: boolean;
-  /** Whether to show the alpha slider and input. */
-  showAlpha: boolean;
-  /**
-   * The mode of the color picker.
-   *
-   * In `"default"` mode the anchor is a trigger button. In `"input"` mode the
-   * anchor is an editable text field with a color swatch prefix. The prefix
-   * also opens the picker.
-   */
-  mode: 'default' | 'input';
-  /**
-   * When the changes of the user in the popup apply. With `confirm`, they
-   * change a draft: `value` keeps its color, and the popup shows the initial
-   * color beside the draft. Apply, or Enter on the canvas marker, a slider or
-   * a swatch, applies the draft with one `igcChange`. Cancel and every other
-   * close drop it.
-   */
-  selectionCommit: 'immediate' | 'confirm';
-  /**
-   * The views of the popup, as a space-separated list of `gradient` and
-   * `swatches`. With both views, a view switcher shows at the top.
-   *
-   * With only the gradient view, the swatch list shows below the gradient
-   * controls. With the swatch view, the swatch list shows only in that view.
-   */
-  views: string;
-  /**
-   * The view on screen in the popup: `gradient` or `swatches`. The view
-   * switcher sets it and emits no event. A view that `views` does not have
-   * gives the first view of `views`.
-   */
-  activeView: 'gradient' | 'swatches';
-  /**
-   * The background color of the contrast readout in the popup, as any CSS
-   * color. A color that depends on its context, such as a `var()`, resolves
-   * from the popup. The readout shows the WCAG 2 contrast ratio of the value
-   * over this color, with the AA and AAA levels for normal text. An empty or
-   * invalid color hides it.
-   */
-  contrastAgainst: string;
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** Whether the component is open. A disabled form control stays closed. */
-  open: boolean;
-  /**
-   * The behavior of the component when a parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcColorPickerArgs>;
-
-// endregion
+type Story = StoryObj<IgcColorPickerComponent>;
 
 /**
  * Layout shared by the multi-sample stories.
@@ -347,13 +81,34 @@ function showValue(picker: IgcColorPickerComponent): void {
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'label',
+        'value',
+        'format',
+        'hideFormats',
+        'showAlpha',
+        'mode',
+        'selectionCommit',
+        'views',
+        'activeView',
+        'contrastAgainst',
+        'locale',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcColorPickerComponent)[],
+    },
     docs: {
       description: {
         story:
           'A fully interactive color picker. Use the controls panel to explore `mode`, `format`, `showAlpha`, `hideFormats`, `selectionCommit`, `scrollStrategy` and the validation properties.',
       },
     },
-    actions: { handles: [] },
   },
   args: {
     label: 'Pick a color',
@@ -365,15 +120,15 @@ export const Default: Story = {
       <igc-color-picker
         .label=${args.label}
         .value=${args.value ?? ''}
-        .name=${args.name}
-        .format=${args.format}
-        .mode=${args.mode}
-        .selectionCommit=${args.selectionCommit}
-        .scrollStrategy=${args.scrollStrategy}
-        .views=${args.views}
-        .activeView=${args.activeView}
-        .contrastAgainst=${args.contrastAgainst}
-        locale=${ifDefined(args.locale)}
+        .name=${orDefault(args.name)}
+        .format=${orDefault(args.format)}
+        .mode=${orDefault(args.mode)}
+        .selectionCommit=${orDefault(args.selectionCommit)}
+        .scrollStrategy=${orDefault(args.scrollStrategy)}
+        .views=${orDefault(args.views)}
+        .activeView=${orDefault(args.activeView)}
+        .contrastAgainst=${orDefault(args.contrastAgainst)}
+        .locale=${orDefault(args.locale)}
         ?hide-formats=${args.hideFormats}
         ?show-alpha=${args.showAlpha}
         ?required=${args.required}
@@ -394,7 +149,6 @@ export const Default: Story = {
 };
 
 export const Formats: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -402,7 +156,6 @@ export const Formats: Story = {
           '`format` sets the notation of `value`. The first four pickers hold the same translucent color, and the text under each one shows the `value` string that the component reports. The format switcher in the picker changes the notation, not the color, so it emits no `igcInput` or `igcChange`. `hide-formats` removes the switcher and locks the notation, as in the last picker. `show-alpha` adds the alpha slider and input in whole percent. The anchor then shows the opaque color over its left half and the real opacity over the full surface.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => {
     const refresh = (event: Event) =>
@@ -450,7 +203,6 @@ export const Formats: Story = {
 };
 
 export const States: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -458,7 +210,6 @@ export const States: Story = {
           'The same states in both anchor modes. `mode="default"` renders a trigger button. `mode="input"` renders an editable text field with the swatch as its prefix. The field accepts any CSS color string, reverts an invalid string to the current value and clears the picker when it is empty. With no value the anchor shows a checkered "no color" pattern, and the picker opens at the white corner of the canvas with the hue slider at red.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => html`
     <style>
@@ -522,7 +273,6 @@ export const States: Story = {
 };
 
 export const Swatches: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -530,7 +280,6 @@ export const Swatches: Story = {
           'A text highlight tool. `swatches` renders preset colors under the picker controls, and a click on a swatch sets the value. A swatch accepts any CSS color string, but the presets here use hex, the format of `value`, so that the handler can find duplicates. When the user commits a color that is not in the list, the `igcChange` handler adds it to the start of the list as a recent color, and keeps at most 10 swatches.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => {
     const limit = 10;
@@ -578,7 +327,6 @@ export const Swatches: Story = {
 };
 
 export const RecentColors: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -586,7 +334,6 @@ export const RecentColors: Story = {
           'Recent colors that the app keeps. The `igcChange` handler adds each committed color to the start of the "Recent" swatch group, and keeps at most 8. The component has no API for recent colors: the swatch groups are light DOM children, so the app owns the list, its order and its storage. The "Palette" group stays the same, and its first swatch has no color.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => {
     const limit = 8;
@@ -654,7 +401,6 @@ export const RecentColors: Story = {
 };
 
 export const ConfirmMode: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -662,7 +408,6 @@ export const ConfirmMode: Story = {
           'With `selection-commit="confirm"`, the changes in the popup are a draft. `value`, shown under the picker, keeps its color, and the picker emits no `igcInput`. Apply, or <kbd>Enter</kbd> on the canvas marker, a slider or a swatch, applies the draft with one `igcChange`. Cancel, <kbd>Escape</kbd> and an outside click drop it. The preview shows the initial color first and the draft second; a click on the initial color restores it. The text in the popup comes from the `footer` slot.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => html`
     ${samples}
@@ -686,7 +431,6 @@ export const ConfirmMode: Story = {
 };
 
 export const ThemeEditor: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -694,7 +438,6 @@ export const ThemeEditor: Story = {
           'A theme editor with a live preview. The surface is a color panel. The Primary and Text pickers validate their contrast against the surface value: below 4.5:1, a picker is invalid and its `custom-error` slot shows the ratio. A change of the surface validates both pickers again.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => {
     const minimum = 4.5;
@@ -848,7 +591,6 @@ export const ThemeEditor: Story = {
 };
 
 export const ChartSeries: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -856,7 +598,6 @@ export const ChartSeries: Story = {
           'A chart legend where each series has a compact color picker. The pickers have no visible label, so `aria-label` on each host names the trigger button. The `anchor` part makes the trigger round, `hide-formats` removes the format switcher, and `swatches` offers a chart palette. The bars change color on `igcInput`.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => {
     const series = [
@@ -986,8 +727,8 @@ export const ChartSeries: Story = {
 };
 
 export const Events: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
+    actions: { disable: false },
     docs: {
       description: {
         story:
@@ -1059,7 +800,6 @@ export const Events: Story = {
 };
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1067,7 +807,6 @@ export const Form: Story = {
           'A brand settings form. Each picker submits its `value` in its `format` under `name`. The required accent color shows the `value-missing` slot after a submit or a change. Reset restores the value that each control had at render time. A disabled fieldset disables the pickers in it and removes them from the form data.',
       },
     },
-    actions: { handles: [] },
   },
   render: () => html`
     ${samples}
@@ -1124,13 +863,21 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'label',
+        'value',
+        'mode',
+        'scrollStrategy',
+      ] satisfies (keyof IgcColorPickerComponent)[],
+    },
     docs: {
       description: {
         story:
           'A color picker opens inside a scrolling panel. A panel can be a settings pane, a dialog body or a side drawer. The `scroll-strategy` property sets what happens to the picker when the panel scrolls. If the value is `hide`, the picker hides while the anchor is out of view. `hide` is the default value. If the value is `scroll`, the picker follows the anchor. If the value is `close`, the picker closes.',
       },
     },
-    actions: { handles: [] },
   },
   render: ({ label, value, mode, scrollStrategy }) => html`
     <style>
@@ -1153,7 +900,7 @@ export const InScrollingPanel: Story = {
       <igc-color-picker
         .label=${label}
         .value=${value ?? ''}
-        .mode=${mode}
+        .mode=${orDefault(mode)}
         .scrollStrategy=${scrollStrategy}
       ></igc-color-picker>
 

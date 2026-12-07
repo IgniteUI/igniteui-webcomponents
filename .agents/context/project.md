@@ -29,7 +29,7 @@ Read them before making changes; if they disagree with this file, they win.
 - `src/styles/`: global SCSS utilities, mixins and themes
 - `src/index.ts`: the public entry point of the package
 - `stories/`: Storybook stories, one per component tag
-- `scripts/`: build, styles, stories, typedoc and changelog scripts; `scripts/_package.json`
+- `scripts/`: build, styles, typedoc and changelog scripts; `scripts/_package.json`
   is the published manifest
 - `public-api.json`: the committed snapshot of the public API that `npm run check` compares
   against
@@ -57,8 +57,7 @@ component or a bug fix, update `CHANGELOG.md`.
 - `tsconfig*.json` compiler options (strict mode is required)
 - `package-lock.json` or new runtime dependencies; prefer native platform features
 - Public API names, tag names, events or CSS parts without a deprecation plan
-- Generated output: `src/**/*.css.ts`, the `// region default` block of stories,
-  `custom-elements.json`, `dist/`
+- Generated output: `src/**/*.css.ts`, `custom-elements.json`, `dist/`
 - `public-api.json` by hand; regenerate it with `npm run public-api:update`, and only for an
   intended public API change
 - `api-reference/` by hand; `npm run public-api:update` regenerates it from the JSDoc

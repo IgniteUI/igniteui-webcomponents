@@ -16,14 +16,21 @@ import { GAMUT_TOLERANCE, gamutChroma } from './oklch.js';
 /** Room outside 0-255 for float error and 6-digit browser serializations. */
 const CHANNEL_TOLERANCE = 1e-3;
 
+/**
+ * A copy clamps a color this close to its gamut, in 0-255 channel steps: the
+ * `oklch()` text reads back up to a step out, where a chroma cut can jump off
+ * the black-to-blue spike.
+ */
+const CLAMP_DISTANCE = 1;
+
 /** The channels (0-255) of an sRGB color in a gamut. */
 function channelsIn(rgb: RGB, gamut: Gamut): RGB {
   return gamut === 'srgb' ? rgb : converter.rgb.p3(rgb);
 }
 
-function inRange(channels: RGB): boolean {
+function inRange(channels: RGB, tolerance = CHANNEL_TOLERANCE): boolean {
   return channels.every((channel) =>
-    numberInRangeInclusive(channel, -CHANNEL_TOLERANCE, 255 + CHANNEL_TOLERANCE)
+    numberInRangeInclusive(channel, -tolerance, 255 + tolerance)
   );
 }
 
@@ -34,12 +41,13 @@ export function isInGamut(rgb: RGB, gamut: Gamut): boolean {
 
 /**
  * The copy of an sRGB color in a gamut, as channels (0-255) of that gamut: the
- * color itself, or the same OKLCH lightness and hue with less chroma.
+ * color itself, its clamped channels within a step of the gamut, or the
+ * same OKLCH lightness and hue with less chroma.
  */
 export function toGamut(rgb: RGB, gamut: Gamut): RGB {
   let channels = channelsIn(rgb, gamut);
 
-  if (!inRange(channels)) {
+  if (!inRange(channels, CLAMP_DISTANCE)) {
     const [lightness, chroma, hue] = converter.rgb.oklch(rgb);
     // Past white or black, no chroma fits.
     const inside = clamp(lightness, 0, 100);
