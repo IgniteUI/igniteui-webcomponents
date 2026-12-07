@@ -8,6 +8,7 @@ import {
 import { property, state } from 'lit/decorators.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { styleMap } from 'lit/directives/style-map.js';
+import { transitionsSettled } from '#animations/css-transitions.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { createMutationController } from '#internals/controllers/mutation-observer.js';
 import { addResizeObserverController } from '#internals/controllers/resize-observer.js';
@@ -402,8 +403,7 @@ export default class IgcSkeletonComponent extends LitElement {
     const reveal = ++this._reveals;
     this._internals.setState('revealing', true);
 
-    const animations = this._content.value?.getAnimations() ?? [];
-    await Promise.allSettled(animations.map(({ finished }) => finished));
+    await transitionsSettled(this._content.value?.getAnimations() ?? []);
 
     if (reveal === this._reveals) {
       this._endReveal();

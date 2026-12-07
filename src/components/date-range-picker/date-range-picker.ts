@@ -1,33 +1,30 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, query, queryAll, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { addAriaProjector } from '#internals/controllers/aria-projection.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { convertToDateRange } from '#internals/date/converters.js';
-import { CalendarDay, truncateTime } from '#internals/date/model.js';
 import { blazorAdditionalDependencies } from '#internals/decorators/blazorAdditionalDependencies.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import {
-  getDateTimeFormat,
-  getLocaleDateTimeFormats,
-} from '#internals/i18n/date-formats.js';
+import { getDateTimeFormat } from '#internals/i18n/date-formats.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
-import { FormValueDateRangeTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
-import { firstOf, isEmpty, lastOf } from '#internals/utils/arrays.js';
+import { isEmpty } from '#internals/utils/arrays.js';
 import { bindIf } from '#internals/utils/lit.js';
 import { asNumber, clamp } from '#internals/utils/math.js';
+import { equal } from '#internals/utils/objects.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/date-range-picker/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import IgcButtonComponent from '../button/button.js';
-import { datesChanged } from '../calendar/helpers.js';
-import type { CalendarSelection } from '../calendar/types.js';
+import { renderConfirmButtons } from '../button/confirm-buttons.js';
+import type { DateRangeDescriptor } from '../calendar/types.js';
+import type { CommitPolicy } from '../date-picker/commit-session.js';
 import {
   IgcDatePickerBaseComponent,
   type IgcPickerBaseEventMap,
@@ -46,24 +43,76 @@ import { DateRangePosition } from './date-range-mask-parser.js';
 import { styles } from './date-range-picker.base.css.js';
 import { dateRangeI18nConfig } from './i18n.js';
 import IgcPredefinedRangesAreaComponent from './predefined-ranges-area.js';
+import {
+  findRangeChip,
+  isPredefinedRangeKey,
+  type RangeSelectEvent,
+} from './predefined-ranges.js';
+import { type RangeEditors, rangeEditors } from './range-editors.js';
+import {
+  isSameDays,
+  normalizeRange,
+  rangeShape,
+  rangeTransformers,
+} from './range-shape.js';
 import { styles as shared } from './themes/shared/date-range-picker.common.css.js';
-import { dateRangeValidators, isCompleteDateRange } from './validators.js';
+import { dateRangeValidators } from './validators.js';
 
 export type { DateRangeValue } from '../types.js';
 
 /* jsonAPIPlainObject */
 /** A predefined date range with label for {@link IgcDateRangePickerComponent.customRanges} */
 export interface CustomDateRange {
+  /** The text of the chip. */
   label: string;
-  dateRange: DateRangeValue;
+  /** The range of the chip. `getDateRange` replaces it. */
+  dateRange?: DateRangeValue;
+  /** The key of the range, which `selectedRange` reports. Without it, the key is the label. */
+  key?: string;
+  /* blazorSuppress */
+  /**
+   * Returns the range when the user selects the chip, or when `selectedRange` selects it.
+   * With `min`, `max` or `disabledDates`, the picker also calls it when it shows the chips.
+   * Use it for a period relative to today, such as the last quarter. It replaces `dateRange`.
+   */
+  getDateRange?: () => DateRangeValue;
 }
 
-export type IgcDateRangePickerComponentEventMap =
-  IgcPickerBaseEventMap<DateRangeValue>;
+/** The keys of the built-in ranges. Weeks start on `weekStart`, and quarters are calendar quarters. */
+export type PredefinedRangeKey =
+  | 'today'
+  | 'yesterday'
+  | 'last7Days'
+  | 'last30Days'
+  | 'lastWeek'
+  | 'currentMonth'
+  | 'lastMonth'
+  | 'currentQuarter'
+  | 'lastQuarter'
+  | 'quarterToDate'
+  | 'currentYear'
+  | 'lastYear'
+  | 'yearToDate';
+
+export interface IgcSelectedRangeChangeEventArgs {
+  /** The key of the range, or `null` when the value does not come from a range. */
+  key: string | null;
+  /** The label of the range, or `null` when the key is `null`. */
+  label: string | null;
+  /** The value of the picker. */
+  value: DateRangeValue | null;
+}
+
+export interface IgcDateRangePickerComponentEventMap extends IgcPickerBaseEventMap<DateRangeValue> {
+  igcSelectedRangeChange: CustomEvent<IgcSelectedRangeChangeEventArgs>;
+}
 
 export type { DateRangePickerResourceStringsType } from './i18n.js';
 
 const nextId = createIdGenerator('date-range-picker');
+
+/** The chips check their ranges on each open, so a relative range follows the day. */
+const noConstraints: DateRangeDescriptor[] = [];
 const Slots = setSlots(
   'prefix',
   'prefix-start',
@@ -134,6 +183,7 @@ const Slots = setSlots(
  * @fires igcClosed - Emitted after a user interaction closes the calendar.
  * @fires igcChange - Emitted when the user commits a change to the value.
  * @fires igcInput - Emitted when the user types in an input.
+ * @fires igcSelectedRangeChange - Emitted before `igcChange` when a commit of the user changes `selectedRange`. In dialog mode, Done commits.
  *
  * @csspart inputs - The wrapper of the start input, the separator and the end input (two inputs).
  * @csspart separator - The separator element between the two inputs.
@@ -238,31 +288,42 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     slots: Slots,
   });
 
-  protected override readonly _formValue = createFormValueState(this, {
-    initialValue: { start: null, end: null },
-    transformers: FormValueDateRangeTransformers,
-  });
+  protected override readonly _shape = rangeShape;
+
+  protected override readonly _formValue =
+    createFormValueState<DateRangeValue | null>(this, {
+      initialValue: null,
+      transformers: rangeTransformers,
+    });
 
   protected override _visibleMonths = 2;
 
   private _placeholder?: string;
 
-  /** The range reflected in the calendar, committed or still being typed. */
-  @state({ hasChanged: datesChanged })
-  private _calendarRange: Date[] | null = null;
+  /** The key of the range that set the value. */
+  @state()
+  private _rangeKey: string | null = null;
 
-  @queryAll(IgcDateTimeInputComponent.tagName)
-  private readonly _inputs!: NodeListOf<IgcDateTimeInputComponent>;
+  /** The key at the last commit. */
+  private _committedRangeKey: string | null = null;
 
-  @query(IgcDateRangeInputComponent.tagName)
-  private readonly _input!: IgcDateRangeInputComponent;
+  /** Whether `_rangeKey` waits for `customRanges`. */
+  private _rangeKeyPending = false;
 
-  protected override get _editors(): PickerEditor[] {
-    return this.useTwoInputs ? Array.from(this._inputs) : [this._input];
+  /** The key of a chip, for the write of its range. */
+  private _chipKey?: string;
+
+  private get _editors(): RangeEditors {
+    return rangeEditors(this.renderRoot, this.useTwoInputs);
   }
 
-  private get _firstDefinedInRange(): Date | null {
-    return this.value?.start ?? this.value?.end ?? null;
+  protected override get _ownedEditors(): PickerEditor[] {
+    // The render root is created on the first connect.
+    return this.renderRoot ? this._editors.editors() : [];
+  }
+
+  private get _committedRange(): DateRangeValue | null {
+    return this._reportedValue as DateRangeValue | null;
   }
 
   // #endregion
@@ -270,101 +331,99 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   // #region Base class hooks
 
   protected override get _value(): DateRangeValue | null {
-    return this.value;
+    return super._value;
   }
 
-  /** A user change. It stays uncommitted until the picker emits `igcChange`. */
+  /** A chip sets its key. The committed dates bring back the committed key; other dates clear it. */
   protected override set _value(value: DateRangeValue | null) {
+    const chipKey = this._chipKey;
+    this._chipKey = undefined;
+
+    if ((chipKey ?? this._rangeKey ?? this._committedRangeKey) === null) {
+      super._value = value;
+      return;
+    }
+
     const previous = this.value;
-    this._formValue.setValueAndFormState(value);
-    this._setCalendarRangeValues();
-    this.requestUpdate('value', previous);
-  }
+    const committed = this._committedRange;
+    super._value = value;
 
-  protected override get _hasValue(): boolean {
-    return this._firstDefinedInRange !== null;
-  }
+    const key =
+      chipKey ??
+      (this._formValue.isSameValue(this.value, committed)
+        ? this._committedRangeKey
+        : this._formValue.isSameValue(this.value, previous)
+          ? this._rangeKey
+          : null);
 
-  protected override get _calendarSelection(): CalendarSelection {
-    return 'range';
-  }
-
-  protected override get _calendarValues(): Date[] | null {
-    return this._calendarRange;
-  }
-
-  protected override get _defaultActiveDate(): Date | null {
-    return this._firstDefinedInRange;
+    if (key !== this._rangeKey) {
+      this._rangeKey = key;
+      this._rangeKeyPending = false;
+    }
   }
 
   protected override get _calendarResourceStrings() {
     return this.resourceStrings;
   }
 
-  protected override get _defaultDisplayFormat(): string | undefined {
-    return this._inputFormat ?? getLocaleDateTimeFormats(this.locale).display;
-  }
+  /** With two inputs, the editor of an end that keeps its date keeps its edit. */
+  protected override _editAfterValueChange(
+    previous: DateRangeValue | null
+  ): { value: DateRangeValue | null } | undefined {
+    if (!(this.useTwoInputs && this._editValue)) return undefined;
 
-  protected override get _defaultInputFormat(): string | undefined {
-    return getLocaleDateTimeFormats(this.locale).input;
+    const edit = this._editValue.value;
+    const value = this._value;
+    const end = (key: keyof DateRangeValue): Date | null =>
+      equal(previous?.[key] ?? null, value?.[key] ?? null)
+        ? (edit?.[key] ?? null)
+        : (value?.[key] ?? null);
+
+    return { value: { start: end('start'), end: end('end') } };
   }
 
   protected override _formatValidationValue(
     value: unknown,
     locale: string
   ): string {
-    const range = value as DateRangeValue;
-
-    if (!isCompleteDateRange(range)) {
+    // A bound of `min` or `max` is a date, the value is a range.
+    if (value instanceof Date || value == null) {
       return super._formatValidationValue(value, locale);
     }
 
-    return [range.start, range.end]
+    const { start, end } = value as DateRangeValue;
+
+    return [start, end]
+      .filter((date) => date !== null)
       .map((date) => super._formatValidationValue(date, locale))
       .join(` ${this.resourceStrings.date_range_picker_date_separator} `);
   }
 
-  protected override get _projectionTarget() {
-    // The host's associated labels are projected only onto the start input.
-    return this._input ?? this._inputs?.[0] ?? null;
-  }
-
   protected override _focusAndSelectInput(): void {
-    this.useTwoInputs ? this._inputs[0].select() : this._input.focus();
+    this._editors.focusAfterPick();
   }
 
-  protected override _canCloseOnSelect(): boolean {
-    return this._calendar.values.length > 1;
+  protected override _commitPolicy(): CommitPolicy {
+    return this._isDropDown ? 'at-once' : 'on-confirm';
   }
 
-  protected override _handleDismiss(): void {
-    if (!this._isDropDown) {
-      this._revertValue();
+  /** Emits `igcSelectedRangeChange` before `igcChange`, also when only the key changed. */
+  protected override _reportChange(detail: unknown, force = false): void {
+    const key = this._rangeKey;
+
+    if (key !== this._committedRangeKey) {
+      this._committedRangeKey = key;
+      this.emitEvent('igcSelectedRangeChange', {
+        detail: {
+          key,
+          label:
+            key === null ? null : (findRangeChip(this, key)?.label ?? null),
+          value: this.value,
+        },
+      });
     }
-  }
 
-  /** Points the calendar at the current range, in the first rendered month. */
-  protected override _syncCalendarOnToggle(): void {
-    this._setCalendarActiveDate(this._firstDefinedInRange);
-    this._calendar['_activeDaysViewIndex'] = 0;
-  }
-
-  protected override _onDialogClosing(): void {
-    this._emitChangeIfDirty();
-  }
-
-  /** In dialog mode the range is committed by the actions of the dialog instead. */
-  protected override _commitsCalendarSelection(): boolean {
-    return this._isDropDown;
-  }
-
-  protected override _valueFromCalendarSelection(
-    dates: Date[]
-  ): DateRangeValue {
-    // A range cleared in the calendar comes through as no dates at all
-    return isEmpty(dates)
-      ? { start: null, end: null }
-      : { start: firstOf(dates), end: lastOf(dates) };
+    super._reportChange(detail, force);
   }
 
   // #endregion
@@ -373,18 +432,35 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
 
   /* @tsTwoWayProperty(true, "igcChange", "detail", false, true) */
   /**
-   * The value of the picker: a range with a `start` and an `end` date.
+   * The value of the picker: a range with a `start` and an `end` date, or `null` when the range is empty.
    * @attr
    */
   @property({ converter: convertToDateRange })
   public set value(value: DateRangeValue | string | null | undefined) {
     this._value = convertToDateRange(value);
-    // A set from code is committed at once, so no later commit reports it.
-    this._oldValue = this.value;
+    this._session.endDraft();
+    // A set from code commits its key without an event.
+    this._committedRangeKey = this._rangeKey;
   }
 
   public get value(): DateRangeValue | null {
     return this._formValue.value;
+  }
+
+  /* blazorCSSuppress */
+  /**
+   * The default value of the control. A form reset restores the value to it.
+   * While the value is unchanged since the start or the last form reset, a
+   * new default also sets the value. The `value` attribute also sets it.
+   */
+  public override set defaultValue(
+    value: DateRangeValue | string | null | undefined
+  ) {
+    super.defaultValue = value;
+  }
+
+  public override get defaultValue(): DateRangeValue | null {
+    return this._formValue.defaultValue;
   }
 
   /**
@@ -406,6 +482,36 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
    */
   @property({ attribute: false })
   public customRanges: CustomDateRange[] = [];
+
+  /**
+   * The built-in ranges that show while `usePredefinedRanges` is set, in this order.
+   * The picker skips an unknown key and a repeated key.
+   */
+  @property({ attribute: false })
+  public predefinedRanges: PredefinedRangeKey[] = [
+    'last7Days',
+    'currentMonth',
+    'last30Days',
+    'yearToDate',
+  ];
+
+  /* @tsTwoWayProperty(true, "igcSelectedRangeChange", "detail.key", false) */
+  /**
+   * The key of the range that set the value: a built-in key, such as `lastQuarter`, also of a range that does not
+   * show, or the key of a custom range. The chip of the range shows as selected.
+   * Set it to select the range and set its value. A key that no custom range has yet waits for `customRanges`.
+   * It is `null` when the user types or draws other dates, and when the value changes to other dates from code.
+   * @attr selected-range
+   * @default null
+   */
+  @property({ attribute: 'selected-range' })
+  public set selectedRange(key: string | null) {
+    this._selectRangeKey(key ?? null);
+  }
+
+  public get selectedRange(): string | null {
+    return this._rangeKey;
+  }
 
   /**
    * Whether the picker shows the start and the end date in two separate inputs.
@@ -481,7 +587,7 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     // The base projector covers the start editor. This one gives the end editor
     // the popup semantics, without the labels.
     addAriaProjector(this, {
-      target: () => this._inputs[1] ?? null,
+      target: () => this._ownedEditors[1] ?? null,
       naming: false,
       state: () => ({
         hasPopup: 'dialog',
@@ -490,24 +596,24 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     });
   }
 
-  protected override update(changedProperties: PropertyValues<this>): void {
-    // The render swaps the editors, so the range and validity are re-applied after it.
-    if (changedProperties.has('useTwoInputs')) {
-      this._syncEditors();
-    } else if (changedProperties.has('mode')) {
-      this._syncCalendarRange();
+  protected override willUpdate(changedProperties: PropertyValues<this>): void {
+    // The render swaps the editors, so an edit goes with them.
+    if (
+      changedProperties.has('useTwoInputs') ||
+      changedProperties.has('mode')
+    ) {
+      this._editValue = undefined;
     }
 
-    super.update(changedProperties);
-  }
+    super.willUpdate(changedProperties);
 
-  protected override firstUpdated() {
-    this._delegateInputsValidity();
-  }
-
-  protected override formResetCallback() {
-    super.formResetCallback();
-    this._setCalendarRangeValues();
+    // Before the first render, a key from code follows the settings set after it, such as `weekStart`.
+    if (
+      (!this.hasUpdated && this._rangeKey !== null) ||
+      (this._rangeKeyPending && changedProperties.has('customRanges'))
+    ) {
+      this._selectRangeKey(this._rangeKey);
+    }
   }
 
   // #endregion
@@ -529,7 +635,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   /** Sets the value of the picker to `value`. It does not emit events. */
   public select(value: DateRangeValue | null): void {
     this.value = value;
-    this._setCalendarActiveDate(this._firstDefinedInRange);
   }
 
   // #endregion
@@ -537,148 +642,75 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   // #region Event handlers
 
   protected _dialogCancel() {
-    this._closeWith(() => this._revertValue());
+    this._closeWith(() => this._session.cancel());
   }
 
   protected _dialogDone() {
-    this._closeWith(() => this._emitChangeIfDirty());
+    this._closeWith(() => this._session.confirm());
   }
 
-  protected _handleInput(event: CustomEvent<string>) {
-    event.stopPropagation();
+  protected _handleEditorInput(event: Event): void {
+    if (!this._acceptEditorEvent(event)) return;
+
     if (this.nonEditable) {
       event.preventDefault();
       return;
     }
 
-    const input = event.target as IgcDateTimeInputComponent;
-    const newValue = truncateTime(input._uncommittedValue);
-    const range = this._getUpdatedDateRange(input, newValue);
+    const editors = this._editors;
+    const typed = normalizeRange(editors.typed());
+    const typedDate = editors.typedDate(event.target as PickerEditor);
 
-    this._setCalendarRangeValues(range);
-    this._setCalendarActiveDate(newValue, range.start, range.end);
+    this._editValue = { value: editors.edit(this._calendarValue) };
+    this._setCalendarActiveDate(typedDate ?? typed?.start ?? typed?.end);
 
-    this.emitEvent('igcInput', { detail: range });
+    this.emitEvent('igcInput', { detail: typed });
   }
 
-  protected _handleInputChange(event: CustomEvent<Date | null>) {
-    event.stopPropagation();
-
-    const input = event.target as IgcDateTimeInputComponent;
-    const newValue = truncateTime(input.value);
-
-    this._commitRange(this._getUpdatedDateRange(input, newValue));
-  }
-
-  protected _handleDateRangeInput(event: CustomEvent<string>): void {
-    event.stopPropagation();
-    if (this.nonEditable) {
-      event.preventDefault();
-      return;
+  protected _handleEditorChange(event: Event): void {
+    if (this._acceptEditorEvent(event)) {
+      this._commitEditorValue(this._editors.committed());
     }
-
-    const input = event.target as IgcDateRangeInputComponent;
-    const draft = input._uncommittedValue;
-
-    this._setCalendarRangeValues(draft);
-    this._calendar.activeDate = draft?.start;
-
-    this.emitEvent('igcInput', { detail: draft });
-  }
-
-  protected _handleDateRangeInputChange(
-    event: CustomEvent<DateRangeValue | null>
-  ) {
-    event.stopPropagation();
-
-    this._commitRange((event.target as IgcDateRangeInputComponent).value);
   }
 
   // #endregion
 
   // #region Private methods
 
-  private async _syncCalendarRange(): Promise<void> {
-    await this._calendar?.updateComplete;
-    this._setCalendarRangeValues();
-  }
+  /** Selects the range of `key` from code, and commits the key and the value. */
+  private _selectRangeKey(key: string | null): void {
+    const range = key === null ? undefined : findRangeChip(this, key);
+    const value = range?.getDateRange() ?? null;
+    this._rangeKeyPending = key !== null && !range;
 
-  private async _syncEditors(): Promise<void> {
-    await this._syncCalendarRange();
-    this._delegateInputsValidity();
-  }
+    // A framework sets the key on each render, so the current or the committed key with its days keeps a draft.
+    // Days, not times: a custom range can end at the current time.
+    const keeps = (current: DateRangeValue | null) =>
+      !value || isSameDays(value, current);
 
-  protected _revertValue() {
-    this.value = this._oldValue;
-  }
-
-  /** Builds the range from both editors. The other editor is read through its uncommitted draft. */
-  private _getUpdatedDateRange(
-    input: IgcDateTimeInputComponent,
-    newValue: Date | null
-  ): DateRangeValue {
-    const [startInput, endInput] = this._inputs;
-
-    return input === startInput
-      ? { start: newValue, end: endInput?._uncommittedValue ?? null }
-      : { start: startInput?._uncommittedValue ?? null, end: newValue };
-  }
-
-  /**
-   * Delegates the editor validity methods to the picker range validation.
-   * The pristine check stops a form reset from starting a validation.
-   */
-  private _delegateInputsValidity() {
-    for (const input of this._editors) {
-      input.checkValidity = () =>
-        !this._pristine ? this.checkValidity() : true;
-      input.reportValidity = () =>
-        !this._pristine ? this.reportValidity() : true;
-    }
-  }
-
-  /** Shows a range in the calendar. The input handlers pass the draft, so the calendar follows the typing. */
-  private _setCalendarRangeValues(range: DateRangeValue | null = this.value) {
-    if (isCompleteDateRange(range)) {
-      this._calendarRange =
-        CalendarDay.compare(range.start, range.end) === 0
-          ? [range.start]
-          : [range.start, range.end];
-
-      this._setCalendarActiveDate(range.start);
+    if (
+      (key === this._rangeKey && keeps(this.value)) ||
+      (key === this._committedRangeKey && keeps(this._committedRange))
+    ) {
       return;
     }
 
-    const first = range?.start ?? range?.end ?? null;
-    this._calendarRange = first ? [first] : null;
+    // Another key ends a draft, as a value from code does. The same days keep the times of the value.
+    if (value) {
+      this.value = keeps(this.value) ? this.value : value;
+    }
+    this._rangeKey = this._committedRangeKey = key;
   }
 
-  /** Commits a range from an editor, corrects a reversed one, and notifies. */
-  private _commitRange(range: DateRangeValue | null): void {
-    const { start, end } = (range && this._swapDates(range)) ?? {
-      start: null,
-      end: null,
-    };
-
-    this._commitEditorValue({ start, end });
-  }
-
-  private _swapDates(range: DateRangeValue): DateRangeValue {
-    return isCompleteDateRange(range) &&
-      CalendarDay.compare(range.start, range.end) >= 1
-      ? { start: range.end, end: range.start }
-      : range;
-  }
-
-  /** Applies a predefined range. In dialog mode, Done commits it. */
-  private _handleRangeSelect({ detail }: CustomEvent<DateRangeValue>): void {
+  /** Applies a range chip like a calendar selection, with its key. In dialog mode, Done commits it. */
+  private _handleRangeSelect({ detail, key }: RangeSelectEvent): void {
     if (this._isClosing) return;
 
-    this._value = detail;
-    this._setCalendarActiveDate(this._firstDefinedInRange);
+    // The write of the pick takes the key.
+    this._chipKey = key;
+    this._writeFrom('user', () => this._session.pick(detail));
 
-    if (this._isDropDown) {
-      this._emitChange();
+    if (this._commitPolicy() === 'at-once' && !this.keepOpenOnSelect) {
       this._hide(true);
     }
   }
@@ -703,13 +735,21 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   }
 
   protected _renderPredefinedRanges() {
-    const hasRanges = this.usePredefinedRanges || !isEmpty(this.customRanges);
+    const hasRanges =
+      (this.usePredefinedRanges &&
+        this.predefinedRanges.some(isPredefinedRangeKey)) ||
+      !isEmpty(this.customRanges);
 
     return hasRanges
       ? html`
           <igc-predefined-ranges-area
             .usePredefinedRanges=${this.usePredefinedRanges}
+            .predefinedRanges=${this.predefinedRanges}
             .customRanges=${this.customRanges}
+            .weekStart=${this.weekStart}
+            .selectedRange=${this._rangeKey}
+            .dateConstraints=${this.open ? this._dateConstraints : noConstraints}
+            .disabled=${this.readOnly}
             .resourceStrings=${this.resourceStrings}
             @igcRangeSelect=${this._handleRangeSelect}
             exportparts="ranges"
@@ -728,22 +768,18 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   }
 
   protected override _renderDialogFooter() {
-    const isIndigo = this._themes.theme === 'indigo';
-
-    return html`
-      <igc-button
-        slot="footer"
-        @click=${this._dialogCancel}
-        variant=${isIndigo ? 'outlined' : 'flat'}
-        >${this.resourceStrings.date_range_picker_cancel_button}</igc-button
-      >
-      <igc-button
-        slot="footer"
-        @click=${this._dialogDone}
-        variant=${isIndigo ? 'contained' : 'flat'}
-        >${this.resourceStrings.date_range_picker_done_button}</igc-button
-      >
-    `;
+    return renderConfirmButtons({
+      theme: this._themes.theme,
+      slot: 'footer',
+      cancel: {
+        label: this.resourceStrings.date_range_picker_cancel_button,
+        onClick: this._dialogCancel,
+      },
+      confirm: {
+        label: this.resourceStrings.date_range_picker_done_button,
+        onClick: this._dialogDone,
+      },
+    });
   }
 
   protected _renderInput(
@@ -773,9 +809,8 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
         .min=${this._min}
         .max=${this._max}
         label=${label}
-        ?invalid=${live(this.invalid)}
-        @igcChange=${this._handleInputChange}
-        @igcInput=${this._handleInput}
+        @igcChange=${this._handleEditorChange}
+        @igcInput=${this._handleEditorInput}
         @keydown=${this._handleEnterKey}
         @keypress=${this._handleEnterKey}
         @click=${bindIf(this._opensOnClick, this._handleInputClick)}
@@ -812,14 +847,13 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
         ?readonly=${this._isEditorReadOnly}
         ?required=${this.required}
         .outlined=${this.outlined}
-        ?invalid=${live(this.invalid)}
         .disabled=${this.disabled}
         .inputFormat=${live(this.inputFormat)}
         .displayFormat=${live(format)}
         .locale=${live(this.locale)}
         .prompt=${this.prompt}
-        @igcInput=${this._handleDateRangeInput}
-        @igcChange=${this._handleDateRangeInputChange}
+        @igcInput=${this._handleEditorInput}
+        @igcChange=${this._handleEditorChange}
         @keydown=${this._handleEnterKey}
         @keypress=${this._handleEnterKey}
         @click=${bindIf(this._opensOnClick, this._handleInputClick)}

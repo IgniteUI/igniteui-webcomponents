@@ -9,12 +9,7 @@ import {
 import { type TemplateResult, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { registerMaterialIcons } from './story-icons.js';
-import {
-  disableStoryControls,
-  dollars,
-  renderInto,
-  storyStyles,
-} from './story.js';
+import { dollars, renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -25,212 +20,14 @@ defineComponents(
 
 registerMaterialIcons('visibility', 'visibility-off', 'plus', 'minus');
 
-// region default
 const metadata: Meta<IgcInputComponent> = {
   title: 'Input',
   component: 'igc-input',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A single-line text field to enter and edit data. It supports prefix and\nsuffix content, helper text, form integration and built-in validation.',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description: 'The value of the control.',
-      control: 'text',
-    },
-    type: {
-      type: {
-        name: 'enum',
-        value: ['number', 'text', 'email', 'password', 'search', 'tel', 'url'],
-      },
-      description: 'The type of the control.',
-      options: ['number', 'text', 'email', 'password', 'search', 'tel', 'url'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'text' } },
-    },
-    readOnly: {
-      type: 'boolean',
-      description: 'Whether the control is read-only.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    inputMode: {
-      type: 'string',
-      description:
-        'A hint to the browser for which virtual keyboard layout to display.\nSee [relevant MDN article](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inputmode)',
-      control: 'text',
-    },
-    pattern: {
-      type: 'string',
-      description: 'The regular expression the value is validated against.',
-      control: 'text',
-    },
-    minLength: {
-      type: 'number',
-      description: 'The minimum string length required by the control.',
-      control: 'number',
-    },
-    maxLength: {
-      type: 'number',
-      description: 'The maximum string length of the control.',
-      control: 'number',
-    },
-    min: {
-      type: 'number',
-      description: 'The minimum value the control accepts.',
-      control: 'number',
-    },
-    max: {
-      type: 'number',
-      description: 'The maximum value the control accepts.',
-      control: 'number',
-    },
-    step: {
-      type: 'number',
-      description: 'The granularity the value must adhere to.',
-      control: 'number',
-    },
-    autofocus: {
-      type: 'boolean',
-      description: 'Whether the control receives focus automatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autocomplete: {
-      type: 'string',
-      description: 'A hint for the browser on how to autofill the control.',
-      control: 'text',
-    },
-    validateOnly: {
-      type: 'boolean',
-      description:
-        'Whether the validation rules apply without restricting user input. The user can type past `maxLength`,\nand the spin buttons of a `number` input can go past `min` and `max`.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label for the control.',
-      control: 'text',
-    },
-  },
-  args: {
-    type: 'text',
-    readOnly: false,
-    autofocus: false,
-    validateOnly: false,
-    required: false,
-    disabled: false,
-    invalid: false,
-    outlined: false,
-  },
 };
 
 export default metadata;
 
-interface IgcInputArgs {
-  /** The value of the control. */
-  value: string;
-  /** The type of the control. */
-  type: 'number' | 'text' | 'email' | 'password' | 'search' | 'tel' | 'url';
-  /** Whether the control is read-only. */
-  readOnly: boolean;
-  /**
-   * A hint to the browser for which virtual keyboard layout to display.
-   * See [relevant MDN article](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inputmode)
-   */
-  inputMode: string;
-  /** The regular expression the value is validated against. */
-  pattern: string;
-  /** The minimum string length required by the control. */
-  minLength: number;
-  /** The maximum string length of the control. */
-  maxLength: number;
-  /** The minimum value the control accepts. */
-  min: number;
-  /** The maximum value the control accepts. */
-  max: number;
-  /** The granularity the value must adhere to. */
-  step: number;
-  /** Whether the control receives focus automatically. */
-  autofocus: boolean;
-  /** A hint for the browser on how to autofill the control. */
-  autocomplete: string;
-  /**
-   * Whether the validation rules apply without restricting user input. The user can type past `maxLength`,
-   * and the spin buttons of a `number` input can go past `min` and `max`.
-   */
-  validateOnly: boolean;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The label for the control. */
-  label: string;
-}
-type Story = StoryObj<IgcInputArgs>;
-
-// endregion
+type Story = StoryObj<IgcInputComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -327,6 +124,31 @@ export const Default: Story = {
     autocomplete: 'email',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'type',
+        'readOnly',
+        'inputMode',
+        'pattern',
+        'minLength',
+        'maxLength',
+        'min',
+        'max',
+        'step',
+        'autofocus',
+        'autocomplete',
+        'validateOnly',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'outlined',
+        'placeholder',
+        'label',
+      ] satisfies (keyof IgcInputComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -337,19 +159,19 @@ export const Default: Story = {
   render: (args) => html`
     <div style="width: min(100%, 24rem)">
       <igc-input
-        autocomplete=${ifDefined(args.autocomplete)}
-        name=${ifDefined(args.name)}
-        label=${ifDefined(args.label)}
-        type=${ifDefined(args.type)}
-        placeholder=${ifDefined(args.placeholder)}
-        value=${ifDefined(args.value)}
-        inputmode=${ifDefined(args.inputMode)}
-        pattern=${ifDefined(args.pattern)}
-        min=${ifDefined(args.min)}
-        max=${ifDefined(args.max)}
-        minlength=${ifDefined(args.minLength)}
-        maxlength=${ifDefined(args.maxLength)}
-        step=${ifDefined(args.step)}
+        autocomplete=${args.autocomplete}
+        .name=${orDefault(args.name)}
+        label=${args.label}
+        type=${args.type}
+        placeholder=${args.placeholder}
+        .value=${orDefault(args.value)}
+        .inputMode=${orDefault(args.inputMode)}
+        .pattern=${orDefault(args.pattern)}
+        .min=${orDefault(args.min)}
+        .max=${orDefault(args.max)}
+        .minLength=${orDefault(args.minLength)}
+        .maxLength=${orDefault(args.maxLength)}
+        .step=${orDefault(args.step)}
         ?autofocus=${args.autofocus}
         ?disabled=${args.disabled}
         ?invalid=${args.invalid}
@@ -411,7 +233,6 @@ const passwordFields: {
 ];
 
 export const ChangePassword: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -565,7 +386,6 @@ function quantityOf({ quantity, stock }: CartItem): number | null {
 }
 
 export const Cart: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -710,7 +530,6 @@ function fillMergeFields(text: string): string {
 }
 
 export const EmailCampaign: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

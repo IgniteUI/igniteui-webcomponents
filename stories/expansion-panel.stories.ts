@@ -14,12 +14,12 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   dollars,
   readStored,
   renderInto,
   storyStyles,
   writeStored,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -33,62 +33,14 @@ defineComponents(
 
 registerMaterialIcons('chevron-right', 'expand-more');
 
-// region default
 const metadata: Meta<IgcExpansionPanelComponent> = {
   title: 'ExpansionPanel',
   component: 'igc-expansion-panel',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows a header with a title and a subtitle, and content that the user can\nexpand and collapse. Find-in-page, a text fragment or a link to an element in\nthe content opens a collapsed panel that is not disabled.',
-      },
-    },
-    actions: {
-      handles: ['igcOpening', 'igcOpened', 'igcClosing', 'igcClosed'],
-    },
-  },
-  argTypes: {
-    open: {
-      type: 'boolean',
-      description: 'Whether the panel is expanded and its content is visible.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the panel is disabled. A disabled panel does not respond to user\ninteraction.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    indicatorPosition: {
-      type: { name: 'enum', value: ['none', 'start', 'end'] },
-      description: 'The indicator position of the expansion panel.',
-      options: ['none', 'start', 'end'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'start' } },
-    },
-  },
-  args: { open: false, disabled: false, indicatorPosition: 'start' },
 };
 
 export default metadata;
 
-interface IgcExpansionPanelArgs {
-  /** Whether the panel is expanded and its content is visible. */
-  open: boolean;
-  /**
-   * Whether the panel is disabled. A disabled panel does not respond to user
-   * interaction.
-   */
-  disabled: boolean;
-  /** The indicator position of the expansion panel. */
-  indicatorPosition: 'none' | 'start' | 'end';
-}
-type Story = StoryObj<IgcExpansionPanelArgs>;
-
-// endregion
+type Story = StoryObj<IgcExpansionPanelComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -238,6 +190,14 @@ const vat = subtotal * 0.2;
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'open',
+        'disabled',
+        'indicatorPosition',
+      ] satisfies (keyof IgcExpansionPanelComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -249,7 +209,7 @@ export const Default: Story = {
     ${styles}
     <div class="ep-panel">
       <igc-expansion-panel
-        indicator-position=${indicatorPosition}
+        .indicatorPosition=${orDefault(indicatorPosition)}
         ?open=${open}
         ?disabled=${disabled}
       >
@@ -295,7 +255,6 @@ const licenses = [
 ];
 
 export const AdvancedSettings: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -422,7 +381,6 @@ function loadSidebar(): Record<string, boolean> {
 }
 
 export const Sidebar: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -539,7 +497,6 @@ const answers = [
 ];
 
 export const HelpCenter: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

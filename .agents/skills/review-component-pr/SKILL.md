@@ -100,7 +100,8 @@ Map each change to a spec section with
 - [ ] User-facing strings come from `I18nMixin` / `addI18nController`, with defaults from
       `igniteui-i18n-core`
 - [ ] Form controls: the correct mixin, `createFormValueState`, `__validators` from
-      `#internals/validators.js`, `setValueAndFormState()`, re-validation through
+      `#internals/validators.js`, `setValueAndFormState()`, a `reads` entry for each host
+      property that a `setFormValue` transformer reads, re-validation through
       `@coercedProperty` on constraint properties, and `_handleBlur` / `_handleEnterKeydown`
       on the native editor. No copied touched/pristine logic. `formResetCallback` overrides
       call `super`.
@@ -123,7 +124,7 @@ Map each change to a spec section with
 - [ ] No spec imports another component's spec. Shared helpers are in `src/internals/testing/`.
 - [ ] A new or changed parser, converter or serializer has property-based tests in
       `[module].property.spec.ts`
-- [ ] The story's `// region default` block was regenerated (`cem` + `build:meta`), not edited
+- [ ] A new or renamed property is in the `controls.include` list of the playground story
 - [ ] CHANGELOG updated
 
 ## 8. Build and Hygiene

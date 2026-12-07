@@ -38,7 +38,7 @@ const PARAGRAPH_BREAK = /\n\s*\n/;
 const WHEN_TO_USE = ' WHEN TO USE:';
 
 /**
- * @typedef {CustomElementField & { expandedType?: Type }} Field
+ * @typedef {CustomElementField & { parsedType?: Type }} Field
  * @typedef {CustomElementDeclaration & { tagName: string }} Element
  * @typedef {{ name: string, description?: string, deprecated?: boolean | string }} Entry
  */
@@ -107,7 +107,7 @@ const section = (title, items) =>
  * @param {Field} field
  */
 function describeField(field) {
-  const type = field.expandedType?.text ?? field.type?.text;
+  const type = field.parsedType?.text ?? field.type?.text;
   const facts = [
     field.default ? `Default: ${code(field.default)}.` : '',
     field.readonly ? 'Read-only.' : '',

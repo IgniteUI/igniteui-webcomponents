@@ -73,12 +73,11 @@ export function resolveCssLength(
     return asNumber(length);
   }
 
-  // Restore, not remove: the element can have its own inline value.
-  const restore = replaceStyles(element, { [LENGTH_PROPERTY]: length });
-  const resolved = getComputedStyle(element).getPropertyValue(LENGTH_PROPERTY);
-  restore();
-
-  return asNumber(resolved);
+  return asNumber(
+    readWithStyles(element, { [LENGTH_PROPERTY]: length }, (style) =>
+      style.getPropertyValue(LENGTH_PROPERTY)
+    )
+  );
 }
 
 export type IterNodesOptions = {
@@ -162,6 +161,17 @@ export function getElementByIdFromRoot(root: HTMLElement, id: string) {
 
 export function isElement(node: unknown): node is Element {
   return node instanceof Node && node.nodeType === Node.ELEMENT_NODE;
+}
+
+/**
+ * Whether a child `node` of a shadow host goes to the slot named `slotName`,
+ * with `''` for the default slot. A text node goes only to the default slot.
+ * The `nodeType` checks also accept an element adopted from an iframe.
+ */
+export function isAssignedTo(node: Node, slotName: string): boolean {
+  return node.nodeType === Node.ELEMENT_NODE
+    ? (node as Element).slot === slotName
+    : slotName === '' && node.nodeType === Node.TEXT_NODE;
 }
 
 export function isDocument(node: unknown): node is Document {
@@ -430,8 +440,32 @@ export function scrollIntoView(
   });
 }
 
-const TABBABLE_SELECTOR =
-  'a[href], button, input, textarea, select, details, summary, iframe, audio[controls], video[controls], [tabindex]:not([tabindex="-1"])';
+/** The elements that take the focus by their type, in both selectors below. */
+const FOCUSABLE_TYPES = [
+  'a[href]',
+  'button',
+  'textarea',
+  'select',
+  'summary',
+  'iframe',
+  'audio[controls]',
+  'video[controls]',
+  '[tabindex]:not([tabindex="-1"])',
+];
+
+const TABBABLE_SELECTOR = [...FOCUSABLE_TYPES, 'input', 'details'].join(',');
+
+/**
+ * The elements that take the focus by their type, also editable content and
+ * image map areas. A `details` element and a hidden input are not, because
+ * the `summary` takes the focus and a hidden input does not render.
+ */
+export const FOCUSABLE_SELECTOR = [
+  ...FOCUSABLE_TYPES,
+  'area[href]',
+  'input:not([type="hidden" i])',
+  '[contenteditable]:not([contenteditable="false" i])',
+].join(',');
 
 /**
  * Returns the focused element, also inside open shadow roots. The search starts in `root`, or in
@@ -471,7 +505,7 @@ function isHiddenOrDisabled(element: Element): boolean {
  * Whether Tab reaches `element` as a native radio button: the checked button
  * of its group, or the first button when none is checked. Other elements pass.
  */
-function isRadioGroupStop(element: HTMLElement): boolean {
+export function isRadioGroupStop(element: HTMLElement): boolean {
   if (
     !(element instanceof HTMLInputElement) ||
     element.type !== 'radio' ||
@@ -491,6 +525,20 @@ function isRadioGroupStop(element: HTMLElement): boolean {
   return group[0] === element && !group.some((other) => other.checked);
 }
 
+/**
+ * Whether `element` can take the focus now: it renders and is visible, it is
+ * not disabled, hidden from assistive technology or inert. Unlike Tab, a
+ * `.focus()` call also reaches an element with `tabindex="-1"`.
+ */
+export function canTakeFocus(element: HTMLElement): boolean {
+  return (
+    !isHiddenOrDisabled(element) &&
+    !element.matches(':disabled') &&
+    !element.closest('[inert]') &&
+    element.checkVisibility({ visibilityProperty: true })
+  );
+}
+
 function isFocusable(element: HTMLElement): boolean {
   const editable =
     (element.getAttribute('contenteditable') ?? 'false') !== 'false';
@@ -508,10 +556,14 @@ function isFocusable(element: HTMLElement): boolean {
 /**
  * Yields `root` and its descendants that Tab reaches, in flat-tree order.
  * Unlike {@link getTabbables}, it enters open shadow roots and goes from a
- * slot to its assigned elements.
+ * slot to its assigned elements. Like Tab, it skips the shadow tree and the
+ * slotted content of a host with `tabindex="-1"`.
  */
 export function* getFocusableElements(root: Element): Generator<HTMLElement> {
-  if (isHiddenOrDisabled(root)) {
+  if (
+    isHiddenOrDisabled(root) ||
+    (root.shadowRoot && hasNegativeTabIndex(root))
+  ) {
     return;
   }
 
@@ -533,6 +585,21 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
   for (const child of children) {
     yield* getFocusableElements(child);
   }
+}
+
+/** Whether `element` is in the shadow tree of `host`, also in a nested shadow root. */
+export function isInShadowTreeOf(element: Element, host: Element): boolean {
+  let root = element.getRootNode();
+
+  while (root instanceof ShadowRoot) {
+    if (root.host === host) {
+      return true;
+    }
+
+    root = root.host.getRootNode();
+  }
+
+  return false;
 }
 
 /**
@@ -577,6 +644,25 @@ export function replaceStyles(
       style.setProperty(name, value, priority);
     }
   };
+}
+
+/**
+ * Sets the inline `styles` on `element`, reads its computed style with `read`,
+ * and restores the previous inline values. The element can have its own
+ * inline values.
+ */
+export function readWithStyles<T>(
+  element: HTMLElement,
+  styles: Record<string, string>,
+  read: (style: CSSStyleDeclaration) => T
+): T {
+  const restore = replaceStyles(element, styles);
+
+  try {
+    return read(getComputedStyle(element));
+  } finally {
+    restore();
+  }
 }
 
 /** Sets an attribute, or removes it when `value` is `null` or `undefined`. */

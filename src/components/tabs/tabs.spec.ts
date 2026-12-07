@@ -6,6 +6,7 @@ import {
   nextFrame,
   waitUntil,
 } from '@open-wc/testing';
+import type { TemplateResult } from 'lit';
 import { range } from 'lit/directives/range.js';
 import { spy } from 'sinon';
 import { internalsOf } from '#internals/controllers/internals.js';
@@ -25,10 +26,12 @@ import {
   clickWithMouse,
   finishAnimationsFor,
   isUnderPageLayer,
+  painted,
   resetLocation,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { transitionsIn, withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
@@ -38,6 +41,7 @@ import { getScaleFactor } from '#internals/utils/dom.js';
 import { preventDefault } from '#internals/utils/events.js';
 import { asNumber } from '#internals/utils/math.js';
 import { configureTheme } from '#theming/config.js';
+import type { Theme } from '#theming/types.js';
 import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
 import { styles as fluent } from '../../styles/themes/light/fluent.css.js';
 import { styles as indigo } from '../../styles/themes/light/indigo.css.js';
@@ -63,7 +67,7 @@ describe('Tabs component', () => {
 
   let element: IgcTabsComponent;
 
-  describe('', () => {
+  describe('Rendering and defaults', () => {
     beforeEach(async () => {
       element = await fixture<IgcTabsComponent>(html`<igc-tabs></igc-tabs>`);
     });
@@ -76,7 +80,7 @@ describe('Tabs component', () => {
     });
   });
 
-  describe('', () => {
+  describe('Selection, keyboard and alignment', () => {
     beforeEach(async () => {
       element = await fixture<IgcTabsComponent>(html`
         <igc-tabs>
@@ -2288,114 +2292,117 @@ describe('Tabs component', () => {
     });
   });
 
-  describe('issue-1140', () => {
-    it('Tabs throw if a child tab is immediately appended', async () => {
-      // https://github.com/IgniteUI/igniteui-webcomponents/pull/1705#issuecomment-2912189331
-      const tabs = document.createElement(IgcTabsComponent.tagName);
-      const tab = document.createElement(IgcTabComponent.tagName);
-      document.body.appendChild(tabs);
-
-      expect(() => tabs.appendChild(tab)).not.to.throw();
-    });
-  });
-
-  describe('issue-713', () => {
-    it('Nested tabs selection', async () => {
-      const tabs = await fixture<IgcTabsComponent>(html`
-        <igc-tabs>
-          <igc-tab label="1">
-            Panel 1
-            <igc-tabs>
-              <igc-tab label="1.1">Panel 1.1</igc-tab>
-              <igc-tab label="1.2" selected>Panel 1.2</igc-tab>
-            </igc-tabs>
-          </igc-tab>
-          <igc-tab label="2">Panel 2</igc-tab>
-        </igc-tabs>
-      `);
-
-      const nestedTabs = tabs.querySelector(IgcTabsComponent.tagName)!;
-
-      verifySelection(tabs, firstOf(tabs.tabs));
-      verifySelection(nestedTabs, lastOf(nestedTabs.tabs));
-
-      simulateClick(getTabDOM(firstOf(nestedTabs.tabs)).header);
-      await elementUpdated(tabs);
-
-      verifySelection(tabs, firstOf(tabs.tabs));
-      verifySelection(nestedTabs, firstOf(nestedTabs.tabs));
-
-      simulateClick(getTabDOM(lastOf(tabs.tabs)).header);
-      await elementUpdated(tabs);
-
-      verifySelection(tabs, lastOf(tabs.tabs));
-      verifySelection(nestedTabs, firstOf(nestedTabs.tabs));
-    });
-  });
-
-  describe('issue-2416', () => {
-    let tabs: IgcTabsComponent;
-    const reasons: unknown[] = [];
-
-    const onRejection = (event: PromiseRejectionEvent) => {
-      event.preventDefault();
-      reasons.push(event.reason);
-    };
-
-    beforeEach(() => {
-      reasons.length = 0;
-      window.addEventListener('unhandledrejection', onRejection);
-
-      tabs = document.createElement(IgcTabsComponent.tagName);
-
-      for (const label of ['One', 'Two']) {
+  describe('Regressions', () => {
+    describe('issue-1140', () => {
+      it('Tabs throw if a child tab is immediately appended', async () => {
+        // https://github.com/IgniteUI/igniteui-webcomponents/pull/1705#issuecomment-2912189331
+        const tabs = document.createElement(IgcTabsComponent.tagName);
         const tab = document.createElement(IgcTabComponent.tagName);
-        tab.label = label;
-        tabs.append(tab);
+        document.body.appendChild(tabs);
+
+        expect(() => tabs.appendChild(tab)).not.to.throw();
+      });
+    });
+
+    describe('issue-713', () => {
+      it('Nested tabs selection', async () => {
+        const tabs = await fixture<IgcTabsComponent>(html`
+          <igc-tabs>
+            <igc-tab label="1">
+              Panel 1
+              <igc-tabs>
+                <igc-tab label="1.1">Panel 1.1</igc-tab>
+                <igc-tab label="1.2" selected>Panel 1.2</igc-tab>
+              </igc-tabs>
+            </igc-tab>
+            <igc-tab label="2">Panel 2</igc-tab>
+          </igc-tabs>
+        `);
+
+        const nestedTabs = tabs.querySelector(IgcTabsComponent.tagName)!;
+
+        verifySelection(tabs, firstOf(tabs.tabs));
+        verifySelection(nestedTabs, lastOf(nestedTabs.tabs));
+
+        simulateClick(getTabDOM(firstOf(nestedTabs.tabs)).header);
+        await elementUpdated(tabs);
+
+        verifySelection(tabs, firstOf(tabs.tabs));
+        verifySelection(nestedTabs, firstOf(nestedTabs.tabs));
+
+        simulateClick(getTabDOM(lastOf(tabs.tabs)).header);
+        await elementUpdated(tabs);
+
+        verifySelection(tabs, lastOf(tabs.tabs));
+        verifySelection(nestedTabs, firstOf(nestedTabs.tabs));
+      });
+    });
+
+    describe('issue-2416', () => {
+      let tabs: IgcTabsComponent;
+      const reasons: unknown[] = [];
+
+      const onRejection = (event: PromiseRejectionEvent) => {
+        event.preventDefault();
+        reasons.push(event.reason);
+      };
+
+      beforeEach(() => {
+        reasons.length = 0;
+        window.addEventListener('unhandledrejection', onRejection);
+
+        tabs = document.createElement(IgcTabsComponent.tagName);
+
+        for (const label of ['One', 'Two']) {
+          const tab = document.createElement(IgcTabComponent.tagName);
+          tab.label = label;
+          tabs.append(tab);
+        }
+      });
+
+      afterEach(() => {
+        window.removeEventListener('unhandledrejection', onRejection);
+        tabs.remove();
+      });
+
+      const removals: Record<string, () => unknown> = {
+        'in the same task': () => tabs.remove(),
+        'after a microtask': () => Promise.resolve().then(() => tabs.remove()),
+        'after its first update': () =>
+          tabs.updateComplete.then(() => tabs.remove()),
+      };
+
+      for (const [when, remove] of Object.entries(removals)) {
+        it(`does not throw when removed ${when}`, async () => {
+          document.body.append(tabs);
+          await remove();
+          await nextFrame();
+          await nextFrame();
+
+          expect(reasons).to.be.empty;
+        });
       }
-    });
 
-    afterEach(() => {
-      window.removeEventListener('unhandledrejection', onRejection);
-      tabs.remove();
-    });
-
-    const removals: Record<string, () => unknown> = {
-      'in the same task': () => tabs.remove(),
-      'after a microtask': () => Promise.resolve().then(() => tabs.remove()),
-      'after its first update': () =>
-        tabs.updateComplete.then(() => tabs.remove()),
-    };
-
-    for (const [when, remove] of Object.entries(removals)) {
-      it(`does not throw when removed ${when}`, async () => {
+      it('follows resizes when added back after an early removal', async () => {
         document.body.append(tabs);
-        await remove();
-        await nextFrame();
+        tabs.remove();
         await nextFrame();
 
+        document.body.append(tabs);
+        await elementUpdated(tabs);
+
+        const { container } = getTabsDOM(tabs);
+        const width = () =>
+          container.style.getPropertyValue('--_ig-tabs-width');
+
+        tabs.style.width = '200px';
+
+        await waitUntil(
+          () => width() === `${container.getBoundingClientRect().width}px`,
+          'The layout did not follow the resize'
+        );
         expect(reasons).to.be.empty;
       });
-    }
-
-    it('follows resizes when added back after an early removal', async () => {
-      document.body.append(tabs);
-      tabs.remove();
-      await nextFrame();
-
-      document.body.append(tabs);
-      await elementUpdated(tabs);
-
-      const { container } = getTabsDOM(tabs);
-      const width = () => container.style.getPropertyValue('--_ig-tabs-width');
-
-      tabs.style.width = '200px';
-
-      await waitUntil(
-        () => width() === `${container.getBoundingClientRect().width}px`,
-        'The layout did not follow the resize'
-      );
-      expect(reasons).to.be.empty;
     });
   });
 
@@ -3885,6 +3892,91 @@ describe('Tabs component', () => {
       expect(panel.open).to.be.true;
       expect(tabs.selectedTab).to.equal(second);
       expect(tabs.querySelector('#tabs-target')!.checkVisibility()).to.be.true;
+    });
+  });
+
+  describe('First render motion', () => {
+    allowMotion();
+
+    const twoTabs = html`
+      <igc-tabs>
+        <igc-tab label="One">One</igc-tab>
+        <igc-tab label="Two">Two</igc-tab>
+      </igc-tabs>
+    `;
+
+    /**
+     * The transitions that run once `template` renders and paints in `theme`, and once
+     * `change`, when given, paints.
+     */
+    async function transitionsAfter(
+      template: TemplateResult,
+      theme: Theme = 'material',
+      change?: (root: HTMLElement) => void
+    ): Promise<string[]> {
+      return withTheme(theme, async () => {
+        const root = await fixture<HTMLElement>(template);
+        await painted();
+
+        if (change) {
+          change(root);
+          await painted();
+        }
+
+        return transitionsIn(root);
+      });
+    }
+
+    for (const theme of ['material', 'fluent', 'indigo'] as const) {
+      it(`shows the first render at once (${theme})`, async () => {
+        expect(await transitionsAfter(twoTabs, theme)).to.eql([]);
+      });
+    }
+
+    it('shows a tab that the app selects at once on the first render', async () => {
+      const template = html`
+        <igc-tabs>
+          <igc-tab label="One">One</igc-tab>
+          <igc-tab label="Two" selected>Two</igc-tab>
+        </igc-tabs>
+      `;
+
+      expect(await transitionsAfter(template)).to.eql([]);
+    });
+
+    it('shows the first render of a column at once', async () => {
+      const template = html`
+        <igc-tabs header-position="start" style="height: 200px">
+          <igc-tab label="One">One</igc-tab>
+          <igc-tab label="Two">Two</igc-tab>
+        </igc-tabs>
+      `;
+
+      expect(await transitionsAfter(template)).to.eql([]);
+    });
+
+    it('shows the tabs at once when they show for the first time', async () => {
+      const transitions = await transitionsAfter(
+        html`<div style="display: none">${twoTabs}</div>`,
+        'material',
+        (parent) => {
+          parent.style.display = '';
+        }
+      );
+
+      expect(transitions).to.eql([]);
+    });
+
+    it('slides the indicator for a selection change after the first render', async () => {
+      const transitions = await transitionsAfter(
+        twoTabs,
+        'material',
+        (tabs) => {
+          (tabs as IgcTabsComponent).select('Two');
+        }
+      );
+
+      expect(transitions).to.include('span transform');
     });
   });
 

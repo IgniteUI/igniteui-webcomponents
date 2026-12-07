@@ -17,10 +17,10 @@ import {
 import { registerMaterialIcons } from './story-icons.js';
 import {
   delay,
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -45,78 +45,14 @@ registerMaterialIcons(
   'warning'
 );
 
-// region default
 const metadata: Meta<IgcTabsComponent> = {
   title: 'Tabs',
   component: 'igc-tabs',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Tabs organize and allow navigation between groups of content that are related and at the same level of hierarchy.',
-      },
-    },
-    actions: { handles: ['igcChange'] },
-  },
-  argTypes: {
-    alignment: {
-      type: { name: 'enum', value: ['start', 'end', 'center', 'justify'] },
-      description:
-        'The alignment of the tab headers in the header strip.\n\nIn a column, `start` is the top and `end` is the bottom.',
-      options: ['start', 'end', 'center', 'justify'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'start' } },
-    },
-    headerPosition: {
-      type: { name: 'enum', value: ['top', 'start', 'end'] },
-      description:
-        'The side of the panels on which the tab headers are placed.\n\nWith `top`, the headers form a row above the panels. With `start` and `end`, they\nform a column before or after the panels in the text direction, so `start` is on\nthe right in a right-to-left layout. In a column, the Up and Down arrow keys move\nbetween the tabs. When the headers do not fit in the height of the tabs, scroll\nbuttons above and below them scroll the column.',
-      options: ['top', 'start', 'end'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'top' } },
-    },
-    activation: {
-      type: { name: 'enum', value: ['manual', 'auto'] },
-      description:
-        'The activation behavior of the tabs.\n\nWith `auto`, a tab is selected when it receives keyboard focus.\nWith `manual`, a tab is selected only on click, or on Enter or Space.',
-      options: ['manual', 'auto'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'auto' } },
-    },
-  },
-  args: { alignment: 'start', headerPosition: 'top', activation: 'auto' },
 };
 
 export default metadata;
 
-interface IgcTabsArgs {
-  /**
-   * The alignment of the tab headers in the header strip.
-   *
-   * In a column, `start` is the top and `end` is the bottom.
-   */
-  alignment: 'start' | 'end' | 'center' | 'justify';
-  /**
-   * The side of the panels on which the tab headers are placed.
-   *
-   * With `top`, the headers form a row above the panels. With `start` and `end`, they
-   * form a column before or after the panels in the text direction, so `start` is on
-   * the right in a right-to-left layout. In a column, the Up and Down arrow keys move
-   * between the tabs. When the headers do not fit in the height of the tabs, scroll
-   * buttons above and below them scroll the column.
-   */
-  headerPosition: 'top' | 'start' | 'end';
-  /**
-   * The activation behavior of the tabs.
-   *
-   * With `auto`, a tab is selected when it receives keyboard focus.
-   * With `manual`, a tab is selected only on click, or on Enter or Space.
-   */
-  activation: 'manual' | 'auto';
-}
-type Story = StoryObj<IgcTabsArgs>;
-
-// endregion
+type Story = StoryObj<IgcTabsComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -157,6 +93,14 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'alignment',
+        'headerPosition',
+        'activation',
+      ] satisfies (keyof IgcTabsComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -201,11 +145,13 @@ export const Default: Story = {
     </style>
     <section class="tb-stack" aria-labelledby="tb-product-name">
       <h3 id="tb-product-name">Trailblazer 2 running shoe</h3>
-      <div class=${headerPosition === 'top' ? nothing : 'tb-frame'}>
+      <div
+        class=${headerPosition && headerPosition !== 'top' ? 'tb-frame' : nothing}
+      >
         <igc-tabs
-          alignment=${alignment}
-          header-position=${headerPosition}
-          activation=${activation}
+          .alignment=${orDefault(alignment)}
+          .headerPosition=${orDefault(headerPosition)}
+          .activation=${orDefault(activation)}
           aria-label="Product details"
         >
           <igc-tab label="Description">
@@ -281,7 +227,6 @@ const inboxMessages: Record<InboxCategory, string[][]> = {
 };
 
 export const Inbox: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -433,7 +378,6 @@ function focusTab(tab: Element | null) {
 }
 
 export const Editor: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -613,7 +557,6 @@ const guideSteps: {
 ];
 
 export const InstallGuide: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -672,7 +615,6 @@ export const InstallGuide: Story = {
 };
 
 export const AccountSettings: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -873,7 +815,6 @@ const consoleViews: Record<ConsoleSection, string[][]> = {
 };
 
 export const EventConsole: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

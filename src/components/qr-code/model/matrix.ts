@@ -26,6 +26,28 @@ export function getAlignmentPatternPositions(version: number): number[] {
   return positions;
 }
 
+/**
+ * Returns the row and column of each alignment pattern center of a version, without the three
+ * that would overlap a finder pattern.
+ */
+export function getAlignmentPatternCenters(
+  version: number
+): [number, number][] {
+  const positions = getAlignmentPatternPositions(version);
+  const first = positions[0];
+  const last = positions.at(-1);
+
+  return positions.flatMap((r) =>
+    positions
+      .filter(
+        (c) =>
+          !(r === first && (c === first || c === last)) &&
+          !(r === last && c === first)
+      )
+      .map((c): [number, number] => [r, c])
+  );
+}
+
 /** The format information bits of the error correction levels L, M, Q and H. */
 const FORMAT_LEVEL_BITS = [0b01, 0b00, 0b11, 0b10];
 
@@ -167,18 +189,14 @@ function reserveVersionInfoAreas(
 }
 
 /**
- * Places the codeword bits in a zig-zag from the bottom-right corner and skips the function
- * modules. The modules after the last bit stay light.
+ * Calls `visit` for each module that is not a function module, in the order that the codeword
+ * bits fill them: two columns at a time, in a zig-zag from the bottom-right corner.
  */
-function placeDataBits(
-  matrix: boolean[][],
+export function forEachDataModule(
   functionModules: boolean[][],
-  codewords: number[]
+  visit: (row: number, col: number) => void
 ): void {
-  const size = matrix.length;
-  const totalBits = codewords.length * 8;
-  let bitIndex = 0;
-
+  const size = functionModules.length;
   let col = size - 1;
   let goingUp = true;
 
@@ -197,18 +215,70 @@ function placeDataBits(
         const c = col - dc;
         if (c < 0) continue;
         if (functionModules[row][c]) continue;
-        // The remainder bits stay 0, as `createMatrix` fills them.
-        if (bitIndex < totalBits) {
-          const byteIndex = Math.floor(bitIndex / 8);
-          const bitPosition = 7 - (bitIndex % 8);
-          matrix[row][c] = ((codewords[byteIndex] >> bitPosition) & 1) === 1;
-          bitIndex++;
-        }
+        visit(row, c);
       }
     }
     col -= 2;
     goingUp = !goingUp;
   }
+}
+
+/** Places the codeword bits in the data modules. The modules after the last bit stay light. */
+function placeDataBits(
+  matrix: boolean[][],
+  functionModules: boolean[][],
+  codewords: number[]
+): void {
+  const totalBits = codewords.length * 8;
+  let bitIndex = 0;
+
+  forEachDataModule(functionModules, (row, col) => {
+    if (bitIndex < totalBits) {
+      const byteIndex = Math.floor(bitIndex / 8);
+      const bitPosition = 7 - (bitIndex % 8);
+      matrix[row][col] = ((codewords[byteIndex] >> bitPosition) & 1) === 1;
+      bitIndex++;
+    }
+  });
+}
+
+/**
+ * Returns a matrix of `version` with only its function patterns, the map of the function modules,
+ * and the map of the locator modules: the finder patterns with their separators, and the format
+ * and version information.
+ */
+export function createFunctionPatterns(version: number): {
+  matrix: boolean[][];
+  functionModules: boolean[][];
+  locatorModules: boolean[][];
+} {
+  const size = version * 4 + 17;
+  const matrix = createMatrix(size);
+  const functionModules = createMatrix(size);
+
+  placeFinderPattern(matrix, functionModules, 0, 0);
+  placeFinderPattern(matrix, functionModules, 0, size - 7);
+  placeFinderPattern(matrix, functionModules, size - 7, 0);
+
+  reserveVersionInfoAreas(matrix, functionModules, version);
+
+  for (const [r, c] of formatInfoModules(size)) functionModules[r][c] = true;
+
+  // The patterns below do not overlap the locator modules.
+  const locatorModules = functionModules.map((row) => row.slice());
+
+  placeTimingPatterns(matrix, functionModules);
+
+  // The dark module, present in all versions.
+  const darkRow = 4 * version + 9;
+  matrix[darkRow][8] = true;
+  functionModules[darkRow][8] = true;
+
+  for (const [r, c] of getAlignmentPatternCenters(version)) {
+    placeAlignmentPattern(matrix, functionModules, r, c);
+  }
+
+  return { matrix, functionModules, locatorModules };
 }
 
 /** Result produced by `generateQRCodeMatrix`. */
@@ -231,39 +301,7 @@ export function generateQRCodeMatrix(
   const { codewords, version, ecLevelIndex } = encoded;
 
   const size = version * 4 + 17;
-  const matrix = createMatrix(size);
-  const functionModules = createMatrix(size);
-
-  placeFinderPattern(matrix, functionModules, 0, 0);
-  placeFinderPattern(matrix, functionModules, 0, size - 7);
-  placeFinderPattern(matrix, functionModules, size - 7, 0);
-
-  placeTimingPatterns(matrix, functionModules);
-
-  // The dark module, present in all versions.
-  const darkRow = 4 * version + 9;
-  matrix[darkRow][8] = true;
-  functionModules[darkRow][8] = true;
-
-  const alignmentPositions = getAlignmentPatternPositions(version);
-  for (const r of alignmentPositions) {
-    for (const c of alignmentPositions) {
-      // Skip if this position overlaps with a finder pattern
-      if (
-        (r <= 8 && c <= 8) ||
-        (r <= 8 && c >= size - 8) ||
-        (r >= size - 8 && c <= 8)
-      ) {
-        continue;
-      }
-      placeAlignmentPattern(matrix, functionModules, r, c);
-    }
-  }
-
-  reserveVersionInfoAreas(matrix, functionModules, version);
-
-  const formatModules = formatInfoModules(size);
-  for (const [r, c] of formatModules) functionModules[r][c] = true;
+  const { matrix, functionModules } = createFunctionPatterns(version);
 
   placeDataBits(matrix, functionModules, codewords);
 
@@ -273,7 +311,7 @@ export function generateQRCodeMatrix(
   toggleMask(matrix, functionModules, bestMask);
 
   const formatBits = getFormatInfo(ecLevelIndex, bestMask);
-  for (const [r, c, bit] of formatModules) {
+  for (const [r, c, bit] of formatInfoModules(size)) {
     matrix[r][c] = ((formatBits >> bit) & 1) === 1;
   }
   matrix[size - 8][8] = true;

@@ -39,12 +39,24 @@
     - [Scroll strategy tests](#scroll-strategy-tests)
     - [Methods tests](#methods-tests)
     - [Uncommitted edits](#uncommitted-edits)
+    - [Calendar view](#calendar-view)
     - [Interactions](#interactions)
-    - [Readonly state](#readonly-state)
+      - [Readonly state](#readonly-state)
+    - [Locale week start](#locale-week-start)
+    - [Initial validation](#initial-validation)
+    - [Enter in slotted content](#enter-in-slotted-content)
     - [Form integration tests](#form-integration-tests)
+    - [defaultValue](#defaultvalue)
     - [Validation message slots](#validation-message-slots)
     - [ARIA projection and external labels](#aria-projection-and-external-labels)
     - [Host ARIA](#host-aria)
+    - [Commit session, at once](#commit-session-at-once)
+    - [Commit session, on confirm](#commit-session-on-confirm)
+    - [Commit session properties](#commit-session-properties)
+    - [Date value shape](#date-value-shape)
+    - [Disabled popup](#disabled-popup)
+    - [Value state motion](#value-state-motion)
+    - [Calendar selection while typing](#calendar-selection-while-typing)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -71,6 +83,19 @@
 |      14 | 2026-11-06 | A closed picker does not cancel <kbd>Escape</kbd> |
 |      15 | 2026-11-11 | The keys that an IME handles do nothing |
 |      16 | 2026-11-11 | <kbd>Enter</kbd> submits as in a native form, after the `keypress`; <kbd>Enter</kbd> in slotted content does not submit a second time |
+|      17 | 2026-11-18 | A clear is reported on blur also after an open and a close; one commit session holds the commit rules of both pickers |
+|      18 | 2026-11-18 | The inner editor shows only the invalid state of the picker, and reports the validity of the picker |
+|      19 | 2026-11-18 | A clear is reported when the focus leaves the picker; a value write brings its month into view unless `activeDate` is set; an open shows the value in the first month; a render no longer moves the calendar back to `activeDate` |
+|      20 | 2026-11-20 | A form reset discards the text typed in the inner editor that is not committed, so the next blur does not commit it; a reset that empties the value shows the empty mask in the focused editor |
+|      21 | 2026-11-20 | The value accepts an ISO string with a signed six digit year |
+|      22 | 2026-11-23 | A disabled picker stays closed; the shared disabled popup suite |
+|      23 | 2026-11-20 | A date that the user picks animates the input; a value from code, also from an `igcChange` handler, shows at once |
+|      24 | 2026-11-25 | The calendar selects a complete typed date, keeps the last selection while the date is incomplete or invalid, and clears it for an empty input; the calendar shows the value again when the edit ends; the input and change events of slotted content go on to the application |
+|      25 | 2026-11-25 | `name` and `readOnly` update their attributes at once |
+|      26 | 2026-11-27 | Test scenarios mirror the `Locale week start`, `Initial validation`, `Enter in slotted content` and `defaultValue` blocks; `Readonly state` is under `Interactions` |
+|      26 | 2026-11-25 | The first render shows the slotted content |
+|      27 | 2026-11-27 | `inputFormat` and `displayFormat` return the locale formats before the first render |
+|      28 | 2026-11-27 | The focused input shows every digit of a year past 9999 or before year 1; the calendar stays in the years 1 to 9999 |
 
 ## Overview
 
@@ -214,7 +239,9 @@ As a developer, I expect to be able to:
   than what the user types, for example `Tuesday, July 9, 2024`.
 - **On focus**: the text flips to the input format. An empty editor shows the empty mask and selects it.
 - **While typing**: only the mask positions accept input and literals are skipped over automatically. The calendar
-  view follows along - typing a date in another month brings that month into view.
+  view follows along - typing a date in another month brings that month into view. The calendar selects a complete
+  typed date. While the date is incomplete or invalid, the calendar keeps its last selection, and an empty input
+  clears it. The value does not change until the edit is committed.
 - **On blur**: the edit is committed and `igcChange` is emitted if the committed value differs from the one the
   editor was focused with. A mask that cannot resolve to a valid date clears the value.
 
@@ -226,6 +253,10 @@ As a developer, I expect to be able to:
 - **Validation**: the invalid state is applied after the component has been interacted with, and the matching
   validation message slot replaces the helper text. Opening the picker through the calendar icon does not, by
   itself, mark a required picker invalid.
+
+**Motion.** A date that the user picks or types animates the input, such as the Material label that moves up. A value
+from code shows at once, also a value that an `igcChange` handler sets. The date picker suite covers a calendar pick
+and a handler value; the [date-time input](../date-time-input/spec.md) suite covers a typed value and a value from code.
 
 ### Developer experience
 
@@ -275,12 +306,17 @@ The public `value` only ever holds a committed value. While the user is typing, 
 editor; the parsed result reaches `value` - together with an `igcChange` event - when the edit is committed on blur.
 Selecting a date in the calendar commits immediately.
 
+A clear through the clear icon is reported with `igcChange` one time, when the focus leaves the picker, also when the
+picker opens and closes before that.
+
 ```typescript
 picker.addEventListener('igcInput', ({ detail }) => console.log('typing:', detail));
 picker.addEventListener('igcChange', ({ detail }) => console.log('committed:', detail));
 ```
 
 The value accepts a `Date`, an ISO string, or `null`. An invalid `Date` object is rejected rather than applied.
+An ISO string can also have the signed six digit year that `toISOString()` gives outside the years 0 to 9999, such as
+`+010000-01-01`.
 
 #### Interaction states
 
@@ -355,7 +391,11 @@ picker.specialDates = [
 ```
 
 `activeDate` sets the date that is brought into view and highlighted. When it is not set, the picker opens on the
-selected value, and on the current date when there is no value either.
+selected value, and on the current date when there is no value either. Without `activeDate`, a value set from code
+brings its month into view, also while the calendar is open. With more than one visible month, an open by the user,
+from the calendar icon, <kbd>Alt</kbd> + <kbd>Arrow Down</kbd> or a click on the input or the label in dialog mode,
+shows `activeDate`, else the value, else the current active date, in the first month. With `activeDate` set, the
+user can navigate away from it, and a later change of the picker does not move the calendar back.
 
 #### Scroll strategy
 
@@ -436,7 +476,10 @@ name the control.
 
 - The value is submitted under `name`.
 - A form reset restores `defaultValue`, taken from the `value` attribute, and clears the invalid styles of the inner
-  editor.
+  editor. It also discards the text typed in the editor that is not committed yet, so the next blur does not commit
+  it over the restored value.
+- The inner editor shows the invalid state of the picker, and no invalid state of its own. So it does not show the
+  invalid styles when the focus moves from it to other content of the picker before the picker is invalid.
 - An invalid picker blocks submission; pressing <kbd>Enter</kbd> submits the owning form only when it is valid. The
   picker counts as one text field, and <kbd>Enter</kbd> submits as in a native text field (see the [input specification](../input/spec.md#form-integration)): through the
   default button, or from the only text field of a form with no submit button. A `keydown` or `keypress` listener on
@@ -520,7 +563,7 @@ When focus is within the calendar, the keyboard navigation follows the
 | ---------------------- | -------------------------- | --------- | ----------------------------- | ----------------- | ------------------------------------------------------------------------ |
 | value                  | value                      | No        | `Date \| null`                | -                 | The committed value of the picker.                                       |
 | mode                   | mode                       | No        | `PickerMode`                  | `dropdown`        | Whether the calendar opens in a dropdown or in a modal dialog. In `dialog` mode, the user cannot type in the input. |
-| open                   | open                       | Yes       | `boolean`                     | false             | Whether the component is open.                                         |
+| open                   | open                       | Yes       | `boolean`                     | false             | Whether the component is open. A disabled form control stays closed.   |
 | label                  | label                      | No        | `string`                      | -                 | The label of the picker.                                                 |
 | placeholder            | placeholder                | No        | `string`                      | the input format  | The placeholder text of the control.                                     |
 | inputFormat            | input-format               | No        | `string`                      | from the locale   | The date format of the input while the user edits the value. Without it, the input uses the input format of the locale. |
@@ -564,7 +607,7 @@ When focus is within the calendar, the keyboard navigation follows the
 | ----------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | focus             | `(options?: FocusOptions): void`                                                        | Sets focus on the picker.                                                           |
 | blur              | `(): void`                                                                              | Removes focus from the picker.                                                      |
-| show              | `(): Promise<boolean>`                                                                  | Opens the component. It does not emit events. The promise resolves to `false` when the component is already open, or when a later call replaces this one.                                                                |
+| show              | `(): Promise<boolean>`                                                                  | Opens the component. It does not emit events. The promise resolves to `false` when the component is already open or is a disabled form control, or when a later call replaces this one.                                  |
 | hide              | `(): Promise<boolean>`                                                                  | Closes the component. It does not emit events. The promise resolves to `false` when the component is already closed, or when a later call replaces this one.                                                                |
 | toggle            | `(): Promise<boolean>`                                                                  | Opens the component when it is closed, and closes it when it is open. It does not emit events. The promise resolves to `true` when the state changes.                                            |
 | clear             | `(): void`                                                                              | Clears the value and the input text of the picker.                                  |
@@ -651,13 +694,16 @@ The picker exposes its own parts and re-exports the parts of the calendar it com
 
 ## Test scenarios
 
-The component is covered by two suites in this directory, both running in a real browser through
+The component is covered by five suites in this directory, all running in a real browser through
 `@web/test-runner` with `@open-wc/testing` fixtures and assertions:
 
 | Suite | Scope |
 | ----- | ----- |
 | [`date-picker.spec.ts`](./date-picker.spec.ts) | Rendering, properties, interaction, methods and ARIA. |
 | [`date-picker-form.spec.ts`](./date-picker-form.spec.ts) | Form association, validation and the message slots. |
+| [`commit-session.spec.ts`](./commit-session.spec.ts) | The commit rules of both pickers, without a DOM. |
+| [`commit-session.property.spec.ts`](./commit-session.property.spec.ts) | Property-based tests of the commit rules over random action sequences. |
+| [`value-shape.spec.ts`](./value-shape.spec.ts) | The rules of the date value, without a DOM. |
 
 They reuse `createFormAssociatedTestBed`, `runValidationContainerTests`, `runExternalLabelAssociationTests`,
 `runAriaProjectionTests` and the `simulate*` helpers from [`src/internals/testing`](../../internals/testing). The
@@ -691,32 +737,37 @@ fade, except in the dialog mode transition specs.
 19. Active date - defaults to the current date, falls back to the value when only the value is set, and is settable.
 20. Localization - sets `inputFormat` and `displayFormat`, applies the predefined display formats, defaults
     `inputFormat` from `Intl.DateTimeFormat` for the locale, and uses the locale format for `displayFormat` when it
-    is not defined.
+    is not defined. Before the first render, both properties return the locale formats, and a min/max message
+    shows its bound in them.
 21. Sets the underlying input into readonly mode in dialog mode.
-22. Derives the calendar week start from the locale when `week-start` is not set.
 
 ### Scroll strategy tests
 
-23. The `scroll` behavior keeps the calendar anchored.
-24. The `close` behavior closes the calendar on scroll.
-25. The `close` behavior is ignored in dialog mode.
+22. The `scroll` behavior keeps the calendar anchored.
+23. The `close` behavior closes the calendar on scroll.
+24. The `close` behavior is ignored in dialog mode.
 
 ### Methods tests
 
-26. `show`, `hide` and `toggle` open and close the picker without emitting events.
-27. `clear` clears the input.
-28. `stepUp` and `stepDown` are delegated to the composed date time input and update the value at once, also while a
+25. `show`, `hide` and `toggle` open and close the picker without emitting events.
+26. `clear` clears the input.
+27. `stepUp` and `stepDown` are delegated to the composed date time input and update the value at once, also while a
     read-only input is focused, and a later blur does not report the step as a change.
-29. `select`, `setSelectionRange` and `setRangeText` act on the input, and `setRangeText` re-applies the mask.
-30. `setRangeText` without a range replaces the selection.
-31. `selectionStart` and `selectionEnd` report the selection in the input.
+28. `select`, `setSelectionRange` and `setRangeText` act on the input, and `setRangeText` re-applies the mask.
+29. `setRangeText` without a range replaces the selection.
+30. `selectionStart` and `selectionEnd` report the selection in the input.
 
 ### Uncommitted edits
 
 Grouped as `Uncommitted edits - issue #1346` in the suite.
 
-32. Does not mutate `value` while typing in the input.
-33. Survives a host re-applying the bound value mid-edit.
+31. Does not mutate `value` while typing in the input.
+32. Survives a host re-applying the bound value mid-edit.
+
+### Calendar view
+
+33. Without `activeDate`, a value set from code brings its month into view, also while the calendar is open. With
+    two visible months, an open shows the value in the first month, also after a pick in the second month.
 
 ### Interactions
 
@@ -729,12 +780,16 @@ Grouped as `Uncommitted edits - issue #1346` in the suite.
 37. A user change renders at once: a calendar pick with `keepOpenOnSelect` updates the input, and `clear` removes the
     clear icon.
 38. A calendar selection in a non-editable dropdown emits `igcChange` once, also after a later blur.
-39. `igcInput` is emitted according to the `nonEditable` property.
+39. `igcInput` is emitted according to the `nonEditable` property. The input and change events of slotted content go
+    on to the application and do not change the value.
 40. Clicking the calendar icon opens the picker in both modes.
 41. Clicking the input opens the picker in dialog mode only; clicking the label likewise.
 42. Clicking the clear icon does not open the picker, in either mode.
 43. The calendar view follows the typed value, switching to another month.
 44. Issue #1710, and issue #1884 - `igcChange` is emitted in dialog mode after clearing the value and losing focus.
+    A clear before an open is reported one time after the close, on <kbd>Escape</kbd> in both modes and on an
+    outside click in dialog mode. A clear in the open dropdown is reported one time, when the focus leaves the
+    picker, and not when the focus moves to the calendar.
 45. In dialog mode, the open and the close play the dialog animations, `igcOpened` and `igcClosed` follow them, and
     `open` stays `true` during the exit. A canceled `igcClosing`, a `show()`, or `open` set to `false` and then `true`
     during the entrance or the exit, keeps the dialog open; `open` set to `false` closes it at once, also in the task
@@ -742,56 +797,113 @@ Grouped as `Uncommitted edits - issue #1346` in the suite.
     a picker removed during the exit opens a modal dialog again after an append, and a picker appended again and
     shown during the exit stays open as a modal.
 
-### Readonly state
+#### Readonly state
 
 46. Dropdown mode - the picker does not open on a calendar icon click or a keyboard shortcut, and the value is not
     cleared by clicking the clear icon.
 47. Dialog mode - the dialog does not open on a calendar icon, label or input click, nor on a keyboard shortcut, and
     the value is not cleared by clicking the clear icon.
 
+### Locale week start
+
+48. Derives the calendar week start from the locale when `week-start` is not set, and follows a change and a removal
+    of `weekStart`.
+
+### Initial validation
+
+49. Clicking the calendar toggle part does not put the component in an invalid state.
+
+### Enter in slotted content
+
+50. <kbd>Enter</kbd> in a field in the `suffix` slot submits once, and on a button in the slot it does not submit.
+
 ### Form integration tests
 
-48. Clicking the calendar toggle part does not put the component in an invalid state.
-49. Is form associated, and does not participate in submission with an empty or invalid value.
-50. Participates in submission when the value adheres to the constraints.
-51. Resets to its default value on form reset, resets to a new default after a `setAttribute` call, and clears the
-    invalid styles of the inner editor on reset.
-52. Submits on <kbd>Enter</kbd> when valid, and does not when invalid. A real <kbd>Enter</kbd> submits once.
-    <kbd>Enter</kbd> in a field in the `suffix` slot submits once, and on a button in the slot it does not submit.
-53. Reflects the disabled state of an ancestor `fieldset` or form.
-54. Enforces the required, min, max - as dates and as string properties - and custom constraints.
-55. Invalidates the component when a disabled date is typed in the input.
-56. Validates synchronously.
-57. `defaultValue` - correct initial state, submission and reset; and validation for required, min, max and the
-    range constraints.
-
+51. Is form associated, and does not participate in submission with an empty or invalid value.
+52. Participates in submission when the value adheres to the constraints.
+53. Resets to its default value on form reset, resets to a new default after a `setAttribute` call, and clears the
+    invalid styles of the inner editor on reset. A reset during an edit discards the typed text, with and without a
+    default, and the next blur keeps the restored value. A reset that empties the value shows the empty mask in the
+    focused editor, and a reset that keeps the value drops the typed calendar selection. The inner editor shows the
+    invalid state of the picker at once, and none of its own.
+54. Submits on <kbd>Enter</kbd> when valid, and does not when invalid. A real <kbd>Enter</kbd> submits once.
+55. Reflects the disabled state of an ancestor `fieldset` or form.
+56. Enforces the required, min, max - as dates and as string properties - and custom constraints.
+57. Invalidates the component when a disabled date is typed in the input.
+58. Validates synchronously.
 The focus after the form checks and the `invalid` event rules come from the form-associated mixin. The
 [input suite](../input/spec.md#form-validity-checks) covers them.
+
+### defaultValue
+
+59. Form integration: the correct initial state, submission and reset.
+60. Validation: required, min, max and the range constraints fail and pass with `defaultValue`.
 
 ### Validation message slots
 
 Generated by `runValidationContainerTests`.
 
-58. Each validation slot renders for its failing constraint.
-59. The projected messages are rendered on the first failed submission.
+61. Each validation slot renders for its failing constraint.
+62. The projected messages are rendered on the first failed submission.
 
 ### ARIA projection and external labels
 
 Generated by `runExternalLabelAssociationTests` and `runAriaProjectionTests`.
 
-60. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
+63. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
     element references, and clicking it focuses the control.
-61. The host semantics - `aria-haspopup` and the description - land on the native input of the composed editor.
+64. The host semantics - `aria-haspopup` and the description - land on the native input of the composed editor.
 
 ### Host ARIA
 
-62. The shared host description suite: the host `aria-describedby` describes the native control after the helper
+65. The shared host description suite: the host `aria-describedby` describes the native control after the helper
     text, and follows a change and a removal. `required` sets `aria-required` on the editor.
-63. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+66. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
     that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
     `disabled` set does not cancel an earlier call on another element.
+
+### Commit session, at once
+
+67. Without a DOM, under the at-once policy: each pick is reported, Cancel and Done do nothing, an editor commit is
+    reported only when it changes the reported value, and a clear is reported one time, on blur or by the editor
+    commit.
+
+### Commit session, on confirm
+
+68. Under the on-confirm policy: picks stay a draft until Done, Done without a change reports nothing, Cancel
+    restores the value from before the draft, a later Cancel keeps the value of Done, blur never reports a draft, a
+    value from code ends the draft, and a clear is reported one time after Cancel or Done. An at-once pick ends a
+    draft, the policy is read at each action, and values compare by content.
+
+### Commit session properties
+
+69. For random action sequences under both policies: a report carries the value and changes the reported value,
+    except an at-once pick; a value from code, a clear, Cancel and an on-confirm pick report nothing; Cancel restores
+    the value from before the draft; after a blur, only a draft stays unreported.
+
+### Date value shape
+
+70. Without a DOM: the value gives the calendar one date or none, comes from the first date of a calendar selection,
+    and closes the picker on each pick.
+
+### Disabled popup
+
+71. The shared runner `runDisabledPopupTests`.
+
+### Value state motion
+
+72. A pick from the calendar marks the input as a user change.
+73. A value that an `igcChange` handler sets ends the user change, so the input shows it at once.
+
+### Calendar selection while typing
+
+74. The calendar selects a complete typed date and the value stays. An incomplete or invalid date keeps the last
+    selection, while the `igcInput` detail is `null`; an empty input clears the selection. A value from code that is
+    the same keeps the typed selection, a new value and `clear()` replace it. A blur, or a move of the focus to the
+    calendar, shows the value again, also when the commit keeps the value and emits nothing. `stepUp` and
+    `setRangeText`, which end the edit, show the value too.
 
 ## Assumptions and limitations
 
@@ -807,6 +919,8 @@ Generated by `runExternalLabelAssociationTests` and `runAriaProjectionTests`.
 - `min`, `max` and `disabledDates` restrict the calendar and drive validation, but they do not prevent an
   out-of-range date from being typed in; such a value invalidates the component instead.
 - `hideHeader`, `headerOrientation`, and the `title` and `header-date` slots are only in effect in **dialog** mode.
+- `clear()` acts like the clear icon: the picker reports the clear with `igcChange` (issue #1884), although it is a
+  method call.
 
 ## Accessibility
 

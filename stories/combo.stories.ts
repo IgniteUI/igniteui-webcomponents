@@ -21,11 +21,11 @@ import {
 import { registerMaterialIcons } from './story-icons.js';
 import {
   delay,
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   scrollingPanel,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -44,341 +44,16 @@ interface City {
   country: string;
 }
 
-// region default
 const metadata: Meta<IgcComboComponent> = {
   title: 'Combo',
   component: 'igc-combo',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The combo lets the user select one or more options from a list. Unlike the select, it shows the options in a\nvirtualized list, so the list can hold thousands of options.\nThe combo supports custom item templates, case-sensitive filtering, grouping and binding to complex data.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcChange',
-        'igcPendingChange',
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-        'igcSearchInput',
-        'igcDataRequest',
-      ],
-    },
-  },
-  argTypes: {
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    singleSelect: {
-      type: 'boolean',
-      description:
-        'Whether only one item can be selected. In this mode, the main input\nfilters the list of options.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autofocus: {
-      type: 'boolean',
-      description: 'Whether the control takes the focus automatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autofocusList: {
-      type: 'boolean',
-      description:
-        'Whether the list of options, not the search input, takes the focus when\nthe list opens. It has no effect in single selection mode.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    label: {
-      type: 'string',
-      description: 'The label of the control.',
-      control: 'text',
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    placeholderSearch: {
-      type: 'string',
-      description: 'The placeholder text of the search input.',
-      control: 'text',
-    },
-    valueKey: {
-      type: 'string',
-      description: 'The key in the data source used when selecting items.',
-      control: 'text',
-    },
-    displayKey: {
-      type: 'string',
-      description:
-        'The key in the data source used to display items in the list. Falls back\nto `valueKey`.',
-      control: 'text',
-    },
-    groupKey: {
-      type: 'string',
-      description:
-        'The key in the data source used to group items in the list.',
-      control: 'text',
-    },
-    groupSorting: {
-      type: { name: 'enum', value: ['none', 'asc', 'desc'] },
-      description:
-        'The sort order of the groups, by their group value. With `none`, the\ngroups keep the order of the data source.',
-      options: ['none', 'asc', 'desc'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'asc' } },
-    },
-    caseSensitiveIcon: {
-      type: 'boolean',
-      description:
-        'Whether the search input shows the icon that toggles case-sensitive\nfiltering. In remote filtering mode, read `filteringOptions.caseSensitive`\nwhen you send the search to the server.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disableFiltering: {
-      type: 'boolean',
-      description:
-        'Whether the filtering of the list of options is disabled. In multiple\nselection mode, it also hides the search input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disableClear: {
-      type: 'boolean',
-      description: 'Whether the clear button is hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    totalItemCount: {
-      type: 'number',
-      description:
-        'The number of all the items of a remote source, when the source knows it.\nIn remote filtering mode, the list shows a placeholder for each item that\n`data` does not hold yet, so the scrollbar shows the full list.',
-      control: 'number',
-    },
-    loading: {
-      type: 'boolean',
-      description:
-        'Whether the combo loads options. A spinner, which the `loading` slot can\nreplace, then takes the place of the toggle icon, and an empty list shows\na loading message instead of the empty message.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    showSelectAll: {
-      type: 'boolean',
-      description:
-        'Whether the list starts with an option that selects all the items that it\nshows, or deselects them when all of them are selected. Only in multiple\nselection mode.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    groupSelection: {
-      type: 'boolean',
-      description:
-        'Whether a group header is an option that selects the items of its group\nthat the list shows, or deselects them when all of them are selected.\nOnly in multiple selection mode with `groupKey`.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    selectionCommit: {
-      type: { name: 'enum', value: ['immediate', 'confirm'] },
-      description:
-        "When the user's changes of the selection apply in multiple selection\nmode. With `confirm`, they change a pending selection while the list is\nopen, and Enter or the Apply button applies it with one `igcChange`. Any\nother close drops it. While it exists, the selection methods change it too.",
-      options: ['immediate', 'confirm'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'immediate' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Whether the component is open.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'The behavior of the component when a parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    outlined: false,
-    singleSelect: false,
-    autofocus: false,
-    autofocusList: false,
-    groupSorting: 'asc',
-    caseSensitiveIcon: false,
-    disableFiltering: false,
-    disableClear: false,
-    loading: false,
-    showSelectAll: false,
-    groupSelection: false,
-    selectionCommit: 'immediate',
-    required: false,
-    disabled: false,
-    invalid: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
+  // No manifest type, so docgen gives no control.
+  argTypes: { displayKey: { control: 'text' } },
 };
 
 export default metadata;
 
-interface IgcComboArgs {
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /**
-   * Whether only one item can be selected. In this mode, the main input
-   * filters the list of options.
-   */
-  singleSelect: boolean;
-  /** Whether the control takes the focus automatically. */
-  autofocus: boolean;
-  /**
-   * Whether the list of options, not the search input, takes the focus when
-   * the list opens. It has no effect in single selection mode.
-   */
-  autofocusList: boolean;
-  /** The label of the control. */
-  label: string;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The placeholder text of the search input. */
-  placeholderSearch: string;
-  /** The key in the data source used when selecting items. */
-  valueKey: string;
-  /**
-   * The key in the data source used to display items in the list. Falls back
-   * to `valueKey`.
-   */
-  displayKey: string;
-  /** The key in the data source used to group items in the list. */
-  groupKey: string;
-  /**
-   * The sort order of the groups, by their group value. With `none`, the
-   * groups keep the order of the data source.
-   */
-  groupSorting: 'none' | 'asc' | 'desc';
-  /**
-   * Whether the search input shows the icon that toggles case-sensitive
-   * filtering. In remote filtering mode, read `filteringOptions.caseSensitive`
-   * when you send the search to the server.
-   */
-  caseSensitiveIcon: boolean;
-  /**
-   * Whether the filtering of the list of options is disabled. In multiple
-   * selection mode, it also hides the search input.
-   */
-  disableFiltering: boolean;
-  /** Whether the clear button is hidden. */
-  disableClear: boolean;
-  /**
-   * The number of all the items of a remote source, when the source knows it.
-   * In remote filtering mode, the list shows a placeholder for each item that
-   * `data` does not hold yet, so the scrollbar shows the full list.
-   */
-  totalItemCount: number;
-  /**
-   * Whether the combo loads options. A spinner, which the `loading` slot can
-   * replace, then takes the place of the toggle icon, and an empty list shows
-   * a loading message instead of the empty message.
-   */
-  loading: boolean;
-  /**
-   * Whether the list starts with an option that selects all the items that it
-   * shows, or deselects them when all of them are selected. Only in multiple
-   * selection mode.
-   */
-  showSelectAll: boolean;
-  /**
-   * Whether a group header is an option that selects the items of its group
-   * that the list shows, or deselects them when all of them are selected.
-   * Only in multiple selection mode with `groupKey`.
-   */
-  groupSelection: boolean;
-  /**
-   * When the user's changes of the selection apply in multiple selection
-   * mode. With `confirm`, they change a pending selection while the list is
-   * open, and Enter or the Apply button applies it with one `igcChange`. Any
-   * other close drops it. While it exists, the selection methods change it too.
-   */
-  selectionCommit: 'immediate' | 'confirm';
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** Whether the component is open. */
-  open: boolean;
-  /**
-   * The behavior of the component when a parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcComboArgs>;
-
-// endregion
+type Story = StoryObj<IgcComboComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -457,9 +132,36 @@ const cities: City[] = [
 ];
 
 export const Default: Story = {
-  // The local data has no remote total.
-  argTypes: { totalItemCount: { table: { disable: true } } },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'outlined',
+        'singleSelect',
+        'autofocus',
+        'autofocusList',
+        'label',
+        'placeholder',
+        'placeholderSearch',
+        'valueKey',
+        'displayKey',
+        'groupKey',
+        'groupSorting',
+        'caseSensitiveIcon',
+        'disableFiltering',
+        'disableClear',
+        'loading',
+        'showSelectAll',
+        'groupSelection',
+        'selectionCommit',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcComboComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -483,13 +185,13 @@ export const Default: Story = {
       group-key=${args.groupKey}
       value='["de-ber", "pl-krk"]'
       .label=${args.label}
-      .name=${args.name}
+      .name=${orDefault(args.name)}
       .placeholder=${args.placeholder}
       .placeholderSearch=${args.placeholderSearch}
       .data=${cities}
-      .groupSorting=${args.groupSorting}
-      .selectionCommit=${args.selectionCommit}
-      .scrollStrategy=${args.scrollStrategy}
+      .groupSorting=${orDefault(args.groupSorting)}
+      .selectionCommit=${orDefault(args.selectionCommit)}
+      .scrollStrategy=${orDefault(args.scrollStrategy)}
       ?case-sensitive-icon=${args.caseSensitiveIcon}
       ?disable-filtering=${args.disableFiltering}
       ?disable-clear=${args.disableClear}
@@ -553,7 +255,6 @@ const personTemplate: ComboItemTemplate<Person> = ({ item }) => html`
 `;
 
 export const Reviewers: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -673,7 +374,6 @@ const zoneTemplate: ComboItemTemplate<Zone> = ({ item }) => {
 };
 
 export const TimeZone: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -785,7 +485,6 @@ const orders: Array<Record<'id' | ColumnKey, string>> = [
 ];
 
 export const ColumnChooser: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -937,7 +636,6 @@ const issues = [
 ];
 
 export const StagedFilter: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1063,7 +761,6 @@ const statusOrders: Order[] = [
 ];
 
 export const StatusFilter: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1227,7 +924,6 @@ function accessTo(count: number, total: number): string {
 }
 
 export const RolePermissions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1345,7 +1041,6 @@ const airportTemplate: ComboItemTemplate<Airport> = ({ item }) => html`
 `;
 
 export const LazyLoading: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1490,7 +1185,6 @@ async function fetchCities(
 }
 
 export const RemoteData: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1630,7 +1324,258 @@ export const RemoteData: Story = {
             <ol
               class="cmb-log"
               reversed
+              tabindex="0"
               aria-labelledby="cmb-log-title"
+              ${ref(log)}
+            ></ol>
+          </div>
+        </div>
+      </section>
+    `;
+  },
+};
+
+/** A fake server lookup by key. It returns new objects, as parsed JSON does. */
+async function fetchCitiesById(
+  ids: unknown[],
+  latency: number
+): Promise<City[]> {
+  await delay(latency);
+  return europeanCities
+    .filter(({ id }) => ids.includes(id))
+    .map((city) => ({ ...city }));
+}
+
+export const RemoteSavedFilter: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A trip planner that restores a saved filter before its server code loads. The `value` attribute of each combo holds city keys that no loaded page has, so the combo shows the clear icon but no text, and `selection` is empty. Press "Connect to the server": `bindComboDataSource()` binds late, with a `resolve` function that looks up the cities of the saved keys, and their names show. With a `valueKey`, `select()` also takes a key that no loaded page holds. "Add Vienna" calls `select(\'VIE\')`: the key goes into `value`, and a connected binder looks up its city at once. In single selection, "Move home to Oslo" calls `select(\'OSL\')`, which replaces the home city. Disconnect, then add Vienna: the key waits in `value` until you connect again. "Restore the saved filter" sets `value` back. The panel shows `value` and `selection` of both combos, and the server log shows each request.',
+      },
+    },
+  },
+  render: () => {
+    const savedDestinations = ['SOF', 'VAR', 'ZRH'];
+    const savedHome = ['PLV'];
+    const destinations = createRef<IgcComboComponent<City>>();
+    const home = createRef<IgcComboComponent<City>>();
+    const log = createRef<HTMLOListElement>();
+    let bindings: ComboDataBinding[] = [];
+
+    const combos = () =>
+      [destinations.value, home.value].filter((combo) => combo !== undefined);
+
+    const write = (line: string) => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      log.value?.prepend(item);
+    };
+
+    const source = (label: string): ComboDataSource<City> => ({
+      load: async (request, signal) => {
+        const { searchText, startIndex, count } = request;
+        const query = searchText ? `"${searchText}"` : 'all cities';
+        write(
+          `${label}: request ${startIndex + 1}–${startIndex + count} of ${query}`
+        );
+
+        const { items, total } = await fetchCities(request, 600);
+
+        write(
+          signal.aborted
+            ? `${label}: aborted the request of ${query}`
+            : `${label}: ${items.length} of ${total} cities`
+        );
+        return { items, totalCount: total };
+      },
+      resolve: async (ids, signal) => {
+        write(`${label}: look up ${ids.join(', ')}`);
+
+        const found = await fetchCitiesById(ids, 600);
+
+        write(
+          signal.aborted
+            ? `${label}: aborted the lookup`
+            : `${label}: found ${found.map(({ name }) => name).join(', ') || 'nothing'}`
+        );
+        // The binder selects the found cities after this answer.
+        setTimeout(refresh);
+        return found;
+      },
+    });
+
+    const disconnect = () => {
+      for (const binding of bindings) {
+        binding.dispose();
+      }
+      bindings = [];
+    };
+
+    const toggleConnection = () => {
+      if (bindings.length) {
+        disconnect();
+        write('Disconnected from the server');
+      } else {
+        write('Connected to the server');
+        bindings = [
+          bindComboDataSource(destinations.value!, source('Destinations'), {
+            pageSize: 20,
+          }),
+          bindComboDataSource(home.value!, source('Home city'), {
+            pageSize: 20,
+          }),
+        ];
+      }
+      void refresh();
+    };
+
+    const addVienna = () => {
+      destinations.value?.select('VIE');
+      void refresh();
+    };
+
+    const moveHome = () => {
+      home.value?.select('OSL');
+      void refresh();
+    };
+
+    const restore = () => {
+      destinations.value!.value = [...savedDestinations];
+      home.value!.value = [...savedHome];
+      void refresh();
+    };
+
+    const panel = renderInto(
+      () => html`
+        <div class="cmb-row">
+          <igc-button @click=${toggleConnection}>
+            ${bindings.length ? 'Disconnect' : 'Connect to the server'}
+          </igc-button>
+          <igc-button variant="outlined" @click=${addVienna}>
+            Add Vienna
+          </igc-button>
+          <igc-button variant="outlined" @click=${moveHome}>
+            Move home to Oslo
+          </igc-button>
+          <igc-button variant="flat" @click=${restore}>
+            Restore the saved filter
+          </igc-button>
+        </div>
+        <dl class="cmb-state">
+          ${combos().map(
+            (combo) => html`
+              <dt>${combo.label}</dt>
+              <dd><code>value</code> ${JSON.stringify(combo.value)}</dd>
+              <dd>
+                <code>selection</code>
+                ${combo.selection.map(({ name }) => name).join(', ') || 'none'}
+              </dd>
+            `
+          )}
+        </dl>
+      `
+    );
+
+    // Programmatic changes send no events, so each action reads the state again.
+    async function refresh(): Promise<void> {
+      await Promise.all(combos().map((combo) => combo.updateComplete));
+      panel.update();
+    }
+
+    // Storybook can remove the story while a binding is active.
+    const lifecycle = (element?: Element) => {
+      if (element) {
+        void refresh();
+      } else {
+        disconnect();
+      }
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-saved {
+          max-width: 52rem;
+        }
+
+        .cmb-saved-body {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+          align-items: start;
+          gap: 1rem;
+        }
+
+        .cmb-state {
+          display: grid;
+          gap: 0.25rem;
+          margin: 0;
+          font-size: 0.875rem;
+        }
+
+        .cmb-state dt {
+          font-weight: 600;
+        }
+
+        .cmb-state dt:not(:first-child) {
+          margin-block-start: 0.5rem;
+        }
+
+        .cmb-state dd {
+          margin: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .cmb-saved .cmb-log {
+          block-size: 12rem;
+          overflow: auto;
+          margin: 0;
+          padding-inline-start: 2.5rem;
+          font-size: 0.8125rem;
+          font-variant-numeric: tabular-nums;
+        }
+      </style>
+      <section
+        class="cmb-stack cmb-panel cmb-saved"
+        aria-labelledby="cmb-saved-title"
+        ${ref(lifecycle)}
+      >
+        <h3 id="cmb-saved-title">Trip planner with a saved filter</h3>
+        <div class="cmb-saved-body">
+          <div class="cmb-stack">
+            <igc-combo
+              ${ref(destinations)}
+              label="Destinations"
+              placeholder="Pick cities"
+              placeholder-search="Search cities"
+              value-key="id"
+              display-key="name"
+              value='["SOF", "VAR", "ZRH"]'
+              @igcChange=${refresh}
+            >
+              <span slot="empty">No city to show.</span>
+            </igc-combo>
+            <igc-combo
+              ${ref(home)}
+              label="Home city"
+              placeholder="Pick a city"
+              single-select
+              value-key="id"
+              display-key="name"
+              value='["PLV"]'
+              @igcChange=${refresh}
+            >
+              <span slot="empty">No city to show.</span>
+            </igc-combo>
+            <div ${panel.mount}></div>
+          </div>
+          <div class="cmb-stack">
+            <h4 id="cmb-saved-log-title">Server log</h4>
+            <ol
+              class="cmb-log"
+              reversed
+              tabindex="0"
+              aria-labelledby="cmb-saved-log-title"
               ${ref(log)}
             ></ol>
           </div>
@@ -1643,7 +1588,6 @@ export const RemoteData: Story = {
 const labels = ['bug', 'feature', 'documentation', 'performance', 'security'];
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1695,6 +1639,15 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'singleSelect',
+        'label',
+        'placeholder',
+        'scrollStrategy',
+      ] satisfies (keyof IgcComboComponent)[],
+    },
     docs: {
       description: {
         story:

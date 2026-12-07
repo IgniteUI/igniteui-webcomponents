@@ -8,6 +8,19 @@ export function clamp(number: number, min: number, max: number): number {
   return Math.max(min, Math.min(number, max));
 }
 
+/**
+ * Clamps `number` to `[min, max]`, widened to include `current`: a value outside the
+ * range only moves toward it.
+ */
+export function clampToward(
+  number: number,
+  current: number,
+  min: number,
+  max: number
+): number {
+  return clamp(number, Math.min(current, min), Math.max(current, max));
+}
+
 /** Returns the number of decimal places of the given number. */
 export function numberOfDecimals(number: number): number {
   if (!Number.isFinite(number) || Number.isInteger(number)) {
@@ -55,6 +68,32 @@ export function roundPrecise(number: number, magnitude = 1): number {
 function shiftDecimals(number: number, places: number): number {
   const [mantissa, exponent] = number.toString().split('e');
   return asNumber(`${mantissa}e${asNumber(exponent) + places}`);
+}
+
+/**
+ * The point where `test` changes, between `inside`, where it holds, and
+ * `outside`, where it does not, found by halving to `precision`.
+ */
+export function bisect(
+  inside: number,
+  outside: number,
+  test: (value: number) => boolean,
+  precision: number
+): number {
+  let from = inside;
+  let to = outside;
+
+  while (Math.abs(to - from) > precision) {
+    const middle = (from + to) / 2;
+
+    if (test(middle)) {
+      from = middle;
+    } else {
+      to = middle;
+    }
+  }
+
+  return (from + to) / 2;
 }
 
 /** Returns whether the value lies between the min and max bounds. */

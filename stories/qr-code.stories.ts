@@ -8,10 +8,16 @@ import {
   IgcSwitchComponent,
   type QrCodeCopyFormat,
   type QrCodeExportFormat,
+  type QrErrorCorrectionLevel,
 } from 'igniteui-webcomponents';
+import {
+  createEpcPayload,
+  createEventPayload,
+  createVCardPayload,
+  createWifiPayload,
+} from 'igniteui-webcomponents/extras/qr-payloads';
 import { html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { disableStoryControls } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -21,169 +27,20 @@ defineComponents(
   IgcSwitchComponent
 );
 
-// region default
 const metadata: Meta<IgcQrCodeComponent> = {
   title: 'QrCode',
   component: 'igc-qr-code',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Generates a QR code from a value and renders it as an SVG image.\nProperties set the size, the shapes, the error correction level and an optional logo.',
-      },
-    },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description:
-        'The value to encode in the QR code. This can be any string, such as a URL, text, or other data.\nWithout a value, the component renders nothing.',
-      control: 'text',
-    },
-    version: {
-      type: 'number',
-      description:
-        'The version of the QR code to generate, which determines the size and data capacity of the QR code.\nValid values are integers from 1 to 40, where each version corresponds to a specific module size and data capacity.\n\nWhen it is not set, or it is not an integer from 1 to 40, the component selects the smallest\nversion that holds the value. When the value does not fit the version, the component renders nothing.',
-      control: 'number',
-    },
-    errorLevel: {
-      type: { name: 'enum', value: ['L', 'M', 'Q', 'H'] },
-      description:
-        "The error correction level for the QR code, which determines the QR code's ability to be read if it is partially obscured or damaged.\nValid values are 'L', 'M', 'Q', and 'H', where 'L' provides the lowest level of error correction and 'H' provides the highest level.\n\nWhen the level is not set, the code uses 'M'. A logo that is larger than the safe area of 'M'\nraises the level to the smallest level that holds the logo. To restore this behavior, set\n`undefined` or remove the attribute.",
-      options: ['L', 'M', 'Q', 'H'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'M' } },
-    },
-    size: {
-      type: 'number',
-      description:
-        'The size of the QR code in pixels. This determines the width and height of the generated QR code. The default value is 128 pixels.',
-      control: 'number',
-      table: { defaultValue: { summary: '128' } },
-    },
-    margin: {
-      type: 'number',
-      description:
-        'The margin (quiet zone) around the QR code, expressed as a number of QR code modules rather\nthan pixels. This is the blank border area surrounding the code, which helps ensure that it\ncan be properly scanned.',
-      control: 'number',
-      table: { defaultValue: { summary: '4' } },
-    },
-    logoSrc: {
-      type: 'string',
-      description:
-        'The source URL of an optional logo image at the center of the QR code.\nThe component does not render a logo that fails to load, a `javascript:` or `vbscript:` URL,\nor a data URI that is not an image.',
-      control: 'text',
-    },
-    logoSize: {
-      type: 'number',
-      description:
-        "The size of the logo, as a ratio of the maximum area that can safely be obscured by a logo\nwhile the QR code remains scannable (up to 9% of the code's area, at the highest error\ncorrection level). The value is a number from 0 to 1, where 0 means no logo and 1\nmeans the logo covers the full safe area (not the entire QR code). Other values are clamped.\nThe default value is 0.4, meaning the logo covers 40% of that safe area (~3.6% of the QR code).\n\nWhen `error-level` is not set and the logo is larger than the safe area of level 'M', the\ncomponent uses the smallest error correction level that holds the logo. When `error-level`\nis set, the logo does not grow past the safe area of that level.",
-      control: 'number',
-      table: { defaultValue: { summary: '0.4' } },
-    },
-    logoMargin: {
-      type: 'number',
-      description:
-        "The margin around the logo in pixels. This is the whitespace area surrounding the logo within the QR code,\nwhich helps ensure that the logo does not interfere with the QR code's scannability.",
-      control: 'number',
-    },
-    dotStyle: {
-      type: { name: 'enum', value: ['square', 'circle', 'rounded'] },
-      description:
-        "The style of the data modules (dots) in the QR code, and of the inner dot of each finder-pattern\ncorner. This can be 'square', 'circle', or 'rounded'.",
-      options: ['square', 'circle', 'rounded'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'square' } },
-    },
-    squareStyle: {
-      type: { name: 'enum', value: ['square', 'circle', 'rounded'] },
-      description:
-        "The style of the corner squares in the QR code. This can be 'square', 'circle', or 'rounded'.",
-      options: ['square', 'circle', 'rounded'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'square' } },
-    },
-  },
-  args: {
-    errorLevel: 'M',
-    size: 128,
-    margin: 4,
-    logoSize: 0.4,
-    dotStyle: 'square',
-    squareStyle: 'square',
-  },
 };
 
 export default metadata;
 
-interface IgcQrCodeArgs {
-  /**
-   * The value to encode in the QR code. This can be any string, such as a URL, text, or other data.
-   * Without a value, the component renders nothing.
-   */
-  value: string;
-  /**
-   * The version of the QR code to generate, which determines the size and data capacity of the QR code.
-   * Valid values are integers from 1 to 40, where each version corresponds to a specific module size and data capacity.
-   *
-   * When it is not set, or it is not an integer from 1 to 40, the component selects the smallest
-   * version that holds the value. When the value does not fit the version, the component renders nothing.
-   */
-  version: number;
-  /**
-   * The error correction level for the QR code, which determines the QR code's ability to be read if it is partially obscured or damaged.
-   * Valid values are 'L', 'M', 'Q', and 'H', where 'L' provides the lowest level of error correction and 'H' provides the highest level.
-   *
-   * When the level is not set, the code uses 'M'. A logo that is larger than the safe area of 'M'
-   * raises the level to the smallest level that holds the logo. To restore this behavior, set
-   * `undefined` or remove the attribute.
-   */
-  errorLevel: 'L' | 'M' | 'Q' | 'H';
-  /** The size of the QR code in pixels. This determines the width and height of the generated QR code. The default value is 128 pixels. */
-  size: number;
-  /**
-   * The margin (quiet zone) around the QR code, expressed as a number of QR code modules rather
-   * than pixels. This is the blank border area surrounding the code, which helps ensure that it
-   * can be properly scanned.
-   */
-  margin: number;
-  /**
-   * The source URL of an optional logo image at the center of the QR code.
-   * The component does not render a logo that fails to load, a `javascript:` or `vbscript:` URL,
-   * or a data URI that is not an image.
-   */
-  logoSrc: string;
-  /**
-   * The size of the logo, as a ratio of the maximum area that can safely be obscured by a logo
-   * while the QR code remains scannable (up to 9% of the code's area, at the highest error
-   * correction level). The value is a number from 0 to 1, where 0 means no logo and 1
-   * means the logo covers the full safe area (not the entire QR code). Other values are clamped.
-   * The default value is 0.4, meaning the logo covers 40% of that safe area (~3.6% of the QR code).
-   *
-   * When `error-level` is not set and the logo is larger than the safe area of level 'M', the
-   * component uses the smallest error correction level that holds the logo. When `error-level`
-   * is set, the logo does not grow past the safe area of that level.
-   */
-  logoSize: number;
-  /**
-   * The margin around the logo in pixels. This is the whitespace area surrounding the logo within the QR code,
-   * which helps ensure that the logo does not interfere with the QR code's scannability.
-   */
-  logoMargin: number;
-  /**
-   * The style of the data modules (dots) in the QR code, and of the inner dot of each finder-pattern
-   * corner. This can be 'square', 'circle', or 'rounded'.
-   */
-  dotStyle: 'square' | 'circle' | 'rounded';
-  /** The style of the corner squares in the QR code. This can be 'square', 'circle', or 'rounded'. */
-  squareStyle: 'square' | 'circle' | 'rounded';
-}
-type Story = StoryObj<IgcQrCodeArgs>;
-
-// endregion
+type Story = StoryObj<IgcQrCodeComponent>;
 
 const productUrl =
   'https://www.infragistics.com/products/ignite-ui-web-components';
+
+/** A short value: a code of 25 modules, so the modules are large enough to compare shapes. */
+const shortUrl = 'https://infragistics.com';
 
 const samples = html`
   <style>
@@ -203,20 +60,71 @@ const samples = html`
     }
 
     .qr-samples figcaption {
-      max-width: 12rem;
+      max-width: 15rem;
       text-align: center;
+    }
+
+    .qr-samples code {
+      overflow-wrap: anywhere;
+    }
+
+    .qr-section {
+      margin-block: 2rem 1rem;
+    }
+
+    .qr-section:first-of-type {
+      margin-block-start: 0;
     }
   </style>
 `;
 
 /** Makes a square logo with a short text as an SVG data URI. */
-function logo(background: string, color: string, text: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${background}"/><text x="32" y="43" fill="${color}" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">${text}</text></svg>`;
+function logo(
+  background: string,
+  color: string,
+  text: string,
+  radius = 14
+): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="${radius}" fill="${background}"/><text x="32" y="43" fill="${color}" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">${text}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** Makes a logo twice as wide as it is high, with a short text, as an SVG data URI. */
+function wideLogo(background: string, color: string, text: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="64" viewBox="0 0 128 64"><rect width="128" height="64" fill="${background}"/><text x="64" y="43" fill="${color}" font-family="sans-serif" font-size="28" font-weight="700" text-anchor="middle">${text}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** A code with a caption. */
+function sample(caption: unknown, code: unknown) {
+  return html`<figure>
+    ${code}
+    <figcaption>${caption}</figcaption>
+  </figure>`;
 }
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'version',
+        'errorLevel',
+        'size',
+        'margin',
+        'logoSrc',
+        'logoSize',
+        'logoMargin',
+        'logoShape',
+        'dotStyle',
+        'dotScale',
+        'squareStyle',
+        'cornerDotStyle',
+        'gradient',
+        'gradientAngle',
+      ] satisfies (keyof IgcQrCodeComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -226,72 +134,175 @@ export const Default: Story = {
   },
   args: {
     value: productUrl,
+    size: 256,
   },
 };
 
 export const Shapes: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          '`dot-style` sets the shape of the data modules and of the inner dot of each corner. `square-style` sets the shape of the outer corner squares. The table shows all nine combinations for the same value.',
+          '`dot-style` sets the shape of the data modules. Without `corner-dot-style`, the inner corner dots follow it: `diamond` and `plus` give square dots, and `liquid` and the bars give rounded dots. `square-style` sets the shape of the outer corner squares and of the alignment rings. `corner-dot-style` sets the shape of the inner corner dots and of the alignment centers. In a `circle` corner square, a `square` or `leaf` corner dot draws as a circle, so that scanners find the corner. `dot-scale` makes the data modules smaller, with a gap between them. The samples encode a short value, so the modules are large.',
       },
     },
   },
   render: () => {
-    const shapes = ['square', 'circle', 'rounded'] as const;
+    const dotStyles = [
+      'square',
+      'circle',
+      'rounded',
+      'squircle',
+      'diamond',
+      'plus',
+      'liquid',
+      'horizontal-bars',
+      'vertical-bars',
+    ] as const;
+    const cornerStyles = [
+      'square',
+      'circle',
+      'rounded',
+      'squircle',
+      'leaf',
+    ] as const;
+    const scales = [
+      { dot: 'circle', scale: 1 },
+      { dot: 'circle', scale: 0.85 },
+      { dot: 'circle', scale: 0.7 },
+      { dot: 'rounded', scale: 0.85 },
+      { dot: 'horizontal-bars', scale: 0.7 },
+    ] as const;
+    const combinations = [
+      {
+        caption: 'Squircle modules and corners with circle corner dots',
+        dot: 'squircle',
+        square: 'squircle',
+        cornerDot: 'circle',
+      },
+      {
+        caption: 'Liquid modules with rounded corners',
+        dot: 'liquid',
+        square: 'rounded',
+      },
+      {
+        caption: 'Horizontal bars with leaf corners',
+        dot: 'horizontal-bars',
+        square: 'leaf',
+        cornerDot: 'leaf',
+      },
+      {
+        caption: 'Plus modules with circle corners',
+        dot: 'plus',
+        square: 'circle',
+      },
+      {
+        caption: 'Diamond modules with squircle corners and square dots',
+        dot: 'diamond',
+        square: 'squircle',
+        cornerDot: 'square',
+      },
+    ] as const;
 
     return html`
-      <div style="overflow-x: auto">
-        <table style="border-spacing: 1.5rem 1rem; text-align: center">
-          <thead>
-            <tr>
-              <td></td>
-              ${shapes.map(
-                (shape) => html`<th scope="col">dot-style="${shape}"</th>`
+      ${samples}
+      <h3 class="qr-section">dot-style</h3>
+      <div class="qr-samples">
+        ${dotStyles.map((dot) =>
+          sample(
+            html`<code>dot-style="${dot}"</code>`,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="220"
+              dot-style=${dot}
+            ></igc-qr-code>`
+          )
+        )}
+      </div>
+
+      <h3 class="qr-section">square-style</h3>
+      <div class="qr-samples">
+        ${cornerStyles.map((square) =>
+          sample(
+            html`<code>square-style="${square}"</code>`,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="220"
+              square-style=${square}
+            ></igc-qr-code>`
+          )
+        )}
+      </div>
+
+      <h3 class="qr-section">corner-dot-style</h3>
+      <div class="qr-samples">
+        ${cornerStyles.map((cornerDot) =>
+          sample(
+            html`<code>corner-dot-style="${cornerDot}"</code>`,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="220"
+              square-style="rounded"
+              corner-dot-style=${cornerDot}
+            ></igc-qr-code>`
+          )
+        )}
+      </div>
+
+      <h3 class="qr-section">dot-scale</h3>
+      <div class="qr-samples">
+        ${scales.map(({ dot, scale }) =>
+          sample(
+            html`<code>dot-style="${dot}"</code><br /><code
+                >dot-scale="${scale}"</code
+              >`,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="220"
+              dot-style=${dot}
+              dot-scale=${scale}
+            ></igc-qr-code>`
+          )
+        )}
+      </div>
+
+      <h3 class="qr-section">Combinations</h3>
+      <div class="qr-samples">
+        ${combinations.map((variant) =>
+          sample(
+            variant.caption,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="220"
+              dot-style=${variant.dot}
+              square-style=${variant.square}
+              corner-dot-style=${ifDefined(
+                'cornerDot' in variant ? variant.cornerDot : undefined
               )}
-            </tr>
-          </thead>
-          <tbody>
-            ${shapes.map(
-              (square) => html`
-                <tr>
-                  <th scope="row">square-style="${square}"</th>
-                  ${shapes.map(
-                    (dot) => html`
-                      <td>
-                        <igc-qr-code
-                          value=${productUrl}
-                          size="112"
-                          dot-style=${dot}
-                          square-style=${square}
-                        ></igc-qr-code>
-                      </td>
-                    `
-                  )}
-                </tr>
-              `
-            )}
-          </tbody>
-        </table>
+            ></igc-qr-code>`
+          )
+        )}
       </div>
     `;
   },
 };
 
 export const Colors: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'CSS custom properties set the colors. `--ig-qr-code-dark-color` colors the data modules and, by default, the corners. `--ig-qr-code-corner-square-color` and `--ig-qr-code-corner-dot-color` override the two parts of the corners. The colors do not follow the light and dark theme variants, because a code that inverts itself can stop to scan. Keep a strong contrast between the modules and the background: some older readers cannot scan an inverted code, and most readers cannot scan a code with low contrast.',
+          'CSS custom properties set the colors. `--ig-qr-code-dark-color` colors the data modules and, by default, the corners. `--ig-qr-code-corner-square-color` and `--ig-qr-code-corner-dot-color` override the two parts of the corners. `gradient` paints the modules with a `linear` or `radial` gradient from `--ig-qr-code-gradient-start` to `--ig-qr-code-gradient-end`. `gradient-angle` turns a linear gradient. The colors do not follow the light and dark theme variants, because some readers cannot scan an inverted code. Keep the dark colors and both gradient colors much darker than the background. Most readers cannot scan a code with low contrast. Test the colors with the phones and the apps of your users.',
       },
     },
   },
   render: () => {
-    const variants = [
+    const variants: {
+      caption: string;
+      style: string;
+      gradient?: 'linear' | 'radial';
+      angle?: number;
+    }[] = [
       {
         caption: 'Brand colors',
         style:
@@ -301,6 +312,38 @@ export const Colors: Story = {
         caption: 'Accent corners',
         style:
           '--ig-qr-code-dark-color: #1f2937; --ig-qr-code-corner-square-color: #e63946; --ig-qr-code-corner-dot-color: #457b9d;',
+      },
+      {
+        caption: 'Linear gradient, left to right (gradient-angle 0)',
+        style:
+          '--ig-qr-code-gradient-start: #1a237e; --ig-qr-code-gradient-end: #880e4f;',
+        gradient: 'linear',
+      },
+      {
+        caption: 'Linear gradient, corner to corner (gradient-angle 45)',
+        style:
+          '--ig-qr-code-gradient-start: #0b3d91; --ig-qr-code-gradient-end: #2a7f62;',
+        gradient: 'linear',
+        angle: 45,
+      },
+      {
+        caption: 'Linear gradient, top to bottom (gradient-angle 90)',
+        style:
+          '--ig-qr-code-gradient-start: #4a148c; --ig-qr-code-gradient-end: #b71c1c;',
+        gradient: 'linear',
+        angle: 90,
+      },
+      {
+        caption: 'Radial gradient, center to corners',
+        style:
+          '--ig-qr-code-gradient-start: #6a1b9a; --ig-qr-code-gradient-end: #0d47a1;',
+        gradient: 'radial',
+      },
+      {
+        caption: 'Radial gradient with accent corner dots',
+        style:
+          '--ig-qr-code-gradient-start: #0b3d91; --ig-qr-code-gradient-end: #1d6f65; --ig-qr-code-corner-dot-color: #e63946;',
+        gradient: 'radial',
       },
       {
         caption: 'Inverted, for a dark print',
@@ -317,26 +360,94 @@ export const Colors: Story = {
     return html`
       ${samples}
       <div class="qr-samples">
-        ${variants.map(
-          ({ caption, style }) => html`
-            <figure>
-              <igc-qr-code
-                value=${productUrl}
-                size="160"
-                dot-style="rounded"
-                style=${style}
-              ></igc-qr-code>
-              <figcaption>${caption}</figcaption>
-            </figure>
-          `
+        ${variants.map(({ caption, style, gradient, angle }) =>
+          sample(
+            caption,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="220"
+              dot-style="rounded"
+              square-style="rounded"
+              gradient=${gradient}
+              gradient-angle=${ifDefined(angle)}
+              style=${style}
+            ></igc-qr-code>`
+          )
         )}
       </div>
     `;
   },
 };
 
+/** The gradient colors are CSS custom properties, not properties of the component. */
+type GradientArgs = IgcQrCodeComponent & {
+  gradientStart: string;
+  gradientEnd: string;
+};
+type GradientStory = StoryObj<GradientArgs>;
+
+export const Gradient: GradientStory = {
+  argTypes: {
+    gradientAngle: {
+      control: { type: 'range', min: 0, max: 360, step: 15 },
+    },
+    gradientStart: {
+      control: 'color',
+      description: 'The value of `--ig-qr-code-gradient-start`.',
+    },
+    gradientEnd: {
+      control: 'color',
+      description: 'The value of `--ig-qr-code-gradient-end`.',
+    },
+  },
+  args: {
+    gradient: 'linear',
+    gradientAngle: 45,
+    gradientStart: '#1a237e',
+    gradientEnd: '#880e4f',
+    dotStyle: 'liquid',
+    squareStyle: 'rounded',
+  },
+  parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'gradient',
+        'gradientAngle',
+        'gradientStart',
+        'gradientEnd',
+        'dotStyle',
+        'squareStyle',
+      ] satisfies (keyof GradientArgs)[],
+    },
+    docs: {
+      description: {
+        story:
+          'Use the controls to change the gradient. `gradient` sets the type, `gradient-angle` turns a linear gradient clockwise, and the color pickers set `--ig-qr-code-gradient-start` and `--ig-qr-code-gradient-end`. The gradient spans the modules, not the quiet zone. Keep both colors much darker than the background.',
+      },
+    },
+  },
+  render: ({
+    gradient,
+    gradientAngle,
+    gradientStart,
+    gradientEnd,
+    dotStyle,
+    squareStyle,
+  }) => html`
+    <igc-qr-code
+      value=${productUrl}
+      size="320"
+      gradient=${gradient}
+      gradient-angle=${gradientAngle}
+      dot-style=${dotStyle}
+      square-style=${squareStyle}
+      style="--ig-qr-code-gradient-start: ${gradientStart}; --ig-qr-code-gradient-end: ${gradientEnd};"
+    ></igc-qr-code>
+  `,
+};
+
 export const ErrorCorrection: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -408,17 +519,16 @@ export const ErrorCorrection: Story = {
 };
 
 export const WithLogo: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          '`logo-src` puts an image at the center of the code and removes the modules under it. `logo-size` is a ratio of the area that the error correction level can restore, not of the full code: `1` covers 9% of the code at level `H`. `logo-margin` adds whitespace around the logo, in pixels. Without `error-level`, the code uses level `M`, and a logo larger than the safe area of `M` raises the level to the smallest one that holds it, as in the first two codes. An explicit level caps the logo to the area of that level, so the logo in the last code shrinks. A logo source must be an image: a `javascript:` URL or a data URI of another type is ignored.',
+          '`logo-src` puts an image at the center of the code and removes the modules under it. `logo-size` is a ratio of the area that the error correction level can restore, not of the full code: `1` covers 9% of the code at level `H`. `logo-margin` adds whitespace around the logo, in pixels. Without `error-level`, the code uses level `M`, and a logo larger than the safe area of `M` raises the level to the smallest one that holds it, as in the first two codes. An explicit level caps the logo to the area of that level, so the logo in the fourth code shrinks. `logo-shape` clips the logo to a `circle`, `rounded` or `squircle` shape that fills the logo box, and the code removes only the modules under the shape. A wide image in a `circle` gives an ellipse. A `rounded` or `liquid` module and a bar end round at the edge of the removed area. A logo source must be an image: a `javascript:` URL or a data URI of another type is ignored.',
       },
     },
   },
   render: () => {
-    const variants: {
+    const sizes: {
       caption: string;
       logo: string;
       size: number;
@@ -457,78 +567,154 @@ export const WithLogo: Story = {
         style: '--ig-qr-code-dark-color: #1d6f65;',
       },
     ];
+    const shapes: {
+      caption: unknown;
+      logo: string;
+      shape: 'square' | 'circle' | 'rounded' | 'squircle';
+      dot: 'square' | 'rounded' | 'liquid' | 'horizontal-bars';
+    }[] = [
+      {
+        caption: html`<code>logo-shape="square"</code>`,
+        logo: logo('#e63946', '#ffffff', 'GO', 0),
+        shape: 'square',
+        dot: 'square',
+      },
+      {
+        caption: html`<code>logo-shape="circle"</code>`,
+        logo: logo('#e63946', '#ffffff', 'GO', 0),
+        shape: 'circle',
+        dot: 'square',
+      },
+      {
+        caption: html`<code>logo-shape="rounded"</code>`,
+        logo: logo('#e63946', '#ffffff', 'GO', 0),
+        shape: 'rounded',
+        dot: 'square',
+      },
+      {
+        caption: html`<code>logo-shape="squircle"</code>`,
+        logo: logo('#e63946', '#ffffff', 'GO', 0),
+        shape: 'squircle',
+        dot: 'square',
+      },
+      {
+        caption: 'A wide image in a circle: an ellipse',
+        logo: wideLogo('#0b3d91', '#ffffff', 'IGNITE'),
+        shape: 'circle',
+        dot: 'square',
+      },
+      {
+        caption: 'Liquid modules end round at a circle logo',
+        logo: logo('#0b3d91', '#ffffff', 'UI', 0),
+        shape: 'circle',
+        dot: 'liquid',
+      },
+      {
+        caption: 'Bars end round at a squircle logo',
+        logo: logo('#2a9d8f', '#ffffff', 'ECO', 0),
+        shape: 'squircle',
+        dot: 'horizontal-bars',
+      },
+    ];
 
     return html`
       ${samples}
+      <h3 class="qr-section">logo-size and error-level</h3>
       <div class="qr-samples">
-        ${variants.map(
-          (variant) => html`
-            <figure>
-              <igc-qr-code
-                value=${productUrl}
-                size="200"
-                dot-style="circle"
-                square-style="rounded"
-                error-level=${ifDefined(variant.level)}
-                logo-src=${variant.logo}
-                logo-size=${variant.size}
-                .logoMargin=${variant.margin}
-                style=${variant.style}
-              ></igc-qr-code>
-              <figcaption>${variant.caption}</figcaption>
-            </figure>
-          `
+        ${sizes.map((variant) =>
+          sample(
+            variant.caption,
+            html`<igc-qr-code
+              value=${productUrl}
+              size="240"
+              dot-style="circle"
+              square-style="rounded"
+              error-level=${ifDefined(variant.level)}
+              logo-src=${variant.logo}
+              logo-size=${variant.size}
+              .logoMargin=${variant.margin}
+              style=${variant.style}
+            ></igc-qr-code>`
+          )
+        )}
+      </div>
+
+      <h3 class="qr-section">logo-shape</h3>
+      <div class="qr-samples">
+        ${shapes.map((variant) =>
+          sample(
+            variant.caption,
+            html`<igc-qr-code
+              value=${shortUrl}
+              size="240"
+              dot-style=${variant.dot}
+              square-style="rounded"
+              logo-src=${variant.logo}
+              logo-size="1"
+              logo-shape=${variant.shape}
+            ></igc-qr-code>`
+          )
         )}
       </div>
     `;
   },
 };
 
-type Payload = 'url' | 'wifi' | 'contact' | 'text';
-
-/** Escapes the special characters of a `WIFI:` string field. */
-function escapeWifi(value: string): string {
-  return value.replace(/([\\;,:"])/g, '\\$1');
-}
-
-/** Escapes the special characters of a vCard text value. */
-function escapeVCard(value: string): string {
-  return value.replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
-}
+type Payload = 'url' | 'wifi' | 'contact' | 'payment' | 'event' | 'text';
 
 const payloads: Record<
   Payload,
-  { label: string; encode: (fields: Record<string, string>) => string }
+  {
+    label: string;
+    encode: (fields: Record<string, string>) => string;
+    errorLevel?: QrErrorCorrectionLevel;
+  }
 > = {
   url: { label: 'Website link', encode: (f) => f.url },
   wifi: {
     label: 'Wi-Fi network',
-    encode: (f) =>
-      `WIFI:T:WPA;S:${escapeWifi(f.ssid)};P:${escapeWifi(f.password)};;`,
+    encode: (f) => createWifiPayload({ ssid: f.ssid, password: f.password }),
   },
   contact: {
     label: 'Contact card',
     encode: (f) =>
-      [
-        'BEGIN:VCARD',
-        'VERSION:3.0',
-        `N:${escapeVCard(f.last)};${escapeVCard(f.first)}`,
-        `FN:${escapeVCard(`${f.first} ${f.last}`.trim())}`,
-        `TEL:${escapeVCard(f.phone)}`,
-        `EMAIL:${escapeVCard(f.email)}`,
-        'END:VCARD',
-      ].join('\n'),
+      createVCardPayload({
+        name: { given: f.first, family: f.last },
+        organization: f.organization,
+        phones: f.phone ? [{ value: f.phone, type: 'cell' }] : [],
+        emails: f.email ? [{ value: f.email, type: 'work' }] : [],
+      }),
+  },
+  payment: {
+    label: 'SEPA payment',
+    errorLevel: 'M',
+    encode: (f) =>
+      createEpcPayload({
+        name: f.beneficiary,
+        iban: f.iban,
+        amount: f.amount ? Number(f.amount) : undefined,
+        text: f.remittance,
+      }),
+  },
+  event: {
+    label: 'Calendar event',
+    encode: (f) =>
+      createEventPayload({
+        summary: f.summary,
+        start: new Date(`${f.date}T${f.start}`),
+        end: new Date(`${f.date}T${f.end}`),
+        location: f.location,
+      }),
   },
   text: { label: 'Plain text', encode: (f) => f.text },
 };
 
 export const Generator: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'A QR code generator. The content type decides how the fields are encoded: a URL, a `WIFI:` string that a phone uses to join the network, a vCard that a phone saves as a contact, or plain text. The code updates on each keystroke, and `aria-label` gives the code a name that describes its content. The encoded payload shows under the code.',
+          'A QR code generator. The content type decides how the fields are encoded: a URL, a Wi-Fi login, a contact card, a SEPA payment, a calendar event or plain text. The helpers of `igniteui-webcomponents/extras/qr-payloads` build the formats and escape the text. A helper throws a `RangeError` for input that its format does not allow, such as an amount with 3 decimals, and the message shows under the fields. The SEPA payment keeps the default error correction level M, as the EPC guideline asks. The code updates on each keystroke, and `aria-label` gives the code a name that describes its content. The encoded payload shows under the code.',
       },
     },
   },
@@ -538,6 +724,7 @@ export const Generator: Story = {
         '.qr-generator'
       )!;
       const type = root.querySelector('igc-select')!.value as Payload;
+      const status = root.querySelector('[role="status"]')!;
       const qr = root.querySelector('igc-qr-code')!;
       const fields = Object.fromEntries(
         Array.from(root.querySelectorAll('igc-input'), (input) => [
@@ -550,9 +737,15 @@ export const Generator: Story = {
         group.hidden = group.dataset.type !== type;
       }
 
-      qr.value = payloads[type].encode(fields);
-      qr.ariaLabel = `${payloads[type].label} QR code`;
-      root.querySelector('pre')!.textContent = qr.value;
+      try {
+        qr.value = payloads[type].encode(fields);
+        qr.errorLevel = payloads[type].errorLevel ?? 'Q';
+        qr.ariaLabel = `${payloads[type].label} QR code`;
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = (error as Error).message;
+      }
+      root.querySelector('pre')!.textContent = qr.value ?? '';
     };
 
     const download = async (event: Event) => {
@@ -653,6 +846,12 @@ export const Generator: Story = {
               @igcInput=${update}
             ></igc-input>
             <igc-input
+              name="organization"
+              label="Company"
+              value="Example Ltd."
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
               name="phone"
               type="tel"
               label="Phone"
@@ -664,6 +863,67 @@ export const Generator: Story = {
               type="email"
               label="Email"
               value="maria@example.com"
+              @igcInput=${update}
+            ></igc-input>
+          </div>
+
+          <div data-type="payment" hidden>
+            <igc-input
+              name="beneficiary"
+              label="Beneficiary"
+              value="Example Charity e.V."
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="iban"
+              label="IBAN"
+              value="DE89 3704 0044 0532 0130 00"
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="amount"
+              type="number"
+              label="Amount in euros"
+              value="25.00"
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="remittance"
+              label="Remittance text"
+              value="Donation 2026"
+              @igcInput=${update}
+            ></igc-input>
+          </div>
+
+          <div data-type="event" hidden>
+            <igc-input
+              name="summary"
+              label="Title"
+              value="Team meetup"
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="date"
+              label="Date (YYYY-MM-DD)"
+              value="2026-12-04"
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="start"
+              label="Start time (HH:MM)"
+              value="18:00"
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="end"
+              label="End time (HH:MM)"
+              value="21:00"
+              @igcInput=${update}
+            ></igc-input>
+            <igc-input
+              name="location"
+              label="Location"
+              value="Main hall"
               @igcInput=${update}
             ></igc-input>
           </div>
@@ -697,8 +957,47 @@ export const Generator: Story = {
   },
 };
 
+export const PhoneActions: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Codes that open an app on the phone: an email draft, a call, a text message and a place on a map. They are plain URLs, so they need no helper. Encode the text parts with `encodeURIComponent()`. The text message uses the `SMSTO:` form with one number. Readers differ in how they fill in a message, so test the code on the phones of your users.',
+      },
+    },
+  },
+  render: () => {
+    const actions = [
+      {
+        caption: 'Email draft',
+        value: `mailto:support@example.com?subject=${encodeURIComponent('Order 1042')}&body=${encodeURIComponent('Hello, I have a question about my order.')}`,
+      },
+      { caption: 'Phone call', value: 'tel:+15550100' },
+      { caption: 'Text message', value: 'SMSTO:+15550100:Table 12 is ready' },
+      { caption: 'Place on a map', value: 'geo:42.6977,23.3219' },
+    ];
+
+    return html`
+      ${samples}
+      <div class="qr-samples">
+        ${actions.map(
+          ({ caption, value }) => html`
+            <figure>
+              <igc-qr-code
+                value=${value}
+                size="160"
+                aria-label="${caption} QR code"
+              ></igc-qr-code>
+              <figcaption>${caption}<br /><code>${value}</code></figcaption>
+            </figure>
+          `
+        )}
+      </div>
+    `;
+  },
+};
+
 export const Tickets: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -794,8 +1093,55 @@ export const Tickets: Story = {
   },
 };
 
+export const TableCard: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A table card in a café, with a "Scan me" frame around the code. The frame is plain HTML and CSS: a `figure` with a border, a title and a caption. The component draws only the code, so `toImage()` and `copyToClipboard()` export the code without the frame. To print the card, print the page. Keep the quiet zone of the code between the frame and the modules.',
+      },
+    },
+  },
+  render: () => html`
+    <style>
+      .table-card {
+        display: grid;
+        justify-items: center;
+        gap: 0.75rem;
+        inline-size: max-content;
+        margin: 0;
+        padding: 1.5rem 2rem;
+        border: 4px solid var(--ig-gray-900);
+        border-radius: 1.5rem;
+        text-align: center;
+      }
+
+      .table-card .title {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+    </style>
+
+    <figure class="table-card">
+      <p class="title">Scan me</p>
+      <igc-qr-code
+        value="https://example.com/menu?table=12"
+        aria-label="Menu QR code"
+        size="200"
+        dot-style="rounded"
+        square-style="rounded"
+      ></igc-qr-code>
+      <figcaption>
+        See the menu and order from table 12.<br />example.com/menu
+      </figcaption>
+    </figure>
+  `,
+};
+
 export const Export: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

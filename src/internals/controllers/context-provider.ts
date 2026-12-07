@@ -22,6 +22,10 @@ type ContextProviderControllerOptions<
  * identity, so a host that shares one mutable context object still
  * propagates its changes.
  *
+ * Add it while the host is constructed, from a field or the constructor. On a
+ * host that is already connected, `hostConnected()` would run before the
+ * provider exists.
+ *
  * @example
  * ```typescript
  * private readonly _provider = addContextProvider(this, {
@@ -43,9 +47,12 @@ class ContextProviderController<
   constructor(host: H, options: ContextProviderControllerOptions<C, H>) {
     this._host = host;
     this._options = options;
-    this._provider = new ContextProvider(host, { context: options.context });
 
+    // Added before the provider, so `publish()` runs before the provider
+    // announces itself, and a consumer that waits for it gets the value in
+    // its first callback.
     host.addController(this);
+    this._provider = new ContextProvider(host, { context: options.context });
   }
 
   /** @internal */

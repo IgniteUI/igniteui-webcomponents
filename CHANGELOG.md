@@ -6,17 +6,251 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- #### Color panel
+  - New `igc-color-panel` component: the surface of the color picker, alone in the page, for theme editors and sidebars. It has `value`, `format`, `show-alpha`, `hide-formats` and `swatches`. It emits `igcInput` while the user changes the color and `igcChange` when the change ends, as a native range input does. It is not a form control. The color picker shows a panel in its popup, and its parts and behavior do not change.
+  - New `igc-color-swatch` and `igc-color-swatch-group` components: swatches as light DOM children of a color panel or a color picker, in groups with a label. A swatch has `color` and `label`. A swatch without a color is the no-color swatch, and a pick of it clears the value. A swatch resolves `var()`, and a pick writes the resolved color.
+  - All swatches are the options of one listbox: the arrow keys move the focus, also to the row above or below, <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last swatch, and <kbd>Enter</kbd> or <kbd>Space</kbd> picks. The first swatch that has the color of the value is selected, with `aria-selected`, the `ig-selected` custom state, and the `selected` part for a swatch of `swatches`.
+  - `views` (`gradient`, `swatches` or both) and `active-view` set the views of the panel. With both views, a view switcher shows at the top.
+  - An `aria-label` or `aria-labelledby` attribute makes the panel a `group` with that name, so a screen reader tells which color its controls edit. Without a name, the panel has no role.
+- #### Color picker
+  - `format` takes `oklch`, also in the color panel, and the format select has an OKLCH item. The value writes as `oklch(L% C H)`, with an alpha below 1 as `oklch(L% C H / A)`. Firefox and Safari read the same 8-bit color back from it. Chromium converts OKLCH with other matrices, so for 0.45 % of the colors a channel near 0 comes back one step off. A gray writes its hue as 0.
+  - `selection-commit="confirm"` makes the changes in the popup a draft. `value` keeps its color, and the picker emits no `igcInput` until the user applies the draft with Apply, or with <kbd>Enter</kbd> on the canvas marker, a slider or a swatch. Apply emits one `igcChange` at once. Cancel and every other close drop the draft. A preview shows the initial color beside the draft, and a click on the initial color restores it. The `footer` slot adds content below the color panel in both modes. The `footer`, `actions`, `preview`, `preview-initial`, `preview-current`, `cancel-button` and `apply-button` parts style them, and the `color_picker_apply`, `color_picker_cancel` and `color_picker_initial_color` strings give their texts. The preview, Cancel and Apply styles are temporary until the design is ready.
+  - The picker shows its `igc-color-swatch` and `igc-color-swatch-group` children in its popup, and passes `views` and `active-view` to the color panel. A view that the user picks becomes the `activeView` of the picker.
+  - The hue and alpha sliders have value text for assistive technology, also in the color panel: the angle and the name of the hue, such as "120 degrees, green", and the alpha percentage, in the number format of the locale. The value text of the saturation and value marker ends with the color name, such as "dark vibrant blue", while a color is set. The picker makes the color name from the OKLCH lightness, chroma and hue of the color, with the `color_picker_name_*` words and word order of the resource strings, and `color_picker_value_with_name` joins a value and a name.
+  - After a copy, the copy button shows a check icon and the name "Copied" for one second, or an error icon and "Copy failed". A copy without a clipboard API, as outside a secure context, also shows "Copy failed". The `color_picker_copied` and `color_picker_copy_failed` strings give the names.
+  - `contrast-against` shows a contrast readout at the bottom of the popup, also in the color panel: the WCAG 2 contrast ratio of the color over that background, such as "Contrast 4.54:1", and "pass" or "fail" for the AA (4.5:1) and AAA (7:1) levels for normal text. A color with alpha goes over the background, and a background with alpha over white. `contrast-against` takes any CSS color, and a color that depends on its context, such as a `var()`, `currentcolor` or `light-dark()`, resolves from the popup. An empty or invalid color, or an empty value, hides the readout. The `contrast`, `contrast-ratio`, `contrast-mark`, `pass` and `fail` parts style it, and the `color_picker_contrast_ratio`, `color_picker_contrast_pass`, `color_picker_contrast_fail`, `color_picker_contrast_aa` and `color_picker_contrast_aaa` strings give its texts. Its styles are temporary until the design is ready.
+  - `contrastRatio` gives the contrast ratio of the value over `contrast-against` as a number, not rounded, also in the color panel, or `null` without one. A `var()` resolves again on each read, so an app can validate a color against a background that changed. In the confirm mode, it is the ratio of `value`, not of the draft.
+  - `valueAs(format)` gives the value in another format, also in the color panel, by the same rules as `value`, so an app can store hex while the user switches the format.
+  - In the `oklch` format, the area of the popup is saturation by value in display-p3, also in the color panel, as in the color picker of the Chrome DevTools. The hue slider is the display-p3 hue. A line with an "sRGB" label marks where the colors leave sRGB, and the marker crosses it: a pick past the line gives a color outside sRGB, which the `oklch` format writes. The `hex`, `rgb` and `hsl` formats give the sRGB copy of such a color, with the same OKLCH lightness and hue and less chroma, and a switch back to `oklch` shows the color again. A write of the sRGB copy keeps the color, so a framework that writes the value back does not drop it.
+  - In input mode, a clear icon shows in the text field while a color is set. A click clears the value, and `igcChange` reports it when the focus leaves the picker. The `clear-icon` slot and part customize it, and `clear()` clears the value from code with no events. Assistive technology reads it as a "Clear color" button. [#2647](https://github.com/IgniteUI/igniteui-webcomponents/issues/2647)
+  - In input mode, the `field` part is the text field, so `--ig-input-group-*` variables set on `::part(field)` style it and not the inputs inside the picker. The field also forwards `input`, `native-input`, `label`, `prefix` and `suffix`, as in the select and the combo. [#2637](https://github.com/IgniteUI/igniteui-webcomponents/issues/2637)
+- #### Date range picker
+  - A custom range can have `getDateRange` in place of `dateRange`. The picker calls it when the user selects the chip. Thus a period relative to today, such as the last quarter, stays current after midnight. `dateRange` is now optional. `getDateRange` is not available in Blazor. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `selectedRange` (`selected-range`) is the key of the range that set the value, and its chip shows as selected. The built-in keys are those of `PredefinedRangeKey`. A custom range has an optional `key`. Without it, the key is the label. Set `selectedRange` to select a range and set its value from code, for example from saved state. The key is `null` after the user selects other dates. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `igcSelectedRangeChange` is emitted before `igcChange` when a commit of the user changes `selectedRange`. The detail has the `key`, the `label` and the `value`. New type: `IgcSelectedRangeChangeEventArgs`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `predefinedRanges` chooses the built-in ranges that `usePredefinedRanges` shows, and their order. The default is the four ranges that the picker showed before. New built-in ranges: `today`, `yesterday`, `lastWeek`, `lastMonth`, `currentQuarter`, `lastQuarter`, `quarterToDate`, `currentYear` and `lastYear`. `lastWeek` starts on `weekStart`, and the quarters are calendar quarters. Their labels come from the resource strings `date_range_picker_today` to `date_range_picker_lastYear`. The languages of `igniteui-i18n-resources` 2.1 translate them. New type: `PredefinedRangeKey`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - A range chip is disabled when its range includes a date before `min`, after `max` or in `disabledDates`, so a chip no longer sets a value that is not valid. The picker checks the ranges each time it opens. Thus a relative range follows the day. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+- #### List
+  - `navigation` turns on keyboard navigation, as in the Ignite UI for Angular list. The list stays one tab stop: Tab reaches the item focused last, else the first selected item, else the first item.
+    - `listbox`: the list follows the ARIA listbox pattern. Up, Down, Home, End and typed letters move between the items, and Enter or Space dispatches a `click` on the focused item. Each item exposes its `selected` state to assistive technology.
+    - `grid`: the list follows the ARIA layout grid pattern, with one cell per item, for items that hold buttons, links or fields. The list takes those controls out of the tab order. Left and Right reach them, Up and Down move from a control to the next or previous item, and Escape or F2 returns to the item. A control that uses the arrow keys, such as a text field, keeps them. A group with its own tab stop, such as a single-selection button group, a radio group, tabs or a nested list with navigation, counts as one control and is entered at that tab stop, such as the selected button. When a focused control becomes disabled or hidden, the focus moves to its item.
+    - The app keeps its own selection logic: it toggles `selected` in a `click` handler and sets `aria-multiselectable` on the list.
+  - An item with content in its `title` slot is named by that content, and described by its `subtitle` slot and by the header of its group. Headers are hidden from assistive technology in a list with navigation.
+  - The `empty` slot renders while the list has no items, such as a "No results" message. Items with `hidden` do not count, so an app that filters with `hidden` shows it. In a list with navigation, the empty list is a tab stop, and the focus moves to the items when they arrive or lose `hidden`.
+  - When the focused item is removed or gets `hidden`, the focus moves to the next item.
+- #### QR code
+  - `dot-style`, `square-style` and `corner-dot-style` take `squircle`, a square with soft corners.
+  - `corner-dot-style` sets the shape of the inner corner dots. When you do not set it, the inner corner dots use `dot-style`, as before.
+  - `dot-scale` sets the size of the data modules, from 0.7 to 1 of their cell, to leave a gap between them. The corners keep their full size.
+  - The `alignment` CSS part styles the alignment patterns. They take `--ig-qr-code-dark-color`.
+  - `dot-style` takes `diamond`, `plus`, `liquid`, `horizontal-bars` and `vertical-bars`. `liquid` fills the inside corners where `rounded` modules join. A bar style draws each run of dark modules in a row or a column as one bar with round ends. Without `corner-dot-style`, the corner dots draw `diamond` and `plus` as `square`, and the other new styles as `rounded`.
+  - `square-style` and `corner-dot-style` take `leaf`, a square with two opposite round corners on the diagonal toward the center of the code. In a `circle` corner square, a `leaf` corner dot draws as a circle.
+  - `gradient` paints the data modules, the alignment patterns and the corners with a `linear` or `radial` gradient, from `--ig-qr-code-gradient-start` to `--ig-qr-code-gradient-end`. `gradient-angle` turns a linear gradient. An explicit `--ig-qr-code-corner-square-color` or `--ig-qr-code-corner-dot-color` wins for its part. Keep both colors much darker than the background.
+  - `logo-shape` clips the logo to a `circle`, `rounded` or `squircle` shape that fills the logo box. The cutout removes only the modules under the shape.
+  - `createWifiPayload()`, `createVCardPayload()`, `createEpcPayload()` and `createEventPayload()` from `igniteui-webcomponents/extras/qr-payloads` build the value of a code that a phone turns into a Wi-Fi login, a contact card, a SEPA payment or a calendar event. They escape the text and throw a `RangeError` for input that the format does not allow.
 - #### Skeleton
   - New `igc-skeleton` component shows a placeholder while its content loads. Set `loading` to hide the content and draw a shape over each visible leaf element and each line of text. A text shape is as tall as the font size, so consecutive lines keep a gap. The `animation` attribute selects `breathe` (the default), `wave` or `none`. When loading ends, the content fades in and the host has the `revealing` custom state. No animation runs when the user prefers reduced motion.
   - While loading, the content is inert and the host has `aria-busy="true"`.
+- #### Splitter
+  - The splitter follows `--ig-size`. The bar is 6px, 12px or 18px thick, the drag handle 4px, 6px or 8px with a 2px, 8px or 8px radius, and the expanders grow with them. The default is small, which is the size from before, so a splitter without `--ig-size` looks the same. `--ig-splitter-size` still sets the small size, and the medium and large steps add to it. A `--ig-splitter-border-radius` that you set applies at every size. In the Indigo theme the idle bar is 1px, 4px or 8px thick by size. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
 
 ### Changed
+- #### Accordion, Expansion panel
+  - A change of `open` on a panel shows at once. This includes the spacing that an accordion gives it, and the transitions that the app puts on the panel. Before, the spacing animated while the content showed at once. `show()`, `hide()`, `toggle()` and the user still animate both.
+- #### Button group, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Input, List, Mask input, Navigation drawer, Radio, Select, Switch, Textarea, Tree
+  - Only a change by the user animates a checkbox, a switch, a radio, a toggle button, and the label of an input or a textarea (also the inputs of the pickers, the select and the combo), as for the chip. A change from code and the first render show at once, so a virtualized list does not animate them while it scrolls. A list item shows a change of `selected` at once, because only code sets it. A change that a component makes for a user action animates too: the radio that a group unchecks, the toggle button that a single selection deselects, the items of a tree cascade and the options of a combo. A change from app code, also in an event handler, such as a "Select all" checkbox, shows at once. Hover, focus and the invalid state still fade. With `prefers-reduced-motion: reduce`, these controls, the list item and the navigation drawer item have no transitions of their own, and a transition that the app adds to a part still applies.
+  - While a change from code shows at once, these controls and the chip turn off all their transitions, also the ones that the app sets on parts and slotted elements. Before, the chip turned off only the transitions of its base and its indicator.
+  - The Material switch moves its thumb with a transition only. Before, it also played a keyframe animation, also on the first render.
+- #### Chip
+  - A selection change by the user animates the chip, as in Ignite UI for Angular. The colors fade, and the selection indicator opens and fades in, or fades out and closes. A change from code and the first render show at once, so a virtualized list does not animate its chips while it scrolls. With `prefers-reduced-motion: reduce`, the chip does not animate. [#2621](https://github.com/IgniteUI/igniteui-webcomponents/issues/2621)
+- #### Color picker
+  - A swatch of `swatches` is an `igc-color-swatch` element, not a `button`, and an empty string in `swatches` gives the no-color swatch. The swatch list is always in the DOM, hidden without swatches. The swatch list is one tab stop, and the arrow keys move between the swatches. Before, each swatch was a tab stop.
+  - A swatch without a `label` is named by its color name, such as "vibrant red", with its alpha when it is not opaque, such as "vibrant red, alpha 50%". Before, its name was the color string.
+  - The names of the formats in the format select come from the resource strings. Before, they were fixed English text.
+  - A value from code with the same color keeps the hue of a gray, as the user set it.
+  - An arrow key moves the saturation and value marker 1 % of the area, at any area size, and <kbd>Shift</kbd> + Arrow, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move it 10 %. Before, an arrow key moved it 1 pixel, and there was no large step.
+  - In input mode, the picker is a block and the text field fills its container, as in the date picker. The clear icon takes its space from the text, so the field keeps its width when the value clears. Before, the field had the width of its content. To keep a narrow field, set the width of the picker. [#2647](https://github.com/IgniteUI/igniteui-webcomponents/issues/2647)
+  - A commit of a typed color emits `igcInput`, as a swatch pick does. This applies to the color value input in the popup and to the text field of the input mode. `igcChange` follows when the focus leaves. In the confirm mode, a commit in the popup changes the draft and emits nothing. Before, a typed color emitted no `igcInput`, so a live preview missed it.
+- #### Combo
+  - A change of `showSelectAll` or `groupSelection` keeps the active item. Before, no option was active after the change. When the change removes the active select-all option, or an active group header is no longer an option, no option is active.
+  - With a `valueKey`, `select()` takes a key that `data` does not hold, as `value` does. The key goes into `value` and shows when `data` holds its item. In single selection, it replaces the selection. Before, `select()` ignored the key, and in single selection it cleared the selection. `select()` does not add a `null` or `undefined` array item, or a key without a `valueKey`. In single selection, such a call now keeps the selection. Before, it cleared the selection. [#2672](https://github.com/IgniteUI/igniteui-webcomponents/issues/2672)
+- #### Date picker
+  - Without `activeDate`, a value set from code brings its month into view in the calendar, also while the calendar is open. Before, the calendar stayed on its month until the next open from the calendar icon or the keyboard.
+  - With `visibleMonths` above 1, an open by the user, from the calendar icon, <kbd>Alt</kbd> + <kbd>Arrow Down</kbd> or a click on the input or the label in dialog mode, shows the value in the first month. Before, the value could open in another month.
+- #### Date picker, Date range picker
+  - While you type, the calendar selects a complete typed date. While the date is incomplete or not valid, the calendar keeps its last selection, and an empty input clears it. In the date range picker, each end follows its own text. The value still changes only when the edit is committed. Before, the date picker calendar showed the committed date until the blur. The date range picker calendar dropped an end while its text was incomplete, and the whole range in single input mode.
+  - In editable dropdown mode, a clear through the clear icon is reported with `igcChange` when the focus leaves the picker. Before, the input reported it when the focus left the input, also on a move to the calendar or to the other input of a date range picker.
+- #### Date picker, Date time input
+  - `stepUp(DatePart.AmPm)` and `stepDown(DatePart.AmPm)` move the time 12 hours also when the input format has no AM/PM part, as a step does for the other parts that the format does not show. Before, they did nothing.
+- #### Date range picker
+  - In dialog mode, a range that you select stays unconfirmed when code closes the picker with `hide()`, `toggle()` or `open`. After a new open, Done emits `igcChange` for it, and Cancel or Escape restores the range from before it. Before, the next open kept the range without an `igcChange`.
+  - An empty range is `null`: the initial `value` and `defaultValue`, the detail of `igcChange` and `igcInput`, a range that the calendar clears and a range that the inputs empty. Before, some of these were `{ start: null, end: null }`. Check for `null` before you read `value.start`.
+  - Each write puts the ends of the range in order of time: a value set from code, the `value` attribute, `defaultValue` and a custom range chip. Before, only a commit of the inputs swapped the ends, and it compared only the days. The `igcInput` detail is in order too, while the inputs keep the typed text.
+  - The two inputs and the `value` attribute keep the time of the dates. Before, they set the time to midnight.
+  - A change of `useTwoInputs` drops an edit in an input that the change removes, also when the input loses the focus before the next render. Before, that input could still commit its edit.
+  - Without `activeDate`, a range with one end set from code brings that end into view, as a full range brings its start.
+- #### Dialog
+  - `open = true` and a first render with `open` show the backdrop at once, as they do the dialog. So do an append of an open dialog and a reopen after a close that the dialog cannot cancel. Before, the backdrop faded in. `show()` still fades both in.
+- #### Dropdown
+  - <kbd>Enter</kbd> closes the open list also when no item is active, as in the select. Before, the list stayed open.
+- #### Form controls
+  - `defaultValue` has the type of the default that the control keeps. Before, its type was `unknown`. The type is `string` for the input, textarea, mask input and color picker, `number` for the rating and slider, `string | undefined` for the select, `ComboValue<T>[]` for the combo, `Date | null` for the date time input and date picker, `DateRangeValue | null` for the date range picker, and `null` for the file input. As for `value`, the date controls also accept a string. In TypeScript, a write of another type is now an error.
 - #### Library
   - The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The fallbacks for older browsers are removed, and the styles no longer have vendor prefixes for them.
+  - The custom elements manifest gives the members of an aliased literal union in `parsedType`, the name that `@wc-toolkit/type-parser` and Storybook read. Before, it gave them in `expandedType`.
+  - Dependencies:
+    - `igniteui-i18n-core` 2.1, for the labels of the new built-in ranges of the date range picker. If you register languages from `igniteui-i18n-resources`, update it to 2.1 too. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+- #### Mask input
+  - A change of `mask` after the first render fits the value to the new mask. `value` becomes the raw value of the text that the new mask shows. For example, value `1234` with the mask `00-00` becomes `12` after a change to `00`, and stays `12` after a change back. The change emits no events and keeps the control pristine. The attributes and properties that you set before the first render do not fit the value. They read it with the final `mask` and `prompt`, in any order. A change of `prompt` keeps the raw value and the positions of the text. Before, `value` kept the characters that the mask cut, so the `raw` and `withFormatting` modes submitted different text. Ignite UI for Angular changes only the text.
+- #### Navigation drawer
+  - A drawer that is `open` on its first render shows at once, with no slide and no backdrop fade. This also applies when a framework renders the drawer open after a user action. To slide it in, call `show()`, or set `open` after the first render.
+- #### QR code
+  - The code splits its value into numeric, alphanumeric and byte segments with the fewest bits. A value that mixes long runs of digits or uppercase letters with other text, such as an order number in a URL, can get a smaller version. A scanner reads the same text.
+  - The cutout under the logo holds whole modules, so it cuts no module in part.
+  - `logoSize` is a share of the code without its quiet zone, so `margin` no longer changes the logo. At the default `margin`, logos are smaller than before: 28% smaller in side on a version 1 code, and 4% on a version 40 code. The old size covered more than the safe area of level `M`: 5.9% of a version 3 code at the default `margin`, against 4%.
+  - Each module covers a whole number of pixels, so the edges are sharp. The pixels that are left over widen the quiet zone, so the code can be smaller than `size`, and `margin` is a minimum. An export gets whole pixels at its own size.
+  - The alignment patterns take the shapes of the corners: a ring of `square-style` around a dot of the corner dot style. A `rounded` module no longer joins them.
+  - With a logo, a `rounded` module ends round at the edge of the cutout, and so do the `liquid` modules and the bars. Before, a `rounded` module next to the cutout was cut straight.
+- #### Radio
+  - Each radio keeps its own default, as a native radio does. The `checked` attribute of one radio no longer clears `defaultChecked` of the other radios of its group. As before, the last radio with the `checked` attribute is checked at the start and after a form reset.
+  - `checkValidity()` and `reportValidity()` emit `invalid` on the radios of the group in DOM order. Before, the other radios emitted it first, and the called radio last.
+- #### Select
+  - <kbd>Tab</kbd> and <kbd>Escape</kbd> on the select act also when other code already called `preventDefault()` on the key, as in the dropdown. Content in the `header` and `footer` slots still keeps a key that it handled.
+  - Type-ahead goes forward from the active option. A letter moves to the next option that starts with it, so the same letter typed again cycles through those options. Before, each search started at the first option, and a letter typed again found no option. The search collapses each run of whitespace in the option text.
+- #### Splitter
+  - An app that sets `--ig-size` to medium or large on the splitter or on an ancestor gets a thicker bar. Before, the splitter had one size. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - The 48px gap around the drag handle is measured from the icon box of the design, so each expander is 5px further from the handle at the default size, 3px in the Indigo theme. The area of an expander that takes the pointer is that icon box, centered on the arrow: 18px, 20px or 24px square, 14px, 16px or 24px in the Indigo theme. Before, it was the arrow alone, 4px by 8px at the default size. The bar stays above both panes, so content of the end pane that reaches over the bar shows under it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+- #### Tabs
+  - The first render shows at once. The selected indicator does not slide in from the start of the strip, and the selected header does not fade in. This also applies when the tabs show later than they render. A selection change after that still animates.
+- #### Themes
+  - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the host, and of the parts of the navigation drawer that scroll. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100, both at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
+
+### Removed
+- #### Themes
+  - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The styles have no `::-webkit-scrollbar` rules. Chrome, Edge and Firefox ignored them already, because `scrollbar-color` wins. Safari applies `scrollbar-color` from 26.2, so Safari 26.0 and 26.1 show their default scrollbars.
 
 ### Fixed
+- #### All components
+  - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
+- #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
+  - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
+- #### Banner
+  - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Calendar, Carousel, Navigation drawer
+  - The components follow `dir="rtl"` on any ancestor, such as `<html>`, and a nested `dir="ltr"` or `dir="auto"`. The calendar mirrors its navigation buttons, the carousel mirrors its navigation buttons and keeps its indicators centered, and a `start` or `end` navigation drawer slides out past its own edge. Before, the carousel and the navigation drawer followed `dir` only on the element, or on `<body>` through a theme, and the calendar followed `dir` on an ancestor only in Chromium. A carousel or navigation drawer with `dir="rtl"` inside a `<body dir="rtl">` with a theme flipped twice and showed LTR. The carousel and the navigation drawer follow `dir`, not `--ig-dir`. Before, `--ig-dir: -1` without `dir` mirrored only parts of them, and a closed `start` drawer slid into view. [#2605](https://github.com/IgniteUI/igniteui-webcomponents/issues/2605)
+- #### Themes
+  - The themes set `--ig-dir: -1` on a `<body>` whose direction is RTL, also through `dir` on `<html>`. Before, only `<body dir="rtl">` set it. [#2605](https://github.com/IgniteUI/igniteui-webcomponents/issues/2605)
+- #### Calendar, Date picker, Date range picker, Date time input
+  - An ISO string with a signed six digit year, such as `+010000-01-01T00:00:00.000Z`, sets the value. `toISOString()` gives this format for dates before year 0 and after year 9999. Before, the value became `null`.
+  - While the input has focus, a year past 9999 or before year 1 shows all its digits, such as `01/01/10000` or `01/01/-0001`. An edit of another part keeps the year. Before, the extra digits pushed the other parts out of place, and an edit could change the year.
+  - You type at most four year digits. When you type in a year past 9999 or before year 1, your digits replace the whole year.
+  - A spin, <kbd>Ctrl</kbd> + <kbd>;</kbd> and an undo keep the selection on the same part when the year changes its number of digits.
+  - The calendar keeps you in the years 1 to 9999, as a year spin does. The keys stop at the first and the last date of these years. The previous and next buttons are disabled on the first and the last page.
+  - The calendar disables the dates outside the years 1 to 9999, and the years view hides the years outside them. An active date outside the range, such as one set from code, moves only toward it. Before, the calendar went past year 9999 and before year 1.
+- #### Carousel
+  - The first render shows the active slide and its indicator, or the label when there are more slides than `maximumIndicatorsCount`. A navigation button at an end that `disableLoop` stops is disabled from the first render too. Before, the carousel showed these states only after the next update.
+  - After the hydration of a server render, the carousel uses the projected indicators. Before, when the carousel loaded after the page, it added its default indicators and the projected indicators stayed inactive.
+- #### Checkbox, Radio, Switch
+  - A change of `value` no longer makes a checked control dirty, so a later `defaultChecked` still sets the checked state, as for a native checkbox or radio.
+- #### Color picker, Combo, Date picker, Date range picker, Dropdown
+  - The focus that the component moves itself, such as the Tab wrap of the dialog or the Tab order of the combo header and footer, skips the shadow tree and the slotted content of an element with `tabindex="-1"`, as Tab does. Before, it could focus an element that Tab never reaches.
+- #### Color picker
+  - A value in a notation other than hex, `rgb()` and `hsl()`, such as `oklch()`, `lab()`, `lch()`, `color()`, a relative color or `color-mix()`, gave `NaN` channels in Chromium and Safari. The picker now reads it in every browser, and keeps a color outside the sRGB gamut.
+  - A color that depends on its context, such as `currentcolor`, `var()`, `light-dark()` or a system color like `Canvas`, is invalid and clears the value, also when the user types it. Before, Chromium and Safari turned `currentcolor` into black and a system color into its light value.
+  - A color change of the user marks the picker touched, so a change that fails validation shows the invalid styles at once.
+  - A value set from code while the focus is in the picker no longer emits `igcChange` when the focus leaves.
+  - In input mode, the text input no longer shows the invalid styles when the focus moves from it to the color button. The text input shows the invalid state of the picker, together with its validation message.
+- #### Color picker, Combo, Date picker, Date range picker, Select
+  - Disabling an open component closes it, also when a disabled fieldset disables it. A disabled component does not open: `show()` and `toggle()` resolve to `false`, and the `open` attribute does not apply. In dialog mode, disabling the date range picker discards a range that you did not confirm with Done, as Cancel does. Before, the popup stayed open next to the disabled control, and a click in the color picker or the select changed the value. [#2601](https://github.com/IgniteUI/igniteui-webcomponents/issues/2601)
+- #### Combo
+  - A closed list has no active option. Before, when code closed the list and opened it again, the old option was still active. When an app canceled `igcOpening` while the user typed, Arrow Down opened the list on the second match.
+  - In single selection, the input no longer shows the invalid styles when the focus moves from it to slotted content of the combo. The input shows the invalid state of the combo, together with its validation message.
+  - In multiple selection, a change of `name` moves the submitted values to the new name at once. Before, the form submitted them under the old name.
+  - In single selection, a value without an item in `data` stays when the app cancels the `igcChange` of a click. The clear icon and typing in the input remove it with one cancelable `igcChange` of the `deselection` type. Before, a canceled change dropped it, the clear icon removed it with no event, and typing kept it.
+  - `bindComboDataSource()` calls `resolve` as soon as `value` gets a value without an item, also from `select()` or a commit of the confirm mode. Before, it waited for the next load or opening of the list.
+  - In single selection, a `valueKey` value that is an array stays one value. Before, the combo split it into its items.
+- #### Date picker
+  - The first render no longer logs a Lit development warning that a cached field was read before the first update.
+  - The `igcInput` and `igcChange` events of slotted content, such as an input in the `suffix` slot, go on to the application and do not change the value. Before, the picker stopped them, and an `igcChange` from slotted content could change the value.
+  - `inputFormat` and `displayFormat` return the formats of the locale before the first render, as in the date range picker. Before, they returned `undefined`, so a min/max validation message that was built then showed its bound in another format.
+- #### Date picker, Date range picker
+  - An editor no longer shows the invalid styles when the focus moves from it to other content of the picker, such as the other editor of a date range picker. The editors show the invalid state of the picker, together with its validation message.
+  - When you clear the value and then open and close the picker before you leave it, the picker now emits `igcChange` for the clear.
+  - The date range picker emits `igcChange` when you clear it in dialog mode or in non-editable mode and leave it. The detail is `null`.
+  - A predefined or custom range chip keeps the date range picker open when `keepOpenOnSelect` is set.
+  - With `activeDate` set, the calendar keeps the month that you navigate to. Before, each update of the picker, such as a pick in the second month of a date range picker, moved the calendar back to `activeDate`.
+- #### Date picker, Date range picker, Date time input
+  - A form reset discards the text that you typed and did not commit yet, as for a native date input. Before, a partly typed date stayed in the focused input, and in a picker the next blur committed it as a date, also over the restored default value.
+  - An empty value that code or a form reset sets while the input has focus replaces the date that the input shows. Before, the input kept showing the old date, and a spin started from it.
+  - A year spin stops at year 9999 and at year 1, and a year outside them, such as one set from code, only moves toward them. Before, a spin past year 9999 gave a five digit year that did not fit the input.
+  - A `prompt` that is also a separator of the input format no longer makes a typed date incomplete. Examples are `-` with `yyyy-MM-dd`, and `-` with the ` - ` of the date range picker. Before, the `igcInput` detail of a complete date was `null`, and an arrow key or a spin started again from today.
+  - Ctrl + Arrow Left and Ctrl + Arrow Right stop at each date part in an input format without separators, such as `yyyyMMdd`, and do not stop inside a separator of more than one character, such as `, `. Before, the date time input went to the start or the end of the input, and the single input of the date range picker skipped a part.
+- #### Date picker, Date range picker, Date time input, Input, Mask input, Rating, Textarea
+  - A change of `readOnly` updates the `readonly` attribute at once, as for a native control, so constraint validation follows it at once. Before, the attribute changed in the next render. Until then, a required empty control that became read-only still blocked a form submission.
+- #### Date picker, Date time input
+  - `stepUp(DatePart.AmPm)` and `stepDown(DatePart.AmPm)` read AM or PM from the value. Before, while the input did not have focus and the display format was different from the input format, they read the display text, so they did nothing or switched only from PM to AM.
+- #### Date range picker
+  - In single input mode, Arrow Up and Arrow Down in a typed end spin that end and keep the text of the other end. Before, both ends changed to today.
+  - In single input mode, a spin of an empty end sets today, without a step and without the time of day. Before, it set the current time and stepped it.
+  - A value in the first month that is set while the second month of the calendar is active no longer shifts the months by one.
+  - In single input mode, the calendar shows the month of the end that you type or spin, as it does with two inputs. Before, it showed only the month of the start.
+  - The `igcInput` and `igcChange` events of content in the prefix and suffix slots of the inputs reach your handlers, and they no longer change the value of the picker. Before, the picker stopped them, and an `igcChange` from that content cleared the value, or its end date with two inputs.
+  - A change of `name` renames the submitted `-start` and `-end` entries at once. Before, the form submitted the range under the old name.
+  - The range chips of a read-only picker that opens from code are disabled. Before, a chip changed the value. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
+- #### Date time input
+  - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+- #### File input
+  - A form reset always clears the selection and submits no files, also after code writes `defaultValue`. Before, the form submitted a file list written to `defaultValue` while the control showed no files, and a string one character per entry.
+  - The selected files are submitted under the current `name`. Before, a change of `name` kept them under the old name, and a `name` set after the selection submitted no files.
+- #### Focus trap, Theme provider, Tree
+  - The `hidden` attribute hides a tree item, a focus trap and a theme provider with their content, as for the other components. Before, their own `display` style won over it, so they stayed visible.
+- #### Form controls
+  - A change of the `value` or `checked` attribute keeps the control pristine, so a later `defaultValue` or `defaultChecked` still sets the value, as for a native control.
+  - A change of `name` updates the `name` attribute at once, as for a native control, so the form data takes the new name. Before, a control that submits a string kept the old name until the next render. Such controls include the input, the select and a single selection combo. A `null` or `undefined` name also removes the attribute at once.
 - #### Input, Textarea
   - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
+- #### List
+  - The `hidden` attribute hides a list item and a list header. Before, they still rendered.
+- #### Mask input
+  - The submitted value is `value`. A change of `valueMode`, `mask` or `prompt` updates it and the validity at once, also when the `value` attribute comes before `value-mode` or `mask`. Before, the form kept the old text, `badInput` could stay set for a valid value, and the attribute order could submit the raw text in `withFormatting` mode.
+  - A formatted value that you empty submits nothing. Before, the form submitted the empty mask, such as `__-__`.
+  - A focused empty control shows the empty mask of a new `mask` or `prompt`. Before, it kept the old empty mask, and a typed character could put its old prompts or literals into the value.
+  - A write of the same `value`, `mask` or `prompt`, as a React wrapper does on each render, keeps the text that you typed. Before, it moved the characters after an empty position to the left. A write of the same empty value also removed the empty mask from a focused control.
+  - A change of `prompt` keeps the empty positions of the text. Before, it moved the characters after an empty position to the left.
+  - A change of `mask` or `prompt` keeps the placeholder on an unfocused control whose value fills no position, as a value write does. Before, it showed the empty mask.
+  - A value with the mask length and each literal in its place, such as the `igcChange` detail in `withFormatting` mode, keeps its positions. For example, `12-34` with the mask `00-00` shows `12-34`, and `value` in `raw` mode reads `1234`. Before, the input read the literals as typed characters and showed `12-_3`, so a two-way binding in `withFormatting` mode broke the text. A prompt character in the value shows as an empty position.
+  - When you type past the end of a mask with an escaped character, such as `(+35\9) CCC-CCC`, the input no longer emits `igcInput`. The value does not change there.
+- #### Navigation drawer
+  - An item without content gets the `mini` part, as the part description says. Before, an item with neither content nor an icon did not get it.
+  - The scrollbar of the drawer is `thin`. Set `--sb-width` on the drawer to change it. Before, it had the browser's default width, because the `rem(8px)` that it set for `--ig-scrollbar-size` is not a valid `scrollbar-width`. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+- #### QR code
+  - A logo no longer makes a short value unreadable. The component selects a larger version, so that the logo hides no more codewords than the error correction recovers. When you set `version`, the logo gets smaller.
+  - A code with `square-style="circle"` no longer fails to scan at some sizes, about 1 time in 10. For this fix, a `square` corner dot in a `circle` corner square draws as a circle.
+  - A value that leaves fewer than 4 bits of a version for the terminator at the end of the data gets that version. The terminator gets shorter or goes, as ISO/IEC 18004 allows. Before, such a value got the next version, for example 41 digits at level `L` got version 2, not 1. On a pinned `version`, and for 7089 digits at level `L`, the code rendered nothing. A value that the code writes as bytes only, such as lowercase text, keeps its version.
+- #### Radio
+  - The validity of a group changes at once when a radio joins or leaves the group, and on a form reset. A radio joins or leaves by `name`, by form owner or by a DOM change. A removed radio has the validity of a group of its own, as a native radio does. Before, the other radios kept the old validity. A group stayed invalid after its required radio left. After a form reset, the validity was correct only after the next render.
+  - A checked radio that joins a group, by connect, `name` or form owner, unchecks the other radios of the group, as a native radio does. Before, two radios of the group could stay checked.
+  - A radio that its group unchecks stays pristine, so a later `defaultChecked` still sets its checked state, as for a native radio. Before, the first render made the other radios of the group dirty.
+- #### Range slider
+  - `lower` follows `lowerBound` until you set it, as `upper` follows `upperBound`. So the default range covers all of the bounds, also when `lowerBound` is below 0. The removal of the `lower` attribute, or a `null` value, makes `lower` follow `lowerBound` again. Before, `lower` started at 0 and kept its last value after the removal of its attribute. [#2671](https://github.com/IgniteUI/igniteui-webcomponents/issues/2671)
+  - `lower` and `upper` accept `null` and `undefined` in TypeScript.
+  - When a thumb meets an unset thumb on a drag or a key press, the unset thumb stays unset. A `lower` or `upper` that is not a number changes nothing. Before, both set the thumb, so it stopped following its bound.
+- #### Rating
+  - A later `defaultValue` no longer replaces a value set from code before the first render.
+- #### Select
+  - A selection that fails validation shows the invalid styles at once, also when the select never had the focus.
+  - <kbd>Tab</kbd> on the open list without an active option no longer clears a `value` that matches no option yet, for example one whose option a framework renders later.
+  - The input shows the content of an element with an empty `slot` attribute in the selected item, as the item shows it. Before, the input left it out.
+- #### Slider
+  - A change of the user that fails validation shows the invalid styles at once.
+- #### Splitter
+  - On a bar too short for the drag handle, the two expanders and the 48px gaps between them, the drag handle keeps 25% of the bar length and the gaps get narrower. Before, the gaps stayed 48px, so the handle shrank and the expanders touched the ends of the bar. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+- #### Stepper
+  - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
 
 ## [7.5.0] - 2026-11-16
 ### Added

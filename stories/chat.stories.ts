@@ -50,57 +50,14 @@ registerMaterialIcons(
   'stop'
 );
 
-// region default
 const metadata: Meta<IgcChatComponent> = {
   title: 'Chat',
   component: 'igc-chat',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A chat UI component for displaying messages, attachments, and input interaction.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcMessageCreated',
-        'igcMessageReact',
-        'igcAttachmentClick',
-        'igcNavigate',
-        'igcAttachmentAdded',
-        'igcAttachmentRemoved',
-        'igcAttachmentDrag',
-        'igcAttachmentDrop',
-        'igcTypingChange',
-        'igcInputFocus',
-        'igcInputBlur',
-        'igcInputChange',
-      ],
-    },
-  },
-  argTypes: {
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
 };
 
 export default metadata;
 
-interface IgcChatArgs {
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcChatArgs>;
-
-// endregion
+type Story = StoryObj<IgcChatComponent>;
 
 const markdown = await createMarkdownRenderer({
   languages: ['typescript', 'html', 'shellscript'],

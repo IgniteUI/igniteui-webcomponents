@@ -33,10 +33,12 @@
     - [Value resolution](#value-resolution)
     - [Range ARIA](#range-aria)
     - [Thumb label](#thumb-label)
+    - [Tick labels](#tick-labels)
     - [Form integration tests](#form-integration-tests)
     - [Default value](#default-value)
     - [External label association](#external-label-association)
     - [Host ARIA](#host-aria)
+    - [Focus](#focus)
     - [Hidden ancestor](#hidden-ancestor)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
@@ -59,6 +61,11 @@
 |       8 | 2026-10-21 | API descriptions aligned with the JSDoc.                                             |
 |       9 | 2026-10-29 | The base of the slider has no transition, so the slider hides at the same time as a hidden ancestor |
 |      10 | 2026-11-02 | A `focus()` call before the first render applies after the render                                   |
+|      11 | 2026-11-18 | A change of the user that fails validation shows the invalid styles at once |
+|      12 | 2026-11-25 | `name` updates its attribute at once |
+|      13 | 2026-11-25 | The `defaultValue` row has the JSDoc wording |
+|      14 | 2026-11-27 | Test scenarios mirror the `Default value` block; TOC lists every scenario heading |
+|      15 | 2026-12-02 | `lower` follows `lowerBound` as `upper` follows `upperBound`; `null` unsets a thumb value; a meeting thumb or a value that is not a number keeps a thumb unset |
 
 ## Overview
 
@@ -145,9 +152,11 @@ The wiki page of the component carries no design hand-off link.
 #### Range slider
 
 `igc-range-slider` replaces `value` with `lower` and `upper`, and names its thumbs with `thumbLabelLower` and
-`thumbLabelUpper`. `lower` starts at `0`, clamped into the bounds. `upper` follows `upperBound` until it is set, and
-again after the `upper` attribute is removed, so the default range covers the whole scale. A key press or a drag
-sets only the thumb that moves.
+`thumbLabelUpper`. Until each value is set, `lower` follows `lowerBound` and `upper` follows `upperBound`, so the
+default range covers the whole scale. When a bound is off the steps, the unset value stays on the nearest step
+inside the bounds. The removal of the attribute, or a `null` value, unsets a value again. A value that is not a
+number changes nothing. A key press or a drag sets only the thumb that moves. When it meets an unset thumb, that
+thumb stays unset.
 Dragging the lower thumb past the upper one moves the focus to the upper thumb and continues the drag there. A
 `lower` above `upper` from code or markup swaps the two values, as a drag does.
 
@@ -212,7 +221,9 @@ restores it, clamped into the current range. It follows the disabled state of an
 `setCustomValidity`, `checkValidity` and `reportValidity`. Its validation behavior follows the
 [form-associated elements specification](../validation-container/spec.md). `focus()` moves the focus to the thumb,
 so a failed submit and `reportValidity()` focus an invalid slider. A disabled slider does not take the focus. A
-`focus()` call before the first render applies after the render. `igc-range-slider` is not form associated.
+`focus()` call before the first render applies after the render. A change of the user marks the slider touched before
+it validates, so a change that fails validation shows the invalid styles at once. `igc-range-slider` is not form
+associated.
 
 ### Localization
 
@@ -246,8 +257,8 @@ Shared by `igc-slider` and `igc-range-slider`:
 | --------------------- | ----------------------- | --------- | --------------------------------- | ------- | --------------------------------------------------------------- |
 | `min`                 | `min`                   | no        | `number`                          | `0`     | The start of the scale.                                          |
 | `max`                 | `max`                   | no        | `number`                          | `100`   | The end of the scale.                                            |
-| `lowerBound`          | `lower-bound`           | no        | `number`                          | `min`   | The lowest reachable value.                                      |
-| `upperBound`          | `upper-bound`           | no        | `number`                          | `max`   | The highest reachable value.                                     |
+| `lowerBound`          | `lower-bound`           | no        | `number`                          | `min`   | The lower bound of the slider value. If not set, the `min` value is applied. |
+| `upperBound`          | `upper-bound`           | no        | `number`                          | `max`   | The upper bound of the slider value. If not set, the `max` value is applied. |
 | `step`                | `step`                  | no        | `number`                          | `1`     | The interval between two valid values, counted from `min`. `0` makes the slider continuous. |
 | `disabled`            | `disabled`              | yes       | `boolean`                         | `false` | Whether the slider is disabled. A disabled slider ignores user interaction. |
 | `discreteTrack`       | `discrete-track`        | no        | `boolean`                         | `false` | Whether the track shows the steps. It has no effect when `step` is 0. |
@@ -269,7 +280,7 @@ Shared by `igc-slider` and `igc-range-slider`:
 | `value`        | `value`   | no        | `number`  | `0`     | The value of the component.                      |
 | `name`         | `name`    | yes       | `string`  | —       | The name submitted with the form data.           |
 | `invalid`      | `invalid` | no        | `boolean` | `false` | The invalid visual state of the component.       |
-| `defaultValue` | —         | —         | `number`  | —       | The value restored on a form reset.              |
+| `defaultValue` | —         | —         | `number`  | —       | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it. |
 
 It also exposes the `form`, `validity`, `validationMessage` and `willValidate` members of a form-associated
 element.
@@ -278,8 +289,8 @@ element.
 
 | Property          | Attribute           | Reflected | Type     | Default      | Description                             |
 | ----------------- | ------------------- | --------- | -------- | ------------ | --------------------------------------- |
-| `lower`           | `lower`             | no        | `number` | `0`          | The value of the lower thumb.           |
-| `upper`           | `upper`             | no        | `number` | `upperBound` | The value of the upper thumb.           |
+| `lower`           | `lower`             | no        | `number` | `lowerBound` | The current value of the lower thumb. Until it is set, it follows `lowerBound`, or the nearest step inside the bounds when `lowerBound` is off the steps. The removal of the attribute, or a `null` value, unsets it again. |
+| `upper`           | `upper`             | no        | `number` | `upperBound` | The current value of the upper thumb. Until it is set, it follows `upperBound`, or the nearest step inside the bounds when `upperBound` is off the steps. The removal of the attribute, or a `null` value, unsets it again. |
 | `thumbLabelLower` | `thumb-label-lower` | no        | `string` | —            | The accessible name of the lower thumb. |
 | `thumbLabelUpper` | `thumb-label-upper` | no        | `string` | —            | The accessible name of the upper thumb. |
 
@@ -397,9 +408,11 @@ thumb and the tick labels.
 34. The removal of the `lower-bound` or `upper-bound` attribute, or an `undefined` bound, makes the bound follow
     `min` or `max` again, and keeps the value.
 35. On the range slider, `lower`, `upper` and `max` apply in any order, a crossed pair swaps, a value as set that
-    changes nothing does not apply again, and `upper` follows `upperBound` until it is set and after the removal of
-    its attribute. A key press on the lower thumb keeps an unset `upper`. The removal of a bound attribute makes the
-    bound follow `min` or `max` again, and keeps the values.
+    changes nothing does not apply again, and a value that is not a number changes nothing. `lower` and `upper`
+    start on `lowerBound` and `upperBound`, and follow them until they are set and after the removal of their
+    attributes, a `null` or an `undefined` value. A key press on one thumb keeps the other one unset, also when the
+    two meet, and a drag sets the thumb that moves. The removal of a bound attribute makes the bound follow `min` or
+    `max` again, and keeps the values.
 
 ### Range ARIA
 
@@ -437,7 +450,8 @@ thumb and the tick labels.
 46. The single-value slider is form associated and takes part in submission.
 47. A form reset restores the default value, including one set through `setAttribute()`, and clamps an
     out-of-range default.
-48. The control follows the disabled state of an ancestor, and fulfils custom constraints.
+48. The control follows the disabled state of an ancestor, and fulfils custom constraints. A key press that fails
+    validation shows the invalid styles at once.
 
 ### Default value
 

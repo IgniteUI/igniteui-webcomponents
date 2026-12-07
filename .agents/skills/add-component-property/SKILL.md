@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: add-component-property
-description: "Adds a reactive property to an existing component in this repository, with its JSDoc, change handling, tests, spec.md update, story metadata and public API snapshot. WHEN TO USE: adding a public property or attribute to a component, or changing the type, default value or reflection of one. WHEN NOT TO USE: scaffolding a new component (use create-new-component), changing SCSS, themes, CSS parts or CSS custom properties (use update-component-styles), reviewing a pull request (use review-component-pr), or using the components in an application (use the public igniteui-wc-* skills)."
+description: "Adds a reactive property to an existing component in this repository, with its JSDoc, change handling, tests, spec.md update, story controls and public API snapshot. WHEN TO USE: adding a public property or attribute to a component, or changing the type, default value or reflection of one. WHEN NOT TO USE: scaffolding a new component (use create-new-component), changing SCSS, themes, CSS parts or CSS custom properties (use update-component-styles), reviewing a pull request (use review-component-pr), or using the components in an application (use the public igniteui-wc-* skills)."
 metadata:
   internal: true
 ---
@@ -64,6 +64,8 @@ public items: Array<Item> = [];
 - Objects and arrays get `attribute: false` and are never reflected.
 - Spell out the attribute for multi-word properties and HTML look-alikes
   (`readOnly` → `readonly`).
+- A property that writes its own attribute, without `reflect: true`, gets `@reflect` after
+  `@attr`. Then the manifest shows it as reflected.
 - A read-only value is a getter, not a `readonly @property`.
 
 ### 2. Write the description
@@ -106,6 +108,11 @@ In a form-associated control, a property that is part of constraint validation (
 `_revalidate` config (`onChange: ({ host }) => host._validate()`) as
 `src/components/input/input.ts` does.
 
+The browser reads the `readonly` attribute of a form-associated control at once: a control
+with it is not validated. Declare `readOnly` with
+`@property({ type: Boolean, attribute: 'readonly' })` and `@coercedProperty(reflectReadOnly)`
+from `#internals/mixins/forms/associated.js`, not with `reflect: true`, and add `@reflect`.
+
 ### 4. Add tests
 
 Test the default value and a programmatic change after `elementUpdated()`. Test the attribute
@@ -132,16 +139,14 @@ Use [Keeping it current](../../../.github/CODING_GUIDELINES.md#keeping-it-curren
 
 To deprecate a property, keep its row and mark it with the version and the replacement.
 
-### 6. Regenerate the story metadata
+### 6. Add the property to the playground story
 
-```bash
-npm run cem && npm run build:meta
-```
+Run `npm run cem`. Storybook reads the row of the property from `custom-elements.json`.
+Then edit the playground story in `stories/[name].stories.ts`:
 
-Do not edit the `// region default` block of `stories/[name].stories.ts`. If the control does
-not appear, the story was skipped: the filename does not match the tag, or the region fence is
-missing (this fails with no warning). Then use the property in the hand-written story
-templates.
+- Bind the property in the render with `.[name]=${orDefault(args.[name])}`. For a boolean, use
+  `?[attribute]=${args.[name]}`.
+- Add the property name to `controls.include`.
 
 ### 7. Update the public API snapshot
 
@@ -170,7 +175,7 @@ npm run check && npm run test
 - [ ] Coercion and validation use `@coercedProperty`. Lifecycle hooks are guarded.
 - [ ] Tests cover the default, a change and, if the decorator allows, the attribute
 - [ ] `spec.md`: API row, test scenarios renumbered, revision history row
-- [ ] `cem` and `build:meta` run. The story template uses the property.
+- [ ] The playground story binds the property and lists it in `controls.include`.
 - [ ] `public-api.json` and `api-reference/` updated with `npm run public-api:update`
 - [ ] `check` and `test` pass. CHANGELOG updated if the property is user-visible.
 
@@ -183,7 +188,7 @@ npm run check && npm run test
 | `'false'` behaves as `true`               | `{ type: Boolean }` is missing                                     |
 | Attribute is `propertyname`               | Set `attribute: 'property-name'` explicitly                        |
 | `onChange` skips the first real set       | The field initializer was removed. Keep `= undefined` or a default. |
-| Story control missing or description old  | `build:meta` did not run, the story was skipped, or the region was edited |
+| Story control missing or description old  | `cem` did not run, or the name is not in `controls.include`        |
 | Spec numbering jumps                      | Scenarios were added without renumbering                           |
 | `npm run check` fails on the public API   | A public member was renamed or retyped. Deprecate it instead.      |
 

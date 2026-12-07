@@ -36,8 +36,8 @@ import { addDays, formatDate, today } from './story-dates.js';
 import { type MaterialIconName, registerMaterialIcons } from './story-icons.js';
 import {
   delay,
-  disableStoryControls,
   dollars,
+  orDefault,
   plural,
   renderInto,
   storyStyles,
@@ -92,63 +92,15 @@ registerMaterialIcons(
   'shopping-cart'
 );
 
-// region default
 const metadata: Meta<IgcSkeletonComponent> = {
   title: 'Skeleton',
   component: 'igc-skeleton',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows placeholder shapes over its content while the content loads, then\nfades the content in.',
-      },
-    },
-  },
-  argTypes: {
-    loading: {
-      type: 'boolean',
-      description:
-        'Whether the skeleton is in a loading state.\n\nWhile loading, shapes cover the hidden, inert content, which fades in when\nloading ends.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    animation: {
-      type: { name: 'enum', value: ['none', 'breathe', 'wave'] },
-      description:
-        'The animation of the shapes while loading.\n\n- `none`: The shapes are static.\n- `breathe`: The shapes fade in and grow a little, then return.\n- `wave`: The shapes move up and back down, one after another.\n\nAnother value, or no attribute, gives `breathe`. No animation runs when the\nuser prefers reduced motion.',
-      options: ['none', 'breathe', 'wave'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'breathe' } },
-    },
-  },
-  args: { loading: false, animation: 'breathe' },
 };
 
 export default metadata;
 
-interface IgcSkeletonArgs {
-  /**
-   * Whether the skeleton is in a loading state.
-   *
-   * While loading, shapes cover the hidden, inert content, which fades in when
-   * loading ends.
-   */
-  loading: boolean;
-  /**
-   * The animation of the shapes while loading.
-   *
-   * - `none`: The shapes are static.
-   * - `breathe`: The shapes fade in and grow a little, then return.
-   * - `wave`: The shapes move up and back down, one after another.
-   *
-   * Another value, or no attribute, gives `breathe`. No animation runs when the
-   * user prefers reduced motion.
-   */
-  animation: 'none' | 'breathe' | 'wave';
-}
-type Story = StoryObj<IgcSkeletonArgs>;
+type Story = StoryObj<IgcSkeletonComponent>;
 
-// endregion
 //#region Demo helpers
 
 const AVATARS = 'https://www.infragistics.com/angular-demos/assets/images';
@@ -269,11 +221,20 @@ function profile(user: User = team[0]) {
 
 export const Default: Story = {
   args: { loading: true },
+  parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'loading',
+        'animation',
+      ] satisfies (keyof IgcSkeletonComponent)[],
+    },
+  },
   render: ({ loading, animation }) => html`
     ${demoStyles}
     <igc-skeleton
       ?loading=${loading}
-      animation=${animation}
+      .animation=${orDefault(animation)}
       style="width: 320px;"
     >
       ${profile()}
@@ -1679,11 +1640,11 @@ const dashboardStyles = html`
 `;
 
 export const Dashboard: Story = {
-  argTypes: {
-    ...disableStoryControls(metadata),
-    animation: metadata.argTypes!.animation,
-  },
   parameters: {
+    controls: {
+      disable: false,
+      include: ['animation'] satisfies (keyof IgcSkeletonComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -1767,7 +1728,7 @@ export const Dashboard: Story = {
       <igc-skeleton
         class=${className}
         ?loading=${parts[part].loading}
-        animation=${animation}
+        .animation=${orDefault(animation)}
       >
         ${content}
       </igc-skeleton>
@@ -2335,7 +2296,6 @@ const productStyles = html`
 `;
 
 export const ProductPage: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -2578,7 +2538,6 @@ export const ProductPage: Story = {
 //#endregion
 
 export const UserList: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -2652,7 +2611,6 @@ type Settings = {
 };
 
 export const SettingsForm: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -2719,7 +2677,6 @@ export const SettingsForm: Story = {
 };
 
 export const ImageLoading: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -2822,7 +2779,6 @@ const placeholderPost: Post = {
 };
 
 export const LoadMore: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -2893,7 +2849,6 @@ export const LoadMore: Story = {
 };
 
 export const Animations: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -2928,7 +2883,6 @@ export const Animations: Story = {
 };
 
 export const Styling: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

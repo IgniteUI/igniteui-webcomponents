@@ -12,11 +12,11 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   scrollingPanel,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -28,235 +28,14 @@ defineComponents(
 );
 registerMaterialIcons('language', 'person');
 
-// region default
 const metadata: Meta<IgcSelectComponent> = {
   title: 'Select',
   component: 'igc-select',
-  parameters: {
-    docs: {
-      description: {
-        component: 'Represents a control that provides a menu of options.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcChange',
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-      ],
-    },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description: 'The value of the control.',
-      control: 'text',
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autofocus: {
-      type: 'boolean',
-      description:
-        'Whether the control takes the focus after its first render.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    distance: {
-      type: 'number',
-      description: 'The distance of the select dropdown from its input.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    label: {
-      type: 'string',
-      description: 'The label of the control.',
-      control: 'text',
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    placement: {
-      type: {
-        name: 'enum',
-        value: [
-          'bottom',
-          'top',
-          'top-start',
-          'top-end',
-          'bottom-start',
-          'bottom-end',
-          'left',
-          'right',
-          'right-start',
-          'right-end',
-          'left-start',
-          'left-end',
-        ],
-      },
-      description:
-        'The preferred placement of the select dropdown around its input.',
-      options: [
-        'bottom',
-        'top',
-        'top-start',
-        'top-end',
-        'bottom-start',
-        'bottom-end',
-        'left',
-        'right',
-        'right-start',
-        'right-end',
-        'left-start',
-        'left-end',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'bottom-start' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'Whether the control is required. A required control that has no value,\nor is not checked, fails validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the control is disabled. A disabled control is not validated,\nand the form does not submit its value.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description:
-        'Whether the control shows the invalid state. It changes only the visual\nstate, not the validity.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnSelect: {
-      type: 'boolean',
-      description:
-        'Whether the component stays open after the user selects an item.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'Whether the component stays open when the user clicks outside of it.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Whether the component is open.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'The behavior of the component when a parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    outlined: false,
-    autofocus: false,
-    distance: 0,
-    placement: 'bottom-start',
-    required: false,
-    disabled: false,
-    invalid: false,
-    keepOpenOnSelect: false,
-    keepOpenOnOutsideClick: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
 };
 
 export default metadata;
 
-interface IgcSelectArgs {
-  /** The value of the control. */
-  value: string;
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** Whether the control takes the focus after its first render. */
-  autofocus: boolean;
-  /** The distance of the select dropdown from its input. */
-  distance: number;
-  /** The label of the control. */
-  label: string;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The preferred placement of the select dropdown around its input. */
-  placement:
-    | 'bottom'
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom-start'
-    | 'bottom-end'
-    | 'left'
-    | 'right'
-    | 'right-start'
-    | 'right-end'
-    | 'left-start'
-    | 'left-end';
-  /**
-   * Whether the control is required. A required control that has no value,
-   * or is not checked, fails validation.
-   */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /**
-   * Whether the control is disabled. A disabled control is not validated,
-   * and the form does not submit its value.
-   */
-  disabled: boolean;
-  /**
-   * Whether the control shows the invalid state. It changes only the visual
-   * state, not the validity.
-   */
-  invalid: boolean;
-  /** Whether the component stays open after the user selects an item. */
-  keepOpenOnSelect: boolean;
-  /** Whether the component stays open when the user clicks outside of it. */
-  keepOpenOnOutsideClick: boolean;
-  /** Whether the component is open. */
-  open: boolean;
-  /**
-   * The behavior of the component when a parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcSelectArgs>;
-
-// endregion
+type Story = StoryObj<IgcSelectComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -296,6 +75,26 @@ export const Default: Story = {
     value: 'featured',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'outlined',
+        'autofocus',
+        'distance',
+        'label',
+        'placeholder',
+        'placement',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'keepOpenOnSelect',
+        'keepOpenOnOutsideClick',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcSelectComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -308,11 +107,11 @@ export const Default: Story = {
       style="max-width: 20rem"
       .value=${args.value}
       .label=${args.label}
-      .name=${args.name}
-      .placeholder=${args.placeholder}
-      .placement=${args.placement}
-      .scrollStrategy=${args.scrollStrategy}
-      .distance=${args.distance}
+      .name=${orDefault(args.name)}
+      .placeholder=${orDefault(args.placeholder)}
+      .placement=${orDefault(args.placement)}
+      .scrollStrategy=${orDefault(args.scrollStrategy)}
+      .distance=${orDefault(args.distance)}
       ?open=${args.open}
       ?keep-open-on-outside-click=${args.keepOpenOnOutsideClick}
       ?keep-open-on-select=${args.keepOpenOnSelect}
@@ -380,7 +179,6 @@ const subdivisions: Record<string, { label: string; names: string[] }> = {
 const defaultCountry = 'US';
 
 export const ShippingAddress: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -506,7 +304,6 @@ const agentName = (id?: string) =>
   agents.find((agent) => agent.id === id)?.name;
 
 export const AssignTicket: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -635,7 +432,6 @@ const expenseCategories = [
 ];
 
 export const ExpenseCategory: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -740,7 +536,6 @@ const languages = [
 ];
 
 export const LanguagePicker: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -834,6 +629,15 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'distance',
+        'label',
+        'placement',
+        'scrollStrategy',
+      ] satisfies (keyof IgcSelectComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -849,8 +653,8 @@ export const InScrollingPanel: Story = {
       html`
         <igc-select
           .label=${label}
-          .placement=${placement}
-          .distance=${distance}
+          .placement=${orDefault(placement)}
+          .distance=${orDefault(distance)}
           .scrollStrategy=${scrollStrategy}
         >
           ${timeZones.map(

@@ -1,7 +1,7 @@
-@use '../utilities/mixins' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
 @use 'igniteui-theming/sass/color/functions' as *;
 @use 'igniteui-theming/sass/typography/functions' as *;
+@use 'hidden';
 
 :host {
     @include sizable();
@@ -9,24 +9,11 @@
     position: relative;
     box-sizing: border-box;
 
-    @include ig-scrollbar(
-        var(--ig-scrollbar-size, var(--sb-size)),
-        var(--ig-scrollbar-track-background, var(--sb-track-bg-color)),
-        var(--ig-scrollbar-thumb-background, var(--sb-thumb-bg-color))
-    );
-
     *,
     *::before,
     *::after {
         box-sizing: border-box;
     }
-}
-
-// `hidden="until-found"` keeps its box, so that find-in-page can reveal it.
-// Where the browser does not know the value, its own `[hidden]` rule applies.
-:host([hidden]),
-[hidden]:not([hidden='until-found' i]) {
-    display: none !important;
 }
 
 // A form control inside a component reserves no message lines. The outer

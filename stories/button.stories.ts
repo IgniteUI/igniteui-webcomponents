@@ -10,7 +10,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { delay, disableStoryControls, storyStyles } from './story.js';
+import { delay, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -30,149 +30,14 @@ registerMaterialIcons(
   'share'
 );
 
-// region default
 const metadata: Meta<IgcButtonComponent> = {
   title: 'Button',
   component: 'igc-button',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Represents a clickable button, used to submit forms or anywhere in a\ndocument for accessible, standard button functionality.\n\nThe button has several visual variants. It renders as an anchor (`<a>`)\nelement when the `href` attribute is set. It is form-associated and can\nact as a native `submit` or `reset` control.',
-      },
-    },
-  },
-  argTypes: {
-    variant: {
-      type: { name: 'enum', value: ['contained', 'flat', 'outlined', 'fab'] },
-      description:
-        'The variant of the button which determines its visual appearance.\n- `contained` – filled background; highest visual emphasis (default).\n- `outlined` – transparent background with a visible border.\n- `flat` – no background or border; lowest visual emphasis.\n- `fab` – floating action button shape; typically used for primary actions.',
-      options: ['contained', 'flat', 'outlined', 'fab'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'contained' } },
-    },
-    type: {
-      type: { name: 'enum', value: ['button', 'reset', 'submit'] },
-      description:
-        "The type of the button, which determines its behavior and semantics.\n- `'button'` – no default action; useful for custom JavaScript handlers.\n- `'submit'` – submits the associated form when clicked.\n- `'reset'` – resets the associated form fields to their initial values.\n\nIgnored when the button is rendered as a link (i.e. `href` is set).",
-      options: ['button', 'reset', 'submit'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'button' } },
-    },
-    href: {
-      type: 'string',
-      description:
-        'The URL the button points to. When set, the component renders as an\n`<a>` element instead of a `<button>`, enabling navigation on click.\nUse together with `target`, `download`, and `rel` for full anchor semantics.\nA disabled link renders a disabled `<button>` with the link role, because an\nanchor has no disabled state.',
-      control: 'text',
-    },
-    download: {
-      type: 'string',
-      description:
-        'Prompts the browser to download the linked resource rather than navigating\nto it. The optional value is used as the suggested file name.\nOnly effective when `href` is set.',
-      control: 'text',
-    },
-    target: {
-      type: { name: 'enum', value: ['_blank', '_parent', '_self', '_top'] },
-      description:
-        "Where to open the linked document. Only effective when `href` is set.\n- `'_self'` – current browsing context (default browser behavior).\n- `'_blank'` – new tab or window.\n- `'_parent'` – parent browsing context; falls back to `_self` if none.\n- `'_top'` – top-level browsing context; falls back to `_self` if none.",
-      options: ['_blank', '_parent', '_self', '_top'],
-      control: { type: 'select' },
-    },
-    rel: {
-      type: 'string',
-      description:
-        'The relationship between the current document and the linked URL.\nAccepts a space-separated list of link types (e.g. `\'noopener noreferrer\'`).\nOnly effective when `href` is set. When `target="_blank"` is used,\nsetting `rel="noopener noreferrer"` is strongly recommended for security.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description:
-        'Whether the button is disabled. A disabled button ignores user interaction.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    command: {
-      type: 'string',
-      description:
-        "The command to invoke on the target element specified by `commandfor`.\nPart of the [Invoker Commands](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) API.\nCustom commands must start with two dashes (e.g. `'--my-command'`).",
-      control: 'text',
-    },
-    commandfor: {
-      type: 'string',
-      description:
-        'The ID of the target element for the invoker command.\nPart of the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).',
-      control: 'text',
-    },
-  },
-  args: { variant: 'contained', type: 'button', disabled: false },
 };
 
 export default metadata;
 
-interface IgcButtonArgs {
-  /**
-   * The variant of the button which determines its visual appearance.
-   * - `contained` – filled background; highest visual emphasis (default).
-   * - `outlined` – transparent background with a visible border.
-   * - `flat` – no background or border; lowest visual emphasis.
-   * - `fab` – floating action button shape; typically used for primary actions.
-   */
-  variant: 'contained' | 'flat' | 'outlined' | 'fab';
-  /**
-   * The type of the button, which determines its behavior and semantics.
-   * - `'button'` – no default action; useful for custom JavaScript handlers.
-   * - `'submit'` – submits the associated form when clicked.
-   * - `'reset'` – resets the associated form fields to their initial values.
-   *
-   * Ignored when the button is rendered as a link (i.e. `href` is set).
-   */
-  type: 'button' | 'reset' | 'submit';
-  /**
-   * The URL the button points to. When set, the component renders as an
-   * `<a>` element instead of a `<button>`, enabling navigation on click.
-   * Use together with `target`, `download`, and `rel` for full anchor semantics.
-   * A disabled link renders a disabled `<button>` with the link role, because an
-   * anchor has no disabled state.
-   */
-  href: string;
-  /**
-   * Prompts the browser to download the linked resource rather than navigating
-   * to it. The optional value is used as the suggested file name.
-   * Only effective when `href` is set.
-   */
-  download: string;
-  /**
-   * Where to open the linked document. Only effective when `href` is set.
-   * - `'_self'` – current browsing context (default browser behavior).
-   * - `'_blank'` – new tab or window.
-   * - `'_parent'` – parent browsing context; falls back to `_self` if none.
-   * - `'_top'` – top-level browsing context; falls back to `_self` if none.
-   */
-  target: '_blank' | '_parent' | '_self' | '_top';
-  /**
-   * The relationship between the current document and the linked URL.
-   * Accepts a space-separated list of link types (e.g. `'noopener noreferrer'`).
-   * Only effective when `href` is set. When `target="_blank"` is used,
-   * setting `rel="noopener noreferrer"` is strongly recommended for security.
-   */
-  rel: string;
-  /** Whether the button is disabled. A disabled button ignores user interaction. */
-  disabled: boolean;
-  /**
-   * The command to invoke on the target element specified by `commandfor`.
-   * Part of the [Invoker Commands](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) API.
-   * Custom commands must start with two dashes (e.g. `'--my-command'`).
-   */
-  command: string;
-  /**
-   * The ID of the target element for the invoker command.
-   * Part of the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API).
-   */
-  commandfor: string;
-}
-type Story = StoryObj<IgcButtonArgs>;
-
-// endregion
+type Story = StoryObj<IgcButtonComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -207,6 +72,18 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'variant',
+        'type',
+        'href',
+        'download',
+        'target',
+        'rel',
+        'disabled',
+      ] satisfies (keyof IgcButtonComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -216,11 +93,11 @@ export const Default: Story = {
   },
   render: ({ variant, type, disabled, href, target, rel, download }) => html`
     <igc-button
-      variant=${variant}
-      type=${type}
+      .variant=${orDefault(variant)}
+      .type=${orDefault(type)}
       ?disabled=${disabled}
       href=${ifDefined(href || undefined)}
-      target=${ifDefined(target)}
+      .target=${orDefault(target)}
       rel=${ifDefined(rel || undefined)}
       download=${ifDefined(download || undefined)}
     >
@@ -230,7 +107,6 @@ export const Default: Story = {
 };
 
 export const Appearance: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -346,7 +222,6 @@ const releaseNotes = `Version 7.2.0
 `;
 
 export const Links: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -394,7 +269,6 @@ export const Links: Story = {
 };
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -492,7 +366,6 @@ export const Form: Story = {
 };
 
 export const Commands: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

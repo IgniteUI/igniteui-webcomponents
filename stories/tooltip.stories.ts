@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing, render } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { range } from 'lit/directives/range.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
@@ -18,7 +17,7 @@ import {
   defineComponents,
   registerIcon,
 } from 'igniteui-webcomponents';
-import { disableStoryControls } from './story.js';
+import { orDefault } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -30,224 +29,14 @@ defineComponents(
   IgcSwitchComponent,
   IgcTooltipComponent
 );
-// region default
 const metadata: Meta<IgcTooltipComponent> = {
   title: 'Tooltip',
   component: 'igc-tooltip',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Shows supplementary information about an element when the user interacts with it, for example on hover or focus.\nIt supports custom placement, delays, a sticky mode and animations.',
-      },
-    },
-    actions: {
-      handles: ['igcOpening', 'igcOpened', 'igcClosing', 'igcClosed'],
-    },
-  },
-  argTypes: {
-    open: {
-      type: 'boolean',
-      description: 'Whether the tooltip is showing.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    withArrow: {
-      type: 'boolean',
-      description: 'Whether to render an arrow indicator for the tooltip.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    offset: {
-      type: 'number',
-      description: 'The offset of the tooltip from the anchor in pixels.',
-      control: 'number',
-      table: { defaultValue: { summary: '6' } },
-    },
-    placement: {
-      type: {
-        name: 'enum',
-        value: [
-          'bottom',
-          'top',
-          'top-start',
-          'top-end',
-          'bottom-start',
-          'bottom-end',
-          'left',
-          'right',
-          'right-start',
-          'right-end',
-          'left-start',
-          'left-end',
-        ],
-      },
-      description: 'Where to place the tooltip relative to its anchor element.',
-      options: [
-        'bottom',
-        'top',
-        'top-start',
-        'top-end',
-        'bottom-start',
-        'bottom-end',
-        'left',
-        'right',
-        'right-start',
-        'right-end',
-        'left-start',
-        'left-end',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'bottom' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'The behavior of the tooltip when an ancestor scroll container scrolls.\n\nIf the value is `hide`, the tooltip hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the tooltip stays visible and anchored.\n\nIf the value is `close`, the tooltip closes on each scroll, also in\nsticky mode. The `Escape` key also closes a sticky tooltip.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-    anchor: {
-      type: { name: 'other', value: 'Element | string' },
-      description:
-        'An element instance or an IDREF to use as the anchor for the tooltip.',
-    },
-    showTriggers: {
-      type: 'string',
-      description:
-        'The anchor events that show the tooltip.\nA list of event names, separated by commas or spaces.',
-      control: 'text',
-      table: { defaultValue: { summary: 'pointerenter,focusin' } },
-    },
-    hideTriggers: {
-      type: 'string',
-      description:
-        'The anchor events that hide the tooltip.\nA list of event names, separated by commas or spaces.',
-      control: 'text',
-      table: { defaultValue: { summary: 'pointerleave,click,focusout' } },
-    },
-    showDelay: {
-      type: 'number',
-      description:
-        'The time in milliseconds before a show trigger opens the tooltip.\nA negative value is the same as 0.',
-      control: 'number',
-      table: { defaultValue: { summary: '200' } },
-    },
-    hideDelay: {
-      type: 'number',
-      description:
-        'The time in milliseconds before a hide trigger closes the tooltip.\nA negative value is the same as 0.',
-      control: 'number',
-      table: { defaultValue: { summary: '300' } },
-    },
-    message: {
-      type: 'string',
-      description:
-        'The plain-text content of the tooltip. Slotted content replaces it.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-    sticky: {
-      type: 'boolean',
-      description:
-        'Whether the tooltip stays visible until the user closes it with the close button or the `Escape` key.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    open: false,
-    withArrow: false,
-    offset: 6,
-    placement: 'bottom',
-    scrollStrategy: 'hide',
-    showTriggers: 'pointerenter,focusin',
-    hideTriggers: 'pointerleave,click,focusout',
-    showDelay: 200,
-    hideDelay: 300,
-    message: '',
-    sticky: false,
-  },
 };
 
 export default metadata;
 
-interface IgcTooltipArgs {
-  /** Whether the tooltip is showing. */
-  open: boolean;
-  /** Whether to render an arrow indicator for the tooltip. */
-  withArrow: boolean;
-  /** The offset of the tooltip from the anchor in pixels. */
-  offset: number;
-  /** Where to place the tooltip relative to its anchor element. */
-  placement:
-    | 'bottom'
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom-start'
-    | 'bottom-end'
-    | 'left'
-    | 'right'
-    | 'right-start'
-    | 'right-end'
-    | 'left-start'
-    | 'left-end';
-  /**
-   * The behavior of the tooltip when an ancestor scroll container scrolls.
-   *
-   * If the value is `hide`, the tooltip hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the tooltip stays visible and anchored.
-   *
-   * If the value is `close`, the tooltip closes on each scroll, also in
-   * sticky mode. The `Escape` key also closes a sticky tooltip.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-  /** An element instance or an IDREF to use as the anchor for the tooltip. */
-  anchor: Element | string;
-  /**
-   * The anchor events that show the tooltip.
-   * A list of event names, separated by commas or spaces.
-   */
-  showTriggers: string;
-  /**
-   * The anchor events that hide the tooltip.
-   * A list of event names, separated by commas or spaces.
-   */
-  hideTriggers: string;
-  /**
-   * The time in milliseconds before a show trigger opens the tooltip.
-   * A negative value is the same as 0.
-   */
-  showDelay: number;
-  /**
-   * The time in milliseconds before a hide trigger closes the tooltip.
-   * A negative value is the same as 0.
-   */
-  hideDelay: number;
-  /** The plain-text content of the tooltip. Slotted content replaces it. */
-  message: string;
-  /** Whether the tooltip stays visible until the user closes it with the close button or the `Escape` key. */
-  sticky: boolean;
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcTooltipArgs>;
-
-// endregion
+type Story = StoryObj<IgcTooltipComponent>;
 
 const materialIcons = 'https://unpkg.com/material-design-icons@3.0.1';
 
@@ -482,6 +271,22 @@ export const Default: Story = {
     withArrow: true,
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'open',
+        'withArrow',
+        'offset',
+        'placement',
+        'showTriggers',
+        'hideTriggers',
+        'showDelay',
+        'hideDelay',
+        'message',
+        'sticky',
+        'locale',
+      ] satisfies (keyof IgcTooltipComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -497,17 +302,17 @@ export const Default: Story = {
 
     <igc-tooltip
       anchor="default-anchor"
-      .open=${args.open}
+      .open=${orDefault(args.open)}
       .withArrow=${args.withArrow}
-      .sticky=${args.sticky}
-      .offset=${args.offset}
-      .placement=${args.placement}
-      .showDelay=${args.showDelay}
-      .hideDelay=${args.hideDelay}
-      .showTriggers=${args.showTriggers}
-      .hideTriggers=${args.hideTriggers}
+      .sticky=${orDefault(args.sticky)}
+      .offset=${orDefault(args.offset)}
+      .placement=${orDefault(args.placement)}
+      .showDelay=${orDefault(args.showDelay)}
+      .hideDelay=${orDefault(args.hideDelay)}
+      .showTriggers=${orDefault(args.showTriggers)}
+      .hideTriggers=${orDefault(args.hideTriggers)}
       .message=${args.message}
-      locale=${ifDefined(args.locale)}
+      .locale=${orDefault(args.locale)}
     ></igc-tooltip>
   `,
 };
@@ -528,7 +333,6 @@ const placements: PopoverPlacement[] = [
 ];
 
 export const Placements: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -593,7 +397,6 @@ const toolbarActions: ToolbarAction[] = [
 ];
 
 export const EditorToolbar: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -654,7 +457,6 @@ const passwordRules = [
 ];
 
 export const FormFieldHelp: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -775,7 +577,6 @@ const deployments: Deployment[] = [
 ];
 
 export const TableCells: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -910,7 +711,6 @@ function deploymentDayTip({ day, count, failed }: DeploymentDay) {
 }
 
 export const ChartPointer: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1131,7 +931,6 @@ function userCard({ id, initials, name, role, email }: Person) {
 }
 
 export const UserHoverCard: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1179,7 +978,6 @@ export const UserHoverCard: Story = {
 };
 
 export const StickyCoachMark: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1252,7 +1050,6 @@ function copyKey(event: Event) {
 }
 
 export const Triggers: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1391,7 +1188,6 @@ export const Triggers: Story = {
 };
 
 export const CancelingEvents: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1465,6 +1261,16 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'withArrow',
+        'placement',
+        'scrollStrategy',
+        'message',
+        'sticky',
+      ] satisfies (keyof IgcTooltipComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -1497,7 +1303,7 @@ export const InScrollingPanel: Story = {
         .message=${message}
         .sticky=${sticky}
         .withArrow=${withArrow}
-        .placement=${placement}
+        .placement=${orDefault(placement)}
         .scrollStrategy=${scrollStrategy}
       ></igc-tooltip>
 

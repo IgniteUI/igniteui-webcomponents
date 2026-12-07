@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { type TemplateResult, html, nothing } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -22,7 +21,6 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   focusAfterUpdate,
   plural,
   prefersReducedMotion,
@@ -31,6 +29,7 @@ import {
   storyStyles,
   wholeDollars,
   writeStored,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -43,95 +42,14 @@ defineComponents(
   IgcTileManagerComponent
 );
 
-// region default
 const metadata: Meta<IgcTileManagerComponent> = {
   title: 'TileManager',
   component: 'igc-tile-manager',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The tile manager component enables the dynamic arrangement, resizing, and interaction of tiles.',
-      },
-    },
-  },
-  argTypes: {
-    resizeMode: {
-      type: { name: 'enum', value: ['none', 'hover', 'always'] },
-      description: 'The resize mode of the tiles. `none` turns resizing off.',
-      options: ['none', 'hover', 'always'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'none' } },
-    },
-    dragMode: {
-      type: { name: 'enum', value: ['none', 'tile-header', 'tile'] },
-      description:
-        'The drag mode of the tiles. `none` turns drag and drop off.',
-      options: ['none', 'tile-header', 'tile'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'none' } },
-    },
-    columnCount: {
-      type: 'number',
-      description:
-        'The number of columns, truncated to a whole number. A value of 0 or less\ngives a responsive layout.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    minColumnWidth: {
-      type: 'string',
-      description: 'The minimum width of a column.',
-      control: 'text',
-    },
-    minRowHeight: {
-      type: 'string',
-      description: 'The minimum height of a row.',
-      control: 'text',
-    },
-    gap: {
-      type: 'string',
-      description: 'The gap between the tiles.',
-      control: 'text',
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the tiles. A tile without its own locale takes this one.\nWithout it, the manager takes its own `lang`, else the locale of the\nnearest ancestor that has a `locale` (a component) or a `lang`, and then\nthe global locale.',
-      control: 'text',
-    },
-  },
-  args: { resizeMode: 'none', dragMode: 'none', columnCount: 0 },
 };
 
 export default metadata;
 
-interface IgcTileManagerArgs {
-  /** The resize mode of the tiles. `none` turns resizing off. */
-  resizeMode: 'none' | 'hover' | 'always';
-  /** The drag mode of the tiles. `none` turns drag and drop off. */
-  dragMode: 'none' | 'tile-header' | 'tile';
-  /**
-   * The number of columns, truncated to a whole number. A value of 0 or less
-   * gives a responsive layout.
-   */
-  columnCount: number;
-  /** The minimum width of a column. */
-  minColumnWidth: string;
-  /** The minimum height of a row. */
-  minRowHeight: string;
-  /** The gap between the tiles. */
-  gap: string;
-  /**
-   * The locale of the tiles. A tile without its own locale takes this one.
-   * Without it, the manager takes its own `lang`, else the locale of the
-   * nearest ancestor that has a `locale` (a component) or a `lang`, and then
-   * the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcTileManagerArgs>;
-
-// endregion
+type Story = StoryObj<IgcTileManagerComponent>;
 
 registerMaterialIcons(
   'adjust',
@@ -271,6 +189,18 @@ export const Default: Story = {
     gap: '1rem',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'resizeMode',
+        'dragMode',
+        'columnCount',
+        'minColumnWidth',
+        'minRowHeight',
+        'gap',
+        'locale',
+      ] satisfies (keyof IgcTileManagerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -310,13 +240,13 @@ export const Default: Story = {
       }
     </style>
     <igc-tile-manager
-      .columnCount=${args.columnCount}
+      .columnCount=${orDefault(args.columnCount)}
       .minColumnWidth=${args.minColumnWidth}
       .minRowHeight=${args.minRowHeight}
       .gap=${args.gap}
       .dragMode=${args.dragMode}
       .resizeMode=${args.resizeMode}
-      locale=${ifDefined(args.locale)}
+      .locale=${orDefault(args.locale)}
     >
       ${kpiTile('Revenue', '$12,480', 'up', '8% more than last Tuesday')}
       ${kpiTile('Orders', '184', 'up', '12 more than last Tuesday')}
@@ -450,7 +380,6 @@ const widgets: Record<WidgetId, Widget> = {
 const layoutKey = 'igc-story-tile-manager-layout';
 
 export const CustomizeLayout: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -630,7 +559,6 @@ export const CustomizeLayout: Story = {
 };
 
 export const WidgetGallery: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -775,7 +703,6 @@ const quarterTotals = [0, 1, 2, 3].map((quarter) =>
 const yearTotal = quarterTotals.reduce((sum, each) => sum + each);
 
 export const QuarterlyReport: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1174,7 +1101,6 @@ function withTransition(update: () => void): Promise<void> {
 }
 
 export const ProjectBoard: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
