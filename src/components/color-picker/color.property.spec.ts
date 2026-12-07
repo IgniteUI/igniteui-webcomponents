@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 
 import { fc } from '#internals/testing/fast-check-setup.spec.js';
 import { expectCloseTo } from '#internals/testing/helpers.spec.js';
+import { clamp } from '#internals/utils/math.js';
 import type { ColorFormat } from '../types.js';
 import { isValidColor, normalizeColor, parseColor } from './common.js';
 import { converter, type Gamut, type RGB } from './converters.js';
@@ -156,15 +157,27 @@ describe('Color properties', () => {
       fc.integer({ min: 0, max: 3599 }).map((h) => h / 10)
     );
 
-    it('gives every color a copy inside a gamut, with its lightness and hue', () => {
+    it('gives every color a copy inside a gamut, clamped within a step and else with its lightness and hue', () => {
       fc.assert(
         fc.property(oklch, gamut, ([l, c, h], target) => {
           const rgb = converter.oklch.rgb([l, c, h]);
+          const channels = target === 'srgb' ? rgb : converter.rgb.p3(rgb);
           const copy = toGamut(rgb, target);
           const back = target === 'srgb' ? copy : converter.p3.rgb(copy);
           const [lightness, chroma, hue] = converter.rgb.oklch(back);
 
           expectInRange(copy, [255, 255, 255]);
+
+          // Within a step of the gamut, the copy clamps the channels.
+          if (channels.every((channel) => channel >= -1 && channel <= 256)) {
+            expectCloseTo(
+              copy,
+              channels.map((channel) => clamp(channel, 0, 255)),
+              EPSILON
+            );
+            return;
+          }
+
           expect(chroma).to.be.at.most(c + EPSILON);
           expect(lightness).to.be.closeTo(l, 1e-3);
 

@@ -68,6 +68,7 @@
 |       9 | 2026-12-02 | The new strings come from `igniteui-i18n-core` 2.1; numbered test scenarios, one group per `describe` block |
 |      10 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, and the hex, RGB and HSL formats give its sRGB copy |
 |      11 | 2026-12-02 | `contrastRatio` and `valueAs()`; a commit of the color text emits `igcInput`; a named panel is a `group` |
+|      12 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color |
 
 ## Overview
 
@@ -210,7 +211,8 @@ screen, the strip past the line shows the colors that the screen can show, so ne
 
 The panel keeps a color as given, also outside display-p3. Each view shows a copy that it can show: the area puts the
 marker at the display-p3 copy, and the hex, RGB and HSL formats give the sRGB copy. A copy keeps the OKLCH lightness
-and hue of the color and has less chroma. A format switch keeps the color, so a switch back to `oklch` shows it again,
+and hue of the color and has less chroma. A copy of a color within an 8-bit step of its gamut clamps the channels, so
+the `oklch` text of an 8-bit color reads back as that color. A format switch keeps the color, so a switch back to `oklch` shows it again,
 and it emits no events. A drag or a key on the area, a hue move, a swatch and the eye dropper replace the color.
 
 The marker, the preview and the alpha track draw the color as given. The color name and the contrast readout measure

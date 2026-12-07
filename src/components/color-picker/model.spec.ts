@@ -466,6 +466,15 @@ describe('ColorModel', () => {
           'oklch(62.8% 0.25768 29.23 / 1)'
         );
       });
+
+      it('reads its text back as the 8-bit color, also off the black-to-blue spike', () => {
+        const text = new ColorModel([0, 0, 45]).asString('oklch');
+
+        expect(text).to.equal('oklch(13.43% 0.09308 264.05)');
+        expect(ColorModel.parse(text).toRGB().map(Math.round)).to.eql([
+          0, 0, 45,
+        ]);
+      });
     });
   });
 

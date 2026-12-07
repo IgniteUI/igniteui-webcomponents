@@ -9,7 +9,10 @@ import {
   type OKLCH,
 } from './converters.js';
 
-/** A linear channel this far outside 0-1 is still in the gamut. */
+/**
+ * A linear channel this far outside 0-1 is still in the gamut. `gamutRuns`
+ * scales it to the channels of the gray (l³), which near black are below it.
+ */
 export const GAMUT_TOLERANCE = 1e-7;
 
 /** The end of the chroma search: display-p3 reaches about 0.37. */
@@ -127,16 +130,18 @@ export function gamutRuns(
   gamut: Gamut = 'srgb'
 ): GamutRun[] {
   const cubics = channelCubics(lightness, hue, gamut);
-  const inside = (c: number) => {
+  const inside = (c: number, tolerance: number) => {
     for (const cubic of cubics) {
       const channel = evaluate(cubic, c);
 
-      if (channel < -GAMUT_TOLERANCE || channel > 1 + GAMUT_TOLERANCE) {
+      if (channel < -tolerance || channel > 1 + tolerance) {
         return false;
       }
     }
     return true;
   };
+  // A midpoint needs no tolerance, a break needs one in linear light.
+  const breakTolerance = GAMUT_TOLERANCE * (Math.max(lightness, 0) / 100) ** 3;
   const breaks = [0, CHROMA_LIMIT];
 
   for (const cubic of cubics) {
@@ -163,9 +168,9 @@ export function gamutRuns(
 
     if (start === end) continue;
 
-    if (end !== undefined && inside((start + end) / 2)) {
+    if (end !== undefined && inside((start + end) / 2, 0)) {
       add(start, end);
-    } else if (inside(start)) {
+    } else if (inside(start, breakTolerance)) {
       // Two channels meet the gamut edge at one chroma.
       add(start, start);
     }
