@@ -31,6 +31,7 @@
   - [Test scenarios](#test-scenarios)
     - [Default](#default)
     - [Host ARIA](#host-aria)
+    - [Focus before the first render](#focus-before-the-first-render)
     - [Accessibility](#accessibility)
     - [User Interaction](#user-interaction)
     - [Copy Functionality](#copy-functionality)
@@ -39,7 +40,8 @@
     - [Custom Icon Slot](#custom-icon-slot)
     - [Whitespace Normalization](#whitespace-normalization)
     - [Copy Format](#copy-format-1)
-    - [Text format properties](#text-format-properties)
+    - [Copy to clipboard text format - plain](#copy-to-clipboard-text-format---plain)
+    - [Copy to clipboard text format - preserve](#copy-to-clipboard-text-format---preserve)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility-1)
@@ -49,11 +51,12 @@
 
 ## Revision history
 
-| Version | Date       | Notes                                                                                              |
-| ------: | ---------- | -------------------------------------------------------------------------------------------------- |
-|       1 | 2026-10-14 | Initial specification                                                                              |
-|       2 | 2026-11-17 | `copy()`, `focus()` and `blur()`; resource strings; no status parts; announcement and status rules |
-|       3 | 2026-12-03 | Own theme and status tokens; close icon for the error status                                       |
+| Version | Date       | Notes                                                                                                                    |
+| ------: | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+|       1 | 2026-10-14 | Initial specification                                                                                                    |
+|       2 | 2026-11-17 | `copy()`, `focus()` and `blur()`; resource strings; no status parts; announcement and status rules                       |
+|       3 | 2026-12-03 | Own theme and status tokens; close icon for the error status                                                             |
+|       4 | 2026-12-07 | Scenario headings mirror the `describe` blocks; duplicates removed; API tables use the JSDoc; focus look during a status |
 
 ## Overview
 
@@ -277,7 +280,8 @@ igc-copy-to-clipboard {
 ```
 
 By default the button keeps its idle look while the status icon shows. The `success-*` and `error-*` tokens give each
-status its own look, and they apply in every interaction state:
+status its own look, and they apply in every interaction state except keyboard focus, which keeps its focus look
+(WCAG 2.4.7):
 
 ```css
 igc-copy-to-clipboard {
@@ -319,26 +323,26 @@ A host `aria-label` replaces the button name.
 
 ### Properties and attributes
 
-| Property             | Attribute             | Reflected | Type                              | Default   | Description                                                                                    |
-| -------------------- | --------------------- | --------- | --------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `disableInteraction` | `disable-interaction` | yes       | `boolean`                         | `false`   | Whether the copy button is hidden. The `--copy` command and `copy()` still copy the content.   |
-| `format`             | `format`              | no        | `CopyToClipboardFormat`           | `'plain'` | How the copied text is formatted: `'plain'` or `'preserve'`.                                   |
-| `locale`             | `locale`              | no        | `string`                          |           | The locale of the strings. Without it, the component takes the locale of the page.             |
-| `resourceStrings`    |                       | no        | `ICopyToClipboardResourceStrings` |           | Strings that replace the strings of the current locale.                                        |
+| Property             | Attribute             | Reflected | Type                                        | Default   | Description                                                                                                                                                                                     |
+| -------------------- | --------------------- | --------- | ------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disableInteraction` | `disable-interaction` | yes       | `boolean`                                   | `false`   | Whether the copy button is hidden. The `--copy` command and `copy()` still copy the content.                                                                                                    |
+| `format`             | `format`              | no        | `CopyToClipboardFormat`                     | `'plain'` | How the copied text is formatted. `plain`: Collapses whitespace, with one line break between blocks. `preserve`: Keeps paragraph breaks and indentation.                                        |
+| `locale`             | `locale`              | no        | `string`                                    |           | The locale of the component. Without it, the component takes its own `lang`, else the locale of the nearest ancestor that has a `locale` (a component) or a `lang`, and then the global locale. |
+| `resourceStrings`    |                       | no        | `Required<ICopyToClipboardResourceStrings>` |           | The texts of the component. The strings that you set replace the strings of the current locale. Reading returns all the strings, with your strings over the locale strings.                     |
 
 ### Methods
 
-| Method    | Returns                                | Description                                                                                                                                                 |
-| --------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy()`  | `Promise<IgcCopyToClipboardEventArgs>` | Copies the content, shows the status and announces it, and resolves with the status and the text. It does not emit `igcCopy`. Call it during a user action. |
-| `focus()` | `void`                                 | Moves focus to the copy button, also before a pending render. With `disable-interaction`, the component does not take the focus.                            |
-| `blur()`  | `void`                                 | Removes focus from the copy button.                                                                                                                         |
+| Method    | Returns                                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `copy()`  | `Promise<IgcCopyToClipboardEventArgs>` | Copies the content and resolves with the status and the text. The component shows and announces the status, but does not emit `igcCopy`. Use it where the browser does not support the `--copy` command. Browsers accept a clipboard write only during a user action, so call the method directly from the event handler, with no `await` before it. A component that is not rendered copies nothing and resolves with the `error` status. |
+| `focus()` | `void`                                 | Sets focus on the copy button. With `disable-interaction`, the component does not take the focus.                                                                                                                                                                                                                                                                                                                                          |
+| `blur()`  | `void`                                 | Removes focus from the copy button.                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Events
 
-| Event     | Detail                        | Cancelable | Description                                                                   |
-| --------- | ----------------------------- | ---------- | ----------------------------------------------------------------------------- |
-| `igcCopy` | `IgcCopyToClipboardEventArgs` | no         | Emitted after each copy action, from the button or from the `--copy` command. |
+| Event     | Detail                        | Cancelable | Description                                                               |
+| --------- | ----------------------------- | ---------- | ------------------------------------------------------------------------- |
+| `igcCopy` | `IgcCopyToClipboardEventArgs` | no         | Emitted after each copy action of the user, with its status and the text. |
 
 A component that is not rendered or not visible emits `igcCopy` with the `error` status and an empty `text`. Each
 copy action of the user emits the event when it settles while the component is connected, also after a move in the
@@ -347,10 +351,10 @@ event.
 
 `IgcCopyToClipboardEventArgs` has two fields:
 
-| Field    | Type                   | Description                                      |
-| -------- | ---------------------- | ------------------------------------------------ |
-| `status` | `'success' \| 'error'` | Whether the text reached the clipboard.          |
-| `text`   | `string`               | The text that the component copied, or tried to. |
+| Field    | Type                   | Description                                           |
+| -------- | ---------------------- | ----------------------------------------------------- |
+| `status` | `'success' \| 'error'` | Whether the text reached the clipboard.               |
+| `text`   | `string`               | The text that the component copied, or tried to copy. |
 
 For the latest copy action, the event is emitted after the custom state changes, so a listener sees
 `:state(ig-success)` or `:state(ig-error)` already. When copy actions overlap, the state shows the latest one.
@@ -404,9 +408,8 @@ that read it advance the fake timers.
 
 1. The component passes the accessibility audit.
 2. The host has no attributes by default.
-3. The content of the default slot is rendered.
-4. The shadow root renders an icon button.
-5. The visually hidden text of the button is "Copy to clipboard".
+3. The visually hidden text of the button is "Copy to clipboard".
+4. Setting `disableInteraction` reflects to `disable-interaction`, and clearing it removes the attribute.
 
 ### Host ARIA
 
@@ -419,112 +422,113 @@ copy button after the render.
 
 ### Accessibility
 
-6. A host `aria-label` reaches the native button inside the icon button.
-7. A host `aria-labelledby` reaches the native button as an element reference.
-8. The live region has `role="status"` and no explicit `aria-live`.
-9. The component passes the accessibility audit with `disable-interaction`.
+5. A host `aria-label` reaches the native button inside the icon button.
+6. A host `aria-labelledby` reaches the native button as an element reference.
+7. The live region has `role="status"` and no explicit `aria-live`.
+8. The component passes the accessibility audit with `disable-interaction`.
 
 ### User Interaction
 
-10. At rest the button is not shown, but it is not hidden either.
-11. The pointer over the component shows the button.
-12. The pointer leaving the component hides the button.
-13. Focus on the button shows it.
-14. Blur hides the button.
-15. The focused button stays shown when the pointer leaves the component.
-16. `disable-interaction` set while the pointer is over the component hides the button.
-17. A click in the content does not move focus to the button.
-18. `focus()` moves focus to the button and shows it, and `blur()` removes the focus.
-19. `focus()` right after `disable-interaction` is turned off, in the same task, moves focus to the button.
-20. `autofocus` on the host moves focus to the button.
-21. With `disable-interaction`, `focus()` does not move the focus.
-22. With `disable-interaction`, neither the pointer nor focus shows the button, and it is hidden.
+9. At rest the button is not shown, but it is not hidden either.
+10. The pointer over the component shows the button.
+11. The pointer leaving the component hides the button.
+12. Focus on the button shows it.
+13. Blur hides the button.
+14. The focused button stays shown when the pointer leaves the component.
+15. `disable-interaction` set while the pointer is over the component hides the button.
+16. A click in the content does not move focus to the button.
+17. `focus()` moves focus to the button and shows it, and `blur()` removes the focus.
+18. `focus()` right after `disable-interaction` is turned off, in the same task, moves focus to the button.
+19. `autofocus` on the host moves focus to the button.
+20. With `disable-interaction`, `focus()` does not move the focus.
+21. With `disable-interaction`, neither the pointer nor focus shows the button, and it is hidden.
 
 ### Copy Functionality
 
-23. A simple text is copied as it is.
-24. Runs of spaces and the indentation around the text are normalized.
-25. A run of empty lines in a `<pre>` becomes one line break.
-26. Adjacent block elements are separated by one line break in the `plain` format.
-27. The text of hidden elements is not copied.
-28. The text of nested elements is copied.
-29. An empty component copies an empty string.
-30. A component with only whitespace copies an empty string.
-31. A component that is not rendered writes nothing, and `igcCopy` has the `error` status and an empty text.
-32. Without `navigator.clipboard`, the copy emits `igcCopy` with the `error` status and sets `ig-error`.
-33. An `igc-button` with `command="--copy"` copies the content.
-34. `copy()` right after the component is added, before its first render, copies the content.
-35. A component with `visibility: hidden` writes nothing, and `igcCopy` has the `error` status and an empty text.
+22. A simple text is copied as it is.
+23. Adjacent block elements are separated by one line break in the `plain` format.
+24. The text of hidden elements is not copied.
+25. An empty component copies an empty string.
+26. A component with only whitespace copies an empty string.
+27. A component that is not rendered writes nothing, and `igcCopy` has the `error` status and an empty text.
+28. Without `navigator.clipboard`, the copy emits `igcCopy` with the `error` status and sets `ig-error`.
+29. An `igc-button` with `command="--copy"` copies the content.
+30. `copy()` right after the component is added, before its first render, copies the content.
+31. A component with `visibility: hidden` writes nothing, and `igcCopy` has the `error` status and an empty text.
 
 ### Copy Status
 
-36. A successful copy shows the success icon, and then the live region announces the success.
-37. A rejected write shows the error icon, and then the live region announces the failure.
-38. The button has only the `button` part in each status.
-39. A second equal result clears the live region at once and announces the message again after the gap.
-40. The button name stays the same while the state changes.
-41. The copy icon returns after one second, and the live region is cleared.
-42. A new copy action in that second starts the delay again.
-43. A reconnected component shows the copy icon again, and the live region is empty.
-44. Other commands than `--copy` do not copy.
-45. The `--copy` command copies the content when `disable-interaction` is set.
-46. A successful copy emits `igcCopy` from the host, with the `success` status and the copied text. The event is
+32. A successful copy shows the success icon, and then the live region announces the success.
+33. A rejected write shows the error icon, and then the live region announces the failure.
+34. The button has only the `button` part in each status.
+35. In Material, the keyboard focused button keeps its focus look while the status shows.
+36. A second equal result clears the live region at once and announces the message again after the gap.
+37. The button name stays the same while the state changes.
+38. The copy icon returns after one second, and the live region is cleared.
+39. A new copy action in that second starts the delay again.
+40. A reconnected component shows the copy icon again, and the live region is empty.
+41. Other commands than `--copy` do not copy.
+42. The `--copy` command copies the content when `disable-interaction` is set.
+43. A successful copy emits `igcCopy` from the host, with the `success` status and the copied text. The event is
     composed and not cancelable.
-47. A rejected write emits `igcCopy` with the `error` status and the text.
-48. The `--copy` command with `disable-interaction` emits `igcCopy`.
-49. The host is in the `ig-success` state when `igcCopy` fires, and leaves it after one second.
-50. A rejected write puts the host in the `ig-error` state, and it leaves it after one second.
-51. A successful copy after a failed one changes the state from `ig-error` to `ig-success`.
-52. A disconnected component leaves the result state.
-53. A write that settles after a disconnect sets no state, emits nothing and starts no timer.
-54. When an older write settles after a newer one, the state of the newer one stays, and each action emits
+44. A rejected write emits `igcCopy` with the `error` status and the text.
+45. The `--copy` command with `disable-interaction` emits `igcCopy`.
+46. The host is in the `ig-success` state when `igcCopy` fires, and leaves it after one second.
+47. A rejected write puts the host in the `ig-error` state, and it leaves it after one second.
+48. A successful copy after a failed one changes the state from `ig-error` to `ig-success`.
+49. A disconnected component leaves the result state.
+50. A write that settles after a disconnect sets no state, emits nothing and starts no timer.
+51. When an older write settles after a newer one, the state of the newer one stays, and each action emits
     `igcCopy` with its own status.
-55. A click whose write a `copy()` call overtakes still emits `igcCopy`.
-56. A component that moves in the page during the write shows the result and emits `igcCopy`.
-57. `copy()` on a disconnected component sets no state and starts no timer.
-58. `copy()` resolves with the status and the text, sets the state and announces the result, but does not emit
+52. A click whose write a `copy()` call overtakes still emits `igcCopy`.
+53. A component that moves in the page during the write shows the result and emits `igcCopy`.
+54. `copy()` on a disconnected component sets no state and starts no timer.
+55. `copy()` resolves with the status and the text, sets the state and announces the result, but does not emit
     `igcCopy`.
-59. `copy()` resolves with the `error` status when the write fails.
-60. A copy right after the status changes, before the render, does not copy the custom icon that still shows.
+56. `copy()` resolves with the `error` status when the write fails.
+57. A copy right after the status changes, before the render, does not copy the custom icon that still shows.
 
 ### Localization
 
-61. With `locale="bg"`, the button name and the announcement are in Bulgarian.
-62. `resourceStrings` replaces the button name and the announcement.
+58. With `locale="bg"`, the button name and the announcement are in Bulgarian.
+59. `resourceStrings` replaces the button name and the announcement.
 
 ### Custom Icon Slot
 
-63. Content in the `copy-icon` slot replaces the built-in icon.
-64. The content of the icon slots is not copied in the `plain` format.
-65. The content of the icon slots is not copied in the `preserve` format.
-66. The `success-icon` content is not copied while it shows.
-67. The `error-icon` content is not copied while it shows.
+60. Content in the `copy-icon` slot replaces the built-in icon.
+61. The content of the icon slots is not copied in the `plain` format.
+62. The content of the icon slots is not copied in the `preserve` format.
+63. The `success-icon` content is not copied while it shows.
+64. The `error-icon` content is not copied while it shows.
 
 ### Whitespace Normalization
 
-68. A run of spaces becomes one space.
-69. A run of tabs becomes one space.
-70. A run of non-breaking spaces becomes one space.
-71. Single line breaks stay.
-72. Leading and trailing whitespace is removed.
-73. A mix of spaces, tabs and empty lines is normalized.
+65. A run of spaces becomes one space.
+66. A run of tabs becomes one space.
+67. A run of non-breaking spaces becomes one space.
+68. Single line breaks stay.
+69. Leading and trailing whitespace is removed.
+70. A mix of spaces, tabs and empty lines is normalized.
 
 ### Copy Format
 
-74. `format` defaults to `plain` and is not reflected.
-75. The `format` attribute sets `preserve`.
-76. The `plain` format joins paragraphs with one line break.
-77. The `preserve` format keeps an empty line between paragraphs.
-78. The `preserve` format keeps the indentation of a code block.
+71. `format` defaults to `plain` and is not reflected.
+72. The `format` attribute sets `preserve`.
+73. The `plain` format joins paragraphs with one line break.
+74. The `preserve` format keeps an empty line between paragraphs.
+75. The `preserve` format keeps the indentation of a code block.
 
-### Text format properties
+### Copy to clipboard text format - plain
 
-The fast-check suite runs `formatCopiedText()` on strings with spaces, tabs, line breaks, carriage returns and
+The fast-check suites run `formatCopiedText()` on strings with spaces, tabs, line breaks, carriage returns and
 Unicode spaces, and on arbitrary strings.
 
-- `plain` is idempotent, keeps the other characters in their order, and leaves only single spaces and single line
-  breaks, with no space next to a line break and no whitespace at the ends.
-- `preserve` is idempotent, has no line break at the ends, and changes nothing but those line breaks.
+76. `plain` is idempotent, keeps the other characters in their order, and leaves only single spaces and single line
+    breaks, with no space next to a line break and no whitespace at the ends.
+
+### Copy to clipboard text format - preserve
+
+77. `preserve` is idempotent, has no line break at the ends, and changes nothing but those line breaks.
 
 ### Not covered by the suite
 
@@ -543,8 +547,8 @@ Unicode spaces, and on arbitrary strings.
   `innerText` returns all the text, also that of hidden elements and icons, and under `visibility: hidden` it is
   empty. So a component that is not rendered or not visible, for example in a `display: none` container, copies
   nothing and reports the `error` status. A pending render is applied before the read, so `copy()` works also
-  right after the component is added. Text that a child
-  component renders only in its own shadow root, and the values of form controls, are not copied.
+  right after the component is added. Text that a child component renders only in its own shadow root, and the
+  values of form controls, are not copied.
 - The `--copy` command needs the Invoker Commands API. Safari supports it from 26.2; in older browsers, use `copy()`.
 - The status icon, and the `ig-success` or `ig-error` state, last for a fixed delay of one second.
 - The button is absolutely positioned over the top inline-end corner of the content. Leave room there, for example
@@ -574,7 +578,9 @@ Unicode spaces, and on arbitrary strings.
 ### Keyboard support
 
 The button is a native button in the tab sequence, so `Tab`, `Enter` and `Space` work as for any button. The
-button is shown while it has focus, so the focus indicator is always visible (WCAG 2.4.7).
+button is shown while it has focus, so the focus indicator is always visible (WCAG 2.4.7). The focus look stays
+while a status shows. In forced colors, the focused button has a `Highlight` outline, because forced colors remove
+the background and shadow focus looks.
 
 ### Right to Left support
 

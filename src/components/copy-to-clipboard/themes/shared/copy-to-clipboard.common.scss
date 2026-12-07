@@ -49,6 +49,15 @@ $theme: $material;
     background: var-get($theme, 'error-background');
 }
 
+// Keyboard focus keeps its look while a status shows (WCAG 2.4.7).
+:host(:state(ig-success)),
+:host(:state(ig-error)) {
+    [part~='button']::part(focused) {
+        color: var-get($theme, 'focus-foreground');
+        background: var-get($theme, 'focus-background');
+    }
+}
+
 @media (forced-colors: active) {
     [part~='button']::part(focused) {
         outline: rem(2px) solid Highlight;

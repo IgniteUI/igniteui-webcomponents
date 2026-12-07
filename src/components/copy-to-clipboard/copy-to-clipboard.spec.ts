@@ -6,7 +6,7 @@ import {
   nextFrame,
   oneEvent,
 } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '@web/test-runner-commands';
+import { resetMouse, sendKeys } from '@web/test-runner-commands';
 import {
   CopyToClipboardResourceStringsEN,
   registerI18n,
@@ -20,10 +20,11 @@ import {
   clickWithMouse,
   compareStyles,
   finishAnimationsFor,
+  hoverWithMouse,
 } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
-import { getCenterPoint } from '#internals/utils/dom.js';
 import IgcButtonComponent from '../button/button.js';
 import type IgcIconButtonComponent from '../button/icon-button.js';
 import IgcCopyToClipboardComponent from './copy-to-clipboard.js';
@@ -95,17 +96,19 @@ describe('Copy to clipboard', () => {
     );
   }
 
-  async function hover(): Promise<void> {
-    const { x, y } = getCenterPoint(element);
-    await sendMouse({ type: 'move', position: [Math.round(x), Math.round(y)] });
-  }
-
   function getLiveRegion() {
     return element.renderRoot.querySelector('[role="status"]')!;
   }
 
   function announcement(): string {
     return getLiveRegion().textContent.trim();
+  }
+
+  /** Returns a spy on the `igcCopy` events of the component. */
+  function spyOnCopy() {
+    const listener = spy();
+    element.addEventListener('igcCopy', listener);
+    return listener;
   }
 
   /** Clicks the copy button and waits for the clipboard write to settle. */
@@ -122,8 +125,8 @@ describe('Copy to clipboard', () => {
   }
 
   /**
-   * Copies `text` from a `<pre>`, where `innerText` keeps its whitespace. Pass
-   * it as a JS string: the formatter collapses whitespace in templates.
+   * Copies `text` from a `<pre>`. Pass a JS string: oxfmt rewrites template
+   * whitespace.
    */
   function copyPreformatted(text: string): Promise<string> {
     return copy(
@@ -150,38 +153,38 @@ describe('Copy to clipboard', () => {
     writeTextStub.restore();
   });
 
-  it('passes the a11y audit', async () => {
-    await setup();
+  describe('Default', () => {
+    it('passes the a11y audit', async () => {
+      await setup();
 
-    await expect(element).shadowDom.to.be.accessible();
-    await expect(element).to.be.accessible();
-  });
+      await expect(element).shadowDom.to.be.accessible();
+      await expect(element).to.be.accessible();
+    });
 
-  it('should initialize with default values', async () => {
-    await setup(html`<igc-copy-to-clipboard></igc-copy-to-clipboard>`);
+    it('should initialize with default values', async () => {
+      await setup(html`<igc-copy-to-clipboard></igc-copy-to-clipboard>`);
 
-    expect(element).dom.to.equal(
-      '<igc-copy-to-clipboard></igc-copy-to-clipboard>'
-    );
-  });
+      expect(element).dom.to.equal(
+        '<igc-copy-to-clipboard></igc-copy-to-clipboard>'
+      );
+    });
 
-  it('should render content inside default slot', async () => {
-    const content = 'Text to copy';
-    await setup(
-      html`<igc-copy-to-clipboard>${content}</igc-copy-to-clipboard>`
-    );
+    it('should have copy button with screen reader label', async () => {
+      await setup();
+      expect(copyButton.textContent.trim()).to.equal(LABEL);
+    });
 
-    expect(element).dom.to.have.text(content);
-  });
+    it('should reflect disableInteraction to disable-interaction', async () => {
+      await setup();
 
-  it('should render copy button in shadow DOM', async () => {
-    await setup();
-    expect(copyButton).to.exist;
-  });
+      element.disableInteraction = true;
+      await elementUpdated(element);
+      expect(element).to.have.attribute('disable-interaction');
 
-  it('should have copy button with screen reader label', async () => {
-    await setup();
-    expect(copyButton.textContent.trim()).to.equal(LABEL);
+      element.disableInteraction = false;
+      await elementUpdated(element);
+      expect(element).to.not.have.attribute('disable-interaction');
+    });
   });
 
   runHostAriaTests({
@@ -259,13 +262,13 @@ describe('Copy to clipboard', () => {
     });
 
     it('should show copy button on pointer enter', async () => {
-      await hover();
+      await hoverWithMouse(element);
 
       expect(isButtonShown()).to.be.true;
     });
 
     it('should hide copy button on pointer leave', async () => {
-      await hover();
+      await hoverWithMouse(element);
       expect(isButtonShown()).to.be.true;
 
       await resetMouse();
@@ -290,14 +293,14 @@ describe('Copy to clipboard', () => {
 
     it('should keep the focused copy button shown when the pointer leaves', async () => {
       copyButton.focus();
-      await hover();
+      await hoverWithMouse(element);
       await resetMouse();
 
       expect(isButtonShown()).to.be.true;
     });
 
     it('should hide copy button when disableInteraction is set while hovered', async () => {
-      await hover();
+      await hoverWithMouse(element);
       expect(isButtonShown()).to.be.true;
 
       element.disableInteraction = true;
@@ -356,7 +359,7 @@ describe('Copy to clipboard', () => {
       element.disableInteraction = true;
       await elementUpdated(element);
 
-      await hover();
+      await hoverWithMouse(element);
 
       expect(isButtonShown()).to.be.false;
       expect(copyButton).to.have.attribute('hidden');
@@ -376,28 +379,6 @@ describe('Copy to clipboard', () => {
 
       expect(writeTextStub).to.have.been.calledOnce;
       expect(copied).to.equal(text);
-    });
-
-    it('should copy text with normalized whitespace', async () => {
-      const copied = await copyPreformatted(
-        '\n    Text  with   multiple    spaces and indentation\n  '
-      );
-
-      expect(copied).to.equal('Text with multiple spaces and indentation');
-    });
-
-    it('should strip excessive whitespace from multi-line content', async () => {
-      const copied = await copy(
-        html`<igc-copy-to-clipboard>
-          <pre>
-Line 1
-
-
-Line 2</pre>
-        </igc-copy-to-clipboard>`
-      );
-
-      expect(copied).to.equal('Line 1\nLine 2');
     });
 
     it('should separate adjacent block elements in plain format', async () => {
@@ -424,17 +405,6 @@ Line 2</pre>
       );
 
       expect(copied).to.equal('Visible');
-    });
-
-    it('should copy content from nested elements', async () => {
-      const copied = await copy(
-        html`<igc-copy-to-clipboard>
-          <div>First line</div>
-          <div>Second line</div>
-        </igc-copy-to-clipboard>`
-      );
-
-      expect(copied).to.equal('First line\nSecond line');
     });
 
     it('should handle empty content', async () => {
@@ -493,7 +463,9 @@ Line 2</pre>
       );
       element = container.querySelector(IgcCopyToClipboardComponent.tagName)!;
 
-      container.querySelector(IgcButtonComponent.tagName)!.click();
+      await clickWithMouse(
+        container.querySelector(IgcButtonComponent.tagName)!
+      );
       await nextFrame();
 
       expect(writeTextStub).to.have.been.calledOnceWith('Text');
@@ -566,6 +538,30 @@ Line 2</pre>
       writeTextStub.rejects();
       await clickCopy();
       expect(copyButton.part.value).to.equal('button');
+    });
+
+    it('should keep the focus look of the keyboard focused button while the status shows', async () => {
+      await withTheme('material', async () => {
+        await setup();
+        const base = copyButton.renderRoot.querySelector('[part~="base"]')!;
+        const background = () => {
+          finishAnimationsFor(base);
+          return getComputedStyle(base).backgroundColor;
+        };
+        const idleBackground = background();
+
+        element.focus();
+        await sendKeys({ press: 'Shift' });
+        await elementUpdated(copyButton);
+        const focusBackground = background();
+
+        await sendKeys({ press: 'Enter' });
+        await elementUpdated(element);
+
+        expect(focusBackground).to.not.equal(idleBackground);
+        expect(isInState('ig-success')).to.be.true;
+        expect(background()).to.equal(focusBackground);
+      });
     });
 
     it('should clear the live region and announce an equal result again', async () => {
@@ -733,16 +729,13 @@ Line 2</pre>
     });
 
     it('should change nothing when the component disconnects during the write', async () => {
-      let resolveWrite!: () => void;
-      writeTextStub.returns(
-        new Promise<void>((resolve) => (resolveWrite = resolve))
-      );
-      const listener = spy();
-      element.addEventListener('igcCopy', listener);
+      const write = Promise.withResolvers<void>();
+      writeTextStub.returns(write.promise);
+      const listener = spyOnCopy();
 
       simulateClick(copyButton);
       element.remove();
-      resolveWrite();
+      write.resolve();
       await nextFrame();
 
       expect(isInState('ig-success')).to.be.false;
@@ -751,18 +744,15 @@ Line 2</pre>
     });
 
     it('should keep the status of the latest copy action and emit igcCopy for each', async () => {
-      let rejectFirst!: (reason: Error) => void;
-      writeTextStub
-        .onFirstCall()
-        .returns(new Promise<void>((_, reject) => (rejectFirst = reject)));
-      const listener = spy();
-      element.addEventListener('igcCopy', listener);
+      const first = Promise.withResolvers<void>();
+      writeTextStub.onFirstCall().returns(first.promise);
+      const listener = spyOnCopy();
 
       simulateClick(copyButton);
       await clickCopy();
       expect(isInState('ig-success')).to.be.true;
 
-      rejectFirst(new Error('Permission denied'));
+      first.reject(new Error('Permission denied'));
       await nextFrame();
 
       expect(isInState('ig-success')).to.be.true;
@@ -773,16 +763,13 @@ Line 2</pre>
     });
 
     it('should emit igcCopy for a click that a copy() call overtakes', async () => {
-      let resolveFirst!: () => void;
-      writeTextStub
-        .onFirstCall()
-        .returns(new Promise<void>((resolve) => (resolveFirst = resolve)));
-      const listener = spy();
-      element.addEventListener('igcCopy', listener);
+      const first = Promise.withResolvers<void>();
+      writeTextStub.onFirstCall().returns(first.promise);
+      const listener = spyOnCopy();
 
       simulateClick(copyButton);
       await element.copy();
-      resolveFirst();
+      first.resolve();
       await nextFrame();
 
       expect(listener).to.have.been.calledOnce;
@@ -790,18 +777,15 @@ Line 2</pre>
     });
 
     it('should show the result and emit igcCopy when the component moves during the write', async () => {
-      let resolveWrite!: () => void;
-      writeTextStub.returns(
-        new Promise<void>((resolve) => (resolveWrite = resolve))
-      );
-      const listener = spy();
-      element.addEventListener('igcCopy', listener);
+      const write = Promise.withResolvers<void>();
+      writeTextStub.returns(write.promise);
+      const listener = spyOnCopy();
 
       simulateClick(copyButton);
       const parent = element.parentElement!;
       element.remove();
       parent.append(element);
-      resolveWrite();
+      write.resolve();
       await nextFrame();
 
       expect(isInState('ig-success')).to.be.true;
@@ -817,8 +801,7 @@ Line 2</pre>
     });
 
     it('should copy through copy() and show the status, without igcCopy', async () => {
-      const listener = spy();
-      element.addEventListener('igcCopy', listener);
+      const listener = spyOnCopy();
 
       const result = await element.copy();
       await waitForAnnouncement();
@@ -966,61 +949,45 @@ Line 2</pre>
   });
 
   describe('Whitespace Normalization', () => {
-    it('should collapse multiple spaces to single space', async () => {
-      const copied = await copyPreformatted('Text   with    spaces');
+    const nbsp = String.fromCodePoint(0xa0);
+    const cases: [title: string, text: string, copied: string][] = [
+      [
+        'should collapse multiple spaces to single space',
+        'Text   with    spaces',
+        'Text with spaces',
+      ],
+      [
+        'should collapse tabs to single space',
+        'Text\twith\t\ttabs',
+        'Text with tabs',
+      ],
+      [
+        'should collapse non-breaking spaces to single space',
+        `Text${nbsp.repeat(3)}with${nbsp}`,
+        'Text with',
+      ],
+      [
+        'should preserve single newlines',
+        'Line 1\nLine 2\nLine 3',
+        'Line 1\nLine 2\nLine 3',
+      ],
+      [
+        'should trim leading and trailing whitespace',
+        '  \t Trimmed content \t  ',
+        'Trimmed content',
+      ],
+      [
+        'should handle mixed whitespace scenarios',
+        'First    line   with   spaces\n\n\nSecond\t\tline\twith\ttabs\n\nThird line',
+        'First line with spaces\nSecond line with tabs\nThird line',
+      ],
+    ];
 
-      expect(copied).to.equal('Text with spaces');
-    });
-
-    it('should collapse tabs to single space', async () => {
-      const copied = await copyPreformatted('Text\twith\t\ttabs');
-
-      expect(copied).to.equal('Text with tabs');
-    });
-
-    it('should collapse non-breaking spaces to single space', async () => {
-      const nbsp = String.fromCodePoint(0xa0);
-      const copied = await copyPreformatted(`Text${nbsp.repeat(3)}with${nbsp}`);
-
-      expect(copied).to.equal('Text with');
-    });
-
-    it('should preserve single newlines', async () => {
-      const copied = await copy(
-        html`<igc-copy-to-clipboard>
-          <pre>
-Line 1
-Line 2
-Line 3</pre>
-        </igc-copy-to-clipboard>`
-      );
-
-      expect(copied).to.equal('Line 1\nLine 2\nLine 3');
-    });
-
-    it('should trim leading and trailing whitespace', async () => {
-      const copied = await copyPreformatted('  \t Trimmed content \t  ');
-
-      expect(copied).to.equal('Trimmed content');
-    });
-
-    it('should handle mixed whitespace scenarios', async () => {
-      const copied = await copy(
-        html`<igc-copy-to-clipboard>
-          <pre>
-First    line   with   spaces
-
-
-Second		line	with	tabs
-
-Third line</pre>
-        </igc-copy-to-clipboard>`
-      );
-
-      expect(copied).to.equal(
-        'First line with spaces\nSecond line with tabs\nThird line'
-      );
-    });
+    for (const [title, text, copied] of cases) {
+      it(title, async () => {
+        expect(await copyPreformatted(text)).to.equal(copied);
+      });
+    }
   });
 
   describe('Copy Format', () => {

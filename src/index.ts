@@ -24,6 +24,7 @@ export { default as IgcCircularProgressComponent } from './components/progress/c
 export { default as IgcCircularGradientComponent } from './components/progress/circular-gradient.js';
 export { default as IgcChipComponent } from './components/chip/chip.js';
 export { default as IgcComboComponent } from './components/combo/combo.js';
+export { default as IgcCopyToClipboardComponent } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export { default as IgcDatePickerComponent } from './components/date-picker/date-picker.js';
 export { default as IgcDateRangePickerComponent } from './components/date-range-picker/date-range-picker.js';
 export { default as IgcDateTimeInputComponent } from './components/date-time-input/date-time-input.js';
@@ -76,7 +77,6 @@ export { default as IgcStepComponent } from './components/stepper/step.js';
 export { default as IgcHighlightComponent } from './components/highlight/highlight.js';
 export { default as IgcTooltipComponent } from './components/tooltip/tooltip.js';
 export { default as IgcThemeProviderComponent } from './components/theme-provider/theme-provider.js';
-export { default as IgcCopyToClipboardComponent } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export { default as IgcQrCodeComponent } from './components/qr-code/qr-code.js';
 export { default as IgcBreadcrumbsComponent } from './components/breadcrumb/breadcrumbs.js';
 export { default as IgcBreadcrumbComponent } from './components/breadcrumb/breadcrumb.js';

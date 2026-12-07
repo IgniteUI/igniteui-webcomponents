@@ -14,7 +14,7 @@ defineComponents(IgcCopyToClipboardComponent);
 - `disableInteraction`: `boolean`. Default: `false`. Attribute: `disable-interaction`, reflected.
   Whether the copy button is hidden. The `--copy` command and `copy()`
   still copy the content.
-- `format`: `'preserve' | 'plain'`. Default: `'plain'`. Attribute: `format`.
+- `format`: `'plain' | 'preserve'`. Default: `'plain'`. Attribute: `format`.
   How the copied text is formatted.
   - `plain`: Collapses whitespace, with one line break between blocks.
   - `preserve`: Keeps paragraph breaks and indentation.

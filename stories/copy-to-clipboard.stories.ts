@@ -11,7 +11,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { orDefault, renderInto, storyStyles } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -22,83 +22,17 @@ defineComponents(
 );
 registerMaterialIcons('copy', 'done', 'download', 'link');
 
-// region default
 const metadata: Meta<IgcCopyToClipboardComponent> = {
   title: 'CopyToClipboard',
   component: 'igc-copy-to-clipboard',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Overlays a copy button on its slotted content. The button copies the\nrendered text of the content to the clipboard.',
-      },
-    },
-    actions: { handles: ['igcCopy'] },
-  },
-  argTypes: {
-    disableInteraction: {
-      type: 'boolean',
-      description:
-        'Whether the copy button is hidden. The `--copy` command and `copy()`\nstill copy the content.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    format: {
-      type: { name: 'enum', value: ['preserve', 'plain'] },
-      description:
-        'How the copied text is formatted.\n- `plain`: Collapses whitespace, with one line break between blocks.\n- `preserve`: Keeps paragraph breaks and indentation.',
-      options: ['preserve', 'plain'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'plain' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale of the component. Without it, the component takes its own\n`lang`, else the locale of the nearest ancestor that has a `locale` (a\ncomponent) or a `lang`, and then the global locale.',
-      control: 'text',
-    },
-  },
-  args: { disableInteraction: false, format: 'plain' },
 };
 
 export default metadata;
 
-interface IgcCopyToClipboardArgs {
-  /**
-   * Whether the copy button is hidden. The `--copy` command and `copy()`
-   * still copy the content.
-   */
-  disableInteraction: boolean;
-  /**
-   * How the copied text is formatted.
-   * - `plain`: Collapses whitespace, with one line break between blocks.
-   * - `preserve`: Keeps paragraph breaks and indentation.
-   */
-  format: 'preserve' | 'plain';
-  /**
-   * The locale of the component. Without it, the component takes its own
-   * `lang`, else the locale of the nearest ancestor that has a `locale` (a
-   * component) or a `lang`, and then the global locale.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcCopyToClipboardArgs>;
+type Story = StoryObj<IgcCopyToClipboardComponent>;
 
-// endregion
-
-Object.assign(metadata.argTypes!, {
-  errorStatus: {
-    type: 'boolean',
-    description: 'Makes the next copy fail, to show the error status.',
-    control: 'boolean',
-  },
-});
-
-Object.assign(metadata.args!, { errorStatus: false });
-
-type CopyToClipboardStory = StoryObj<
-  IgcCopyToClipboardArgs & { errorStatus: boolean }
->;
+/** `errorStatus` is a story control, not a property of the component. */
+type DefaultArgs = IgcCopyToClipboardComponent & { errorStatus: boolean };
 
 const styles = html`
   ${storyStyles}
@@ -157,8 +91,22 @@ const failNextCopy = () => {
   };
 };
 
-export const Default: CopyToClipboardStory = {
+export const Default: StoryObj<DefaultArgs> = {
+  argTypes: {
+    errorStatus: {
+      control: 'boolean',
+      description: 'Makes the next copy fail, to show the error status.',
+    },
+  },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'disableInteraction',
+        'format',
+        'errorStatus',
+      ] satisfies (keyof DefaultArgs)[],
+    },
     docs: {
       description: {
         story:
@@ -166,7 +114,7 @@ export const Default: CopyToClipboardStory = {
       },
     },
   },
-  render: (args) => html`
+  render: ({ disableInteraction, format, errorStatus }) => html`
     ${styles}
     <style>
       .cc-reply p + p {
@@ -177,9 +125,9 @@ export const Default: CopyToClipboardStory = {
     <section class="cc-panel" aria-labelledby="cc-reply-title">
       <h3 id="cc-reply-title">Automatic reply</h3>
       <igc-copy-to-clipboard
-        ?disable-interaction=${args.disableInteraction}
-        .format=${args.format}
-        @click=${{ capture: true, handleEvent: () => args.errorStatus && failNextCopy() }}
+        ?disable-interaction=${disableInteraction}
+        .format=${orDefault(format)}
+        @click=${{ capture: true, handleEvent: () => errorStatus && failNextCopy() }}
       >
         <div class="cc-box cc-reply">
           <p>Hello,</p>
@@ -243,7 +191,6 @@ const codeFile = (name: string, source: string[]) => html`
 `;
 
 export const InstallGuide: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -325,7 +272,6 @@ export const InstallGuide: Story = {
 const inviteCode = 'k7qm2xpa';
 
 export const ShareInvite: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -421,7 +367,6 @@ const orderField = (term: string, value: unknown) => html`
 `;
 
 export const OrderDetails: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -503,7 +448,6 @@ const logLines = lines(
 );
 
 export const BuildLog: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -563,7 +507,6 @@ const recoveryCodesFile = `data:text/plain;charset=utf-8,${encodeURIComponent(
 )}`;
 
 export const RecoveryCodes: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

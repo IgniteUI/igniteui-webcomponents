@@ -7,12 +7,11 @@ import {
 } from '#internals/controllers/aria-projection.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
-import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
-import { createTimer, type Timer } from '#internals/timing.js';
+import { createTimer } from '#internals/timing.js';
 import { addSafeEventListeners } from '#internals/utils/events.js';
 import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/copy-to-clipboard/themes/themes.js';
@@ -20,6 +19,7 @@ import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import type { CopyToClipboardFormat } from '../types.js';
+import IgcVisuallyHiddenComponent from '../visually-hidden/visually-hidden.js';
 import { formatCopiedText } from './format.js';
 import { styles } from './themes/copy-to-clipboard.base.css.js';
 import { styles as shared } from './themes/shared/copy-to-clipboard.common.css.js';
@@ -49,7 +49,7 @@ const Slots = setSlots('copy-icon', 'success-icon', 'error-icon');
 /** How long the success or error icon shows, in milliseconds. */
 const STATUS_RESET_DELAY = 1000;
 
-/** The live region stays empty this long before the result, so that an equal result is announced again. */
+/** The empty gap before each result, so that an equal result is announced again. */
 const ANNOUNCE_DELAY = 100;
 
 const i18n = {
@@ -110,7 +110,11 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   /* blazorSuppress */
   public static register(): void {
-    registerComponent(IgcCopyToClipboardComponent, IgcIconButtonComponent);
+    registerComponent(
+      IgcCopyToClipboardComponent,
+      IgcIconButtonComponent,
+      IgcVisuallyHiddenComponent
+    );
   }
 
   //#region Internal state and properties
@@ -119,8 +123,15 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   private readonly _internals = addInternalsController(this);
 
-  private _resetTimer?: Timer;
-  private _announceTimer?: Timer;
+  private readonly _announceTimer = createTimer(
+    () => (this._announced = true),
+    ANNOUNCE_DELAY
+  );
+
+  private readonly _resetTimer = createTimer(
+    () => this._setStatus('copy'),
+    STATUS_RESET_DELAY
+  );
 
   /** Only the latest copy action shows its result. */
   private _copyId = 0;
@@ -164,6 +175,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
   constructor() {
     super();
     addThemingController(this, all);
+    // `HTMLElementEventMap` has no `command` key yet.
     addSafeEventListeners(this, ['command'], this._handleCommand);
   }
 
@@ -177,9 +189,9 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
   }
 
   public override disconnectedCallback(): void {
-    this._resetTimer?.stop();
-    this._announceTimer?.stop();
-    this._resetStatus();
+    this._resetTimer.stop();
+    this._announceTimer.stop();
+    this._setStatus('copy');
     super.disconnectedCallback();
   }
 
@@ -187,7 +199,6 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   //#region Event handlers
 
-  // `addSafeEventListener` takes only the events of `HTMLElementEventMap`, which has no `command` yet.
   private _handleCommand(event: Event): void {
     if ((event as CommandEvent).command === '--copy') {
       this._handleCopy();
@@ -208,32 +219,12 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   private _setStatus(status: CopyStatus): void {
     this._copyStatus = status;
+    this._announced = false;
     this._internals.setState('ig-success', status === 'success');
     this._internals.setState('ig-error', status === 'error');
   }
 
-  private _resetStatus(): void {
-    this._announced = false;
-    this._setStatus('copy');
-  }
-
-  private _showResult(status: CopyStatus): void {
-    this._setStatus(status);
-    this._announced = false;
-
-    this._announceTimer ??= createTimer(
-      () => (this._announced = true),
-      ANNOUNCE_DELAY
-    );
-    this._resetTimer ??= createTimer(
-      () => this._resetStatus(),
-      STATUS_RESET_DELAY
-    );
-    this._announceTimer.start();
-    this._resetTimer.start();
-  }
-
-  /** Renders now when a render is pending, so that the DOM matches the properties. */
+  /** Applies a pending render now. */
   private _flushUpdate(): void {
     if (this.isConnected && this.isUpdatePending) {
       this.performUpdate();
@@ -244,8 +235,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
     // Before the first render, the content is not slotted.
     this._flushUpdate();
 
-    // Without a visible layout box, `innerText` is empty, or returns all the
-    // text, also that of hidden elements and of the icons.
+    // Without a layout box, `innerText` is empty or includes hidden text and icons.
     if (!this.checkVisibility({ visibilityProperty: true })) {
       return null;
     }
@@ -253,7 +243,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
     return formatCopiedText(this._getRenderedText(), this.format);
   }
 
-  /** `innerText` includes the shown icon, so its slot is hidden during the read. */
+  /** Reads `innerText` without the shown icon. */
   private _getRenderedText(): string {
     const icon = this.renderRoot.querySelector<HTMLSlotElement>(
       'slot[name]:not([hidden])'
@@ -298,7 +288,9 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
     }
 
     if (copyId === this._copyId && this.isConnected) {
-      this._showResult(status);
+      this._setStatus(status);
+      this._announceTimer.start();
+      this._resetTimer.start();
     }
 
     return { status, text: text ?? '' };
@@ -312,14 +304,12 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
     if (!this.disableInteraction) {
       this._button?.focus(options);
-      deferFocus(this, options);
     }
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the copy button. */
   public override blur(): void {
-    cancelDeferredFocus(this);
     this._button?.blur();
   }
 
@@ -341,13 +331,15 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
         ?hidden=${this.disableInteraction}
         @click=${this._handleCopy}
       >
-        <span>${this.resourceStrings.copy_to_clipboard_label}</span>
+        <igc-visually-hidden
+          >${this.resourceStrings.copy_to_clipboard_label}</igc-visually-hidden
+        >
         <slot name="copy-icon" ?hidden=${status !== 'copy'}></slot>
         <slot name="success-icon" ?hidden=${status !== 'success'}></slot>
         <slot name="error-icon" ?hidden=${status !== 'error'}></slot>
       </igc-icon-button>
-      <span role="status"
-        >${message ? this.resourceStrings[message] : nothing}</span
+      <igc-visually-hidden role="status"
+        >${message ? this.resourceStrings[message] : nothing}</igc-visually-hidden
       >
     `;
   }

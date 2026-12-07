@@ -11,21 +11,10 @@
     inset-block-start: var(--_offset);
     inset-inline-end: var(--_offset);
     padding: var(--_offset);
-    transition: opacity .2s ease-in-out;
 
-    @media (prefers-reduced-motion: reduce) {
-        transition: none;
+    @include with-motion() {
+        transition: opacity .2s ease-in-out;
     }
-}
-
-// The button name and the live region are for assistive technology only.
-[part~='button'] > span,
-[role='status'] {
-    @include hide-default();
-
-    // A 1px box would wrap the text one word per line.
-    white-space: nowrap;
-    clip-path: inset(50%);
 }
 
 // Without hover, as on a touch screen, the button stays visible.
