@@ -83,6 +83,7 @@ This directory hosts four public components: [`igc-select`](#igc-select), [`igc-
 |      17 | 2026-11-25 | The display value includes an element with an empty `slot` attribute |
 |      18 | 2026-11-25 | The first render shows the slotted content |
 |      19 | 2026-11-27 | Test scenarios mirror the `Autofocus`, `Navigation from an initial selection`, `Shift+Tab without header or footer content`, `Regressions` and `defaultValue` blocks |
+|      20 | 2026-12-07 | Type-ahead goes forward from the active option, and a letter typed again moves to the next option with it |
 
 ## Overview
 
@@ -301,7 +302,9 @@ While the list of options **is** visible:
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd>, with focusable header or footer content | Moves through the input, the header content, the active option and the footer content. Past either end, does what <kbd>Tab</kbd> does without that content. |
 
 Typing while the component is focused queries the options and selects the closest match; while the list is open the
-matching option is activated instead.
+matching option is activated instead. The search goes forward from the active option. A letter moves to the next option
+that starts with it, so the same letter typed again cycles through those options. The search ignores case and collapses
+each run of whitespace in the option text.
 
 The content of the `header` and `footer` slots keeps its own keys: a text field takes the typed text, the arrow keys,
 <kbd>Home</kbd> and <kbd>End</kbd>, and a button takes <kbd>Space</kbd> and <kbd>Enter</kbd>. <kbd>Escape</kbd> from
@@ -496,7 +499,8 @@ helpers from [`src/internals/testing`](../../internals/testing). The groups belo
 ### Type-ahead
 
 10. Typing while closed selects the closest matching option.
-11. Typing while open activates the closest matching option.
+11. Typing while open activates the closest matching option. In both states, the search goes forward from the active
+    option, also from a disabled one. A letter typed again moves to the next option with it.
 
 ### Display value
 

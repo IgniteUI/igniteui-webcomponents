@@ -342,7 +342,9 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
     }
 
     event.preventDefault();
-    this._listbox.moveTo(this._typeahead.search(event.key));
+    this._listbox.moveTo(
+      this._typeahead.search(event.key, this._listbox.active)
+    );
   }
 
   private _handleSpace(): void {

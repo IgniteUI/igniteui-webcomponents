@@ -934,6 +934,48 @@ describe('Select', () => {
       expect(event.defaultPrevented).to.be.false;
       expect(select.value).to.be.undefined;
     });
+
+    it('cycles through the options that start with a letter typed again (closed state)', async () => {
+      for (const value of ['spec', 'samples', 'spec']) {
+        simulateKeyboard(select, 's');
+        await elementUpdated(select);
+
+        expect(select.value).to.equal(value);
+      }
+    });
+
+    it('moves to the next option that starts with a letter from the selected one', async () => {
+      select.value = 'spec';
+      await elementUpdated(select);
+
+      simulateKeyboard(select, 's');
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('samples');
+    });
+
+    it('goes forward from a disabled active option', async () => {
+      select.select('testing');
+      await elementUpdated(select);
+
+      simulateKeyboard(select, 's');
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('samples');
+    });
+
+    it('cycles through the options that start with a letter typed again (open state)', async () => {
+      await openSelect();
+
+      for (const value of ['spec', 'samples', 'spec']) {
+        simulateKeyboard(select, 's');
+        await elementUpdated(select);
+
+        expect(getActiveItem()?.value).to.equal(value);
+      }
+
+      expect(select.value).to.be.undefined;
+    });
   });
 
   describe('Display value', () => {
