@@ -32,6 +32,10 @@ describe('Skeleton', () => {
 
   //#region Helpers
 
+  function isRevealing(el: IgcSkeletonComponent): boolean {
+    return el.matches(':state(revealing)');
+  }
+
   function getShapes(el: IgcSkeletonComponent): HTMLElement[] {
     return Array.from(
       el.renderRoot.querySelectorAll<HTMLElement>('[part~="shape"]')
@@ -76,10 +80,10 @@ describe('Skeleton', () => {
   function createSkeletonWith(
     ...content: Node[]
   ): Promise<IgcSkeletonComponent> {
-    return createSizedSkeleton({}, ...content);
+    return createSkeletonIn(undefined, {}, ...content);
   }
 
-  async function createSizedSkeleton(
+  function createSizedSkeleton(
     styles: Partial<CSSStyleDeclaration>,
     ...content: Node[]
   ): Promise<IgcSkeletonComponent> {
@@ -269,7 +273,7 @@ describe('Skeleton', () => {
       el.loading = false;
       await elementUpdated(el);
 
-      expect(el.matches(':state(revealing)')).to.be.false;
+      expect(isRevealing(el)).to.be.false;
     });
 
     it('sets `ariaBusy` from `loading`', async () => {
@@ -365,10 +369,6 @@ describe('Skeleton', () => {
       return content.getAnimations()[0] as CSSAnimation;
     }
 
-    function isRevealing(el: IgcSkeletonComponent): boolean {
-      return el.matches(':state(revealing)');
-    }
-
     async function endLoading(el: IgcSkeletonComponent): Promise<void> {
       el.loading = false;
       await elementUpdated(el);
@@ -428,6 +428,27 @@ describe('Skeleton', () => {
       expect(shape().getBoundingClientRect().top).to.be.at.least(
         shape().parentElement!.getBoundingClientRect().top
       );
+    });
+
+    it('adds no scrollable overflow in a vertical writing mode', async () => {
+      for (const writingMode of ['vertical-rl', 'vertical-lr']) {
+        const scroller = document.createElement('div');
+        setStyles(scroller, {
+          width: '200px',
+          height: '100px',
+          overflow: 'auto',
+          writingMode,
+        });
+        const el = await createSkeletonIn(scroller, {}, block(200, 100));
+
+        firstOf(firstOf(getShapes(el)).getAnimations()).currentTime = 750;
+        expect(scroller.scrollWidth, writingMode).to.equal(
+          scroller.clientWidth
+        );
+        expect(scroller.scrollHeight, writingMode).to.equal(
+          scroller.clientHeight
+        );
+      }
     });
 
     it('runs the reveal on the content, also with `none`, and sets `revealing` until it ends', async () => {
@@ -1220,7 +1241,7 @@ describe('Skeleton', () => {
       await elementUpdated(el);
       parent.append(el);
 
-      expect(el.matches(':state(revealing)')).to.be.false;
+      expect(isRevealing(el)).to.be.false;
     });
 
     it('measures after a move in the frame that loading starts', async () => {
@@ -1286,6 +1307,36 @@ describe('Skeleton', () => {
           expect(scheduleMeasure.called).to.be.false;
         }
       );
+    });
+
+    it('observes and listens to nothing while idle or disconnected', async () => {
+      const el = await createLoadingSkeleton();
+      const parent = el.parentElement!;
+      const content = el.querySelector('span')!;
+      const scheduleMeasure = spyScheduleMeasure(el);
+
+      async function scrollAndChange(): Promise<boolean> {
+        scheduleMeasure.resetHistory();
+        content.dispatchEvent(new Event('scroll'));
+        content.append('!');
+        await elementUpdated(el);
+        return scheduleMeasure.called;
+      }
+
+      expect(await scrollAndChange(), 'loading').to.be.true;
+
+      el.loading = false;
+      await elementUpdated(el);
+      expect(await scrollAndChange(), 'idle').to.be.false;
+
+      el.remove();
+      el.loading = true;
+      await elementUpdated(el);
+      expect(await scrollAndChange(), 'disconnected').to.be.false;
+
+      parent.append(el);
+      await settle(el);
+      expect(await scrollAndChange(), 'reconnected').to.be.true;
     });
   });
 

@@ -23,8 +23,7 @@
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
     - [CSS custom properties](#css-custom-properties)
-    - [Custom states](#custom-states)
-  - [Assumptions and limitations](#assumptions-and-limitations)
+    - [CSS custom states](#css-custom-states)
   - [Test scenarios](#test-scenarios)
     - [Accessibility tests](#accessibility-tests)
     - [Defaults](#defaults)
@@ -35,6 +34,7 @@
     - [Measurement](#measurement)
     - [Lifecycle](#lifecycle)
     - [Not covered by the suite](#not-covered-by-the-suite)
+  - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
     - [Keyboard support](#keyboard-support)
@@ -44,12 +44,7 @@
 
 | Version | Date       | Notes                 |
 | ------: | ---------- | --------------------- |
-|       1 | 2026-09-25 | Initial specification |
-|       2 | 2026-10-12 | Measurement of line boxes, empty containers, SVG, skipped content, `visibility` and `display: contents`; clips in the content and its shadow trees; radius of a covering shadow element or a rounded clip; CSS `zoom`; web fonts; block host; cyclic `wave` delay |
-|       3 | 2026-10-13 | Text split into several text nodes gets one shape for each line |
-|       4 | 2026-11-16 | Design review: no overlay; `none`, `breathe` (default) and `wave` animations; text shapes as tall as the font size; Figma hand-off; motion tests |
-|       5 | 2026-11-16 | Controls and embedded content keep their box also with child elements; web fonts tracked only while loading; merged and removed overlapping tests |
-|       6 | 2026-11-16 | Code review: slotted text styles from the slot; vertical text; form-associated custom elements keep their box; `revealing` follows the reveal animation; transforms around the host; a clipped shape layer; unknown `animation` values |
+|       1 | 2026-12-07 | Initial specification |
 
 ## Overview
 
@@ -201,71 +196,11 @@ Each `shape` part also carries the name of the active animation, `breathe` or `w
 | `--ig-skeleton-shape-color` | The background color of the placeholder shapes. Defaults to the gray 300 palette color.      |
 | `--border-radius`           | The border radius of the text shapes, and of each shape whose source element has no border radius. |
 
-### Custom states
+### CSS custom states
 
 | State       | Description                                                          |
 | ----------- | -------------------------------------------------------------------- |
 | `revealing` | Set after loading ends, until the content has faded in. Ends at once when loading starts again or the skeleton is disconnected. |
-
-## Assumptions and limitations
-
-- A shape source is a leaf element or text. A leaf element is a visible element with no child elements, an element
-  whose child nodes have no area, an inline SVG, a control (`<button>`, `<textarea>`, `<select>`, `<meter>`,
-  `<progress>`) or embedded content (`<canvas>`, `<video>`, `<audio>`, `<iframe>`, `<object>`). An SVG, a control and
-  embedded content are leaves whatever their children. A custom element with no light DOM children counts as one
-  leaf, whatever its shadow DOM contains.
-- Text is a text run, or the text of a native leaf element, for example a `<p>`, `<span>`, `<a>`, `<label>` or
-  `<h1>`–`<h6>`. A text run is the text nodes between two child elements, without the whitespace-only text nodes at
-  its ends, in a parent that has child elements, has `display: contents` or is the host.
-- A form-associated custom element, such as `igc-button`, `igc-input` or `igc-checkbox`, counts as a control, so it is
-  one leaf also with child elements, for example a prefix icon.
-- A leaf element keeps its box when it is a custom element (for example a chip with a text label), an SVG, a control
-  or embedded content, or when it has no text or its text has no box. The text of such a leaf is covered by the shape
-  of the leaf.
-- Text gets one shape for each line. The shape is as long as the text on the line and as thick as the font size, and
-  its middle is the middle of the text, which is the middle of the line box when the line has one font. So
-  consecutive lines keep a gap of the line height minus the font size: a 12px font in a 16px line gets a 12px shape
-  with 2px above and below it. In a vertical writing mode, the lines are columns, and the shapes are as wide as the
-  font size. Text slotted into a shadow tree takes its font size, writing mode and visibility from its slot. A leaf element that keeps its box gets one shape for each line box, which is one shape
-  for a block. The browser returns a box for each text node, and templates often split text into several text nodes
-  (for example `#${id}`), so the boxes of one source that touch on a line join into one shape.
-- Elements and text with `visibility: hidden` get no shape. An element with `display: contents` gets no shape, but its
-  content does. Skipped content gets no shape, also through `display: contents` and slots: all content of an element
-  with `content-visibility: hidden`, which gets one shape over its box instead, and all but the `<summary>` of a closed
-  `<details>`.
-- The shapes are clipped by each element whose overflow is not `visible` or that has paint containment, in the content
-  and in the shadow trees that the content is slotted into, and follow its scroll. An absolutely positioned element that
-  escapes the clip of such an ancestor is clipped anyway.
-- The host is a block box, so it fills the width of its container. Set `width: fit-content` on the host to shrink it to
-  its content.
-- A shape over a leaf element keeps the border radius of the element, or of a shadow element at any depth that covers
-  it, such as the base part of a component. A shape that fills a rounded clip takes the radius of the clip when the
-  clip crops the source, such as an image in a round frame, or when the source has no radius. A shape that a rounded
-  clip crops but that does not fill the clip, such as the image at the top of a card, keeps the fallback radius on all
-  four corners. Text shapes and the other shapes use `--border-radius`, then a fallback derived from
-  `--ig-radius-factor`.
-- The shapes are positioned in the local coordinates of the host, from the zoom and the scale of the transforms on
-  the host and its ancestors at the time of the measurement. So a transform that ends later, for example the scale
-  animation of a panel that opens, does not move them. A pixel radius in content that is zoomed against the host is
-  not scaled. A rotation, and a transform inside the content that changes after the measurement, misalign them.
-- The shapes are in a layer that covers them, with 32px of room on the block-start and inline-start sides for their
-  motion. The layer clips the other sides, so the scale of `breathe` adds no scrollable overflow there, at most 1% of
-  the size of a shape at the edge of the layer.
-- While loading, every change in the content, every resize of the host or of a rendered content element, every scroll
-  in the content and every web font load triggers a measurement, at most once for each animation frame. While idle or
-  disconnected, the component observes and listens to nothing. A change
-  outside the host that moves the content but resizes nothing in it, for example a new `dir` on an ancestor, is not
-  tracked.
-- The `wave` delay grows by 0.1s for each shape and restarts after 10 shapes.
-- Each shape is a separate element. Content with many leaves renders as many shapes, each with its own running
-  animation.
-- The `revealing` state ends when the animations of the content part end, so a reveal restyled with a longer
-  duration keeps it. A reveal with an infinite animation keeps it until loading starts again.
-- The component has no schema in `igniteui-theming` yet. The design gives each theme its own shape color (gray 300 in
-  light mode, gray 100 in dark mode) and its own radius (Material 4px, Fluent 2px, Bootstrap 4px, Indigo 6px). Until
-  the schema exists, the shapes use gray 300 in both variants and a fallback radius derived from
-  `--ig-radius-factor`.
-- The component announces nothing when loading ends. Pair it with a live region when the change must be announced.
 
 ## Test scenarios
 
@@ -305,8 +240,8 @@ The block turns motion on with `allowMotion()`.
 
 15. `breathe` runs a 1.5s infinite animation on each shape, `wave` runs a 1s infinite animation that starts after
     `--_wave-delay`, and `none` runs no animation.
-16. At the peak of `breathe`, a shape at the edge of a scroll container adds no scrollable overflow. At the peak of
-    `wave`, the layer does not clip the shape.
+16. At the peak of `breathe`, a shape at the edge of a scroll container adds no scrollable overflow, also in the
+    `vertical-rl` and `vertical-lr` writing modes. At the peak of `wave`, the layer does not clip the shape.
 17. The reveal runs a 600ms animation on the content, also with `none`, and the `revealing` state ends when it ends.
 18. A reveal that the styles make longer keeps the `revealing` state until it ends.
 19. Setting `loading` again during the reveal ends the `revealing` state and the animation at once, and the end of the
@@ -360,12 +295,74 @@ The block turns motion on with `allowMotion()`.
 37. No measurement runs while disconnected, also when loading starts while disconnected, and a web font load
     schedules none.
 38. Resizes and web font loads start no measurement after loading ends.
+39. While idle or disconnected, a scroll in the content and a content change schedule no measurement. After a
+    reconnect while loading, they schedule one again.
 
 ### Not covered by the suite
 
 - The keyframes of each animation. The suite checks the duration, the iteration count and the delay.
 - The colors in each theme and variant.
 - Right-to-left layouts, other than split text.
+
+## Assumptions and limitations
+
+- A shape source is a leaf element or text. A leaf element is a visible element with no child elements, an element whose
+  child nodes have no area, an inline SVG, a control (`<button>`, `<textarea>`, `<select>`, `<meter>`, `<progress>`, or
+  a form-associated custom element such as `igc-button`, `igc-input` or `igc-checkbox`) or embedded content (`<canvas>`,
+  `<video>`, `<audio>`, `<iframe>`, `<object>`). An SVG, a control and embedded content are leaves whatever their
+  children, such as the prefix icon of an input. A custom element with no light DOM children counts as one leaf,
+  whatever its shadow DOM contains.
+- Text is a text run, or the text of a native leaf element, for example a `<p>`, `<span>`, `<a>`, `<label>` or
+  `<h1>`–`<h6>`. A text run is the text nodes between two child elements, without the whitespace-only text nodes at
+  its ends, in a parent that has child elements, has `display: contents` or is the host.
+- A leaf element keeps its box when it is a custom element (for example a chip with a text label), an SVG, a control
+  or embedded content, or when it has no text or its text has no box. The text of such a leaf is covered by the shape
+  of the leaf.
+- Text gets one shape for each line. The shape is as long as the text on the line and as thick as the font size, and its
+  middle is the middle of the text, which is the middle of the line box when the line has one font. So consecutive lines
+  keep a gap of the line height minus the font size: a 12px font in a 16px line gets a 12px shape with 2px above and
+  below it. In a vertical writing mode, the lines are columns, and the shapes are as wide as the font size. Text slotted
+  into a shadow tree takes its font size, writing mode and visibility from its slot. A leaf element that keeps its box
+  gets one shape for each line box, which is one shape for a block. The browser returns a box for each text node, and
+  templates often split text into several text nodes (for example `#${id}`), so the boxes of one source that touch on a
+  line join into one shape.
+- Elements and text with `visibility: hidden` get no shape. An element with `display: contents` gets no shape, but its
+  content does. Skipped content gets no shape, also through `display: contents` and slots: all content of an element
+  with `content-visibility: hidden`, which gets one shape over its box instead, and all but the `<summary>` of a closed
+  `<details>`.
+- The shapes are clipped by each element whose overflow is not `visible` or that has paint containment, in the content
+  and in the shadow trees that the content is slotted into, and follow its scroll. An absolutely positioned element that
+  escapes the clip of such an ancestor is clipped anyway.
+- The host is a block box, so it fills the width of its container. Set `width: fit-content` on the host to shrink it to
+  its content.
+- A shape over a leaf element keeps the border radius of the element, or of a shadow element at any depth that covers
+  it, such as the base part of a component. A shape that fills a rounded clip takes the radius of the clip when the
+  clip crops the source, such as an image in a round frame, or when the source has no radius. A shape that a rounded
+  clip crops but that does not fill the clip, such as the image at the top of a card, keeps the fallback radius on all
+  four corners. Text shapes and the other shapes use `--border-radius`, then a fallback derived from
+  `--ig-radius-factor`.
+- The shapes are positioned in the local coordinates of the host, from the zoom and the scale of the transforms on
+  the host and its ancestors at the time of the measurement. So a transform that ends later, for example the scale
+  animation of a panel that opens, does not move them. A pixel radius in content that is zoomed against the host is
+  not scaled. A rotation, and a transform inside the content that changes after the measurement, misalign them.
+- The shapes are in a layer that covers them, with 32px of room for their motion on the top side, and on the block-start
+  side in a vertical writing mode (right for `vertical-rl`, left for `vertical-lr`) or else on the inline-start side.
+  The layer clips the other sides, so the scale of `breathe` adds no scrollable overflow there, at most 1% of the size
+  of a shape at the edge of the layer. In vertical text with `direction: rtl`, the top side is the inline-end side, so
+  in a scroll container the room above the shapes can add up to 32px of scrollable overflow.
+- While loading, every change in the content, every resize of the host or of a rendered content element, every scroll in
+  the content and every web font load triggers a measurement, at most once for each animation frame. While idle or
+  disconnected, the component observes and listens to nothing. A change outside the host that moves the content but
+  resizes nothing in it, for example a new `dir` on an ancestor, is not tracked.
+- Each shape is a separate element. Content with many leaves renders as many shapes, each with its own running
+  animation.
+- The `revealing` state ends when the animations of the content part end, so a reveal restyled with a longer
+  duration keeps it. A reveal with an infinite animation keeps it until loading starts again.
+- The component has no schema in `igniteui-theming` yet. The design gives each theme its own shape color (gray 300 in
+  light mode, gray 100 in dark mode) and its own radius (Material 4px, Fluent 2px, Bootstrap 4px, Indigo 6px). Until
+  the schema exists, the shapes use gray 300 in both variants and a fallback radius derived from
+  `--ig-radius-factor`.
+- The component announces nothing when loading ends. Pair it with a live region when the change must be announced.
 
 ## Accessibility
 

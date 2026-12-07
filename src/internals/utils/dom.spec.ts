@@ -9,8 +9,8 @@ import {
   getFocusableElements,
   getOverflowClip,
   getPaddingBox,
-  getSkipTest,
   getScaleFactor,
+  getSkippedChildTest,
   getVisibleAncestor,
   hasNegativeTabIndex,
   intersectBoxes,
@@ -386,7 +386,7 @@ describe('DOM utilities', () => {
       );
       const box = getPaddingBox(element);
 
-      expect(getOverflowClip(element)).to.eql({
+      expect(getOverflowClip(element, getComputedStyle(element))).to.eql({
         left: box.left,
         top: -Infinity,
         right: box.right,
@@ -399,7 +399,9 @@ describe('DOM utilities', () => {
         html`<div style="width: 50px; height: 20px; contain: paint"></div>`
       );
 
-      expect(getOverflowClip(element)).to.eql(getPaddingBox(element));
+      expect(getOverflowClip(element, getComputedStyle(element))).to.eql(
+        getPaddingBox(element)
+      );
     });
 
     it('returns null for visible overflow, an inline box and no box', async () => {
@@ -412,7 +414,7 @@ describe('DOM utilities', () => {
       );
 
       for (const child of root.children) {
-        expect(getOverflowClip(child)).to.be.null;
+        expect(getOverflowClip(child, getComputedStyle(child))).to.be.null;
       }
     });
 
@@ -420,21 +422,17 @@ describe('DOM utilities', () => {
       const element = document.createElement('div');
       element.style.overflow = 'hidden';
 
-      expect(getOverflowClip(element)).to.be.null;
+      expect(getOverflowClip(element, getComputedStyle(element))).to.be.null;
     });
   });
 
   describe('getBorderRadius and getDeepBorderRadius', () => {
     function radiusOf(value: string): string | null {
-      const element = document.createElement('div');
-      element.style.borderRadius = value;
-      document.body.append(element);
-
-      try {
-        return getBorderRadius(getComputedStyle(element));
-      } finally {
-        element.remove();
-      }
+      return readWithStyles(
+        document.body,
+        { 'border-radius': value },
+        getBorderRadius
+      );
     }
 
     it('returns null when every corner is square', () => {
@@ -457,7 +455,7 @@ describe('DOM utilities', () => {
       host.attachShadow({ mode: 'open' }).innerHTML =
         '<div><div style="height: 40px; border-radius: 50%"></div></div>';
 
-      expect(getDeepBorderRadius(host)).to.equal('50%');
+      expect(getDeepBorderRadius(host, getComputedStyle(host))).to.equal('50%');
     });
 
     it('ignores a shadow element that does not cover the element', async () => {
@@ -467,17 +465,22 @@ describe('DOM utilities', () => {
       host.attachShadow({ mode: 'open' }).innerHTML =
         '<div style="height: 20px; border-radius: 50%"></div>';
 
-      expect(getDeepBorderRadius(host)).to.be.null;
+      expect(getDeepBorderRadius(host, getComputedStyle(host))).to.be.null;
     });
   });
 
-  describe('getSkipTest', () => {
+  describe('getSkippedChildTest', () => {
     it('skips all content with `content-visibility: hidden`', async () => {
       const element = await fixture<HTMLElement>(
         html`<div style="content-visibility: hidden"><span></span></div>`
       );
 
-      expect(getSkipTest(element)?.(element.firstElementChild!)).to.be.true;
+      expect(
+        getSkippedChildTest(
+          element,
+          getComputedStyle(element)
+        )?.(element.firstElementChild!)
+      ).to.be.true;
     });
 
     it('skips nothing with `content-visibility` on an inline box, on no box and outside the document', async () => {
@@ -493,7 +496,8 @@ describe('DOM utilities', () => {
       detached.style.contentVisibility = 'hidden';
 
       for (const element of [...root.children, detached]) {
-        expect(getSkipTest(element)).to.be.null;
+        expect(getSkippedChildTest(element, getComputedStyle(element))).to.be
+          .null;
       }
     });
 
@@ -512,7 +516,9 @@ describe('DOM utilities', () => {
         </div>`
       );
 
-      expect(getSkipTest(root.querySelector('details')!)).to.be.null;
+      const details = root.querySelector('details')!;
+      expect(getSkippedChildTest(details, getComputedStyle(details))).to.be
+        .null;
     });
 
     it('skips all but the summary of a closed details element', async () => {
@@ -524,13 +530,14 @@ describe('DOM utilities', () => {
       );
       const summary = details.querySelector('summary')!;
       const text = summary.nextSibling!;
-      const skips = getSkipTest(details)!;
+      const skips = getSkippedChildTest(details, getComputedStyle(details))!;
 
       expect(skips(summary)).to.be.false;
       expect(skips(text)).to.be.true;
 
       details.open = true;
-      expect(getSkipTest(details)).to.be.null;
+      expect(getSkippedChildTest(details, getComputedStyle(details))).to.be
+        .null;
     });
   });
 

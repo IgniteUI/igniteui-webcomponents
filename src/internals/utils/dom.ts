@@ -253,10 +253,7 @@ export function roundByDPR(value: number): number {
   return Math.round(value * dpr) / dpr;
 }
 
-/**
- * The edges of a box in viewport coordinates. Not a `Pick<>` with a key union:
- * its literal types change the member order of the unions in the manifest.
- */
+/** Edges in viewport coordinates. Not a `Pick<>`: its key literals reorder the manifest unions. */
 export type Box = {
   readonly left: number;
   readonly top: number;
@@ -288,8 +285,8 @@ export function isEmptyBox(box: Box): boolean {
 }
 
 /**
- * Returns the padding box of the element without the scrollbars, in viewport
- * coordinates. The client metrics, unlike the rects, exclude the CSS zoom.
+ * Returns the padding box without the scrollbars, in viewport coordinates.
+ * Unlike the rects, the client metrics exclude the CSS zoom.
  */
 export function getPaddingBox(element: Element): Box {
   const zoom = getCSSZoom(element);
@@ -319,7 +316,7 @@ function canContain({ display }: CSSStyleDeclaration): boolean {
  */
 export function getOverflowClip(
   element: Element,
-  style = getComputedStyle(element)
+  style: CSSStyleDeclaration
 ): Box | null {
   if (!canContain(style)) {
     return null;
@@ -356,11 +353,9 @@ const CORNERS = [
 export function getBorderRadius(style: CSSStyleDeclaration): string | null {
   const radius = style.borderRadius;
 
-  if (!radius || radius === '0px') {
-    return null;
-  }
-
-  return CORNERS.some((corner) => Number.parseFloat(style[corner]) !== 0)
+  // An empty style parses to `NaN`, which is not above 0.
+  return radius !== '0px' &&
+    CORNERS.some((corner) => Number.parseFloat(style[corner]) > 0)
     ? radius
     : null;
 }
@@ -371,7 +366,7 @@ export function getBorderRadius(style: CSSStyleDeclaration): string | null {
  */
 export function getDeepBorderRadius(
   element: Element,
-  style = getComputedStyle(element)
+  style: CSSStyleDeclaration
 ): string | null {
   const radius = getBorderRadius(style);
 
@@ -400,9 +395,9 @@ const skipsAll = (): boolean => true;
  * `null` when it skips none. An element skips all of them with
  * `content-visibility: hidden`, and a closed `<details>` all but its summary.
  */
-export function getSkipTest(
+export function getSkippedChildTest(
   element: Element,
-  style = getComputedStyle(element)
+  style: CSSStyleDeclaration
 ): ((child: Node) => boolean) | null {
   if (!canContain(style)) {
     return null;

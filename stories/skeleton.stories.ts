@@ -192,7 +192,9 @@ function initialsOf(name: string): string {
     .join('');
 }
 
-function profile(user: User = team[0]) {
+function profile() {
+  const user = team[0];
+
   return html`
     <div class="sk-surface sk-stack" style="gap: 1rem;">
       <div class="sk-row">
@@ -340,7 +342,6 @@ const PERIOD_PARTS: DashboardPart[] = [
 
 const PERIODS: Period[] = [7, 30, 90];
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEKDAY_NAMES = [
   'Monday',
   'Tuesday',
@@ -350,6 +351,7 @@ const WEEKDAY_NAMES = [
   'Saturday',
   'Sunday',
 ];
+const WEEKDAYS = WEEKDAY_NAMES.map((day) => day.slice(0, 3));
 
 const NAV_ITEMS: { label: string; icon: MaterialIconName }[] = [
   { label: 'Overview', icon: 'dashboard' },
@@ -360,7 +362,7 @@ const NAV_ITEMS: { label: string; icon: MaterialIconName }[] = [
   { label: 'Settings', icon: 'settings' },
 ];
 
-type KpiPart = 'revenueKpi' | 'ordersKpi' | 'visitorsKpi' | 'conversionKpi';
+type KpiPart = Extract<DashboardPart, `${string}Kpi`>;
 
 const KPI_TILES: { part: KpiPart; label: string; icon: MaterialIconName }[] = [
   { part: 'revenueKpi', label: 'Revenue', icon: 'assessment' },
@@ -711,7 +713,7 @@ function revenueChart({ current, previous }: Revenue, period: Period) {
   return html`
     <svg
       class="db-chart"
-      viewBox="0 0 640 220"
+      viewBox="0 0 ${width} ${height}"
       role="img"
       aria-label="Revenue per day in the last ${period} days, and in the ${period} days before"
     >
@@ -1238,7 +1240,6 @@ const dashboardStyles = html`
       background: color-mix(in srgb, var(--ig-primary-500) 16%, transparent);
       outline: 1px solid var(--ig-primary-500);
       outline-offset: -1px;
-      box-shadow: none;
       animation: none;
     }
 
@@ -1641,18 +1642,14 @@ const dashboardStyles = html`
 
 export const Dashboard: Story = {
   parameters: {
-    controls: {
-      disable: false,
-      include: ['animation'] satisfies (keyof IgcSkeletonComponent)[],
-    },
     docs: {
       description: {
         story:
-          'The analytics dashboard of an online store, which loads in parts. Each panel has its own skeleton and its own request, so the panels show one by one: the user menu in the header first, the product list last, because it also waits until its images decode. The page title, the navigation and the panel titles are static, so they stay visible. A new period loads again only the panels that depend on the period, and the refresh button of a panel loads again only that panel. During a reload, a panel keeps its old data under the skeleton, so the shapes have the layout of the real data. The progress bar at the top and the status message under the title follow all the requests, because the skeleton announces nothing. The story controls above the dashboard set the response time (Never keeps the panels in the loading state) and show the content under the shapes, with a note in each panel about how the skeleton sizes its elements. The animation control applies to each skeleton.',
+          'The analytics dashboard of an online store, which loads in parts. Each panel has its own skeleton and its own request, so the panels show one by one: the user menu in the header first, the product list last, because it also waits until its images decode. The page title, the navigation and the panel titles are static, so they stay visible. A new period loads again only the panels that depend on the period, and the refresh button of a panel loads again only that panel. During a reload, a panel keeps its old data under the skeleton, so the shapes have the layout of the real data. The progress bar at the top and the status message under the title follow all the requests, because the skeleton announces nothing. The story controls above the dashboard set the response time (Never keeps the panels in the loading state) and show the content under the shapes, with a note in each panel about how the skeleton sizes its elements.',
       },
     },
   },
-  render: ({ animation }) => {
+  render: () => {
     let period: Period = 30;
     let responseTime: ResponseTime = 'fast';
     let inspect = false;
@@ -1725,11 +1722,7 @@ export const Dashboard: Story = {
       content: unknown,
       className = ''
     ) => html`
-      <igc-skeleton
-        class=${className}
-        ?loading=${parts[part].loading}
-        .animation=${orDefault(animation)}
-      >
+      <igc-skeleton class=${className} ?loading=${parts[part].loading}>
         ${content}
       </igc-skeleton>
     `;
@@ -2311,7 +2304,6 @@ export const ProductPage: Story = {
     let photo = 0;
     let photosReady = false;
     let photoRequest = 0;
-    let pageRequest = 0;
 
     async function loadPhotos(): Promise<void> {
       const request = ++photoRequest;
@@ -2327,7 +2319,6 @@ export const ProductPage: Story = {
     }
 
     async function loadPage(): Promise<void> {
-      const request = ++pageRequest;
       details = undefined;
       productReviews = undefined;
       color = PRODUCT_COLORS[0];
@@ -2335,12 +2326,10 @@ export const ProductPage: Story = {
       loadPhotos();
 
       await delay(900);
-      if (request !== pageRequest) return;
       details = product;
       story.update();
 
       await delay(1300);
-      if (request !== pageRequest) return;
       productReviews = reviews;
       story.update();
     }
@@ -2548,20 +2537,14 @@ export const UserList: Story = {
   },
   render: () => {
     let users: User[] | undefined;
-    let request = 0;
 
     async function load(): Promise<void> {
-      const current = ++request;
       users = undefined;
       story.update();
 
       await delay(1500);
-
-      // Ignore a response that a newer reload replaced.
-      if (current === request) {
-        users = team;
-        story.update();
-      }
+      users = team;
+      story.update();
     }
 
     const story = renderInto(

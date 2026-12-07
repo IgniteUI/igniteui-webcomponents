@@ -37,7 +37,7 @@ defineComponents(IgcSkeletonComponent);
 
 ## CSS custom properties
 
-- `--ig-skeleton-shape-color`: The background color of the placeholder shapes.
+- `--ig-skeleton-shape-color`: The background color of the placeholder shapes. Defaults to the gray 300 palette color.
 - `--border-radius`: The border radius of the text shapes, and of each shape whose source element has no border radius.
 
 ## CSS custom states
