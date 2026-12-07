@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 
 import { roundPrecise } from '#internals/utils/math.js';
-import { converter, type RGB } from './converters.js';
+import { converter, type OKLCH, type RGB } from './converters.js';
 import {
   cusp,
   cuspHsvHue,
@@ -44,6 +44,15 @@ describe('OKLCH gamut', () => {
     }
   });
 
+  it('gives one range near black, with no less chroma in display-p3', () => {
+    const color: OKLCH = [4.526005449904435e-8, 2.600710675120354e-9, 0];
+    const [lightness, , hue] = color;
+
+    expect(gamutRuns(lightness, hue)).to.have.length(1);
+    expect(gamutRuns(lightness, hue, 'display-p3')).to.have.length(1);
+    expect(gamutChroma(color, 'display-p3')).to.be.at.least(gamutChroma(color));
+  });
+
   it('keeps a chroma in the gamut, and cuts one beyond it back to the nearest range below', () => {
     const [lightness, chroma, hue] = BLUE;
     const [[, bodyEnd]] = gamutRuns(lightness, hue);
@@ -70,6 +79,15 @@ describe('OKLCH gamut', () => {
     for (const rgb of colors) {
       const [l, c, h] = converter.rgb.oklch(rgb);
       expect(gamutChroma([l, c, h]), `${rgb}`).to.be.closeTo(c, 1e-9);
+    }
+  });
+
+  it('keeps the chroma of a dark blue on the black-to-blue spike', () => {
+    for (const blue of [1e-9, 1e-3, 1]) {
+      const [l, c, h] = converter.rgb.oklch([0, 0, blue]);
+
+      expect(gamutRuns(l, h), `${blue}`).to.have.length(2);
+      expect(gamutChroma([l, c, h]), `${blue}`).to.be.closeTo(c, c * 1e-9);
     }
   });
 

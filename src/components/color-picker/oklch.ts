@@ -9,7 +9,10 @@ import {
   type OKLCH,
 } from './converters.js';
 
-/** A linear channel this far outside 0-1 is still in the gamut. */
+/**
+ * A linear channel this far outside 0-1 is still in the gamut. `gamutRuns`
+ * scales it to the channels of the gray (l³), which near black are below it.
+ */
 export const GAMUT_TOLERANCE = 1e-7;
 
 /** The end of the chroma search: display-p3 reaches about 0.37. */
@@ -84,8 +87,16 @@ function turningPoints([, linear, quadratic, cubic]: Cubic): number[] {
   return [vertex - spread, vertex + spread];
 }
 
-/** Adds the chromas in `[0, CHROMA_LIMIT)` where a cubic equals `target`. */
-function addRoots(cubic: Cubic, target: number, roots: number[]): void {
+/**
+ * Adds the chromas in `[0, CHROMA_LIMIT)` where a cubic equals `target`, to
+ * `precision`.
+ */
+function addRoots(
+  cubic: Cubic,
+  target: number,
+  roots: number[],
+  precision: number
+): void {
   const edges = turningPoints(cubic);
   let low = 0;
   let lowOffset = evaluate(cubic, low) - target;
@@ -105,7 +116,10 @@ function addRoots(cubic: Cubic, target: number, roots: number[]): void {
       const sameSide = (c: number) =>
         (evaluate(cubic, c) - target) * lowOffset > 0;
 
-      roots.push(bisect(low, high, sameSide, 1e-10));
+      // Not below a float step of the root, so the halving ends.
+      roots.push(
+        bisect(low, high, sameSide, Math.max(precision, Number.EPSILON * high))
+      );
     }
 
     if (high === CHROMA_LIMIT) return;
@@ -127,21 +141,26 @@ export function gamutRuns(
   gamut: Gamut = 'srgb'
 ): GamutRun[] {
   const cubics = channelCubics(lightness, hue, gamut);
-  const inside = (c: number) => {
+  const inside = (c: number, tolerance: number) => {
     for (const cubic of cubics) {
       const channel = evaluate(cubic, c);
 
-      if (channel < -GAMUT_TOLERANCE || channel > 1 + GAMUT_TOLERANCE) {
+      if (channel < -tolerance || channel > 1 + tolerance) {
         return false;
       }
     }
     return true;
   };
+  // A midpoint needs no tolerance, a break needs one in linear light. Near
+  // black the chromas shrink with l and the channels with l³, so the root
+  // precision and the tolerance shrink with them.
+  const l = Math.max(lightness, 0) / 100;
+  const breakTolerance = GAMUT_TOLERANCE * l ** 3;
   const breaks = [0, CHROMA_LIMIT];
 
   for (const cubic of cubics) {
-    addRoots(cubic, 0, breaks);
-    addRoots(cubic, 1, breaks);
+    addRoots(cubic, 0, breaks, 1e-10 * l);
+    addRoots(cubic, 1, breaks, 1e-10 * l);
   }
 
   breaks.sort((x, y) => x - y);
@@ -163,9 +182,9 @@ export function gamutRuns(
 
     if (start === end) continue;
 
-    if (end !== undefined && inside((start + end) / 2)) {
+    if (end !== undefined && inside((start + end) / 2, 0)) {
       add(start, end);
-    } else if (inside(start)) {
+    } else if (inside(start, breakTolerance)) {
       // Two channels meet the gamut edge at one chroma.
       add(start, start);
     }
