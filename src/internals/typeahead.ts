@@ -1,4 +1,5 @@
 import { isKey, spaceBar } from './controllers/keys.js';
+import { normalizedTextContent } from './utils/dom.js';
 
 /** The pause, in milliseconds, after which the next key starts a new search. */
 const SEARCH_TIMEOUT = 500;
@@ -10,8 +11,8 @@ type TypeaheadOptions<T extends Element> = {
   /** The items to search, in order. */
   items: () => readonly T[];
   /**
-   * The text that the search term must start with. Defaults to the trimmed
-   * `textContent` of the item.
+   * The text that the search term must start with. Defaults to the text
+   * content of the item, trimmed, with whitespace collapsed.
    */
   text?: (item: T) => string;
   /**
@@ -22,7 +23,39 @@ type TypeaheadOptions<T extends Element> = {
 };
 
 function defaultText(item: Element): string {
-  return item.textContent?.trim() ?? '';
+  return normalizedTextContent([item]);
+}
+
+/**
+ * The index where a search from `current` starts: after it for a repeated
+ * letter, else at it. A `current` outside the items, such as a disabled
+ * option, starts at the next item in document order.
+ */
+function searchStart<T extends Element>(
+  items: readonly T[],
+  current: T | null | undefined,
+  repeated: boolean
+): number {
+  if (!current) {
+    return 0;
+  }
+
+  const index = items.indexOf(current);
+
+  if (index >= 0) {
+    return repeated ? index + 1 : index;
+  }
+
+  // A detached `current` has no place in the document order.
+  const next = current.isConnected
+    ? items.findIndex(
+        (item) =>
+          current.compareDocumentPosition(item) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    : -1;
+
+  return Math.max(next, 0);
 }
 
 /**
@@ -69,11 +102,11 @@ class Typeahead<T extends Element> {
   }
 
   /**
-   * Adds `key` to the search term and returns the item that it finds. With
-   * `current`, the search starts there and wraps, and a repeated letter moves
-   * to the next item with it.
+   * Adds `key` to the search term and returns the item that it finds. The
+   * search starts at `current` and wraps, and a repeated letter moves to the
+   * next item with it. Without `current`, it starts at the first item.
    */
-  public search(key: string, current?: T): T | undefined {
+  public search(key: string, current?: T | null): T | undefined {
     if (!this._running) {
       this._term = '';
     }
@@ -82,16 +115,10 @@ class Typeahead<T extends Element> {
     this._term += key.toLocaleLowerCase();
 
     const items = this._options.items();
-
-    if (!current) {
-      return items.find((item) => this._text(item).startsWith(this._term));
-    }
-
     const letters = Array.from(this._term);
     const repeated = letters.every((letter) => letter === letters[0]);
     const term = repeated ? letters[0] : this._term;
-    const index = items.indexOf(current);
-    const start = repeated ? index + 1 : Math.max(index, 0);
+    const start = searchStart(items, current, repeated);
 
     for (let offset = 0; offset < items.length; offset++) {
       const item = items[(start + offset) % items.length];

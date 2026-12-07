@@ -45,6 +45,7 @@
 | ------: | ---------- | --------------------- |
 |       1 | 2026-09-21 | Initial specification |
 |       2 | 2026-10-21 | API descriptions aligned with the JSDoc. |
+|       3 | 2026-12-07 | A disabled item shares the tab index of its content with other components, such as a list with grid navigation. |
 
 ## Overview
 
@@ -170,7 +171,8 @@ at runtime updates the whole trail.
 
 `disabled` sets `aria-disabled="true"` on the item and takes the projected content out of the tab sequence. A tab
 index the author set is restored when the item is enabled again, and content projected after the initialization
-picks up the state as well.
+picks up the state as well. Another component, such as a list with grid navigation, can also take the content out of
+the tab sequence. The content stays out until each one releases it.
 
 #### Programmatic control
 
@@ -273,8 +275,10 @@ None applicable.
 
 9. The `disabled` attribute is reflected, and `aria-disabled` is toggled through the element internals.
 10. Projected links leave the tab sequence while the item is disabled, and an author-provided tab index is
-    restored when it is enabled again.
-11. Links projected after the initialization pick up the disabled state.
+    restored when it is enabled again. A tab index that another component holds on a link stays until each one
+    releases it.
+11. Links projected after the initialization pick up the disabled state. An element that takes the focus only by its
+    tab index stays out of the tab sequence after a slot change.
 
 ### Separator property
 
@@ -297,6 +301,9 @@ None applicable.
 - The separator of an item is decided by the context of the container and by the `separator` slot of that item;
   there is no per-item separator property.
 - The trail wraps rather than collapsing; there is no overflow or truncation behavior.
+- A `-1` tab index from any component wins over the others. A disabled item does not take out an element that takes
+  the focus only by its tab index when another component already holds it. When that component releases the element,
+  the element is back in the tab sequence, also while the item is disabled.
 
 ## Accessibility
 
