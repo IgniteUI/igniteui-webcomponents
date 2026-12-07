@@ -1265,8 +1265,8 @@ group covers the readout of the draft.
      of its own, and black and white have only a gray. Near black, there is one range, and display-p3 has no less chroma
      than sRGB.
 158. A chroma in the gamut stays, and a chroma beyond it is cut back to the nearest range below. Every 8-bit primary and
-     secondary color keeps its chroma, and a chroma that rounds to 0 at 5 decimals is a gray. Display-p3 has more chroma
-     than sRGB and keeps its pure colors.
+     secondary color keeps its chroma, and so does a dark blue on the black-to-blue spike, also far below an 8-bit step.
+     A chroma that rounds to 0 at 5 decimals is a gray. Display-p3 has more chroma than sRGB and keeps its pure colors.
 
 ### OKLCH cusps
 

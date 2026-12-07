@@ -82,6 +82,15 @@ describe('OKLCH gamut', () => {
     }
   });
 
+  it('keeps the chroma of a dark blue on the black-to-blue spike', () => {
+    for (const blue of [1e-9, 1e-3, 1]) {
+      const [l, c, h] = converter.rgb.oklch([0, 0, blue]);
+
+      expect(gamutRuns(l, h), `${blue}`).to.have.length(2);
+      expect(gamutChroma([l, c, h]), `${blue}`).to.be.closeTo(c, c * 1e-9);
+    }
+  });
+
   it('gives display-p3 more chroma than sRGB, and keeps its pure colors', () => {
     for (const hue of [0, 60, 120, 180, 240, 300]) {
       const [lightness, chroma, oklchHue] = pureHueOklch(hue, 'display-p3');

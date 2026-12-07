@@ -87,8 +87,16 @@ function turningPoints([, linear, quadratic, cubic]: Cubic): number[] {
   return [vertex - spread, vertex + spread];
 }
 
-/** Adds the chromas in `[0, CHROMA_LIMIT)` where a cubic equals `target`. */
-function addRoots(cubic: Cubic, target: number, roots: number[]): void {
+/**
+ * Adds the chromas in `[0, CHROMA_LIMIT)` where a cubic equals `target`, to
+ * `precision`.
+ */
+function addRoots(
+  cubic: Cubic,
+  target: number,
+  roots: number[],
+  precision: number
+): void {
   const edges = turningPoints(cubic);
   let low = 0;
   let lowOffset = evaluate(cubic, low) - target;
@@ -108,7 +116,10 @@ function addRoots(cubic: Cubic, target: number, roots: number[]): void {
       const sameSide = (c: number) =>
         (evaluate(cubic, c) - target) * lowOffset > 0;
 
-      roots.push(bisect(low, high, sameSide, 1e-10));
+      // Not below a float step of the root, so the halving ends.
+      roots.push(
+        bisect(low, high, sameSide, Math.max(precision, Number.EPSILON * high))
+      );
     }
 
     if (high === CHROMA_LIMIT) return;
@@ -140,13 +151,16 @@ export function gamutRuns(
     }
     return true;
   };
-  // A midpoint needs no tolerance, a break needs one in linear light.
-  const breakTolerance = GAMUT_TOLERANCE * (Math.max(lightness, 0) / 100) ** 3;
+  // A midpoint needs no tolerance, a break needs one in linear light. Near
+  // black the chromas shrink with l and the channels with l³, so the root
+  // precision and the tolerance shrink with them.
+  const l = Math.max(lightness, 0) / 100;
+  const breakTolerance = GAMUT_TOLERANCE * l ** 3;
   const breaks = [0, CHROMA_LIMIT];
 
   for (const cubic of cubics) {
-    addRoots(cubic, 0, breaks);
-    addRoots(cubic, 1, breaks);
+    addRoots(cubic, 0, breaks, 1e-10 * l);
+    addRoots(cubic, 1, breaks, 1e-10 * l);
   }
 
   breaks.sort((x, y) => x - y);
