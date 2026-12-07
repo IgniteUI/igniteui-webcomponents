@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import { type SinonFakeTimers, useFakeTimers } from 'sinon';
 import { createTypeahead, type TypeaheadOptions } from './typeahead.js';
 
@@ -130,6 +130,16 @@ describe('Typeahead', () => {
 
       expect(typeahead.search('d')).to.equal(items[0]);
     });
+
+    it('finds the first item for a letter typed again', () => {
+      expect(type(create(), 'bb')).to.equal(items[1]);
+    });
+
+    it('collapses each run of whitespace in the default text', () => {
+      items = createItems('Ice\n   cream', 'Iced tea');
+
+      expect(type(create(), 'ice c')).to.equal(items[0]);
+    });
   });
 
   describe('search from a current item', () => {
@@ -175,6 +185,14 @@ describe('Typeahead', () => {
       expect(create().search('b', outside)).to.equal(items[1]);
       clock.tick(501);
       expect(type(create(), 'bl', outside)).to.equal(items[2]);
+    });
+
+    it('starts at the next item in document order from a connected current item outside the set', async () => {
+      const container = await fixture<HTMLElement>(html`<div></div>`);
+      const outside = document.createElement('div');
+      container.append(...items.slice(0, 3), outside, ...items.slice(3));
+
+      expect(create().search('b', outside)).to.equal(items[4]);
     });
 
     it('returns undefined when no item matches', () => {
