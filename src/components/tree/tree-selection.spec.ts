@@ -252,6 +252,24 @@ describe('Tree Selection', () => {
       expect(treeSpy).not.called;
     });
 
+    it('ignores a click on a checkbox that still shows after the selection turns off', async () => {
+      const item = topLevelItems[0].getChildren()[1];
+      const checkbox = item.shadowRoot!.querySelector(PARTS.select)!
+        .children[0] as IgcCheckboxComponent;
+
+      TreeTestFunctions.verifyItemSelection(item, false);
+
+      // The item drops the checkbox only in its next update.
+      tree.selection = 'none';
+      // A click that does not bubble: a simulated one would also toggle the
+      // checkbox itself, which a real click on the item does not.
+      checkbox.dispatchEvent(new MouseEvent('click'));
+      await elementUpdated(tree);
+
+      expect(eventSpy).not.calledWith('igcSelection');
+      TreeTestFunctions.verifyItemSelection(item, false);
+    });
+
     it('Should select/deselect an item by clicking on the checkbox and emit igcSelection event with proper arguments', async () => {
       TreeTestFunctions.verifyItemSelection(topLevelItems[0], true);
 

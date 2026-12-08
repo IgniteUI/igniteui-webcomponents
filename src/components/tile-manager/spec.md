@@ -82,6 +82,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      18 | 2026-12-08 | The maximize fade and drag ghost scenarios need no theme style sheet; the iframe scenarios in their own group |
 |      19 | 2026-12-08 | The ghosts go into the document of the tile in an iframe or a popout; a popout scenario |
 |      20 | 2026-12-08 | A resize in `hover` mode keeps its handles after the pointer leaves the tile |
+|      21 | 2026-12-08 | Property test scenario for the grid line of a position |
 
 ## Overview
 
@@ -694,6 +695,8 @@ The groups below mirror the `describe` blocks.
 72. A computed placement without a start gives start -1, so the start comes from the place of the tile. Another
     placement from author CSS, such as a negative or a named line, gives start -1 and the span of the tile.
 73. For any text, the parse gives start -1 or a line, and a positive whole span.
+74. For any tracks and gap, a position at the start of a track gives the line of the track, and a position past the
+    last track gives line 1.
 
 ### Not covered by the suite
 

@@ -690,6 +690,27 @@ describe('VirtualScrollEngine', () => {
       expect(engine.domSize).to.equal(MAX_SIZE);
     });
 
+    it('probes in the document element of a document without a body', () => {
+      const { doc } = createProbeDocument(MAX_SIZE);
+      const appended: unknown[] = [];
+      const root = {
+        scrollTop: 0,
+        appendChild: (node: unknown) => appended.push(node),
+        removeChild: () => undefined,
+      };
+      const bodyless = Object.assign(Object.create(doc), {
+        body: null,
+        documentElement: root,
+      }) as Document;
+      const engine = new VirtualScrollEngine();
+
+      engine.initMaxBrowserSize(bodyless);
+      engine.resize(ITEMS, ESTIMATE);
+
+      expect(appended).to.have.lengthOf(1);
+      expect(engine.domSize).to.equal(MAX_SIZE);
+    });
+
     it('takes a probed size from 2^23 px one float32 step lower', () => {
       // Firefox reports 17,895,698 for its limit of 17,895,697.05.
       const engine = new VirtualScrollEngine();

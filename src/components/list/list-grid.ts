@@ -195,8 +195,9 @@ function findControls(
     }
   };
 
-  // The slots of the item come in the order of its layout.
-  const slots = item.shadowRoot?.querySelectorAll('slot') ?? [];
+  // The slots of the item come in the order of its layout. A row is a
+  // connected item, so it has its shadow root.
+  const slots = item.shadowRoot!.querySelectorAll('slot');
 
   if (slots.length === 0 && isPendingHost(item)) {
     pending.push(item);
@@ -375,7 +376,8 @@ class ListGrid {
         (element instanceof IgcListItemComponent ||
           this._controls.has(element as HTMLElement));
 
-      if (CONTROL_ATTRIBUTES.includes(attributeName ?? '') && !ownWrite) {
+      // An attribute record always has a name.
+      if (CONTROL_ATTRIBUTES.includes(attributeName!) && !ownWrite) {
         add(element);
       }
     }

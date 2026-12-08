@@ -71,13 +71,10 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
     });
   }
 
+  /** The host calls it after `attach`, which sets the container and target. */
   public show(): void {
-    const container = this._container;
-    const target = this._target;
-
-    if (!(container && target)) {
-      return;
-    }
+    const container = this._container!;
+    const target = this._target!;
 
     // The browser binds the implicit anchor only in `showPopover`, so a new
     // anchor needs a hide and a show. The browser keeps a flip of the previous

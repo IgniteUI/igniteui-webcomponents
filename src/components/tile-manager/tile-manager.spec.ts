@@ -1293,6 +1293,21 @@ describe('Tile Manager component', () => {
       expect(tile.style.viewTransitionName).to.equal('');
     });
 
+    it('maximizes a tile that an `igcTileMaximize` listener removes', async () => {
+      const tile = tileManager.tiles[0];
+
+      tile.addEventListener('igcTileMaximize', () => tile.remove(), {
+        once: true,
+      });
+      simulateClick(getActionButtons(tile)[0]);
+
+      await getActiveViewTransition()?.finished;
+
+      expect(tile.isConnected).to.be.false;
+      expect(tile.maximized).to.be.true;
+      expect(tile.style.viewTransitionClass).to.equal('');
+    });
+
     it('keeps an inline view transition name of the author', async () => {
       const tile = tileManager.tiles[0];
 

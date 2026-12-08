@@ -101,7 +101,12 @@ export default class IgcTreeComponent extends I18nMixin(
    * All items of the tree, in document order. Empty during server-side rendering.
    */
   public get items(): IgcTreeItemComponent[] {
-    return isServer ? [] : collectTreeItems(this);
+    /* c8 ignore next 3 -- SSR only */
+    if (isServer) {
+      return [];
+    }
+
+    return collectTreeItems(this);
   }
 
   constructor() {

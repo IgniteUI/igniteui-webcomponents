@@ -82,7 +82,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     );
   }
 
-  private _tabbableEl?: HTMLElement[];
+  private _tabbableEl: HTMLElement[] = [];
   private _focusedProgrammatically = false;
   private _ariaDelegate?: HTMLElement;
 
@@ -315,7 +315,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
       this._navService?.focusItem(this, false);
       scrollIntoView(this.wrapper, { behavior: 'smooth' });
     }
-    if (this._tabbableEl?.length) {
+    if (this._tabbableEl.length) {
       this._setTabbable(0);
       this._focusedProgrammatically = true;
       this._tabbableEl[0].focus();
@@ -361,7 +361,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
 
   /** Applies `value` as the tabIndex of every focusable element in the label. */
   private _setTabbable(value: number): void {
-    for (const element of this._tabbableEl ?? []) {
+    for (const element of this._tabbableEl) {
       element.tabIndex = value;
     }
   }
@@ -372,7 +372,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
    * `role="none"` host ignores it.
    */
   private get _ariaTarget(): HTMLElement {
-    return this._tabbableEl?.length ? this._tabbableEl[0] : this;
+    return this._tabbableEl.length ? this._tabbableEl[0] : this;
   }
 
   private _syncAria(): void {

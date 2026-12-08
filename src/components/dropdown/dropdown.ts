@@ -100,7 +100,7 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
   private _targetListeners?: KeyBindingObserverCleanup;
 
   @query('slot[name="target"]')
-  private readonly _targetSlot!: HTMLSlotElement | null;
+  private readonly _targetSlot!: HTMLSlotElement;
 
   @query('[part="base"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
@@ -112,9 +112,9 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
     return first ?? target;
   }
 
+  /** Read only after the first render. */
   private get _slottedTarget(): HTMLElement | undefined {
-    const [target] =
-      this._targetSlot?.assignedElements({ flatten: true }) ?? [];
+    const [target] = this._targetSlot.assignedElements({ flatten: true });
     return target as HTMLElement | undefined;
   }
 

@@ -20,10 +20,8 @@ function getMaxBrowserSizeProbePx(doc: Document): number {
     return cached;
   }
 
+  // A connected element has a document element, also without a body.
   const container = doc.body ?? doc.documentElement;
-  if (!container) {
-    return Number.POSITIVE_INFINITY;
-  }
 
   const div = doc.createElement('div');
   div.style.position = 'absolute';
@@ -32,7 +30,7 @@ function getMaxBrowserSizeProbePx(doc: Document): number {
   div.style.height = '0';
   div.style.visibility = 'hidden';
   container.appendChild(div);
-  const scrollOffset = doc.documentElement?.scrollTop ?? 0;
+  const scrollOffset = doc.documentElement.scrollTop;
   const measured = Math.abs(div.getBoundingClientRect().top) + scrollOffset;
   const size = measured - float32Step(measured);
   container.removeChild(div);
