@@ -1,9 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { css } from 'lit';
 import sinon from 'sinon';
-import { frameFixture } from '../testing/helpers.spec.js';
+import { frameFixture, loadBlankPage } from '../testing/helpers.spec.js';
 import {
-  adoptStylesOnce,
   canTakeFocus,
   getDeepActiveElement,
   getFocusableElements,
@@ -11,6 +9,10 @@ import {
   getVisibleAncestor,
   hasNegativeTabIndex,
   isAssignedTo,
+  isDocument,
+  isElement,
+  isHTMLElement,
+  isShadowRoot,
   iterNodes,
   normalizedTextContent,
   pointToFraction,
@@ -188,6 +190,18 @@ describe('DOM utilities', () => {
       expect(resolveCssLength(element, '5rem')).to.equal(5 * rootFontSize);
     });
 
+    it('should resolve lengths in the new document of a navigated iframe', async () => {
+      const iframe = await frameFixture();
+      iframe.contentDocument!.body.append(element);
+      resolveCssLength(element, '2em');
+
+      // The window proxy stays, but the new document has no registration yet.
+      await loadBlankPage(iframe);
+      iframe.contentDocument!.body.append(element);
+
+      expect(resolveCssLength(element, '2em')).to.equal(40);
+    });
+
     it('should resolve viewport-relative units', () => {
       expect(resolveCssLength(element, '10vw')).to.equal(
         0.1 * window.innerWidth
@@ -257,6 +271,33 @@ describe('DOM utilities', () => {
       );
 
       expect(resolveCssLength(element, '2em')).to.equal(20);
+    });
+  });
+
+  describe('type checks', () => {
+    it('should accept the nodes of another window, which fail `instanceof`', async () => {
+      const doc = (await frameFixture()).contentDocument!;
+      const input = doc.createElement('input');
+      const host = doc.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+
+      expect(input instanceof HTMLElement).to.be.false;
+      expect(isElement(input)).to.be.true;
+      expect(isHTMLElement(input)).to.be.true;
+      expect(isHTMLElement(input, 'input')).to.be.true;
+      expect(isHTMLElement(input, 'select')).to.be.false;
+      expect(isShadowRoot(root)).to.be.true;
+      expect(isShadowRoot(doc.createDocumentFragment())).to.be.false;
+      expect(isDocument(doc)).to.be.true;
+    });
+
+    it('should reject an element of another namespace and values that are not nodes', () => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'a');
+
+      expect(isElement(svg)).to.be.true;
+      expect(isHTMLElement(svg)).to.be.false;
+      expect(isElement({ nodeType: '1' })).to.be.false;
+      expect(isElement(null)).to.be.false;
     });
   });
 
@@ -347,6 +388,15 @@ describe('DOM utilities', () => {
     it('rounds to device pixels', () => {
       sinon.stub(window, 'devicePixelRatio').value(2);
       expect(roundByDPR(1.3)).to.equal(1.5);
+    });
+
+    it('rounds to the device pixels of the element window of a node', async () => {
+      const view = (await frameFixture()).contentWindow!;
+      sinon.stub(view, 'devicePixelRatio').value(2);
+      sinon.stub(window, 'devicePixelRatio').value(1);
+
+      expect(roundByDPR(1.3, view.document.body)).to.equal(1.5);
+      expect(roundByDPR(1.3, document.body)).to.equal(1);
     });
 
     it('rounds to CSS pixels without a device pixel ratio', () => {
@@ -489,44 +539,6 @@ describe('DOM utilities', () => {
       parent.append(child);
 
       expect(getVisibleAncestor(child)).to.be.null;
-    });
-  });
-
-  describe('adoptStylesOnce', () => {
-    const styles = css`
-      .adopted-once {
-        color: red;
-      }
-    `;
-
-    it('adds the styles once, before the other adopted sheets', async () => {
-      const host = await fixture<HTMLDivElement>(html`<div></div>`);
-      const root = host.attachShadow({ mode: 'open' });
-      const other = new CSSStyleSheet();
-      root.adoptedStyleSheets = [other];
-
-      adoptStylesOnce(root, styles);
-      adoptStylesOnce(root, styles);
-
-      expect(root.adoptedStyleSheets).to.have.ordered.members([
-        styles.styleSheet,
-        other,
-      ]);
-    });
-
-    it('adds a copy of the styles to the document of another window', async () => {
-      const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
-      const doc = iframe.contentDocument!;
-
-      adoptStylesOnce(doc, styles);
-      adoptStylesOnce(doc, styles);
-
-      const [sheet] = doc.adoptedStyleSheets;
-      expect(doc.adoptedStyleSheets).lengthOf(1);
-      expect(sheet).to.not.equal(styles.styleSheet);
-      expect(sheet.cssRules[0].cssText).to.equal(
-        styles.styleSheet!.cssRules[0].cssText
-      );
     });
   });
 });

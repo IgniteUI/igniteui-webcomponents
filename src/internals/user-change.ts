@@ -1,10 +1,15 @@
+import { requestFrame } from './timing.js';
+import { isShadowRoot } from './utils/dom.js';
+import { createWindowStore } from './utils/element-window.js';
+
 /**
  * The elements whose next update is a user change, each with the check that
- * keeps it one. The marks end with the frame, so a mark that no update takes
- * does not animate a later change.
+ * keeps it one, for each element window. The marks of a window end with its
+ * frame, so a mark that no update takes does not animate a later change.
  */
-const userChanges = new Map<Element, () => boolean>();
-let userChangesFrame = 0;
+const userChanges = createWindowStore<Map<Element, () => boolean>>(
+  () => new Map()
+);
 
 const always = () => true;
 
@@ -13,11 +18,13 @@ const always = () => true;
  * an owner marks itself, or the controls of its light DOM that it changes.
  */
 export function markUserChange(element: Element): void {
-  userChanges.set(element, always);
-  userChangesFrame ||= requestAnimationFrame(() => {
-    userChanges.clear();
-    userChangesFrame = 0;
-  });
+  const marks = userChanges.ensure(element);
+
+  if (marks?.size === 0) {
+    requestFrame(element, () => marks.clear());
+  }
+
+  marks?.set(element, always);
 }
 
 /**
@@ -30,24 +37,28 @@ export function keepUserChangeWhile(
   element: Element,
   check: () => boolean
 ): void {
-  if (userChanges.get(element) === always) {
-    userChanges.set(element, check);
+  const marks = userChanges.get(element);
+
+  if (marks?.get(element) === always) {
+    marks.set(element, check);
   }
 }
 
 /** Ends the user change of `element`: code overrides it, or an update takes it. */
 export function unmarkUserChange(element: Element): void {
-  userChanges.delete(element);
+  userChanges.get(element)?.delete(element);
 }
 
 /** Whether `element`, or the host of a shadow root around it, has a user change. */
 export function isUserChange(element: Element): boolean {
-  if (userChanges.size === 0) {
+  const marks = userChanges.get(element);
+
+  if (!marks?.size) {
     return false;
   }
 
   for (let node: Element | undefined = element; node; node = hostOf(node)) {
-    if (userChanges.get(node)?.()) {
+    if (marks.get(node)?.()) {
       return true;
     }
   }
@@ -57,5 +68,5 @@ export function isUserChange(element: Element): boolean {
 
 function hostOf(element: Element): Element | undefined {
   const root = element.getRootNode();
-  return root instanceof ShadowRoot ? root.host : undefined;
+  return isShadowRoot(root) ? root.host : undefined;
 }

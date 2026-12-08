@@ -9,12 +9,12 @@ import {
 import { createAbortHandle } from '../abort-handler.js';
 import { escapeKey, isKey } from '../controllers/keys.js';
 import {
-  getFrameElement,
   getTopLayerAncestor,
   replaceStyles,
   roundByDPR,
   setStyles,
 } from '../utils/dom.js';
+import { windowOf } from '../utils/element-window.js';
 import { preventDefault } from '../utils/events.js';
 import { getOrInsertComputed } from '../utils/objects.js';
 import { resolveValue } from '../utils/types.js';
@@ -279,9 +279,12 @@ export abstract class PointerOperationDirective<
    * goes into its shadow root.
    */
   protected _createGhost(target: HTMLElement, initial: DOMRect): HTMLElement {
-    const layer = getTopLayerAncestor(target) ?? document.body;
+    // The ghost goes into the document of the target, which also gets the
+    // pointer events, so they share the coordinates in any element window.
+    const doc = target.ownerDocument;
+    const layer = getTopLayerAncestor(target) ?? doc.body;
     const ghost =
-      this._options.ghostFactory?.(initial) ?? document.createElement('div');
+      this._options.ghostFactory?.(initial) ?? doc.createElement('div');
 
     setStyles(ghost, {
       position: 'fixed',
@@ -302,19 +305,10 @@ export abstract class PointerOperationDirective<
   /**
    * The viewport position of the ghost without its translate. A transform or a
    * filter on an ancestor moves it from the viewport corner, also on scroll, so
-   * it is measured. When the target is in an iframe of the ghost's page, the
-   * position is relative to that iframe, like the pointer events of the target.
+   * it is measured.
    */
-  protected _getGhostOrigin({ ghost, target }: PointerOperationState): Point {
-    let { left, top } = ghost.getBoundingClientRect();
-    const frame = getFrameElement(target);
-
-    if (frame?.ownerDocument === ghost.ownerDocument) {
-      const rect = frame.getBoundingClientRect();
-      left -= rect.left + frame.clientLeft;
-      top -= rect.top + frame.clientTop;
-    }
-
+  protected _getGhostOrigin(ghost: HTMLElement): Point {
+    const { left, top } = ghost.getBoundingClientRect();
     return { x: left - this._translation.x, y: top - this._translation.y };
   }
 
@@ -327,7 +321,10 @@ export abstract class PointerOperationDirective<
     const scale =
       scaleX === 1 && scaleY === 1 ? '' : ` scale(${1 / scaleX},${1 / scaleY})`;
 
-    this._translation = { x: roundByDPR(x), y: roundByDPR(y) };
+    this._translation = {
+      x: roundByDPR(x, element),
+      y: roundByDPR(y, element),
+    };
     element.style.transform = `translate3d(${this._translation.x / scaleX}px,${this._translation.y / scaleY}px,0)${scale}`;
   }
 
@@ -381,12 +378,10 @@ export abstract class PointerOperationDirective<
     element.addEventListener('contextmenu', preventDefault, { signal });
 
     const doc = target.ownerDocument;
-    // The key events of an iframe go to its own window.
-    (doc.defaultView ?? globalThis).addEventListener(
-      'keydown',
-      this._handleKeydown,
-      { signal }
-    );
+    // The key events go to the element window.
+    windowOf(target)?.addEventListener('keydown', this._handleKeydown, {
+      signal,
+    });
     const restoreTarget = guardStyles(target, {
       ...NO_SELECTION,
       'touch-action': 'none',

@@ -1,9 +1,16 @@
-import { isServer, type ReactiveController } from 'lit';
+import { type CSSResult, type ReactiveController, unsafeCSS } from 'lit';
 import {
   createMutationController,
   type MutationController,
 } from '#internals/controllers/mutation-observer.js';
 import { getRoot, iterNodes, scrollIntoView } from '#internals/utils/dom.js';
+import {
+  adoptStylesOnce,
+  documentOf,
+  type ElementWindow,
+  sheetFor,
+  windowOf,
+} from '#internals/utils/element-window.js';
 import { wrap } from '#internals/utils/math.js';
 import { nanoid } from '#internals/utils/strings.js';
 import type IgcHighlightComponent from './highlight.js';
@@ -24,11 +31,15 @@ class HighlightService implements ReactiveController {
   private readonly _host: IgcHighlightComponent;
   private readonly _id: string;
   private readonly _activeId: string;
-  private readonly _styleSheet?: CSSStyleSheet;
-  private readonly _hostStyleSheet?: CSSStyleSheet;
+  private readonly _styles: CSSResult;
+  private readonly _hostStyles: CSSResult;
 
   private readonly _observer: MutationController;
   private _attachedRoot: (DocumentOrShadowRoot & Node) | null = null;
+  /** The sheet in `_attachedRoot`: the library sheet or its copy. */
+  private _attachedSheet?: CSSStyleSheet;
+  /** The window whose highlight registry holds the highlights. */
+  private _view?: ElementWindow;
   private _connected = false;
 
   private _highlight!: Highlight;
@@ -89,19 +100,21 @@ class HighlightService implements ReactiveController {
         color: var(${prefix}-foreground-active, var(--ig-primary-500-contrast));
       }`;
 
-    if (!isServer) {
-      this._hostStyleSheet = new CSSStyleSheet();
-      this._hostStyleSheet.replaceSync(hostStyles);
-      this._styleSheet = new CSSStyleSheet();
-      this._styleSheet.replaceSync(styles);
-    }
+    this._hostStyles = unsafeCSS(hostStyles);
+    this._styles = unsafeCSS(styles);
   }
 
   //#region Controller life-cycle
 
   /** @internal */
   public hostConnected(): void {
-    this._createHighlightEntries();
+    this._view = windowOf(this._host);
+
+    if (!this._view) {
+      return;
+    }
+
+    this._createHighlightEntries(this._view);
     this._adoptHostStyleSheet();
     this.attachStylesheet();
     this._connected = true;
@@ -122,39 +135,35 @@ class HighlightService implements ReactiveController {
   private _removeStyleSheet(): void {
     const root = this._attachedRoot;
 
-    if (root && this._styleSheet) {
+    if (root && this._attachedSheet) {
       root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
-        (sheet) => sheet !== this._styleSheet
+        (sheet) => sheet !== this._attachedSheet
       );
     }
 
     this._attachedRoot = null;
+    this._attachedSheet = undefined;
   }
 
   /** The theming controller keeps the sheet on a theme change. */
   private _adoptHostStyleSheet(): void {
-    const root = this._host.shadowRoot!;
-    const sheet = this._hostStyleSheet!;
-
-    if (!root.adoptedStyleSheets.includes(sheet)) {
-      root.adoptedStyleSheets.push(sheet);
-    }
+    adoptStylesOnce(this._host.shadowRoot!, this._hostStyles);
   }
 
-  private _createHighlightEntries(): void {
-    this._highlight = new Highlight();
+  private _createHighlightEntries(view: ElementWindow): void {
+    this._highlight = new view.Highlight();
     this._highlight.priority = 0;
 
-    this._activeHighlight = new Highlight();
+    this._activeHighlight = new view.Highlight();
     this._activeHighlight.priority = 1;
 
-    CSS.highlights.set(this._id, this._highlight);
-    CSS.highlights.set(this._activeId, this._activeHighlight);
+    view.CSS.highlights.set(this._id, this._highlight);
+    view.CSS.highlights.set(this._activeId, this._activeHighlight);
   }
 
   private _removeHighlightEntries(): void {
-    CSS.highlights.delete(this._id);
-    CSS.highlights.delete(this._activeId);
+    this._view?.CSS.highlights.delete(this._id);
+    this._view?.CSS.highlights.delete(this._activeId);
     this._ranges.length = 0;
   }
 
@@ -187,7 +196,7 @@ class HighlightService implements ReactiveController {
     for (const node of iterNodes<Text>(this._host, { show: 'SHOW_TEXT' })) {
       for (const { index, 0: text } of node.data.matchAll(regexp)) {
         // Static, so a DOM change does not have to update the ranges.
-        const range = new StaticRange({
+        const range = new this._view!.StaticRange({
           startContainer: node,
           startOffset: index,
           endContainer: node,
@@ -233,23 +242,21 @@ class HighlightService implements ReactiveController {
    * re-targets the stylesheet when the host moves to another tree scope.
    */
   public attachStylesheet(): void {
-    if (!this._styleSheet) {
-      return;
-    }
-
     // `::highlight()` rules are tree-scoped (Firefox enforces it): slotted content needs the host's root.
     const root = getRoot(this._host);
+    const sheet = root && sheetFor(this._styles, documentOf(root));
 
-    if (this._attachedRoot !== root) {
+    if (this._attachedRoot !== root || this._attachedSheet !== sheet) {
       this._removeStyleSheet();
     }
 
-    if (!root || root.adoptedStyleSheets.includes(this._styleSheet)) {
+    if (!(root && sheet) || root.adoptedStyleSheets.includes(sheet)) {
       return;
     }
 
-    root.adoptedStyleSheets.push(this._styleSheet);
+    root.adoptedStyleSheets.push(sheet);
     this._attachedRoot = root;
+    this._attachedSheet = sheet;
   }
 
   /**

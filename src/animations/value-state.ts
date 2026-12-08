@@ -1,7 +1,12 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { internalsOf } from '#internals/controllers/internals.js';
+import { requestFrame } from '#internals/timing.js';
 import { isUserChange, unmarkUserChange } from '#internals/user-change.js';
 import { sameItems } from '#internals/utils/arrays.js';
+import {
+  createWindowStore,
+  type WindowStore,
+} from '#internals/utils/element-window.js';
 import { getCSSTransitions, transitionsSettled } from './css-transitions.js';
 
 type ValueStateHost = ReactiveControllerHost & HTMLElement;
@@ -20,14 +25,19 @@ function setInstant(element: Element, instant: boolean): void {
 }
 
 /**
- * The elements with transitions off. They turn on again in the first frame with
- * no change from code, so a scroll that changes controls in each frame keeps
- * them off.
+ * The elements of one element window with transitions off. They turn on again
+ * in the first frame of the window with no change from code, so a scroll that
+ * changes controls in each frame keeps them off.
  */
 class InstantElements {
+  private readonly _view: Window;
   private readonly _elements = new Set<Element>();
   private _changedInFrame = false;
   private _quietFrameCheckScheduled = false;
+
+  constructor(view: Window) {
+    this._view = view;
+  }
 
   public add(element: Element): void {
     setInstant(element, true);
@@ -36,7 +46,7 @@ class InstantElements {
 
     if (!this._quietFrameCheckScheduled) {
       this._quietFrameCheckScheduled = true;
-      requestAnimationFrame(this._clearInQuietFrame);
+      requestFrame(this._view, this._clearInQuietFrame);
     }
   }
 
@@ -51,7 +61,7 @@ class InstantElements {
     this._changedInFrame = false;
 
     if (this._quietFrameCheckScheduled) {
-      requestAnimationFrame(this._clearInQuietFrame);
+      requestFrame(this._view, this._clearInQuietFrame);
       return;
     }
 
@@ -63,11 +73,13 @@ class InstantElements {
 }
 
 // Created on first use, so a control that only marks user changes does not bundle it.
-let instantElements: InstantElements | undefined;
+let instantElements: WindowStore<InstantElements> | undefined;
 
 /** Shows the changes of `element` in this frame at once, until a frame with no change from code. */
 export function markInstant(element: Element): void {
-  (instantElements ??= new InstantElements()).add(element);
+  (instantElements ??= createWindowStore((view) => new InstantElements(view)))
+    .ensure(element)
+    ?.add(element);
 }
 
 /**
@@ -173,7 +185,7 @@ export class ValueStateMotionController implements ReactiveController {
   /** @internal */
   public hostDisconnected(): void {
     if (this._instantElement) {
-      instantElements?.delete(this._instantElement);
+      instantElements?.get(this._instantElement)?.delete(this._instantElement);
       this._instantElement = undefined;
     }
   }
@@ -184,7 +196,7 @@ export class ValueStateMotionController implements ReactiveController {
     let transitions: CSSTransition[] = [];
 
     if (target) {
-      instantElements?.delete(target);
+      instantElements?.get(target)?.delete(target);
       transitions = transitionsOfTarget(target);
     }
 

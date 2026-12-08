@@ -72,7 +72,7 @@ export function applyArrowStyles(
     bottom: '',
     left: '',
     // Round on the device pixel grid, which the zoom scales.
-    [cross]: `${roundByDPR(position * zoom) / zoom}px`,
+    [cross]: `${roundByDPR(position * zoom, element) / zoom}px`,
     [staticSide]: `${-inset}px`,
   });
 }

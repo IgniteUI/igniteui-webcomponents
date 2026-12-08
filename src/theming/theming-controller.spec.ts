@@ -9,6 +9,7 @@ import {
 } from '@open-wc/testing';
 import { type CSSResult, css, LitElement, html as litHtml } from 'lit';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { sheetText } from '#internals/testing/helpers.spec.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import IgcThemeProviderComponent from '../components/theme-provider/theme-provider.js';
 import { configureTheme } from './config.js';
@@ -546,13 +547,11 @@ describe('Theming Controller', () => {
       );
       const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
       const sheets = Array.from(el.shadowRoot!.adoptedStyleSheets);
-      const text = (sheet: CSSStyleSheet) =>
-        Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
 
       iframe.contentDocument!.body.append(el);
       const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
 
-      expect(moved.map(text)).to.deep.equal(sheets.map(text));
+      expect(moved.map(sheetText)).to.deep.equal(sheets.map(sheetText));
       expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
 
       iframe.remove();

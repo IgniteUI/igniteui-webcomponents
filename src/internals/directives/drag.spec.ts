@@ -481,27 +481,38 @@ describe('Draggable directive', () => {
       expect(getGhost()).is.null;
     });
 
-    it('should place the ghost over a target moved into an iframe, and cancel on Escape there', async () => {
+    it('should place the ghost over a target in a scaled iframe, and cancel on Escape there', async () => {
       const iframe = document.createElement('iframe');
-      Object.assign(iframe.style, { margin: '30px', border: '5px solid' });
+      Object.assign(iframe.style, {
+        margin: '30px',
+        border: '5px solid',
+        transform: 'scale(0.5)',
+      });
       section.append(iframe);
 
+      const doc = iframe.contentDocument!;
       const dragCancel = spy();
       renderDraggable({ cancel: dragCancel });
-      iframe.contentDocument!.body.append(instance);
+      doc.body.append(instance);
 
       simulatePointerDown(instance);
 
-      const frame = iframe.getBoundingClientRect();
-      const target = instance.getBoundingClientRect();
-      const ghost = getGhost()!.getBoundingClientRect();
+      // The ghost goes into the document of the target, with its coordinates.
+      const ghost = doc.querySelector<HTMLElement>('[data-drag-ghost]')!;
+      const { x, y, width, height } = instance.getBoundingClientRect();
+      const box = ghost.getBoundingClientRect();
 
-      expect(ghost.x).to.equal(frame.x + 5 + target.x);
-      expect(ghost.y).to.equal(frame.y + 5 + target.y);
+      expect(getGhost(), 'in this page').to.be.null;
+      expect([box.x, box.y, box.width, box.height]).to.eql([
+        x,
+        y,
+        width,
+        height,
+      ]);
 
       simulateKeyboard(instance, escapeKey);
       expect(dragCancel.called).is.true;
-      expect(getGhost()).is.null;
+      expect(doc.querySelector('[data-drag-ghost]')).is.null;
     });
 
     it('should not invoke cancel when pressing Escape outside of drag operation', async () => {

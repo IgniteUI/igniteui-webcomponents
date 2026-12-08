@@ -20,6 +20,7 @@ import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
+import { type CancelTimer, startTimeout } from '#internals/timing.js';
 import { isLTR } from '#internals/utils/dom.js';
 import { asNumber } from '#internals/utils/math.js';
 import { all } from '#themes/tooltip/themes/themes.js';
@@ -120,7 +121,7 @@ export default class IgcTooltipComponent extends I18nMixin(
 
   /** The queued, not yet committed transition, if a delay is in effect. */
   private _pending?: {
-    timer: ReturnType<typeof setTimeout>;
+    cancel: CancelTimer;
     resolve: (value: boolean) => void;
   };
 
@@ -380,7 +381,7 @@ export default class IgcTooltipComponent extends I18nMixin(
   private _abortTransition(): void {
     this._transitionId++;
 
-    clearTimeout(this._pending?.timer);
+    this._pending?.cancel();
     this._pending?.resolve(false);
     this._pending = undefined;
 
@@ -485,7 +486,8 @@ export default class IgcTooltipComponent extends I18nMixin(
     }
 
     return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(
+      const cancel = startTimeout(
+        this,
         () => {
           this._pending = undefined;
           this._commitTransition(show, withEvents, id).then(resolve);
@@ -493,7 +495,7 @@ export default class IgcTooltipComponent extends I18nMixin(
         show ? this.showDelay : this.hideDelay
       );
 
-      this._pending = { timer, resolve };
+      this._pending = { cancel, resolve };
     });
   }
 

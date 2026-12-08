@@ -1,3 +1,4 @@
+import { documentOf } from '#internals/utils/element-window.js';
 import { getPrefersReducedMotion } from './player.js';
 
 /**
@@ -16,7 +17,7 @@ export function startViewTransition(
   // A skipped transition rejects `ready`.
   transition.ready.catch(() => {});
 
-  if (getPrefersReducedMotion()) {
+  if (getPrefersReducedMotion(doc)) {
     transition.skipTransition();
   } else {
     const clear = () => {
@@ -38,7 +39,7 @@ export function startViewTransition(
  * `startViewTransition`.
  */
 export function getActiveViewTransition(
-  doc: Document | undefined = globalThis.document
+  doc: Document | undefined = documentOf()
 ): ViewTransition | null {
   if (!doc) {
     return null;

@@ -457,8 +457,8 @@ export function MaskBehaviorMixin<
 
     private _setMaskSelection(event: Event): void {
       this._maskSelection = this._inputSelection;
-      if (event instanceof KeyboardEvent) {
-        this._handleEnterKey(event);
+      if ('key' in event) {
+        this._handleEnterKey(event as KeyboardEvent);
       }
     }
 

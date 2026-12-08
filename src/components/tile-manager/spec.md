@@ -34,6 +34,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
     - [Maximize](#maximize)
     - [View transition rules](#view-transition-rules)
     - [In an iframe](#in-an-iframe)
+    - [In a popout](#in-a-popout)
     - [Slot assignment](#slot-assignment)
     - [Tile manager context](#tile-manager-context)
     - [Fullscreen sync](#fullscreen-sync)
@@ -79,6 +80,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      16 | 2026-11-27 | The tile manager adds its view transition rules to the document, instead of the theme style sheets |
 |      17 | 2026-12-04 | View transition rules in suite order; a drag sees a view transition of its own document |
 |      18 | 2026-12-08 | The maximize fade and drag ghost scenarios need no theme style sheet; the iframe scenarios in their own group |
+|      19 | 2026-12-08 | The ghosts go into the document of the tile in an iframe or a popout; a popout scenario |
 
 ## Overview
 
@@ -540,151 +542,156 @@ The groups below mirror the `describe` blocks.
 ### In an iframe
 
 19. A tile manager moved into the document of an iframe adds the view transition rules to that document, and its
-    transitions run there. The drag and resize ghosts cover the tile, a drop swaps the tiles in a view transition of
-    the iframe, and Escape cancels the drag and the resize. A resize past the last row adds rows of the minimum
-    height, also in `rem`.
+    transitions run there. The drag and resize ghosts go into the document of the iframe and cover the tile; the drag
+    ghost is an upgraded tile. A drop swaps the tiles in a view transition of the iframe, and Escape cancels the drag
+    and the resize. A resize past the last row adds rows of the minimum height, also in `rem`.
+
+### In a popout
+
+20. A tile manager moved into the document of a popout adds the view transition rules to that document, and its
+    transitions and its drag ghost are there.
 
 ### Slot assignment
 
-20. Manual slot assignment places the tile content in the expected containers. A child that is not a tile does not
+21. Manual slot assignment places the tile content in the expected containers. A child that is not a tile does not
     change the tiles or their positions.
-21. The header slots - title, actions, maximize and fullscreen actions - render as expected. `disableMaximize` and
+22. The header slots - title, actions, maximize and fullscreen actions - render as expected. `disableMaximize` and
     `disableFullscreen` hide their actions.
-22. The resize adorner slots render the side, bottom and corner handles. Custom adorners sit flush with the tile edges.
+23. The resize adorner slots render the side, bottom and corner handles. Custom adorners sit flush with the tile edges.
 
 ### Tile manager context
 
-23. A tile outside a manager has no drag and no resize. The tiles of a manager that the browser defines later connect
+24. A tile outside a manager has no drag and no resize. The tiles of a manager that the browser defines later connect
     to it, and a tile that moves to another manager takes its features.
 
 ### Fullscreen sync
 
-24. The tile follows a fullscreen request from a custom action, and follows the browser when it leaves fullscreen,
+25. The tile follows a fullscreen request from a custom action, and follows the browser when it leaves fullscreen,
     also when a listener cancels the exit event. The event after such a change is not cancelable.
-25. A fullscreen tile that leaves the page is not fullscreen when it returns.
-26. The tile stays fullscreen when the browser rejects the exit, and while an element inside the tile is fullscreen.
+26. A fullscreen tile that leaves the page is not fullscreen when it returns.
+27. The tile stays fullscreen when the browser rejects the exit, and while an element inside the tile is fullscreen.
 
 ### Tile state changes
 
-27. The fullscreen and maximize actions change the state of the tile, switch their icons and emit
+28. The fullscreen and maximize actions change the state of the tile, switch their icons and emit
     `igcTileFullscreen` and `igcTileMaximize`, which can be canceled. The maximize action hides while the tile is
     fullscreen.
-28. `fullscreen` follows a `fullscreenchange`, as after <kbd>Escape</kbd>. When the browser rejects the request, a
+29. `fullscreen` follows a `fullscreenchange`, as after <kbd>Escape</kbd>. When the browser rejects the request, a
     second `igcTileFullscreen`, which is not cancelable, reports the rollback.
-29. Maximize and fullscreen keep the focus on the action, also when the tile can be resized, and the fullscreen action
+30. Maximize and fullscreen keep the focus on the action, also when the tile can be resized, and the fullscreen action
     is named after the next state.
-30. Two quick maximize clicks set the state that their events report.
+31. Two quick maximize clicks set the state that their events report.
 
 ### Serialization tests
 
-31. `saveLayout` returns a JSON payload describing the current tiles.
-32. `loadLayout` restores a previously saved arrangement.
-33. `loadLayout` copies only the serialized tile properties, and ignores a value that is not an array of tiles.
+32. `saveLayout` returns a JSON payload describing the current tiles.
+33. `loadLayout` restores a previously saved arrangement.
+34. `loadLayout` copies only the serialized tile properties, and ignores a value that is not an array of tiles.
 
 ### API tests
 
-34. `tiles` returns the tiles sorted by their position.
+35. `tiles` returns the tiles sorted by their position.
 
 ### Positioning
 
-35. `position`, `colStart` and `rowStart` place the tiles at the expected coordinates.
-36. A tile that moves in the DOM keeps its position, and so do the other tiles. Several tiles that move in one task
+36. `position`, `colStart` and `rowStart` place the tiles at the expected coordinates.
+37. A tile that moves in the DOM keeps its position, and so do the other tiles. Several tiles that move in one task
     keep their positions.
-37. `loadLayout` gives every tile a unique position, and a fractional position becomes a whole number. A value that
+38. `loadLayout` gives every tile a unique position, and a fractional position becomes a whole number. A value that
     applies to no tile changes no position.
 
 ### Reading order
 
-38. Where the browser supports `reading-flow`, Tab follows `position` and the dense packing.
+39. Where the browser supports `reading-flow`, Tab follows `position` and the dense packing.
 
 ### Default drag mode
 
-39. In the default drag mode, a drag does not move the tiles and emits no event.
-40. The tile has the `draggable` part in the `tile` and `tile-header` drag modes, and not in `none`.
+40. In the default drag mode, a drag does not move the tiles and emits no event.
+41. The tile has the `draggable` part in the `tile` and `tile-header` drag modes, and not in `none`.
 
 ### Tile drag
 
-41. `igcTileDragStart` is cancelable, `igcTileDragEnd` reports the drop, and <kbd>Escape</kbd> cancels the drag with
+42. `igcTileDragStart` is cancelable, `igcTileDragEnd` reports the drop, and <kbd>Escape</kbd> cancels the drag with
     `igcTileDragCancel`.
-42. The drag ghost copies the tile, but the copy does not uncheck a radio that the user checked in the tile, also in a
+43. The drag ghost copies the tile, but the copy does not uncheck a radio that the user checked in the tile, also in a
     radio group. The copy does not join a form, also one around its top layer, load a frame or play media.
-43. A drag swaps with a tile that the pointer reaches straight from another tile, and a swap with a tile that leaves
+44. A drag swaps with a tile that the pointer reaches straight from another tile, and a swap with a tile that leaves
     before the swap applies does not happen.
-44. <kbd>Escape</kbd> after a drag that swaps a tile back and forth restores every tile. A drag swaps back toward the
+45. <kbd>Escape</kbd> after a drag that swaps a tile back and forth restores every tile. A drag swaps back toward the
     inline start of a CSS `direction: rtl` manager.
-45. The positions stay whole when tiles leave or move to another manager during the drag, and when the next drag
+46. The positions stay whole when tiles leave or move to another manager during the drag, and when the next drag
     starts before the restore applies. A start column after the last column of a smaller column count comes back, and
     a layout from `loadLayout()` stays.
-46. The tiles of the manager have a view transition name only while a swap or a restore runs. `igcTileDragEnd` and
+47. The tiles of the manager have a view transition name only while a swap or a restore runs. `igcTileDragEnd` and
     `igcTileDragCancel` fire after the view transition applies the positions, and before the start event of the next
     drag. From the view transition rules of the manager, with no theme style sheet, the drag ghost has no animation in
     a swap.
-47. An `igcTileDragStart` listener that moves the tile, and a tile that leaves the page during the drag, cancel the
+48. An `igcTileDragStart` listener that moves the tile, and a tile that leaves the page during the drag, cancel the
     drag.
-48. In nested tile managers, only the innermost tile drags, and it does not swap with the outer tile that holds it. A
+49. In nested tile managers, only the innermost tile drags, and it does not swap with the outer tile that holds it. A
     swap of tiles that hold nested managers animates.
-49. The drag ghost covers the tile in the page body, in an open modal dialog and in the dialog of an open
+50. The drag ghost covers the tile in the page body, in an open modal dialog and in the dialog of an open
     `igc-dialog`, and the ghost of an inner tile stays out of an outer manager in the top layer. In a top-layer
     manager, the ghost stays out of the tiles, covers a tile with grid starts, keeps the size of the tile with a theme
     style sheet and does not scroll the grid.
-50. A drop swaps the positions of the tiles, and a drop of a tile onto itself changes nothing. A smaller tile over a
+51. A drop swaps the positions of the tiles, and a drop of a tile onto itself changes nothing. A smaller tile over a
     bigger one swaps once, and the swap works in RTL and with rows, columns and spans set. The pointer swaps back in
     the top or the bottom quarter of the swapped tile, not in its middle.
 
 ### Tile header drag
 
-51. A tile dragged by its header rearranges the tiles on the drop.
-52. Only the header cancels `touchstart`, so the content scrolls by touch.
-53. A drag does not start when the pointer is not over the header.
+52. A tile dragged by its header rearranges the tiles on the drop.
+53. Only the header cancels `touchstart`, so the content scrolls by touch.
+54. A drag does not start when the pointer is not over the header.
 
 ### Drag guards
 
-54. A maximized tile and a fullscreen tile do not drag. A maximized tile does not cancel `touchstart`, so its content
+55. A maximized tile and a fullscreen tile do not drag. A maximized tile does not cancel `touchstart`, so its content
     scrolls by touch.
-55. The default and the slotted tile actions do not start a drag, in the `tile` and the `tile-header` drag modes.
+56. The default and the slotted tile actions do not start a drag, in the `tile` and the `tile-header` drag modes.
 
 ### Resize tests
 
-56. Dragging the side, bottom and corner adorners changes the span of the tile. The `resizable` part follows
+57. Dragging the side, bottom and corner adorners changes the span of the tile. The `resizable` part follows
     `resizeMode` and `disableResize`, and the tile has the `resizing` part during a resize.
-57. A resize of the last row creates new rows, and a minimum row height in `rem` makes the same new rows as the same
+58. A resize of the last row creates new rows, and a minimum row height in `rem` makes the same new rows as the same
     height in pixels. With an auto grid, a resize grows and shrinks the tile, and creates and removes implicit rows.
-58. The ghost appears on resize start, follows the pointer, and keeps its snapped size when the pointer moves without
+59. The ghost appears on resize start, follows the pointer, and keeps its snapped size when the pointer moves without
     a delta. A horizontal resize snaps with the column gap, and a percentage gap snaps as the grid resolves it.
-59. The resize stops at the column count. A `colSpan` larger than the column count fills the columns, a valid
+60. The resize stops at the column count. A `colSpan` larger than the column count fills the columns, a valid
     `colStart` stays when the span does not fit, and a start after the last column moves the tile back so that its
     span fits, with no change to `colStart` and `colSpan`.
-60. A resize keeps `colStart` and `rowStart`, also on a corner resize, keeps a column span that the column count cuts,
+61. A resize keeps `colStart` and `rowStart`, also on a corner resize, keeps a column span that the column count cuts,
     and does not widen a tile in the last column past the column count. A tile that moved back from a start after the
     last column stays in place.
-61. Resizing works with a grid placement from author CSS, and the spans and starts are whole numbers.
-62. In `hover` mode, the handles show only while the pointer is over the tile.
-63. `igcTileResizeStart` is cancelable, and `igcTileResizeEnd` and `igcTileResizeCancel` report the outcome.
+62. Resizing works with a grid placement from author CSS, and the spans and starts are whole numbers.
+63. In `hover` mode, the handles show only while the pointer is over the tile.
+64. `igcTileResizeStart` is cancelable, and `igcTileResizeEnd` and `igcTileResizeCancel` report the outcome.
     <kbd>Escape</kbd> cancels the resize.
-64. `disableResize` on a tile prevents resizing regardless of the manager mode.
-65. A tile that leaves the page during the resize, and an `igcTileResizeStart` listener that moves the tile, cancel
+65. `disableResize` on a tile prevents resizing regardless of the manager mode.
+66. A tile that leaves the page during the resize, and an `igcTileResizeStart` listener that moves the tile, cancel
     the resize. An `igcTileResizeEnd` listener that removes the tile does not cancel it.
-66. A resize marks the tile with `igc-tile-resize` while its spans change, and a resize that changes no span ends at
+67. A resize marks the tile with `igc-tile-resize` while its spans change, and a resize that changes no span ends at
     once, without a view transition.
-67. The resize ghost covers the tile in an open modal dialog.
+68. The resize ghost covers the tile in an open modal dialog.
 
 ### Right-to-left resize
 
-68. In RTL, from a `dir` attribute or a CSS `direction`, the side and corner handles sit on the inline-end edge, and
+69. In RTL, from a `dir` attribute or a CSS `direction`, the side and corner handles sit on the inline-end edge, and
     the tile and its ghost grow toward it.
 
 ### Serialization properties
 
-69. For generated layouts, `loadLayout` restores what `saveLayout` returned. For any layout, with keys such as
+70. For generated layouts, `loadLayout` restores what `saveLayout` returned. For any layout, with keys such as
     `innerHTML` and `__proto__`, it applies only the serialized properties, and each tile keeps its class and
     content. A JSON value that is not a layout changes nothing.
 
 ### Tile resize state properties
 
-70. The start and the span of a computed `grid-column` placement are parsed.
-71. A computed placement without a start gives start -1, so the start comes from the place of the tile. Another
+71. The start and the span of a computed `grid-column` placement are parsed.
+72. A computed placement without a start gives start -1, so the start comes from the place of the tile. Another
     placement from author CSS, such as a negative or a named line, gives start -1 and the span of the tile.
-72. For any text, the parse gives start -1 or a line, and a positive whole span.
+73. For any text, the parse gives start -1 or a line, and a positive whole span.
 
 ### Not covered by the suite
 
@@ -694,7 +701,8 @@ takes from them: `pointercancel`, the events of another pointer and an error in 
 The ghost covers its target in a positioned body with a margin, in a scrolled page, during a page scroll and in a
 layer with a border, a scroll or a transform, and it stays under the pointer in a scaled layer and in a filtered body
 that scrolls. The drag target stays while the pointer is in it, with no new hit
-test, and a view transition of its document ends it, also in an iframe. In RTL, the `resizable` directive measures the width from the inline-start edge.
+test, and a view transition of its document ends it, also in an iframe. The ghost of a target in a scaled iframe goes
+into the document of the iframe and covers the target. In RTL, the `resizable` directive measures the width from the inline-start edge.
 A rotation of a top-layer element is not supported.
 
 ## Assumptions and limitations
@@ -711,12 +719,9 @@ A rotation of a top-layer element is not supported.
   recipe.
 - During a drag, the tile under the pointer stays the target while the pointer is in its box, also where an ancestor
   clips the tile.
-- A tile manager created in one window must connect and render in that window's document before it moves into the
-  document of another window, such as an iframe. A component whose first connect is in another window's document
-  throws, because Lit adopts the styles of the library's window when it creates the shadow root, and the first render
-  of a tile creates its buttons and icons. After the move, the drag and resize ghosts stay in the page of the
-  library, where the tiles render, and follow the pointer over the iframe. The styles of the iframe page do not
-  apply to the content of the drag ghost, and the iframe does not clip it.
+- A tile manager moves into the document of another window of the same origin, such as an iframe or a popout, and
+  back. The window that loads the library creates it. The drag and resize ghosts go into the document of the tile,
+  so the iframe clips them and the styles of its page apply to the content of the drag ghost.
 - The manager counts the responsive columns in JavaScript. A change of the width, or of `--min-col-width` or
   `--grid-gap` in a style sheet, applies in the next frame. Without JavaScript, as in a server render, the tiles do not
   fit into the responsive columns. When a lower count removes the page scrollbar and so adds a column, the tiles keep

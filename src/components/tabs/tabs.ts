@@ -26,6 +26,7 @@ import { addRovingFocusController } from '#internals/controllers/roving-focus.js
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { partMap } from '#internals/part-map.js';
+import { type CancelTimer, requestFrame } from '#internals/timing.js';
 import { firstOf, sameItems } from '#internals/utils/arrays.js';
 import { isLTR } from '#internals/utils/dom.js';
 import { getElementFromPath, getEventOrigin } from '#internals/utils/events.js';
@@ -114,7 +115,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   private readonly _reportedHeaders = new WeakSet<Element>();
 
   /** The frame request of a layout that waits for the next frame. */
-  private _layoutFrame = 0;
+  private _layoutFrame?: CancelTimer;
 
   /** The tabs at the last change of the slot. */
   private _knownTabs: IgcTabComponent[] = [];
@@ -332,8 +333,9 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     // The observer reports a loop when that happens in this frame. The first report of
     // a header comes before any change, so it refreshes at once.
     if (resized && (column || headerResized)) {
-      cancelAnimationFrame(this._layoutFrame);
-      this._layoutFrame = requestAnimationFrame(
+      this._layoutFrame?.();
+      this._layoutFrame = requestFrame(
+        this,
         () => this.isConnected && this._refreshLayout()
       );
     } else if (resized) {

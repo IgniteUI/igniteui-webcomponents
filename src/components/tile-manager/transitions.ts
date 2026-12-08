@@ -1,5 +1,8 @@
 import { startViewTransition } from '#animations/view-transition.js';
-import { adoptStylesOnce } from '#internals/utils/dom.js';
+import {
+  adoptStylesOnce,
+  documentOf,
+} from '#internals/utils/element-window.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import { styles as transitionStyles } from './themes/view-transitions.base.css.js';
 import type IgcTileComponent from './tile.js';
@@ -9,15 +12,6 @@ import type IgcTileComponent from './tile.js';
  * transition. Only the latest transition restores it.
  */
 const sizeTransitions = new WeakMap<HTMLElement, { inline: string }>();
-
-/**
- * Adds the view transition rules of the tiles to `doc`, unless it has them. The
- * rules style the pseudo-elements of a document transition, which the shadow
- * styles of a tile manager can't reach.
- */
-export function adoptTransitionStyles(doc: Document): void {
-  adoptStylesOnce(doc, transitionStyles);
-}
 
 export function childTiles(parent: ParentNode | null): IgcTileComponent[] {
   return Array.from(parent?.children ?? []).filter(
@@ -64,9 +58,10 @@ export function startTileTransition(
   parent: ParentNode | null,
   update: () => void
 ): ViewTransition {
-  const doc = parent?.ownerDocument ?? document;
-  // The application may have replaced the adopted sheets since the connect.
-  adoptTransitionStyles(doc);
+  const doc = documentOf(parent ?? undefined);
+  // Shadow styles can't reach the pseudo-elements of a document transition. The
+  // application may have replaced the adopted sheets since the manager connected.
+  adoptStylesOnce(doc, transitionStyles);
 
   const releases = childTiles(parent).map(holdName);
   const transition = startViewTransition(doc, update);

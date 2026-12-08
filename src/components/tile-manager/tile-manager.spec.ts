@@ -23,6 +23,7 @@ import {
   frameFixture,
   isFocused,
   isUnderPageLayer,
+  openPopout,
   viewTransitionComplete,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
@@ -35,6 +36,7 @@ import {
 } from '#internals/testing/simulate.spec.js';
 import { firstOf } from '#internals/utils/arrays.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import { styles as transitionStyles } from './themes/view-transitions.base.css.js';
 import IgcTileManagerComponent from './tile-manager.js';
@@ -1377,17 +1379,14 @@ describe('Tile Manager component', () => {
     let iframe: HTMLIFrameElement;
     let doc: Document;
 
-    /** Expects `ghost`, which stays in this page, to cover `tile` in the iframe. */
+    /** Expects `ghost`, in the document of the iframe, to cover `tile`. */
     function expectToCover(ghost: Element, tile: Element): void {
-      const frame = iframe.getBoundingClientRect();
-      const left = frame.left + iframe.clientLeft;
-      const top = frame.top + iframe.clientTop;
       const box = tile.getBoundingClientRect();
       const covered = ghost.getBoundingClientRect();
 
       expectCloseTo(
         [covered.x, covered.y, covered.width, covered.height],
-        [left + box.x, top + box.y, box.width, box.height],
+        [box.x, box.y, box.width, box.height],
         1
       );
     }
@@ -1438,13 +1437,21 @@ describe('Tile Manager component', () => {
       const tile = tileManager.tiles[0];
 
       simulatePointerDown(tile);
-      expectToCover(document.querySelector('[data-drag-ghost]')!, tile);
+
+      const ghost = doc.querySelector('[data-drag-ghost]')!;
+
+      expect(document.querySelector('[data-drag-ghost]'), 'in this page').to.be
+        .null;
+      expectToCover(ghost, tile);
+      // The library document creates the copy, so it is an upgraded tile.
+      expect(ghost).to.be.instanceOf(IgcTileComponent);
+      expect(ghost.shadowRoot).to.exist;
 
       // The cancel event waits for the restore to apply.
       const cancelled = oneEvent(tile, 'igcTileDragCancel');
       simulateKeyboard(tile, escapeKey);
 
-      expect(document.querySelector('[data-drag-ghost]')).to.be.null;
+      expect(doc.querySelector('[data-drag-ghost]')).to.be.null;
       await cancelled;
     });
 
@@ -1482,13 +1489,13 @@ describe('Tile Manager component', () => {
       simulatePointerDown(corner);
       await elementUpdated(tile);
 
-      expectToCover(document.querySelector('[data-resize-ghost]')!, tile);
+      expectToCover(doc.querySelector('[data-resize-ghost]')!, tile);
 
       const cancelled = oneEvent(tile, 'igcTileResizeCancel');
       simulateKeyboard(corner, escapeKey);
       await cancelled;
 
-      expect(document.querySelector('[data-resize-ghost]')).to.be.null;
+      expect(doc.querySelector('[data-resize-ghost]')).to.be.null;
     });
 
     it('adds rows of a minimum height in rem when a resize passes the last row', async () => {
@@ -1520,6 +1527,59 @@ describe('Tile Manager component', () => {
 
       expect(bottom).to.be.at.least(pointerY);
       expect(bottom).to.be.below(pointerY + rowStep);
+    });
+  });
+
+  describe('In a popout', () => {
+    let popout: ElementWindow;
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+      popout = openPopout();
+      // `allowMotion()` emulates the media of this page only.
+      stub(popout, 'matchMedia').returns({ matches: false } as MediaQueryList);
+
+      tileManager.dragMode = 'tile';
+      popout.document.body.append(tileManager);
+      await elementUpdated(tileManager);
+    });
+
+    afterEach(() => {
+      popout.close();
+    });
+
+    it('adds its view transition rules to the popout and runs its transitions there', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulateClick(getActionButtons(tile)[0]);
+
+      const transition = popout.document.activeViewTransition!;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+      expect(
+        popout.document.adoptedStyleSheets.some((sheet) =>
+          Array.from(sheet.cssRules).some((rule) =>
+            rule.cssText.includes('igc-tile-resize')
+          )
+        )
+      ).to.be.true;
+
+      await transition.finished;
+      expect(tile.maximized).to.be.true;
+    });
+
+    it('puts the drag ghost into the popout', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulatePointerDown(tile);
+
+      expect(document.querySelector('[data-drag-ghost]')).to.be.null;
+      expect(popout.document.querySelector('[data-drag-ghost]')).to.exist;
+
+      const cancelled = oneEvent(tile, 'igcTileDragCancel');
+      simulateKeyboard(tile, escapeKey);
+      await cancelled;
     });
   });
 

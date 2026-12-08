@@ -213,6 +213,7 @@ function getInertReader(): HTMLElement | null {
     inertReader = null;
 
     try {
+      // oxlint-disable-next-line no-restricted-globals -- an inert document only parses
       const doc = document.implementation.createHTMLDocument('');
       const element = doc.createElement('div');
 

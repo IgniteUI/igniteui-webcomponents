@@ -1,3 +1,5 @@
+import { isShadowRoot } from '#internals/utils/dom.js';
+
 /**
  * Returns the CSS transitions of `element`, and with `{ subtree: true }` of its
  * descendants. A shadow root gives all its tree. Author animations, which can
@@ -7,12 +9,13 @@ export function getCSSTransitions(
   element: Element | ShadowRoot,
   options?: GetAnimationsOptions
 ): CSSTransition[] {
-  const animations =
-    element instanceof ShadowRoot
-      ? element.getAnimations()
-      : element.getAnimations(options);
+  const animations = isShadowRoot(element)
+    ? element.getAnimations()
+    : element.getAnimations(options);
 
-  return animations.filter((animation) => animation instanceof CSSTransition);
+  return animations.filter(
+    (animation): animation is CSSTransition => 'transitionProperty' in animation
+  );
 }
 
 /** Ends the CSS transitions that `getCSSTransitions()` returns, so their end styles show at once. */

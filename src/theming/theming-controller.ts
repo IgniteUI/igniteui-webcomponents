@@ -1,12 +1,11 @@
 import { ContextEvent } from '@lit/context';
-import {
-  adoptStyles,
-  type ReactiveController,
-  type ReactiveControllerHost,
-  type ReactiveElement,
+import type {
+  ReactiveController,
+  ReactiveControllerHost,
+  ReactiveElement,
 } from 'lit';
 
-import { sheetsForDocument } from '#internals/utils/dom.js';
+import { sheetsFor, toSheet } from '#internals/utils/element-window.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import { _globalThemeListeners, getTheme } from './config.js';
@@ -96,9 +95,7 @@ function resolveSheets(
         ...[scrollbars[variant][theme], shared, themed].flat(),
       ]
         .filter((style) => style !== undefined)
-        .map((style) =>
-          style instanceof CSSStyleSheet ? style : style.styleSheet!
-        )
+        .map((style) => toSheet(style)!)
     );
   });
 }
@@ -116,7 +113,7 @@ function resolveSheets(
  * disconnected and reconnected outside a provider, it automatically falls back
  * to the global theme.
  *
- * Theme styles are applied directly to the host's shadow root via `adoptStyles`
+ * Theme styles are applied directly to the host's shadow root
  * every time the active theme or variant changes. The controller replaces only
  * its own sheets and keeps the sheets that other code adopted, after its own.
  */
@@ -279,9 +276,8 @@ class ThemingController implements ReactiveController {
       this._variant
     );
 
-    // A host moved to the document of another window adopts copies. The
-    // document of a removed iframe has no window to adopt into.
-    const sheets = sheetsForDocument(resolved, root.ownerDocument);
+    // Copies in another window; nothing in a document without a window.
+    const sheets = sheetsFor(resolved, root.ownerDocument);
 
     if (!sheets) {
       return;
@@ -300,13 +296,7 @@ class ThemingController implements ReactiveController {
       (sheet) => !(sheets.has(sheet) || this._sheets.has(sheet))
     );
 
-    // Lit's `adoptStyles` accepts only the sheets of this window.
-    if (sheets === resolved) {
-      adoptStyles(root, [...sheets, ...foreign]);
-    } else {
-      root.adoptedStyleSheets = [...sheets, ...foreign];
-    }
-
+    root.adoptedStyleSheets = [...sheets, ...foreign];
     this._sheets = sheets;
   }
 

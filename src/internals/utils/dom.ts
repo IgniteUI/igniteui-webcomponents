@@ -1,7 +1,6 @@
-import { type CSSResult, isServer } from 'lit';
+import { isServer } from 'lit';
+import { documentOf, onceForDocument, windowOf } from './element-window.js';
 import { asNumber, clamp, numberInRangeInclusive } from './math.js';
-import { getOrInsertComputed } from './objects.js';
-import { isDefined } from './types.js';
 
 /**
  * Returns whether an element has a Left-to-Right directionality. SSR cannot
@@ -19,32 +18,7 @@ const PIXEL_LENGTH = /^\d*\.?\d+px$/;
 /** A percentage, such as the `5%` of `calc(5% + 10px)`. */
 const PERCENTAGE = /(-?\d*\.?\d+(?:e[+-]?\d+)?)%/gi;
 
-/** The windows that registered the length property. */
-const lengthPropertyWindows = new WeakSet<Window>();
-
-/**
- * Registers the length property once in `view`. A registration applies only to
- * the document of its window, so the document of an iframe needs its own.
- */
-function registerLengthProperty(view: Window & typeof globalThis): void {
-  if (lengthPropertyWindows.has(view)) {
-    return;
-  }
-
-  lengthPropertyWindows.add(view);
-
-  try {
-    view.CSS.registerProperty({
-      name: LENGTH_PROPERTY,
-      syntax: '<length>',
-      inherits: false,
-      initialValue: '0px',
-    });
-  } catch {
-    // The descriptor is constant, so a rejection means another bundle
-    // instance already registered it. The property stays usable.
-  }
-}
+const REGISTER_LENGTH = Symbol('register length');
 
 /**
  * Resolves a CSS length to pixels in the context of `element`. A percentage
@@ -62,13 +36,26 @@ export function resolveCssLength(
   value: string,
   basis?: number
 ): number {
-  const view = isServer ? null : element.ownerDocument.defaultView;
+  const view = windowOf(element);
 
   if (!view) {
     return 0;
   }
 
-  registerLengthProperty(view);
+  // A registration applies only to its document, also in another window.
+  onceForDocument(view.document, REGISTER_LENGTH, (each) => {
+    try {
+      each.CSS.registerProperty({
+        name: LENGTH_PROPERTY,
+        syntax: '<length>',
+        inherits: false,
+        initialValue: '0px',
+      });
+    } catch {
+      // The descriptor is constant, so a rejection means another bundle
+      // instance already registered it. The property stays usable.
+    }
+  });
 
   const length =
     basis === undefined
@@ -106,7 +93,7 @@ export function* iterNodes<T extends Node>(
   root: Node,
   options?: IterNodesOptions
 ): Generator<T> {
-  if (!isDefined(globalThis.document)) {
+  if (isServer) {
     return;
   }
 
@@ -114,7 +101,7 @@ export function* iterNodes<T extends Node>(
     ? NodeFilter[options.show]
     : NodeFilter.SHOW_ALL;
 
-  const treeWalker = document.createTreeWalker(root, whatToShow);
+  const treeWalker = documentOf(root).createTreeWalker(root, whatToShow);
 
   while (treeWalker.nextNode()) {
     yield treeWalker.currentNode as T;
@@ -136,7 +123,7 @@ function* iterAncestors(node?: Node | null, flat = false): Generator<Element> {
 
     current =
       (flat && (current as Element).assignedSlot) ||
-      (current instanceof ShadowRoot ? current.host : current.parentNode);
+      (isShadowRoot(current) ? current.host : current.parentNode);
   }
 }
 
@@ -166,8 +153,46 @@ export function getElementByIdFromRoot(root: HTMLElement, id: string) {
   return getRoot(root)?.getElementById(id) ?? null;
 }
 
+/*
+ * The type checks read `nodeType` and `localName`, not `instanceof`: a node
+ * that another window created fails `instanceof` against the constructors of
+ * the library window. They also need no global `Node`, which SSR lacks.
+ */
+
+const ELEMENT_NODE = 1;
+const DOCUMENT_NODE = 9;
+const DOCUMENT_FRAGMENT_NODE = 11;
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+function nodeTypeOf(value: unknown): number | undefined {
+  return (value as Node | null | undefined)?.nodeType;
+}
+
 export function isElement(node: unknown): node is Element {
-  return node instanceof Node && node.nodeType === Node.ELEMENT_NODE;
+  return nodeTypeOf(node) === ELEMENT_NODE;
+}
+
+/** The native tags that {@link isHTMLElement} checks by name. */
+type NativeTag = 'area' | 'input' | 'select' | 'slot' | 'textarea';
+
+/** Whether `node` is an HTML element, of the tag `localName` when given. */
+export function isHTMLElement(node: unknown): node is HTMLElement;
+export function isHTMLElement<K extends NativeTag>(
+  node: unknown,
+  localName: K
+): node is HTMLElementTagNameMap[K];
+export function isHTMLElement(node: unknown, localName?: string): boolean {
+  return (
+    isElement(node) &&
+    (localName === undefined || node.localName === localName) &&
+    node.namespaceURI === HTML_NAMESPACE
+  );
+}
+
+export function isShadowRoot(node: unknown): node is ShadowRoot {
+  return (
+    nodeTypeOf(node) === DOCUMENT_FRAGMENT_NODE && 'host' in (node as Node)
+  );
 }
 
 /**
@@ -182,7 +207,7 @@ export function isAssignedTo(node: Node, slotName: string): boolean {
 }
 
 export function isDocument(node: unknown): node is Document {
-  return node instanceof Node && node.nodeType === Node.DOCUMENT_NODE;
+  return nodeTypeOf(node) === DOCUMENT_NODE;
 }
 
 /** Returns the center x/y coordinate of a given element. */
@@ -252,11 +277,12 @@ export function getScaleFactor(element: HTMLElement): { x: number; y: number } {
 }
 
 /**
- * Rounds a CSS pixel value to the closest device-pixel boundary, to prevent
- * blurry rendering.
+ * Rounds a CSS pixel value to the closest device-pixel boundary of the window
+ * of `node`, to prevent blurry rendering.
  */
-export function roundByDPR(value: number): number {
-  const dpr = globalThis.devicePixelRatio || 1;
+export function roundByDPR(value: number, node?: Node): number {
+  // Each window can be on a screen of its own.
+  const dpr = windowOf(node)?.devicePixelRatio || 1;
   return Math.round(value * dpr) / dpr;
 }
 
@@ -308,9 +334,10 @@ export const FOCUSABLE_SELECTOR = [
  * the document when the focus is outside `root`.
  */
 export function getDeepActiveElement(
-  root: Document | ShadowRoot | null = document
+  root: Document | ShadowRoot | null = documentOf()
 ): HTMLElement | null {
-  let element = root?.activeElement ?? document.activeElement;
+  let element =
+    root?.activeElement ?? documentOf(root ?? undefined).activeElement;
 
   while (element?.shadowRoot?.activeElement) {
     element = element.shadowRoot.activeElement;
@@ -343,7 +370,7 @@ function isHiddenOrDisabled(element: Element): boolean {
  */
 export function isRadioGroupStop(element: HTMLElement): boolean {
   if (
-    !(element instanceof HTMLInputElement) ||
+    !isHTMLElement(element, 'input') ||
     element.type !== 'radio' ||
     !element.name ||
     element.checked
@@ -405,7 +432,7 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
 
   // A host that delegates the focus is not a stop of its own.
   if (
-    root instanceof HTMLElement &&
+    isHTMLElement(root) &&
     !root.shadowRoot?.delegatesFocus &&
     isFocusable(root)
   ) {
@@ -414,7 +441,7 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
 
   const children =
     root.shadowRoot?.children ??
-    (root instanceof HTMLSlotElement
+    (isHTMLElement(root, 'slot')
       ? root.assignedElements({ flatten: true })
       : root.children);
 
@@ -427,7 +454,7 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
 export function isInShadowTreeOf(element: Element, host: Element): boolean {
   let root = element.getRootNode();
 
-  while (root instanceof ShadowRoot) {
+  while (isShadowRoot(root)) {
     if (root.host === host) {
       return true;
     }
@@ -578,102 +605,10 @@ export function hasStickyAncestor(element: Element): boolean {
  */
 export function getVisibleAncestor(startNode: Node): HTMLElement | null {
   for (const ancestor of iterAncestors(startNode.parentNode)) {
-    if (ancestor instanceof HTMLElement && ancestor.checkVisibility()) {
+    if (isHTMLElement(ancestor) && ancestor.checkVisibility()) {
       return ancestor;
     }
   }
 
   return null;
-}
-
-/** Returns the iframe or other frame element that holds the document of `node`. */
-export function getFrameElement(node: Node): Element | null {
-  return node.ownerDocument?.defaultView?.frameElement ?? null;
-}
-
-/** The copies of each style sheet for the documents of other windows. */
-const documentSheets = new WeakMap<
-  CSSStyleSheet,
-  WeakMap<Document, CSSStyleSheet>
->();
-
-/** The copies of each set of style sheets for the documents of other windows. */
-const documentSheetSets = new WeakMap<
-  ReadonlySet<CSSStyleSheet>,
-  WeakMap<Document, ReadonlySet<CSSStyleSheet>>
->();
-
-/** Returns `sheet`, or its copy from `view`, the window of `doc`. */
-function sheetForWindow(
-  sheet: CSSStyleSheet,
-  doc: Document,
-  view: Window & typeof globalThis
-): CSSStyleSheet {
-  if (sheet.constructor === view.CSSStyleSheet) {
-    return sheet;
-  }
-
-  return getOrInsertComputed(
-    getOrInsertComputed(documentSheets, sheet, () => new WeakMap()),
-    doc,
-    () => {
-      const copy = new view.CSSStyleSheet();
-      copy.replaceSync(
-        Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
-      );
-      return copy;
-    }
-  );
-}
-
-/**
- * Returns `sheet`, or a copy of it from the window of `doc`, which adopts only
- * its own sheets. A document without a window, such as the one of a removed
- * iframe, gets none.
- */
-export function sheetForDocument(
-  sheet: CSSStyleSheet,
-  doc: Document
-): CSSStyleSheet | undefined {
-  const view = doc.defaultView;
-  return view ? sheetForWindow(sheet, doc, view) : undefined;
-}
-
-/**
- * Returns `sheets` for the global document, or the same set of copies from the
- * window of `doc` on each call. A document without a window gets none.
- */
-export function sheetsForDocument(
-  sheets: ReadonlySet<CSSStyleSheet>,
-  doc: Document
-): ReadonlySet<CSSStyleSheet> | undefined {
-  if (doc === globalThis.document) {
-    return sheets;
-  }
-
-  const view = doc.defaultView;
-
-  if (!view) {
-    return undefined;
-  }
-
-  return getOrInsertComputed(
-    getOrInsertComputed(documentSheetSets, sheets, () => new WeakMap()),
-    doc,
-    () =>
-      new Set(Array.from(sheets, (sheet) => sheetForWindow(sheet, doc, view)))
-  );
-}
-
-/** Adds `styles` before the other adopted sheets of `root`, unless it has them. */
-export function adoptStylesOnce(
-  root: Document | ShadowRoot,
-  styles: CSSResult
-): void {
-  const doc = (root.ownerDocument ?? root) as Document;
-  const sheet = styles.styleSheet && sheetForDocument(styles.styleSheet, doc);
-
-  if (sheet && !root.adoptedStyleSheets.includes(sheet)) {
-    root.adoptedStyleSheets.unshift(sheet);
-  }
 }

@@ -3,9 +3,12 @@ import {
   expect,
   fixture,
   html,
+  nextFrame,
   unsafeStatic,
 } from '@open-wc/testing';
 import { css, LitElement } from 'lit';
+import { spy } from 'sinon';
+import { frameFixture } from '../testing/helpers.spec.js';
 import {
   type AdoptedStylesController,
   addAdoptedStylesController,
@@ -164,5 +167,27 @@ describe('Adopted styles controller', () => {
       expect(adoptedSelectors(host)).to.eql([':host']);
       host.adopted.shouldAdoptStyles(false);
     });
+  });
+
+  it('leaves the styles of its old document after a move into another window', async () => {
+    const tagName = unsafeStatic(tag);
+    const host = await fixture<AdoptingHost>(html`<${tagName}></${tagName}>`);
+    const home = host.parentElement!;
+    const doc = (await frameFixture()).contentDocument!;
+
+    host.adopted.shouldAdoptStyles(true);
+    doc.body.append(host);
+
+    const update = spy(host.adopted, 'updateAdoptedStyles');
+
+    try {
+      addDocumentStyle('.after-the-move { color: red; }');
+      await nextFrame();
+
+      expect(update.called).to.be.false;
+    } finally {
+      update.restore();
+      home.append(host);
+    }
   });
 });

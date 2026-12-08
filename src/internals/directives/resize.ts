@@ -1,7 +1,6 @@
 import { directive, type PartInfo } from 'lit/async-directive.js';
 import { setStyles } from '../utils/dom.js';
 import {
-  type Point,
   type PointerOperationOptions,
   PointerOperationDirective,
   type PointerOperationState,
@@ -103,7 +102,7 @@ class ResizableDirective extends PointerOperationDirective<
     // The page can scroll during the operation, so measure the target again.
     // The reads come before the writes below, which would force a layout.
     const edges = target.getBoundingClientRect();
-    const origin = this._getGhostOrigin(operation);
+    const origin = this._getGhostOrigin(ghost);
 
     this._updateDimensions(event, edges);
 
@@ -146,10 +145,11 @@ class ResizableDirective extends PointerOperationDirective<
   }
 
   /** Puts the ghost at the start edge of the target, which is the right edge in RTL. */
-  private _placeGhost(edges: DOMRect, measured?: Point): void {
-    const operation = this._operation!;
-    const { ghost, current, rtl } = operation;
-    const origin = measured ?? this._getGhostOrigin(operation);
+  private _placeGhost(
+    edges: DOMRect,
+    origin = this._getGhostOrigin(this._operation!.ghost)
+  ): void {
+    const { ghost, current, rtl } = this._operation!;
 
     this._translate(ghost, {
       x: (rtl ? edges.right - current.width : edges.x) - origin.x,

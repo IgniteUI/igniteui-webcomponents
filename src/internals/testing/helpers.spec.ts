@@ -3,6 +3,7 @@ import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
 import { type SinonSpy, stub } from 'sinon';
 import { type CalendarDay, toCalendarDay } from '../date/model.js';
 import { getCenterPoint } from '../utils/dom.js';
+import type { ElementWindow } from '../utils/element-window.js';
 import { toKebabCase } from '../utils/strings.js';
 
 /** The shadow roots of `root` and its descendants, nested ones included. */
@@ -253,40 +254,74 @@ export async function withDocumentSheets<R>(
 }
 
 /**
- * Adds an iframe with `style` and resolves when its empty page loads. The page
- * has a doctype, as an application page does, so it is in standards mode. An
- * `about:blank` page is in quirks mode, where a percentage height resolves
- * against the viewport.
+ * An empty page with a doctype, so in standards mode, as an application page
+ * is. An `about:blank` page is in quirks mode, where a percentage height
+ * resolves against the viewport.
  */
+const BLANK_PAGE =
+  '<!doctype html><html lang="en"><head></head><body></body></html>';
+
+/** Loads {@link BLANK_PAGE} into `iframe`, a new document each time, and resolves when it loads. */
+export async function loadBlankPage(iframe: HTMLIFrameElement): Promise<void> {
+  const loaded = oneEvent(iframe, 'load');
+  iframe.srcdoc = BLANK_PAGE;
+  await loaded;
+}
+
+/** Adds an iframe with `style` and resolves when its blank page loads. */
 export async function frameFixture(style = ''): Promise<HTMLIFrameElement> {
   const container = await fixture<HTMLDivElement>(html`<div></div>`);
   const iframe = document.createElement('iframe');
 
   iframe.style.cssText = style;
-  iframe.srcdoc = '<!doctype html><html lang="en"><body></body></html>';
-
-  const loaded = oneEvent(iframe, 'load');
   container.append(iframe);
-  await loaded;
+  await loadBlankPage(iframe);
 
   return iframe;
 }
 
-/** Runs `fn` as in a browser without `document.activeViewTransition`. */
+/** Opens a popout with a blank page. The caller closes it. */
+export function openPopout(): ElementWindow {
+  const view = window.open('', '_blank', 'popup,width=900,height=700');
+  expect(view, 'the browser blocked the popout').to.exist;
+
+  view!.document.write(BLANK_PAGE);
+  view!.document.close();
+  return view as ElementWindow;
+}
+
+/** The rules of `sheet`, as text. */
+export function sheetText(sheet: CSSStyleSheet): string {
+  return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+}
+
+/**
+ * Runs `fn` as in a browser without `document.activeViewTransition`, in this
+ * window and in each of `views`, which have their own `Document.prototype`.
+ */
 export async function withoutActiveViewTransition(
-  fn: () => unknown
+  fn: () => unknown,
+  ...views: ElementWindow[]
 ): Promise<void> {
   const property = 'activeViewTransition';
-  const descriptor = Object.getOwnPropertyDescriptor(
+  const prototypes = [
     Document.prototype,
-    property
-  )!;
-  Reflect.deleteProperty(Document.prototype, property);
+    ...views.map((view) => view.Document.prototype),
+  ];
+  const descriptors = prototypes.map((prototype) =>
+    Object.getOwnPropertyDescriptor(prototype, property)!
+  );
+
+  for (const prototype of prototypes) {
+    Reflect.deleteProperty(prototype, property);
+  }
 
   try {
     await fn();
   } finally {
-    Object.defineProperty(Document.prototype, property, descriptor);
+    prototypes.forEach((prototype, index) =>
+      Object.defineProperty(prototype, property, descriptors[index])
+    );
   }
 }
 

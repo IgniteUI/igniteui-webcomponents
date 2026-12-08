@@ -22,6 +22,7 @@ import type { IgcChatResourceStrings } from '#internals/i18n/EN/chat.resources.j
 import { chatResourcesMap } from '#internals/i18n/utils.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { I18nMixin, type I18nMixinConfig } from '#internals/mixins/i18n.js';
+import { requestFrame } from '#internals/timing.js';
 import { isEmpty } from '#internals/utils/arrays.js';
 import { all } from '#themes/chat/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -494,7 +495,7 @@ export default class IgcChatComponent extends I18nMixin(
 
   private _scrollToBottom(): void {
     // Read in the frame, after the layout that the update caused.
-    requestAnimationFrame(() => {
+    requestFrame(this, () => {
       // The user can scroll up before the frame.
       if (this._followNewest) {
         this._scrollListToBottom();

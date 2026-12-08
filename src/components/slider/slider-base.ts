@@ -36,9 +36,10 @@ import { blazorDeepImport } from '#internals/decorators/blazorDeepImport.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { createTimer } from '#internals/timing.js';
 import { isLTR, pointToFraction } from '#internals/utils/dom.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import {
   addSafeEventListener,
-  toggleEventListener,
+  createMovableListener,
 } from '#internals/utils/events.js';
 import {
   asNumber,
@@ -124,9 +125,13 @@ export class IgcSliderBaseComponent extends LitElement {
   private _numberFormat?: Intl.NumberFormat;
   protected _activeThumb?: HTMLElement;
 
-  private readonly _thumbLabelTimer = createTimer(() => {
-    this._thumbLabelsVisible = false;
-  }, 750);
+  private readonly _thumbLabelTimer = createTimer(
+    () => {
+      this._thumbLabelsVisible = false;
+    },
+    750,
+    this
+  );
 
   @state()
   protected _thumbLabelsVisible = false;
@@ -652,16 +657,18 @@ export class IgcSliderBaseComponent extends LitElement {
    * reaches a dialog around the slider.
    */
   private _listenForEscape(active: boolean): void {
-    toggleEventListener(globalThis, active, 'keydown', this._handleEscape, {
-      capture: true,
-    });
+    this._escapeListener(active ? windowOf(this) : undefined);
   }
 
-  private readonly _handleEscape = (event: Event): void => {
-    if (isKey(event as KeyboardEvent, escapeKey)) {
-      this._dismissThumbLabels();
-    }
-  };
+  private readonly _escapeListener = createMovableListener(
+    ['keydown'],
+    (event) => {
+      if (isKey(event as KeyboardEvent, escapeKey)) {
+        this._dismissThumbLabels();
+      }
+    },
+    { capture: true }
+  );
 
   /** Moves the active thumb to the step nearest to the pointer. */
   private _updateSlider(clientX: number) {

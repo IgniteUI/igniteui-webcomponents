@@ -25,6 +25,8 @@ import { shadowOptions } from '#internals/decorators/shadow-options.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { addLocaleController } from '#internals/i18n/i18n-controller.js';
 import { partMap } from '#internals/part-map.js';
+import { type CancelTimer, requestFrame } from '#internals/timing.js';
+import { adoptStylesOnce } from '#internals/utils/element-window.js';
 import { asNumber } from '#internals/utils/math.js';
 import { all } from '#themes/tile-manager/themes/container.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -35,8 +37,9 @@ import { parseTrackSizes } from './resize-util.js';
 import { applyLayout, serializeTiles } from './serializer.js';
 import { styles as shared } from './themes/shared/tile-manager.common.css.js';
 import { styles } from './themes/tile-manager.base.css.js';
+import { styles as transitionStyles } from './themes/view-transitions.base.css.js';
 import IgcTileComponent from './tile.js';
-import { adoptTransitionStyles, childTiles } from './transitions.js';
+import { childTiles } from './transitions.js';
 
 /* blazorAdditionalDependency: IgcTileComponent */
 /**
@@ -103,7 +106,7 @@ export default class IgcTileManagerComponent extends LitElement {
     requestUpdate: false,
   });
 
-  private _fitFrame = 0;
+  private _fitFrame?: CancelTimer;
 
   /** The count that the last change replaced, until the frame of the change ends. */
   private _replacedColumns = 0;
@@ -226,7 +229,7 @@ export default class IgcTileManagerComponent extends LitElement {
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    adoptTransitionStyles(this.ownerDocument);
+    adoptStylesOnce(this.ownerDocument, transitionStyles);
   }
 
   protected override firstUpdated(): void {
@@ -262,8 +265,8 @@ export default class IgcTileManagerComponent extends LitElement {
     // In the frame of a count change, a resize comes from that change.
     const replaced = this._replacedColumns;
 
-    cancelAnimationFrame(this._fitFrame);
-    this._fitFrame = requestAnimationFrame(() => this._fitColumns(replaced));
+    this._fitFrame?.();
+    this._fitFrame = requestFrame(this, () => this._fitColumns(replaced));
   }
 
   /**
@@ -291,7 +294,7 @@ export default class IgcTileManagerComponent extends LitElement {
 
     style.setProperty('--_fit-columns', `${count}`);
     this._replacedColumns = current;
-    requestAnimationFrame(() => {
+    requestFrame(this, () => {
       this._replacedColumns = 0;
     });
   }

@@ -25,6 +25,7 @@
     - [CSS Shadow parts](#css-shadow-parts)
     - [CSS custom properties](#css-custom-properties)
   - [Test scenarios](#test-scenarios)
+    - [In another window](#in-another-window)
     - [Initial render](#initial-render)
     - [DOM](#dom)
     - [Highlight stylesheet tree scope](#highlight-stylesheet-tree-scope)
@@ -47,6 +48,7 @@
 |       4 | 2026-10-26 | The same search keeps the match   |
 |       5 | 2026-10-29 | Colors kept in other components   |
 |       6 | 2026-11-04 | Content observed; early search    |
+|       7 | 2026-12-08 | Highlights and rules in the window of an iframe |
 
 ## Overview
 
@@ -233,43 +235,48 @@ None applicable.
 | ----------- | ------------------- |
 | `Highlight` | `highlight.spec.ts` |
 
+### In another window
+
+1. A highlight moved into the document of an iframe registers its highlights and adopts its `::highlight()` rules
+   there. A move back registers them in this page again.
+
 ### Initial render
 
-1. A `search-text` set in the markup produces its matches on the first render.
+2. A `search-text` set in the markup produces its matches on the first render.
 
 ### DOM
 
-2. The component is defined and passes the accessibility audit.
+3. The component is defined and passes the accessibility audit.
 
 ### Highlight stylesheet tree scope
 
-3. The stylesheet is adopted by the tree scope of the projected content, not by the render root of the component.
-4. The stylesheet is re-targeted when the host moves to another tree scope.
-5. The stylesheet stays in the shadow root of a themed component when the theme changes.
-6. The stylesheet is removed from its tree scope when the host disconnects.
+4. The stylesheet is adopted by the tree scope of the projected content, not by the render root of the component.
+5. The stylesheet is re-targeted when the host moves to another tree scope.
+6. The stylesheet stays in the shadow root of a themed component when the theme changes.
+7. The stylesheet is removed from its tree scope when the host disconnects.
 
 ### Highlight colors
 
-7. With a theme palette, a match inside an element that sets the four custom property names has the same colors as a
+8. With a theme palette, a match inside an element that sets the four custom property names has the same colors as a
    match outside it.
-8. The matches take the colors of the four custom properties set on the host.
-9. The matches keep the host colors after a theme change.
-10. The matches of a highlight inside a nested highlight take the colors of their own host, and the matches of the
+9. The matches take the colors of the four custom properties set on the host.
+10. The matches keep the host colors after a theme change.
+11. The matches of a highlight inside a nested highlight take the colors of their own host, and the matches of the
     nested highlight take the colors of the nested host.
-11. A reconnect adopts the color sheet of the host only once.
+12. A reconnect adopts the color sheet of the host only once.
 
 ### API tests
 
-12. Changing `searchText` produces the matching number of matches.
-13. `caseSensitive` restricts the matching to the exact case, and a space matches any run of whitespace.
-14. `next()` and `previous()` move the active match, and `previous()` wraps to the last one from the first.
-15. `setActive()` sets the active match to the given index.
-16. `search()` picks up content that was added or removed after the previous search.
-17. Setting `searchText` or `caseSensitive` again to its value keeps the active match, and a change runs the search
+13. Changing `searchText` produces the matching number of matches.
+14. `caseSensitive` restricts the matching to the exact case, and a space matches any run of whitespace.
+15. `next()` and `previous()` move the active match, and `previous()` wraps to the last one from the first.
+16. `setActive()` sets the active match to the given index.
+17. `search()` picks up content that was added or removed after the previous search.
+18. Setting `searchText` or `caseSensitive` again to its value keeps the active match, and a change runs the search
     again.
-18. A `searchText` set after the host connects and before the first render produces its matches at once.
-19. An added, an edited and a removed node run the search again.
-20. A node added before the active match keeps that match active, and so does new text after it in its text node.
+19. A `searchText` set after the host connects and before the first render produces its matches at once.
+20. An added, an edited and a removed node run the search again.
+21. A node added before the active match keeps that match active, and so does new text after it in its text node.
     When the text of the active match goes, the first match becomes active.
 
 ### Not covered by the suite

@@ -1,0 +1,199 @@
+import { type CSSResultOrNative, isServer } from 'lit';
+import { getOrInsertComputed } from './objects.js';
+
+/*
+ * The element window is the window of the document that holds an element now.
+ * It is the library window until the application moves the element into the
+ * document of another same-origin window, such as an iframe or a popout. See
+ * "Element window" in the coding guidelines.
+ */
+
+/** A window with its own constructors, such as `CSSStyleSheet`. */
+export type ElementWindow = Window & typeof globalThis;
+
+/** The document of `node`, `node` itself when it is a document, or the library document without `node`. */
+export function documentOf(node?: Node): Document {
+  return node
+    ? (node.ownerDocument ?? (node as Document))
+    : // oxlint-disable-next-line no-restricted-properties -- the fallback
+      globalThis.document;
+}
+
+/**
+ * Returns the window of the document that holds `target` now, `target` when it
+ * is a window, or the library window without `target`. Returns `undefined`
+ * during SSR and for a document without a window, such as the document of a
+ * closed popout.
+ */
+export function windowOf(target?: Node | Window): ElementWindow | undefined {
+  if (isServer) {
+    return undefined;
+  }
+
+  if (target && !('nodeType' in target)) {
+    return target as ElementWindow;
+  }
+
+  return (documentOf(target).defaultView as ElementWindow | null) ?? undefined;
+}
+
+/** Whether `doc` is the document of the library window. */
+export function isLibraryDocument(doc: Document): boolean {
+  return doc === documentOf();
+}
+
+/**
+ * The source text of the sheets of each `CSSResult`. A copy parses it: the
+ * serialized rules lose a longhand that a shorthand with `var()` sets.
+ */
+const sourceText = new WeakMap<CSSStyleSheet, string>();
+
+/** The copy of each sheet for each document of another window. */
+const sheetCopies = new WeakMap<
+  Document,
+  WeakMap<CSSStyleSheet, CSSStyleSheet>
+>();
+
+/** The copy of each set of sheets for each document of another window. */
+const sheetSetCopies = new WeakMap<
+  Document,
+  WeakMap<ReadonlySet<CSSStyleSheet>, ReadonlySet<CSSStyleSheet>>
+>();
+
+/** The constructed sheet of a style. Undefined during SSR. */
+export function toSheet(style: CSSResultOrNative): CSSStyleSheet | undefined {
+  if ('cssRules' in style) {
+    return style;
+  }
+
+  const sheet = style.styleSheet;
+
+  if (sheet && !sourceText.has(sheet)) {
+    sourceText.set(sheet, style.cssText);
+  }
+
+  return sheet;
+}
+
+/**
+ * Returns the sheet of `style` for `doc`. A document adopts only the sheets of
+ * its own window, so the document of another window gets a copy, made once.
+ * Returns `undefined` during SSR and for a document without a window.
+ */
+export function sheetFor(
+  style: CSSResultOrNative,
+  doc: Document
+): CSSStyleSheet | undefined {
+  const sheet = toSheet(style);
+  const view = doc.defaultView as ElementWindow | null;
+
+  if (!(sheet && view)) {
+    return undefined;
+  }
+
+  // Built by the window of `doc`.
+  if (sheet.constructor === view.CSSStyleSheet) {
+    return sheet;
+  }
+
+  return getOrInsertComputed(
+    getOrInsertComputed(sheetCopies, doc, () => new WeakMap()),
+    sheet,
+    () => {
+      const copy = new view.CSSStyleSheet();
+      copy.replaceSync(
+        sourceText.get(sheet) ??
+          Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+      );
+      return copy;
+    }
+  );
+}
+
+/**
+ * Returns `sheets` in the library document, or the same set of copies for
+ * `doc` on each call. Returns `undefined` for a document without a window.
+ */
+export function sheetsFor(
+  sheets: ReadonlySet<CSSStyleSheet>,
+  doc: Document
+): ReadonlySet<CSSStyleSheet> | undefined {
+  if (isLibraryDocument(doc)) {
+    return sheets;
+  }
+
+  return doc.defaultView
+    ? getOrInsertComputed(
+        getOrInsertComputed(sheetSetCopies, doc, () => new WeakMap()),
+        sheets,
+        () => new Set(Array.from(sheets, (sheet) => sheetFor(sheet, doc)!))
+      )
+    : undefined;
+}
+
+/**
+ * Adds `styles` before the other adopted sheets of `root`, unless it has them,
+ * so the sheets of the application win a tie.
+ */
+export function adoptStylesOnce(
+  root: Document | ShadowRoot,
+  ...styles: CSSResultOrNative[]
+): void {
+  const doc = documentOf(root);
+
+  for (const style of styles.toReversed()) {
+    const sheet = sheetFor(style, doc);
+
+    if (sheet && !root.adoptedStyleSheets.includes(sheet)) {
+      root.adoptedStyleSheets.unshift(sheet);
+    }
+  }
+}
+
+/** One value for each element window. */
+export type WindowStore<T> = {
+  /** The value of the window of `node`, if it has one. */
+  get(node: Node): T | undefined;
+  /** The value of the window of `node`, made on first use. Undefined without a window. */
+  ensure(node: Node): T | undefined;
+};
+
+/** Creates a {@link WindowStore}, whose values go with their windows. */
+export function createWindowStore<T>(
+  create: (view: ElementWindow) => T
+): WindowStore<T> {
+  const values = new WeakMap<Window, T>();
+
+  return {
+    get(node) {
+      const view = windowOf(node);
+      return view && values.get(view);
+    },
+    ensure(node) {
+      const view = windowOf(node);
+      return view && getOrInsertComputed(values, view, () => create(view));
+    },
+  };
+}
+
+/** The setup keys that each document has run. */
+const documentSetups = new WeakMap<Document, Set<symbol>>();
+
+/**
+ * Runs `setup` once for each document and `key`, with the window of the
+ * document, such as a listener that a module adds once and keeps. A navigated
+ * iframe has a new document, so it runs again there.
+ */
+export function onceForDocument(
+  doc: Document,
+  key: symbol,
+  setup: (view: ElementWindow) => void
+): void {
+  const keys = getOrInsertComputed(documentSetups, doc, () => new Set());
+  const view = doc.defaultView as ElementWindow | null;
+
+  if (view && !keys.has(key)) {
+    keys.add(key);
+    setup(view);
+  }
+}

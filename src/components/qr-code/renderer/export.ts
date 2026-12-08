@@ -1,4 +1,6 @@
+import { startTimeout } from '#internals/timing.js';
 import { setOrRemoveAttribute } from '#internals/utils/dom.js';
+import { documentOf } from '#internals/utils/element-window.js';
 import type { QrCodeExportFormat } from '../types.js';
 import { snapToPixels } from './snap.js';
 
@@ -188,6 +190,7 @@ export async function rasterizeSvg(
 
   try {
     const image = await loadImage(url);
+    // oxlint-disable-next-line no-restricted-globals -- a detached canvas only draws
     const canvas = document.createElement('canvas');
     canvas.width = dimension;
     canvas.height = dimension;
@@ -223,14 +226,14 @@ export function canCopySvg(): boolean {
   return ClipboardItem.supports(MIME_TYPES.svg);
 }
 
-/** Triggers the browser download dialog for the given file. */
-export function downloadFile(file: File): void {
+/** Triggers the browser download dialog for the given file, in the element window of `node`. */
+export function downloadFile(file: File, node: Node): void {
   const url = URL.createObjectURL(file);
-  const anchor = document.createElement('a');
+  const anchor = documentOf(node).createElement('a');
   anchor.href = url;
   anchor.download = file.name;
   anchor.click();
 
   // Revoke after the current task so the navigation has captured the URL.
-  setTimeout(() => URL.revokeObjectURL(url));
+  startTimeout(node, () => URL.revokeObjectURL(url));
 }

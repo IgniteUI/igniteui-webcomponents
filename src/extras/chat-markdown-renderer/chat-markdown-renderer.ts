@@ -2,6 +2,8 @@ import DOMPurify from 'dompurify';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { Marked, Renderer, type Tokens } from 'marked';
 import type { Highlighter } from 'shiki/bundle/web';
+import { isHTMLElement } from '#internals/utils/dom.js';
+import { documentOf } from '#internals/utils/element-window.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import type { IgcChatMessage } from '../../components/chat/types.js';
 
@@ -123,7 +125,8 @@ export interface MarkdownRenderer {
 
 // The app follows or routes its own links, so only links to another origin open a new tab.
 function opensInNewTab(href: string): boolean {
-  const base = globalThis.document?.baseURI;
+  // The renderer builds markup in the library window, against its page.
+  const base = documentOf()?.baseURI;
 
   // Without a document, a relative link stays in the app.
   if (!URL.canParse(href, base)) {
@@ -144,21 +147,22 @@ let linkParser: HTMLTemplateElement | undefined;
 // Marked keeps character references in the href, such as `&#104;ttps:` for `https:`,
 // and the browser follows the decoded value.
 function renderedHref(html: string, fallback: string): string {
-  if (!globalThis.document) {
+  // An inert template only parses, in the library document.
+  const doc = documentOf();
+
+  if (!doc) {
     return fallback;
   }
 
-  linkParser ??= document.createElement('template');
+  linkParser ??= doc.createElement('template');
   linkParser.innerHTML = html;
   return linkParser.content.firstElementChild?.getAttribute('href') ?? fallback;
 }
 
 // Only link elements: the named controls of a form can replace its methods.
 function setLinkTarget(node: Element): void {
-  const isLink =
-    node instanceof HTMLAnchorElement ||
-    node instanceof HTMLAreaElement ||
-    node instanceof SVGAElement;
+  // Only HTML and SVG have link elements of these names.
+  const isLink = node.localName === 'a' || isHTMLElement(node, 'area');
 
   if (!isLink) {
     return;
