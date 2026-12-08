@@ -117,9 +117,12 @@ describe('Timing utilities', () => {
       iframe.remove();
       startTimeout(node, callback);
       requestFrame(node, callback);
+      const timer = createTimer(callback, 0, node);
+      timer.start();
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(callback.called).to.be.false;
+      expect(timer.active).to.be.false;
     });
 
     it('moves the pending timers of a node that moved home when its window goes away', async () => {
@@ -152,18 +155,41 @@ describe('Timing utilities', () => {
       expect(timer.active).to.be.false;
     });
 
+    it('keeps the timers of a node that a later pagehide listener moves out', async () => {
+      const iframe = await frameFixture();
+      const node = document.createElement('div');
+      const callback = spy();
+      const timer = createTimer(callback, 20, node);
+
+      iframe.contentDocument!.body.append(node);
+      timer.start();
+      iframe.contentWindow!.addEventListener('pagehide', () =>
+        document.body.append(node)
+      );
+      iframe.remove();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      node.remove();
+
+      expect(callback.calledOnce).to.be.true;
+      expect(timer.active).to.be.false;
+    });
+
     it('stops the timers of a node that goes away with its window', async () => {
       const iframe = await frameFixture();
       const node = iframe.contentDocument!.body;
       const callback = spy();
 
+      const timer = createTimer(callback, 10, node);
+
       startTimeout(node, callback, 10);
       startInterval(node, callback, 10);
       requestFrame(node, callback);
+      timer.start();
       iframe.remove();
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(callback.called).to.be.false;
+      expect(timer.active).to.be.false;
     });
 
     it('cancels a timer that moved to another window', async () => {

@@ -54,9 +54,10 @@ function handlePointerMove(event: PointerEvent): void {
 
 /**
  * A press in a frame of the page moves the focus into it, which blurs the
- * window of the page. Only a blur of the window of the press ends the press.
+ * window of the page. Only a blur of the window of the press ends the press,
+ * or the `pagehide` of that window when it goes away before the release.
  */
-function handleBlur(event: Event): void {
+function handlePressWindowLeave(event: Event): void {
   if (event.currentTarget === pressWindow) {
     scheduleRelease();
   }
@@ -114,7 +115,8 @@ export function trackPointerPress(node?: Node): void {
     // A release that the page does not get, for example on the popup of a
     // native select, must not hold the keyboard use that follows.
     view.addEventListener('keydown', scheduleRelease, true);
-    view.addEventListener('blur', handleBlur);
+    view.addEventListener('blur', handlePressWindowLeave);
+    view.addEventListener('pagehide', handlePressWindowLeave);
   });
 }
 

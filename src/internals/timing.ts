@@ -21,8 +21,9 @@ const MOVE_ON_PAGEHIDE = Symbol('move the timers on pagehide');
 /**
  * A timer on the element window of its target. When another window than the
  * library window goes away first, the timer arms again in the window that
- * holds the target now, as after a move home. A target that goes away with the
- * window stops it.
+ * holds the target after the `pagehide` of that window, as after a move home.
+ * A target that goes away with the window stops it, and the timer is no longer
+ * armed.
  */
 class ElementWindowTimer {
   private readonly _target: Node | Window | undefined;
@@ -34,6 +35,11 @@ class ElementWindowTimer {
     this._target = target;
     this._arm = arm;
     this._start();
+  }
+
+  /** Whether a run is armed. A run that started, a cancel and a lost window end it. */
+  public get armed(): boolean {
+    return this._cancelArm !== undefined;
   }
 
   public readonly cancel = (): void => {
@@ -54,6 +60,8 @@ class ElementWindowTimer {
   }
 
   private readonly _settle = (): void => {
+    this._cancelArm = undefined;
+
     if (this._armedIn) {
       pendingTimers.get(this._armedIn)?.delete(this);
       this._armedIn = undefined;
@@ -74,10 +82,13 @@ class ElementWindowTimer {
     if (!isLibraryDocument(doc)) {
       onceForDocument(doc, MOVE_ON_PAGEHIDE, (each) =>
         each.addEventListener('pagehide', (event) => {
+          // After all the listeners, as one of the app that moves a node out.
           if (!event.persisted) {
-            for (const timer of pendingTimers.get(doc) ?? []) {
-              timer.move();
-            }
+            startTimeout(undefined, () => {
+              for (const timer of pendingTimers.get(doc) ?? []) {
+                timer.move();
+              }
+            });
           }
         })
       );
@@ -87,16 +98,12 @@ class ElementWindowTimer {
   }
 }
 
-/**
- * Runs `callback` once, `delay` milliseconds from now, on the timers of the
- * element window of `target`. A hidden window slows its own timers down, so a
- * popout must not use the timers of an opener tab in the background.
- */
-export function startTimeout(
+/** Arms `callback` once, `delay` milliseconds from now. See {@link startTimeout}. */
+function armTimeout(
   target: Node | Window | undefined,
   callback: () => void,
-  delay = 0
-): CancelTimer {
+  delay: number
+): ElementWindowTimer {
   let since: number | undefined;
 
   return new ElementWindowTimer(target, (view, settle) => {
@@ -110,7 +117,20 @@ export function startTimeout(
       callback();
     }, wait);
     return () => view.clearTimeout(id);
-  }).cancel;
+  });
+}
+
+/**
+ * Runs `callback` once, `delay` milliseconds from now, on the timers of the
+ * element window of `target`. A hidden window slows its own timers down, so a
+ * popout must not use the timers of an opener tab in the background.
+ */
+export function startTimeout(
+  target: Node | Window | undefined,
+  callback: () => void,
+  delay = 0
+): CancelTimer {
+  return armTimeout(target, callback, delay).cancel;
 }
 
 /** Runs `callback` every `delay` milliseconds, as {@link startTimeout} does once. */
@@ -162,26 +182,19 @@ export function createTimer(
   defaultDelay = 0,
   node?: Node
 ): Timer {
-  let cancel: CancelTimer | undefined;
+  let timer: ElementWindowTimer | undefined;
 
   return {
     get active(): boolean {
-      return cancel !== undefined;
+      return timer?.armed ?? false;
     },
     start(delay = defaultDelay): void {
-      cancel?.();
-      cancel = startTimeout(
-        node,
-        () => {
-          cancel = undefined;
-          callback();
-        },
-        delay
-      );
+      timer?.cancel();
+      timer = armTimeout(node, callback, delay);
     },
     stop(): void {
-      cancel?.();
-      cancel = undefined;
+      timer?.cancel();
+      timer = undefined;
     },
   };
 }

@@ -306,10 +306,38 @@ describe('Combo data source binding', () => {
     home.append(combo);
     iframe.remove();
     await waitUntil(() => requests.length === 2, 'the search does not load');
-    requests[1].answer();
-    await flush();
 
-    expect(combo.loading).to.be.false;
+    expect(requests[1].request).to.eql({
+      searchText: '',
+      caseSensitive: false,
+      startIndex: 0,
+      count: 10,
+    });
+  });
+
+  it('keeps a pending search when the app moves the combo home in the pagehide of its window', async () => {
+    const home = combo.parentElement!;
+    const iframe = await frameFixture();
+    const view = iframe.contentWindow!;
+
+    bind({ debounce: 20 });
+    view.document.body.append(combo);
+    await open();
+    requests[0].answer();
+    await flush();
+    simulateInput(searchNative, { value: 'ber' });
+    // Without the focus, the move does not clear the search and start it again.
+    searchNative.blur();
+    view.addEventListener('pagehide', () => home.append(combo));
+    iframe.remove();
+    await waitUntil(() => requests.length === 2, 'the search does not load');
+
+    expect(requests[1].request).to.eql({
+      searchText: '',
+      caseSensitive: false,
+      startIndex: 0,
+      count: 10,
+    });
   });
 
   describe('Search', () => {

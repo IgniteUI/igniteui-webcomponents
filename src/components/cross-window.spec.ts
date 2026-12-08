@@ -231,5 +231,19 @@ describe('Cross-window moves', () => {
         baseline
       );
     });
+
+    it(`keeps an element that moves home in the pagehide of ${kind === 'iframe' ? 'an iframe' : 'a popout'} responsive`, async () => {
+      const { element } = await fixtureTag('igc-checkbox');
+      const home = element.parentElement!;
+      const testWindow = await openTestWindow(kind);
+
+      testWindow.view.document.body.append(element);
+      // Chromium and WebKit remove the listeners of the nodes that stay.
+      testWindow.view.addEventListener('pagehide', () => home.append(element));
+      await testWindow.close();
+      element.click();
+
+      expect((element as HTMLInputElement).checked).to.be.true;
+    });
   }
 });

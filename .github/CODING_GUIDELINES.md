@@ -55,8 +55,10 @@ Code that depends on a window uses the element window at the time of the call, n
 
 `registerComponent()` handles the shadow root styles of every component, through `supportElementWindows()`. The
 first render root in another window and each move adopt copies of the sheets, and a window that goes away runs the
-disconnect path of its elements. The browser runs the disconnect of a move after the adoption, so read the document
-of a disconnect from a field that the connect set, not from `ownerDocument`.
+disconnect path of its elements. Chromium and WebKit also remove the event listeners of those nodes, so the README asks
+the application to move an element out before its window closes, or in its `pagehide`. The browser runs the
+disconnect of a move after the adoption, so read the document of a disconnect from a field that the connect set, not
+from `ownerDocument`.
 
 The lint rules `no-restricted-globals` and `no-restricted-properties` reject the globals of the library window in
 `src`. Some code must use the library window. Mark each such line with
