@@ -11,7 +11,11 @@ import { LitElement, html as litHtml } from 'lit';
 import { spy } from 'sinon';
 
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { withDocumentSheets } from '#internals/testing/helpers.spec.js';
+import {
+  frameFixture,
+  withDocumentSheets,
+} from '#internals/testing/helpers.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import { configureTheme } from '#theming/config.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
@@ -40,6 +44,38 @@ describe('Highlight', () => {
       quas.
     </igc-highlight>`;
   }
+
+  describe('In another window', () => {
+    it('registers its highlights and adopts its rules in its element window', async () => {
+      highlight = await fixture(createHighlightWithInitialMatch());
+      const home = highlight.parentElement!;
+      const view = (await frameFixture()).contentWindow as ElementWindow;
+      const own = (registry: HighlightRegistry) =>
+        Array.from(registry.keys()).filter((id) =>
+          id.startsWith('igc-highlight-')
+        );
+
+      view.document.body.append(highlight);
+
+      try {
+        expect(highlight.size).to.equal(1);
+        expect(own(view.CSS.highlights)).to.have.length(2);
+        expect(own(CSS.highlights)).to.be.empty;
+        expect(
+          view.document.adoptedStyleSheets.some((sheet) =>
+            Array.from(sheet.cssRules).some((rule) =>
+              rule.cssText.includes('::highlight')
+            )
+          )
+        ).to.be.true;
+      } finally {
+        home.append(highlight);
+      }
+
+      expect(own(view.CSS.highlights)).to.be.empty;
+      expect(own(CSS.highlights)).to.have.length(2);
+    });
+  });
 
   describe('Initial render', () => {
     beforeEach(async () => {

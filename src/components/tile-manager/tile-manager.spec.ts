@@ -15,19 +15,30 @@ import { range } from 'lit/directives/range.js';
 import { match, restore, spy, stub } from 'sinon';
 import { getActiveViewTransition } from '#animations/view-transition.js';
 import { internalsOf } from '#internals/controllers/internals.js';
+import { escapeKey } from '#internals/controllers/keys.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
+  expectCloseTo,
+  frameFixture,
   isFocused,
   isUnderPageLayer,
+  openPopout,
   viewTransitionComplete,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
-import { simulateClick } from '#internals/testing/simulate.spec.js';
+import {
+  simulateClick,
+  simulateKeyboard,
+  simulateLostPointerCapture,
+  simulatePointerDown,
+  simulatePointerMove,
+} from '#internals/testing/simulate.spec.js';
 import { firstOf } from '#internals/utils/arrays.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
-import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
+import { styles as transitionStyles } from './themes/view-transitions.base.css.js';
 import IgcTileManagerComponent from './tile-manager.js';
 import IgcTileComponent from './tile.js';
 
@@ -1137,29 +1148,26 @@ describe('Tile Manager component', () => {
       expect(tile.style.viewTransitionClass).to.equal('');
     });
 
-    it('fades the new content of a maximizing tile in with a theme style sheet', async () => {
+    it('fades the new content of a maximizing tile in', async () => {
       const tile = tileManager.tiles[0];
 
-      // The theme style sheets style the view transitions of the tiles.
-      await withDocumentSheets([bootstrap.styleSheet!], async () => {
-        simulateClick(getActionButtons(tile)[0]);
+      simulateClick(getActionButtons(tile)[0]);
 
-        const transition = getActiveViewTransition()!;
-        await transition.ready;
+      const transition = getActiveViewTransition()!;
+      await transition.ready;
 
-        const fadeIn = document
-          .getAnimations()
-          .find(
-            (animation) =>
-              animation instanceof CSSAnimation &&
-              animation.animationName === 'igc-tile-fade-in' &&
-              (animation.effect as KeyframeEffect).pseudoElement ===
-                `::view-transition-new(${tile.style.viewTransitionName})`
-          );
+      const fadeIn = document
+        .getAnimations()
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation &&
+            animation.animationName === 'igc-tile-fade-in' &&
+            (animation.effect as KeyframeEffect).pseudoElement ===
+              `::view-transition-new(${tile.style.viewTransitionName})`
+        );
 
-        expect(fadeIn).to.exist;
-        await transition.finished;
-      });
+      expect(fadeIn).to.exist;
+      await transition.finished;
     });
 
     it('aligns the transition of a right-to-left tile to its right edge', async () => {
@@ -1296,6 +1304,282 @@ describe('Tile Manager component', () => {
       await getActiveViewTransition()?.finished;
 
       expect(tile.style.viewTransitionName).to.equal('chart');
+    });
+  });
+
+  describe('View transition rules', () => {
+    allowMotion();
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+    });
+
+    it('adds its view transition rules to the document on connect and in a transition', async () => {
+      const [maximize] = getActionButtons(tileManager.tiles[0]);
+      const application = new CSSStyleSheet();
+
+      await withDocumentSheets([], async () => {
+        document.adoptedStyleSheets = [];
+        tileManager.parentElement!.append(tileManager);
+
+        expect(document.adoptedStyleSheets).to.have.ordered.members([
+          transitionStyles.styleSheet,
+        ]);
+
+        // The application replaces the adopted sheets.
+        document.adoptedStyleSheets = [application];
+
+        for (const _ of [1, 2]) {
+          simulateClick(maximize);
+          await getActiveViewTransition()?.finished;
+
+          expect(document.adoptedStyleSheets).to.have.ordered.members([
+            transitionStyles.styleSheet,
+            application,
+          ]);
+        }
+      });
+    });
+
+    it('lets a rule of the application with the same specificity override its view transition rules', async () => {
+      const tile = tileManager.tiles[0];
+      const application = new CSSStyleSheet();
+      const zIndexes: string[] = [];
+
+      await withDocumentSheets([], async () => {
+        document.adoptedStyleSheets = [application];
+
+        for (const selector of [
+          '::view-transition-group(*)',
+          '::view-transition-group(*.igc-tile-resize)',
+        ]) {
+          application.replaceSync(`${selector} { z-index: 5; }`);
+          simulateClick(getActionButtons(tile)[0]);
+
+          const transition = getActiveViewTransition()!;
+          await transition.ready;
+
+          zIndexes.push(
+            getComputedStyle(
+              document.documentElement,
+              `::view-transition-group(${tile.style.viewTransitionName})`
+            ).zIndex
+          );
+          await transition.finished;
+        }
+      });
+
+      expect(zIndexes).to.deep.equal(['1', '5']);
+    });
+  });
+
+  describe('In an iframe', () => {
+    allowMotion();
+
+    let iframe: HTMLIFrameElement;
+    let doc: Document;
+
+    /** Expects `ghost`, in the document of the iframe, to cover `tile`. */
+    function expectToCover(ghost: Element, tile: Element): void {
+      const box = tile.getBoundingClientRect();
+      const covered = ghost.getBoundingClientRect();
+
+      expectCloseTo(
+        [covered.x, covered.y, covered.width, covered.height],
+        [box.x, box.y, box.width, box.height],
+        1
+      );
+    }
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+      iframe = await frameFixture(
+        'width: 1000px; height: 1000px; margin: 30px; border: 5px solid'
+      );
+      doc = iframe.contentDocument!;
+
+      for (const tile of tileManager.tiles) {
+        tile.colSpan = 1;
+        tile.rowSpan = 1;
+      }
+
+      tileManager.dragMode = 'tile';
+      doc.body.append(tileManager);
+      await elementUpdated(tileManager);
+    });
+
+    afterEach(() => {
+      // The fixture cleanup removes only the containers in this page.
+      tileManager.remove();
+    });
+
+    it('adds its view transition rules to the document of the iframe and runs its transitions there', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulateClick(getActionButtons(tile)[0]);
+
+      const transition = doc.activeViewTransition!;
+      const [sheet] = doc.adoptedStyleSheets;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+      expect(
+        Array.from(sheet.cssRules).some((rule) =>
+          rule.cssText.includes('igc-tile-resize')
+        )
+      ).to.be.true;
+
+      await transition.finished;
+      expect(tile.maximized).to.be.true;
+    });
+
+    it('covers the dragged tile with the drag ghost and cancels the drag on Escape', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulatePointerDown(tile);
+
+      const ghost = doc.querySelector('[data-drag-ghost]')!;
+
+      expect(document.querySelector('[data-drag-ghost]'), 'in this page').to.be
+        .null;
+      expectToCover(ghost, tile);
+      // The library document creates the copy, so it is an upgraded tile.
+      expect(ghost).to.be.instanceOf(IgcTileComponent);
+      expect(ghost.shadowRoot).to.exist;
+
+      // The cancel event waits for the restore to apply.
+      const cancelled = oneEvent(tile, 'igcTileDragCancel');
+      simulateKeyboard(tile, escapeKey);
+
+      expect(doc.querySelector('[data-drag-ghost]')).to.be.null;
+      await cancelled;
+    });
+
+    it('swaps the tiles in a view transition of the iframe', async () => {
+      const [dragged, target] = tileManager.tiles;
+      const { x, y } = getCenterPoint(target);
+
+      simulatePointerDown(dragged);
+      simulatePointerMove(
+        dragged,
+        { clientX: x, clientY: y },
+        { x: 1, y: 1 },
+        3
+      );
+
+      const transition = doc.activeViewTransition!;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+
+      await transition.finished;
+      simulateLostPointerCapture(dragged);
+      await elementUpdated(tileManager);
+
+      expect([dragged.position, target.position]).to.eql([1, 0]);
+    });
+
+    it('covers the resized tile with the resize ghost and cancels the resize on Escape', async () => {
+      const tile = tileManager.tiles[0];
+      tileManager.resizeMode = 'always';
+      await elementUpdated(tileManager);
+
+      const corner =
+        tile.renderRoot.querySelector<HTMLElement>('[part~="trigger"]')!;
+      simulatePointerDown(corner);
+      await elementUpdated(tile);
+
+      expectToCover(doc.querySelector('[data-resize-ghost]')!, tile);
+
+      const cancelled = oneEvent(tile, 'igcTileResizeCancel');
+      simulateKeyboard(corner, escapeKey);
+      await cancelled;
+
+      expect(doc.querySelector('[data-resize-ghost]')).to.be.null;
+    });
+
+    it('adds rows of a minimum height in rem when a resize passes the last row', async () => {
+      // 200px with the default root font size.
+      tileManager.minRowHeight = '12.5rem';
+      tileManager.resizeMode = 'always';
+      await elementUpdated(tileManager);
+
+      const tile = tileManager.tiles[0];
+      const handle = tile.renderRoot.querySelector<HTMLElement>(
+        '[part~="trigger-bottom"]'
+      )!;
+      const start = getCenterPoint(handle);
+      const pointerY = 900;
+      const rowStep =
+        200 + Number.parseFloat(getComputedStyle(getTileManagerBase()).rowGap);
+
+      simulatePointerDown(handle, { clientX: start.x, clientY: start.y });
+      await elementUpdated(tile);
+      simulatePointerMove(handle, { clientY: pointerY });
+      await elementUpdated(tile);
+      simulateLostPointerCapture(handle);
+      await doc.activeViewTransition?.finished;
+      await elementUpdated(tile);
+
+      // Past the last row, the span rounds up to whole rows of the minimum
+      // height, so the tile ends less than one row below the pointer.
+      const { bottom } = tile.getBoundingClientRect();
+
+      expect(bottom).to.be.at.least(pointerY);
+      expect(bottom).to.be.below(pointerY + rowStep);
+    });
+  });
+
+  describe('In a popout', () => {
+    let popout: ElementWindow;
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+      popout = openPopout();
+      // `allowMotion()` emulates the media of this page only.
+      stub(popout, 'matchMedia').returns({ matches: false } as MediaQueryList);
+
+      tileManager.dragMode = 'tile';
+      popout.document.body.append(tileManager);
+      await elementUpdated(tileManager);
+    });
+
+    afterEach(() => {
+      popout.close();
+    });
+
+    it('adds its view transition rules to the popout and runs its transitions there', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulateClick(getActionButtons(tile)[0]);
+
+      const transition = popout.document.activeViewTransition!;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+      expect(
+        popout.document.adoptedStyleSheets.some((sheet) =>
+          Array.from(sheet.cssRules).some((rule) =>
+            rule.cssText.includes('igc-tile-resize')
+          )
+        )
+      ).to.be.true;
+
+      await transition.finished;
+      expect(tile.maximized).to.be.true;
+    });
+
+    it('puts the drag ghost into the popout', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulatePointerDown(tile);
+
+      expect(document.querySelector('[data-drag-ghost]')).to.be.null;
+      expect(popout.document.querySelector('[data-drag-ghost]')).to.exist;
+
+      const cancelled = oneEvent(tile, 'igcTileDragCancel');
+      simulateKeyboard(tile, escapeKey);
+      await cancelled;
     });
   });
 

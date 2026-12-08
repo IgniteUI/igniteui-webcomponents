@@ -1680,3 +1680,158 @@ export const ProjectBoard: Story = {
     `;
   },
 };
+
+// The doctype keeps the page of the other window in standards mode. An
+// `about:blank` page is in quirks mode, where the grid of the manager takes the
+// height of the page instead of growing with its tiles.
+const otherPage =
+  '<!doctype html><html lang="en"><head></head><body><main></main></body></html>';
+
+/**
+ * Gives the page of another window the theme and the styles of this page, as
+ * an application page loads its own theme.
+ */
+function copyPageStyles(doc: Document): void {
+  doc.head.replaceChildren(
+    ...Array.from(
+      document.querySelectorAll('link[rel="stylesheet"], style'),
+      (style) => style.cloneNode(true)
+    )
+  );
+}
+
+export const InAnotherWindow: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A tile manager that moves between this page, the document of an iframe and a popout, as a dashboard that opens a panel in a frame or in its own window. The manager renders in this page first, because only the window that loads the library defines its elements. In the other window, the manager adds its view transition rules to that document, so maximize, resize and drag animate there, and the drag and resize ghosts follow the pointer there. The other page copies the theme and the styles of this page, as an application page loads its own theme. When the popout closes, the manager moves back to this page.',
+      },
+    },
+  },
+  render: () => {
+    const manager = createRef<IgcTileManagerComponent>();
+    const page = createRef<HTMLElement>();
+    const frame = createRef<HTMLIFrameElement>();
+    const status = createRef<HTMLElement>();
+
+    const moveTo = (doc: Document | null, where: string) => {
+      const tiles = manager.value!;
+
+      if (doc) {
+        copyPageStyles(doc);
+        doc.querySelector('main')!.append(tiles);
+      } else {
+        page.value!.append(tiles);
+      }
+
+      page.value!.hidden = doc !== null;
+      status.value!.textContent = `The tile manager is in ${where}.`;
+    };
+
+    const openPopout = () => {
+      const popout = window.open(
+        '',
+        'tile-manager-popout',
+        'popup,width=900,height=600'
+      );
+
+      if (!popout) {
+        status.value!.textContent = 'The browser blocked the popout.';
+        return;
+      }
+
+      popout.document.write(otherPage);
+      popout.document.close();
+      moveTo(popout.document, 'the popout');
+      popout.addEventListener('pagehide', () => moveTo(null, 'this page'), {
+        once: true,
+      });
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .tm-frame-layout {
+          display: grid;
+          gap: 1rem;
+        }
+
+        /* The other page copies these rules, so its own width sets its columns. */
+        .tm-store {
+          --column-count: 1;
+        }
+
+        @media (min-width: 32rem) {
+          .tm-store {
+            --column-count: 2;
+          }
+        }
+
+        @media (min-width: 60rem) {
+          .tm-store {
+            --column-count: 4;
+          }
+        }
+
+        .tm-frame-layout iframe {
+          box-sizing: border-box;
+          width: 100%;
+          height: 28rem;
+          border: 1px dashed var(--ig-gray-500);
+          border-radius: 0.375rem;
+        }
+      </style>
+      <div class="tm-frame-layout">
+        <div class="tm-toolbar">
+          <h3>Store overview</h3>
+          <igc-button
+            variant="outlined"
+            @click=${() => moveTo(null, 'this page')}
+          >
+            This page
+          </igc-button>
+          <igc-button
+            variant="outlined"
+            @click=${() => moveTo(frame.value!.contentDocument, 'the iframe')}
+          >
+            The iframe
+          </igc-button>
+          <igc-button @click=${openPopout}>Open in a popout</igc-button>
+        </div>
+        <p ${ref(status)} role="status">The tile manager is in this page.</p>
+        <div ${ref(page)}>
+          <igc-tile-manager
+            ${ref(manager)}
+            class="tm-store"
+            drag-mode="tile-header"
+            resize-mode="hover"
+            min-row-height="8rem"
+            gap="1rem"
+          >
+            ${kpiTile('Revenue', '$12,480', 'up', '8% more than last Tuesday')}
+            ${kpiTile('Orders', '184', 'up', '12 more than last Tuesday')}
+            ${kpiTile('Conversion', '3.2%', 'down', '0.4 points lower')}
+            <igc-tile>
+              <h3 slot="title">Low stock</h3>
+              <ul class="tm-list">
+                <li>
+                  <span>Rain jacket, M</span><span class="muted">3 left</span>
+                </li>
+                <li>
+                  <span>Wool beanie, grey</span>
+                  <span class="muted">5 left</span>
+                </li>
+              </ul>
+            </igc-tile>
+          </igc-tile-manager>
+        </div>
+        <iframe
+          ${ref(frame)}
+          title="Embedded dashboard"
+          srcdoc=${otherPage}
+        ></iframe>
+      </div>
+    `;
+  },
+};

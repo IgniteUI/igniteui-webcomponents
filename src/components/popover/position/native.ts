@@ -1,5 +1,7 @@
-import { isPopoverOpen } from '#internals/utils/dom.js';
-import { toggleEventListener } from '#internals/utils/events.js';
+import { type CancelTimer, requestFrame } from '#internals/timing.js';
+import { isHTMLElement, isPopoverOpen } from '#internals/utils/dom.js';
+import { windowOf } from '#internals/utils/element-window.js';
+import { createMovableListener } from '#internals/utils/events.js';
 import {
   applyArrowStyles,
   getPlacementSide,
@@ -28,7 +30,7 @@ export function shouldUseNativeAnchorPositioning(
     return forced === 'native';
   }
 
-  return target instanceof HTMLElement;
+  return isHTMLElement(target);
 }
 
 /**
@@ -41,7 +43,13 @@ export function shouldUseNativeAnchorPositioning(
 export class NativePositionStrategy extends PopoverPositionStrategy {
   /** The anchor that the container currently shows against. */
   private _shownSource?: Element;
-  private _arrowFrame = 0;
+  private _arrowFrame?: CancelTimer;
+  /** The scroll and resize listeners of the arrow, on the element window. */
+  private readonly _arrowListener = createMovableListener(
+    ['scroll', 'resize'],
+    () => this._scheduleArrowUpdate(),
+    SCROLL_LISTENER_OPTIONS
+  );
 
   /**
    * Detects the removal of the anchor. It misses the removal of a shadow host
@@ -128,18 +136,13 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
   private _syncArrowListeners(
     active = this._host.arrow != null && isPopoverOpen(this._container)
   ): void {
-    toggleEventListener(
-      window,
-      active,
-      'scroll',
-      this._scheduleArrowUpdate,
-      SCROLL_LISTENER_OPTIONS
+    this._arrowListener(
+      active && this._container ? windowOf(this._container) : undefined
     );
-    toggleEventListener(window, active, 'resize', this._scheduleArrowUpdate);
 
     if (!active) {
-      cancelAnimationFrame(this._arrowFrame);
-      this._arrowFrame = 0;
+      this._arrowFrame?.();
+      this._arrowFrame = undefined;
     }
   }
 
@@ -152,8 +155,8 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
       return;
     }
 
-    this._arrowFrame = requestAnimationFrame(() => {
-      this._arrowFrame = 0;
+    this._arrowFrame = requestFrame(this._container, () => {
+      this._arrowFrame = undefined;
       this._updateArrow();
     });
   };

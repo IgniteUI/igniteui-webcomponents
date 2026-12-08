@@ -43,7 +43,7 @@ import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { HydrationMixin } from '#internals/mixins/hydration.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
-import { createTimer } from '#internals/timing.js';
+import { createTimer, requestFrame } from '#internals/timing.js';
 import { isEmpty } from '#internals/utils/arrays.js';
 import {
   getElementFromPath,
@@ -274,7 +274,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   private readonly _copyTimer = createTimer(
     () => (this._copyStatus = 'copy'),
-    COPY_RESET_DELAY
+    COPY_RESET_DELAY,
+    this
   );
 
   private readonly _panelContext: ColorPanelContext = {
@@ -528,7 +529,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     if (this._markerStale) {
       this._markerStale = false;
       // Wait for the paint, then move the marker to the color.
-      requestAnimationFrame(() => this[syncMarker]());
+      requestFrame(this, () => this[syncMarker]());
     }
 
     const key = colorKey(this._color);

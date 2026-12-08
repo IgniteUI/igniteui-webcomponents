@@ -113,7 +113,11 @@ class HiddenUntilFoundController implements ReactiveController {
     }
 
     revealing.add(this);
-    (this._timer ??= createTimer(() => this._end())).start();
+    (this._timer ??= createTimer(
+      () => this._end(),
+      0,
+      event.currentTarget as Node
+    )).start();
 
     if (!this._options.reveal()) {
       // Stops the reveal where the browser follows the standard. Elsewhere,

@@ -199,6 +199,7 @@ export class ChatState {
   /** @internal */
   public showActionsTooltip(target: Element, message: string): void {
     if (!this._actionsTooltip) {
+      // oxlint-disable-next-line no-restricted-globals -- the library document creates library elements
       this._actionsTooltip = document.createElement(
         IgcTooltipComponent.tagName
       );
@@ -213,6 +214,7 @@ export class ChatState {
   /** @internal */
   public showActionToast(content: string): void {
     if (!this._actionToast) {
+      // oxlint-disable-next-line no-restricted-globals -- the library document creates library elements
       this._actionToast = document.createElement(IgcToastComponent.tagName);
       this._actionToast.displayTime = 3000;
       this._host.renderRoot.appendChild(this._actionToast);

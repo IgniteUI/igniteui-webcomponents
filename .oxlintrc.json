@@ -45,6 +45,68 @@
         "no-console": "off",
         "no-control-regex": "off"
       }
+    },
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "document", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "window", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "matchMedia", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "requestAnimationFrame", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "cancelAnimationFrame", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "setTimeout", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "clearTimeout", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "setInterval", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "clearInterval", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "devicePixelRatio", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "CSSStyleSheet", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "ResizeObserver", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "IntersectionObserver", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "Highlight", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "StaticRange", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "Element", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLInputElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLSlotElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLAnchorElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "ShadowRoot", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "KeyboardEvent", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "File", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLTextAreaElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLSelectElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "HTMLAreaElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "SVGAElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "CSSTransition", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "CSSAnimation", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "CSSImportRule", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." }
+        ],
+        "no-restricted-properties": [
+          "error",
+          { "object": "globalThis", "property": "document", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "addEventListener", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "removeEventListener", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "matchMedia", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "requestAnimationFrame", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "cancelAnimationFrame", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "setTimeout", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "clearTimeout", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "setInterval", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "clearInterval", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "devicePixelRatio", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "getSelection", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "CSS", "property": "highlights", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "CSS", "property": "registerProperty", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.spec.ts", "src/internals/testing/**"],
+      "rules": {
+        "no-restricted-globals": "off",
+        "no-restricted-properties": "off"
+      }
     }
   ]
 }

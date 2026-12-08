@@ -13,6 +13,7 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
   finishAnimationsFor,
+  frameFixture,
   getAnimationsFor,
 } from '#internals/testing/helpers.spec.js';
 import {
@@ -24,6 +25,7 @@ import {
   simulateScroll,
 } from '#internals/testing/simulate.spec.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import { shouldUseNativeAnchorPositioning } from '../popover/position/native.js';
 import { setPopoverPositionStrategy } from '../popover/position/types.js';
 import type { TooltipRect } from '../types.js';
@@ -2188,6 +2190,38 @@ describe('Tooltip', () => {
       expect(tooltip.open).to.be.false;
       expect(eventSpy.callCount).to.equal(1);
       expect(eventSpy.firstCall).calledWith('igcClosed', { cancelable: false });
+    });
+  });
+
+  describe('In another window', () => {
+    it('hides on Escape in the window of an iframe', async () => {
+      const container = await fixture(createTooltips());
+      const home = container.parentElement!;
+      const [tooltip] = container.querySelectorAll(IgcTooltipComponent.tagName);
+      const view = (await frameFixture()).contentWindow as ElementWindow;
+
+      view.document.body.append(container);
+
+      try {
+        tooltip.hideDelay = 0;
+        await tooltip.show();
+        await showComplete(tooltip);
+
+        // The hide waits for a timer of the iframe, which sinon does not fake.
+        view.document.documentElement.dispatchEvent(
+          new view.KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            composed: true,
+          })
+        );
+        await new Promise((resolve) => view.setTimeout(resolve, 10));
+        await hideComplete(tooltip);
+
+        expect(tooltip.open).to.be.false;
+      } finally {
+        home.append(container);
+      }
     });
   });
 

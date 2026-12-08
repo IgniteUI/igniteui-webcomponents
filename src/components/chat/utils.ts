@@ -133,6 +133,7 @@ export function isImageAttachment(
 ): boolean {
   return (
     isImageType(attachment.type) ||
-    (!(attachment instanceof File) && isImageType(attachment.file?.type))
+    // A `File` has no `file`.
+    ('file' in attachment && isImageType(attachment.file?.type))
   );
 }

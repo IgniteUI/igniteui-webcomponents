@@ -1,7 +1,7 @@
-import { isServer } from 'lit';
+import { createAbortHandle } from '#internals/abort-handler.js';
 import { escapeKey, isKey } from '#internals/controllers/keys.js';
 import { isEmpty, lastOf } from '#internals/utils/arrays.js';
-import { toggleEventListener } from '#internals/utils/events.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import type IgcTooltipComponent from './tooltip.js';
 
 type TooltipHideCallback = () => unknown;
@@ -12,19 +12,8 @@ class TooltipEscapeCallbacks {
     TooltipHideCallback
   >();
 
-  private _syncListener(): void {
-    /* c8 ignore next 3 */
-    if (isServer) {
-      return;
-    }
-
-    toggleEventListener(
-      globalThis,
-      !isEmpty(this._collection),
-      'keydown',
-      this
-    );
-  }
+  /** Removes the `keydown` listeners of the element windows. */
+  private readonly _listeners = createAbortHandle();
 
   public add(
     instance: IgcTooltipComponent,
@@ -35,21 +24,32 @@ class TooltipEscapeCallbacks {
     }
 
     this._collection.set(instance, hideCallback);
-    this._syncListener();
+    // A second add of the same listener to a window does nothing.
+    windowOf(instance)?.addEventListener('keydown', this, {
+      signal: this._listeners.signal,
+    });
   }
 
   public remove(instance: IgcTooltipComponent): void {
-    if (this._collection.delete(instance)) {
-      this._syncListener();
+    if (this._collection.delete(instance) && isEmpty(this._collection)) {
+      this._listeners.abort();
     }
   }
 
   /** @internal */
   public handleEvent(event: KeyboardEvent): void {
-    if (isKey(event, escapeKey)) {
-      // The last registered tooltip is the last one shown.
-      lastOf(Array.from(this._collection.values()))?.();
+    if (!isKey(event, escapeKey)) {
+      return;
     }
+
+    // The last registered tooltip of the window is the last one shown there.
+    const hide = lastOf(
+      Array.from(this._collection).filter(
+        ([instance]) => windowOf(instance) === event.currentTarget
+      )
+    )?.[1];
+
+    hide?.();
   }
 }
 

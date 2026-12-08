@@ -64,6 +64,7 @@ function relayThemeChange({
 }
 
 if (!isServer) {
+  // oxlint-disable-next-line no-restricted-properties -- one theme for all windows, set in the library window
   globalThis.addEventListener(CHANGE_THEME_EVENT, relayThemeChange);
 }
 
@@ -71,7 +72,8 @@ export function getTheme(): ChangeThemeEventDetail {
   if (!(theme && themeVariant)) {
     const rootStyles = isServer
       ? undefined
-      : getComputedStyle(document.documentElement);
+      : // oxlint-disable-next-line no-restricted-globals -- one theme for all windows
+        getComputedStyle(document.documentElement);
     const foundTheme = rootStyles?.getPropertyValue('--ig-theme').trim();
     const foundVariant = rootStyles
       ?.getPropertyValue('--ig-theme-variant')

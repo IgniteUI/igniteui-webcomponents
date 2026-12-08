@@ -113,7 +113,7 @@ export function bindComboDataSource<T extends object>(
   }: ComboDataSourceOptions = {}
 ): ComboDataBinding {
   const disposal = new AbortController();
-  const search = createTimer(() => void load(0), debounce);
+  const search = createTimer(() => void load(0), debounce, combo);
   const { mode } = combo.filteringOptions;
   // The values asked for: in flight, or not found by the source.
   const requested = new Set<unknown>();

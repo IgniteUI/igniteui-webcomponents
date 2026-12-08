@@ -594,10 +594,11 @@ export default class IgcQrCodeComponent extends HostAriaMixin(LitElement) {
         : await rasterizeSvg(svgBlob, dimension, format);
 
     const name = ensureExtension(fileName?.trim() || 'qr-code', format);
+    // oxlint-disable-next-line no-restricted-globals -- a returned value keeps the library realm, as events do
     const file = new File([blob], name, { type: MIME_TYPES[format] });
 
     if (download) {
-      downloadFile(file);
+      downloadFile(file, this);
     }
 
     return file;

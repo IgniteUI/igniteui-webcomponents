@@ -192,7 +192,7 @@ class DraggableDirective extends PointerOperationDirective<
     // transition, the transition layer can take the hit test, so it decides.
     const stays =
       previous !== null &&
-      !getActiveViewTransition() &&
+      !getActiveViewTransition(operation.target.ownerDocument) &&
       matchTarget(previous) &&
       isPointInsideElement(previous, clientX, clientY);
 

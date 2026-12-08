@@ -1,30 +1,32 @@
+import { documentOf } from '#internals/utils/element-window.js';
 import { getPrefersReducedMotion } from './player.js';
 
 /**
- * The last transition from `startViewTransition` until it finishes, for the
- * browsers without `document.activeViewTransition`.
+ * The last transition from `startViewTransition` in each document until it
+ * finishes, for the browsers without `document.activeViewTransition`.
  */
-let started: ViewTransition | null = null;
+const started = new WeakMap<Document, ViewTransition>();
 
-/** Starts a document view transition, skipped on reduced motion. */
+/** Starts a view transition of `doc`, skipped on reduced motion. */
 export function startViewTransition(
+  doc: Document,
   callback: ViewTransitionUpdateCallback
 ): ViewTransition {
-  const transition = document.startViewTransition(callback);
+  const transition = doc.startViewTransition(callback);
 
   // A skipped transition rejects `ready`.
   transition.ready.catch(() => {});
 
-  if (getPrefersReducedMotion()) {
+  if (getPrefersReducedMotion(doc)) {
     transition.skipTransition();
   } else {
     const clear = () => {
-      if (started === transition) {
-        started = null;
+      if (started.get(doc) === transition) {
+        started.delete(doc);
       }
     };
 
-    started = transition;
+    started.set(doc, transition);
     transition.finished.then(clear, clear);
   }
 
@@ -32,14 +34,18 @@ export function startViewTransition(
 }
 
 /**
- * Returns the running view transition of the document. A browser without
+ * Returns the running view transition of `doc`. A browser without
  * `document.activeViewTransition` gives only a transition from
  * `startViewTransition`.
  */
-export function getActiveViewTransition(): ViewTransition | null {
-  const document = globalThis.document;
+export function getActiveViewTransition(
+  doc: Document | undefined = documentOf()
+): ViewTransition | null {
+  if (!doc) {
+    return null;
+  }
 
-  return document && 'activeViewTransition' in document
-    ? document.activeViewTransition
-    : started;
+  return 'activeViewTransition' in doc
+    ? doc.activeViewTransition
+    : (started.get(doc) ?? null);
 }

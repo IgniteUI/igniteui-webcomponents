@@ -13,7 +13,7 @@ import {
   isPopoverOpen,
   setStyles,
 } from '#internals/utils/dom.js';
-import { toggleEventListener } from '#internals/utils/events.js';
+import { createMovableListener } from '#internals/utils/events.js';
 import { isString } from '#internals/utils/types.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import type { PopoverScrollStrategy } from '../types.js';
@@ -79,6 +79,12 @@ export default class IgcPopoverComponent extends LitElement {
 
   /** The proxy anchor of `anchorRect`. */
   private _rectAnchor?: HTMLElement;
+  /** The `scroll` listener of the `close` scroll strategy, on the document. */
+  private readonly _scrollListener = createMovableListener(
+    ['scroll'],
+    () => this.dispatchEvent(new CustomEvent('igcPopoverScrollClose')),
+    SCROLL_LISTENER_OPTIONS
+  );
 
   private readonly _slots = addSlotController(this, {
     slots: Slots,
@@ -333,18 +339,12 @@ export default class IgcPopoverComponent extends LitElement {
 
   /** Reads the container, which can stay closed while `open` is true. */
   private _syncScrollStrategy(): void {
-    toggleEventListener(
-      document,
-      isPopoverOpen(this._container) && this.scrollStrategy === 'close',
-      'scroll',
-      this._handleRootScroll,
-      SCROLL_LISTENER_OPTIONS
+    this._scrollListener(
+      isPopoverOpen(this._container) && this.scrollStrategy === 'close'
+        ? this.ownerDocument
+        : undefined
     );
   }
-
-  private readonly _handleRootScroll = (): void => {
-    this.dispatchEvent(new CustomEvent('igcPopoverScrollClose'));
-  };
 
   //#endregion
 
@@ -355,7 +355,7 @@ export default class IgcPopoverComponent extends LitElement {
    * the ancestors do not apply.
    */
   private _createRectAnchor(): HTMLElement {
-    const anchor = document.createElement('div');
+    const anchor = this.ownerDocument.createElement('div');
 
     anchor.popover = 'manual';
     anchor.setAttribute('aria-hidden', 'true');

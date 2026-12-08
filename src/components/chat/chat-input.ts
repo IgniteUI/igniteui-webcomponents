@@ -99,21 +99,25 @@ export default class IgcChatInputComponent extends HydrationMixin(LitElement) {
   private _userIsTyping = false;
   private _userLastTypeTime = Date.now();
 
-  private readonly _typingTimer = createTimer(() => {
-    if (!this._userIsTyping) {
-      return;
-    }
+  private readonly _typingTimer = createTimer(
+    () => {
+      if (!this._userIsTyping) {
+        return;
+      }
 
-    // The delay can grow after the timer starts, so defer the stop.
-    const remaining =
-      this._userLastTypeTime + this._state.stopTypingDelay - Date.now();
+      // The delay can grow after the timer starts, so defer the stop.
+      const remaining =
+        this._userLastTypeTime + this._state.stopTypingDelay - Date.now();
 
-    if (remaining > 0) {
-      this._typingTimer.start(remaining);
-    } else {
-      this._setTypingStateAndEmit(false);
-    }
-  });
+      if (remaining > 0) {
+        this._typingTimer.start(remaining);
+      } else {
+        this._setTypingStateAndEmit(false);
+      }
+    },
+    0,
+    this
+  );
 
   private readonly _chat = addChatStateConsumer(this);
 
