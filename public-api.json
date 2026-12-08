@@ -3560,7 +3560,7 @@
         "shape"
       ],
       "cssProperties": [
-        "--border-radius",
+        "--ig-skeleton-border-radius",
         "--ig-skeleton-shape-color"
       ]
     },

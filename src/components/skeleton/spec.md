@@ -45,6 +45,7 @@
 | Version | Date       | Notes                 |
 | ------: | ---------- | --------------------- |
 |       1 | 2026-12-07 | Initial specification |
+|       2 | 2026-12-08 | Theme: `igniteui-theming` schema for every theme; `--ig-skeleton-border-radius` replaces `--border-radius` and the fallback radius; shapes keep a border in forced colors; `breathe` scales 1/1.02 → 1, so the shapes stay inside their elements |
 
 ## Overview
 
@@ -103,7 +104,8 @@ matches the element or the text that it covers.
 While loading, the content is transparent and inert, and a shape covers each visible part of the content. Only the
 shapes have a fill: nothing is drawn behind them. The shapes animate as `animation` selects:
 
-- `breathe`: opacity 0.6 → 1 → 0.6 and scale 1 → 1.02 → 1, 1.5s, ease-in-out, infinite.
+- `breathe`: opacity 0.6 → 1 → 0.6 and scale 1/1.02 → 1 → 1/1.02, 1.5s, ease-in-out, infinite. This is the 1.02
+  growth of the design, shifted so that a shape is the size of its element at the peak and never goes past it.
 - `wave`: translateY 0 → −6px → 0, 1s, ease-in-out, infinite. Each shape starts 0.1s after the one before it, and the
   delay restarts after 10 shapes.
 - `none`: static shapes.
@@ -144,7 +146,7 @@ Set `animation="none"` for static shapes.
 ```css
 igc-skeleton {
   --ig-skeleton-shape-color: #dcdcdc;
-  --border-radius: 4px;
+  --ig-skeleton-border-radius: 4px;
 }
 ```
 
@@ -191,10 +193,10 @@ Each `shape` part also carries the name of the active animation, `breathe` or `w
 
 ### CSS custom properties
 
-| Property                    | Description                                                                                   |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `--ig-skeleton-shape-color` | The background color of the placeholder shapes. Defaults to the gray 300 palette color.      |
-| `--border-radius`           | The border radius of the text shapes, and of each shape whose source element has no border radius. |
+| Property                       | Description                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--ig-skeleton-shape-color`    | The background color of the placeholder shapes. Gray 300 in light mode and gray 100 in dark mode, in every theme.                                            |
+| `--ig-skeleton-border-radius`  | The border radius of the text shapes, and of each shape whose source element has no border radius. Material 4px, Fluent 2px, Bootstrap 4px, Indigo 6px.     |
 
 ### CSS custom states
 
@@ -338,17 +340,17 @@ The block turns motion on with `allowMotion()`.
 - A shape over a leaf element keeps the border radius of the element, or of a shadow element at any depth that covers
   it, such as the base part of a component. A shape that fills a rounded clip takes the radius of the clip when the
   clip crops the source, such as an image in a round frame, or when the source has no radius. A shape that a rounded
-  clip crops but that does not fill the clip, such as the image at the top of a card, keeps the fallback radius on all
-  four corners. Text shapes and the other shapes use `--border-radius`, then a fallback derived from
-  `--ig-radius-factor`.
+  clip crops but that does not fill the clip, such as the image at the top of a card, keeps the
+  `--ig-skeleton-border-radius` radius on all four corners. Text shapes and the other shapes use
+  `--ig-skeleton-border-radius`, which scales with `--ig-radius-factor` from 0 to 24px.
 - The shapes are positioned in the local coordinates of the host, from the zoom and the scale of the transforms on
   the host and its ancestors at the time of the measurement. So a transform that ends later, for example the scale
   animation of a panel that opens, does not move them. A pixel radius in content that is zoomed against the host is
   not scaled. A rotation, and a transform inside the content that changes after the measurement, misalign them.
 - The shapes are in a layer that covers them, with 32px of room for their motion on the top side, and on the block-start
   side in a vertical writing mode (right for `vertical-rl`, left for `vertical-lr`) or else on the inline-start side.
-  The layer clips the other sides, so the scale of `breathe` adds no scrollable overflow there, at most 1% of the size
-  of a shape at the edge of the layer. In vertical text with `direction: rtl`, the top side is the inline-end side, so
+  The layer clips the other sides. `breathe` peaks at the size of the source, so the layer cuts no shape there, and
+  the shapes add no scrollable overflow. In vertical text with `direction: rtl`, the top side is the inline-end side, so
   in a scroll container the room above the shapes can add up to 32px of scrollable overflow.
 - While loading, every change in the content, every resize of the host or of a rendered content element, every scroll in
   the content and every web font load triggers a measurement, at most once for each animation frame. While idle or
@@ -358,10 +360,8 @@ The block turns motion on with `allowMotion()`.
   animation.
 - The `revealing` state ends when the animations of the content part end, so a reveal restyled with a longer
   duration keeps it. A reveal with an infinite animation keeps it until loading starts again.
-- The component has no schema in `igniteui-theming` yet. The design gives each theme its own shape color (gray 300 in
-  light mode, gray 100 in dark mode) and its own radius (Material 4px, Fluent 2px, Bootstrap 4px, Indigo 6px). Until
-  the schema exists, the shapes use gray 300 in both variants and a fallback radius derived from
-  `--ig-radius-factor`.
+- In forced colors the shapes have a transparent border, which the browser draws in the text color, because forced
+  colors removes their background.
 - The component announces nothing when loading ends. Pair it with a live region when the change must be announced.
 
 ## Accessibility

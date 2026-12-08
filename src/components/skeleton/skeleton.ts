@@ -15,6 +15,8 @@ import { addResizeObserverController } from '#internals/controllers/resize-obser
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { equal } from '#internals/utils/objects.js';
+import { all } from '#themes/skeleton/themes/themes.js';
+import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import { type Layer, measureShapes, type Rect } from './shape-measure.js';
 import { styles as shared } from './themes/shared/skeleton.common.css.js';
@@ -70,8 +72,8 @@ function rectStyles(
  * @csspart content - The wrapper around the slotted content.
  * @csspart shape - A placeholder shape over a leaf element or over a line of text.
  *
- * @cssproperty --ig-skeleton-shape-color - The background color of the placeholder shapes. Defaults to the gray 300 palette color.
- * @cssproperty --border-radius - The border radius of the text shapes, and of each shape whose source element has no border radius.
+ * @cssproperty --ig-skeleton-shape-color - The background color of the placeholder shapes.
+ * @cssproperty --ig-skeleton-border-radius - The border radius of the text shapes, and of each shape whose source element has no border radius.
  *
  * @cssstate revealing - Set after loading ends, until the content has faded in. Ends at once when loading starts again or the skeleton is disconnected.
  *
@@ -178,6 +180,11 @@ export default class IgcSkeletonComponent extends LitElement {
   public animation: 'none' | 'breathe' | 'wave' = 'breathe';
 
   //#endregion
+
+  constructor() {
+    super();
+    addThemingController(this, all);
+  }
 
   //#region Lit lifecycle methods
 

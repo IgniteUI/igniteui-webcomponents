@@ -1,9 +1,15 @@
 @use 'styles/utilities' as *;
+@use '../light/themes' as *;
 
-:host {
-    --_shape-color: var(--ig-skeleton-shape-color, #{color(gray, 300)});
-}
+$theme: $material;
 
 [part~='shape'] {
-    background-color: var(--_shape-color);
+    background-color: var-get($theme, 'shape-color');
+    border-radius: var-get($theme, 'border-radius');
+}
+
+@media (forced-colors: active) {
+    [part~='shape'] {
+        border: rem(1px) solid transparent;
+    }
 }

@@ -1,15 +1,16 @@
+@use 'sass:math';
 @use 'styles/utilities' as *;
 
 @keyframes breathe {
     0%,
     100% {
         opacity: 0.6;
-        transform: scale(1);
+        transform: scale(math.div(1, 1.02));
     }
 
     50% {
         opacity: 1;
-        transform: scale(1.02);
+        transform: scale(1);
     }
 }
 
@@ -67,7 +68,6 @@
 
 [part~='shape'] {
     position: absolute;
-    border-radius: var(--border-radius, #{border-radius(rem(6px), $max: rem(24px))});
 }
 
 [part~='breathe'] {
