@@ -368,8 +368,8 @@ export default class IgcStepperComponent extends EventEmitterMixin<IgcStepperCom
     );
   }
 
-  private _getStepHeader(step?: IgcStepComponent): HTMLElement | null {
-    return step?.renderRoot.querySelector('[data-step-header]') ?? null;
+  private _getStepHeader(step: IgcStepComponent): HTMLElement | null {
+    return step.renderRoot.querySelector('[data-step-header]');
   }
 
   //#endregion

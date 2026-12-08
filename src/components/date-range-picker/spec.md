@@ -122,6 +122,7 @@
 |      37 | 2026-12-02 | The labels of the new built-in ranges come from `igniteui-i18n-core` 2.1, and the languages of `igniteui-i18n-resources` 2.1 translate them; no English fallback for other locales |
 |      38 | 2026-12-02 | Another key from code with the same dates ends a dialog draft, as a value from code does |
 |      39 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
+|      40 | 2026-12-08 | Test scenarios for a clear before the first connect, the max message, an edit when code sets or clears the range, a custom range without dates, editors that read an empty root, and a format without date parts |
 
 ## Overview
 
@@ -788,7 +789,7 @@ The focus after the form checks and the `invalid` event rules come from the form
 
 ### Rendering and initialization
 
-1. Accepts a value and bounds set before the first render.
+1. Accepts a value and bounds set before the first render, and clears a value set before the first connect.
 2. Is initialized in the open state, in dropdown and in dialog mode.
 3. Renders the clear icon as soon as a start or an end date is defined.
 4. Exposes the `ranges` part of the predefined ranges area, and renders outlined and contained dialog buttons in the
@@ -861,7 +862,7 @@ The focus after the form checks and the `invalid` event rules come from the form
 ### Validation messages
 
 20. The validation message shows its dates as the picker displays them: the disabled date message shows the range
-    with the localized separator, and the min message shows the bound.
+    with the localized separator, and the min and max messages show the bound.
 
 ### Each layout
 
@@ -942,7 +943,8 @@ The same scenarios run for the single input and for two inputs.
     time, when the focus leaves the picker, and not when the focus moves to the other input. The calendar keeps the
     selected start while the typed start is incomplete and drops a blank one; a move of the focus to the other input
     shows the value again, also when the commit keeps the value; a new range from code keeps the edit of an end whose
-    date stays, as its editor does.
+    date stays, as its editor does, also a blank edit of an end that stays empty, and a cleared range drops the edit
+    of both ends.
 
 ### Two inputs slots
 
@@ -985,7 +987,8 @@ The groups run in each layout:
     midnight; the chip of `selectedRange` is selected with `aria-pressed`, passes the a11y audit, and stays selected
     after a click on it; `dateConstraints` and `disabled` disable chips, with the a11y audit, each kind of constraint
     is checked against the whole range, a range with one end checks that end, a click on the host of a disabled chip
-    does nothing, and the custom ranges are computed at render only while there are constraints.
+    does nothing, and the custom ranges are computed at render only while there are constraints. A custom range
+    without dates selects an empty range.
 
 ### Range mask parser - Parser initialization
 
@@ -1007,7 +1010,7 @@ The groups run in each layout:
 ### Range mask parser - Part Queries
 
 56. Gives the part at a cursor position and names the part at the caret by its end. The default part is the day,
-    else the hours, of the start date.
+    else the hours, of the start date, and no part for a format without date parts.
 
 ### Range mask parser - Range part spinning
 
@@ -1054,9 +1057,9 @@ The groups run in each layout:
 
 ### Range editors
 
-64. For each layout: the editors, the start editor first, and none in a root without them; the range of the editors;
-    the typed range and the typed date during an edit of the start, while the committed range stays; the focus on the
-    start editor after a pick, which selects its text only with two inputs. The edit is the range of the editors
+64. For each layout: the editors, the start editor first, and none in a root without them, which also read no range;
+    the range of the editors; the typed range and the typed date during an edit of the start, while the committed
+    range stays; the focus on the start editor after a pick, which selects its text only with two inputs. The edit is the range of the editors
     without an edit; during an edit of the start it keeps the typed order, the start of the previous range while the
     start is incomplete, and no start while it is blank. In the single input, the end at the
     caret, also at the edge of a part and nothing in the separator, gives the typed date; with two inputs, each

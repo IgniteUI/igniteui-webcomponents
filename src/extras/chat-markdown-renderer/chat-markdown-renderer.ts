@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { isServer } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { Marked, Renderer, type Tokens } from 'marked';
 import type { Highlighter } from 'shiki/bundle/web';
@@ -147,14 +148,13 @@ let linkParser: HTMLTemplateElement | undefined;
 // Marked keeps character references in the href, such as `&#104;ttps:` for `https:`,
 // and the browser follows the decoded value.
 function renderedHref(html: string, fallback: string): string {
-  // An inert template only parses, in the library document.
-  const doc = documentOf();
-
-  if (!doc) {
+  /* c8 ignore next 3 -- SSR only */
+  if (isServer) {
     return fallback;
   }
 
-  linkParser ??= doc.createElement('template');
+  // An inert template only parses, in the library document.
+  linkParser ??= documentOf().createElement('template');
   linkParser.innerHTML = html;
   return linkParser.content.firstElementChild?.getAttribute('href') ?? fallback;
 }

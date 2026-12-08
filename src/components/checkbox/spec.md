@@ -71,6 +71,7 @@ This directory hosts two form-associated components that share the same base imp
 |      16 | 2026-11-27 | Test scenarios mirror the `With a label`, `Synchronous validation` and `Initial checked state is submitted` blocks |
 |      17 | 2026-12-08 | The `indeterminate` part on the control and the indicator, so a parent such as the combo can export it in Firefox |
 |      18 | 2026-12-08 | The checkbox and switch themes match the parts by token, and a stylelint rule keeps it so. A checked indeterminate checkbox keeps its styles |
+|      19 | 2026-12-08 | Test scenario for the required validation message |
 
 ## Overview
 
@@ -472,6 +473,7 @@ Driven by `createFormAssociatedTestBed`, in both suites.
 In the checkbox suite.
 
 20. A required checkbox fails the form validation and the submission, and passes both after a click checks it.
+    While unchecked, it reports the required validation message.
 
 ### Initial checked state is submitted
 

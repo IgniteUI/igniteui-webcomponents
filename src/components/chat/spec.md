@@ -74,6 +74,7 @@
 |      14 | 2026-11-27 | Test scenarios mirror the `describe` blocks in suite order: `Interactions`, `Inner events`, `Attachments, focus and names` and `Rendering cost` |
 |      15 | 2026-12-08 | A new `messages` array without the previous last message scrolls the list to the bottom in WebKit too |
 |      16 | 2026-12-08 | The copy action writes to the clipboard of the window that holds the chat, so it works in a popout |
+|      17 | 2026-12-08 | Test scenarios for an async renderer, a canceled `igcAttachmentRemoved`, a drop without data transfer and a copy without a clipboard |
 
 ## Overview
 
@@ -489,7 +490,8 @@ The component exposes a part for every region it renders. The main groups are:
 ### Templates
 
 12. The `attachment`, `attachmentHeader` and `attachmentContent` renderers are used.
-13. The `message`, `messageHeader`, `messageContent` and `messageActions` renderers are used.
+13. The `message`, `messageHeader`, `messageContent` and `messageActions` renderers are used, and the result of an
+    async renderer renders when it resolves.
 14. The typing indicator and the text area renderers are used.
 
 ### Interactions
@@ -520,7 +522,7 @@ The groups follow the nested `describe` blocks of `Interactions`.
     activate the header.
 23. `igcTypingChange` is emitted for the start and the stop of typing, is emitted after a message is sent, is not
     emitted for <kbd>Tab</kbd>, and its stop is deferred when `stopTypingDelay` grows while the timer runs.
-24. `igcMessageCreated` and the attachment change event can be canceled.
+24. `igcMessageCreated`, `igcAttachmentAdded` and `igcAttachmentRemoved` can be canceled.
 
 #### Inner events
 
@@ -551,8 +553,8 @@ The groups follow the nested `describe` blocks of `Interactions`.
 35. The attach button opens the file picker. The file picker and a drop attach only the files that `acceptedFiles`
     allows and that are not attached yet, and emit no `igcAttachmentAdded` when no file remains. Without
     `acceptedFiles`, a drop accepts any file.
-36. A drag without data transfer does not mark the drop zone as dragging, and the dragging state stays until the
-    pointer leaves the drop zone.
+36. A drop without data transfer attaches nothing, a drag without data transfer does not mark the drop zone as
+    dragging, and the dragging state stays until the pointer leaves the drop zone.
 37. Typing stops after the default `stopTypingDelay`.
 38. One tooltip shows the name of an action button on hover and on focus.
 39. The message actions are named by the resource strings, like and dislike expose `aria-pressed`, and a change of
@@ -560,8 +562,8 @@ The groups follow the nested `describe` blocks of `Interactions`.
 40. An active dislike toggles back to inactive, `regenerate` emits its reaction, an unknown action button emits an
     empty reaction, and a click in the actions area outside of a button emits no reaction.
 41. The copy action copies the message text with its attachments, and only the attachments of a message without
-    text. A failed copy shows no toast and leaves no rejection. In a popout, the copy writes to the clipboard of the
-    popout.
+    text. A failed copy shows no toast and leaves no rejection, and a copy without a clipboard does nothing. In a
+    popout, the copy writes to the clipboard of the popout.
 42. An image attachment renders from its file, an image attachment without a source renders an empty `src`, and an
     attachment with an image MIME type in `type` renders as an image. A name without an extension and an attachment
     without a name render the generic file icon.

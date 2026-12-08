@@ -513,6 +513,22 @@ describe('Stepper', () => {
       expect(stepper.steps[0].active).to.be.true;
     });
 
+    it('should do nothing without an active step with `next()` / `prev()`', async () => {
+      stepper = await fixture(html`
+        <igc-stepper>
+          <igc-step disabled></igc-step>
+          <igc-step disabled></igc-step>
+        </igc-stepper>
+      `);
+
+      stepper.next();
+      await elementUpdated(stepper);
+      stepper.prev();
+      await elementUpdated(stepper);
+
+      expect(stepper.steps.some((step) => step.active)).to.be.false;
+    });
+
     it('should do nothing when all steps are inaccessible', async () => {
       stepper.navigateTo(1);
       for (const step of stepper.steps) step.disabled = true;
@@ -1532,6 +1548,15 @@ describe('Stepper', () => {
       ).to.equal('1');
 
       stepperEl.remove();
+    });
+
+    it('should not show an invalid step outside a stepper as invalid', async () => {
+      const step = await fixture<IgcStepComponent>(
+        html`<igc-step invalid></igc-step>`
+      );
+
+      expect(getStepDOM(step).parts.headerContainer.part.contains('invalid')).to
+        .be.false;
     });
   });
 

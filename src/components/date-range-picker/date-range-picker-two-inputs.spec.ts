@@ -708,6 +708,49 @@ describe('Date range picker - two inputs', () => {
         expect(calendar.values).to.eql([april1, june10]);
       });
 
+      it('keeps the blank edit of an end that stays empty when code sets a range', async () => {
+        const april1 = new Date(2025, 3, 1);
+        const june10 = new Date(2025, 5, 10);
+        picker.inputFormat = 'MM/dd/yyyy';
+        picker.open = true;
+        await elementUpdated(picker);
+
+        const input = dateTimeInputs[0].renderRoot.querySelector('input')!;
+        dateTimeInputs[0].focus();
+        dateTimeInputs[0].setSelectionRange(0, 0);
+        simulateInput(input, { value: '06/10/2025', inputType: 'insertText' });
+        await elementUpdated(picker);
+        expect(calendar.values).to.eql([june10]);
+
+        picker.value = { start: april1, end: null };
+        await elementUpdated(picker);
+
+        expect(calendar.values).to.eql([april1]);
+      });
+
+      it('drops the edit of both ends when code clears the range', async () => {
+        const start = new Date(2025, 0, 10);
+        const end = new Date(2025, 2, 20);
+        const june10 = new Date(2025, 5, 10);
+        picker.inputFormat = 'MM/dd/yyyy';
+        picker.value = { start, end };
+        picker.open = true;
+        await elementUpdated(picker);
+
+        const input = dateTimeInputs[0].renderRoot.querySelector('input')!;
+        dateTimeInputs[0].focus();
+        await elementUpdated(dateTimeInputs[0]);
+
+        typeAt(input, '6', 1);
+        await elementUpdated(picker);
+        expect(calendar.values).to.eql([end, june10]);
+
+        picker.value = null;
+        await elementUpdated(picker);
+
+        expect(calendar.values).to.be.empty;
+      });
+
       it('selects the value when the focus moves to the other input', async () => {
         const start = new Date(2025, 0, 1);
         const end = new Date(2025, 2, 20);
