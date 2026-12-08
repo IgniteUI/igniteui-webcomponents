@@ -21,10 +21,12 @@ import {
   compareStyles,
   finishAnimationsFor,
   hoverWithMouse,
+  openPopout,
 } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import IgcButtonComponent from '../button/button.js';
 import type IgcIconButtonComponent from '../button/icon-button.js';
 import IgcCopyToClipboardComponent from './copy-to-clipboard.js';
@@ -1041,6 +1043,45 @@ describe('Copy to clipboard', () => {
       );
 
       expect(copied).to.equal('  function hello() {\n    return 1;\n  }');
+    });
+  });
+
+  describe('In a popout', () => {
+    let popout: ElementWindow;
+    let popoutWriteText: ReturnType<typeof stub>;
+
+    beforeEach(async () => {
+      await setup();
+      popout = openPopout();
+      popoutWriteText = stub(
+        popout.navigator.clipboard,
+        'writeText'
+      ).resolves();
+      popout.document.body.append(element);
+      await elementUpdated(element);
+    });
+
+    afterEach(() => {
+      popout.close();
+    });
+
+    it('should write to the clipboard of the popout', async () => {
+      const event = oneEvent(element, 'igcCopy');
+      simulateClick(copyButton);
+
+      expect((await event).detail).to.eql({ status: 'success', text: 'Text' });
+      expect(popoutWriteText).to.have.been.calledOnceWith('Text');
+      expect(writeTextStub).to.not.have.been.called;
+    });
+
+    it('should run the announcement and reset delays on the timers of the popout', async () => {
+      const popoutTimeout = spy(popout, 'setTimeout');
+      await clickCopy();
+
+      expect(popoutTimeout.args.map(([, delay]) => delay)).to.include.members([
+        ANNOUNCE_DELAY,
+        RESET_DELAY,
+      ]);
     });
   });
 });

@@ -58,6 +58,7 @@
 |       3 | 2026-12-03 | Own theme and status tokens; close icon for the error status                                                             |
 |       4 | 2026-12-07 | Scenario headings mirror the `describe` blocks; duplicates removed; API tables use the JSDoc; focus look during a status |
 |       5 | 2026-12-08 | `error` icon for the error status, as in the color panel                                                                 |
+|       6 | 2026-12-08 | The clipboard and the timers of the window that holds the component                                                      |
 
 ## Overview
 
@@ -531,6 +532,11 @@ Unicode spaces, and on arbitrary strings.
 
 77. `preserve` is idempotent, has no line break at the ends, and changes nothing but those line breaks.
 
+### In a popout
+
+78. In a popout, the copy writes through the clipboard of the popout, not of the window that loaded the library.
+79. In a popout, the announcement and reset delays run on the timers of the popout.
+
 ### Not covered by the suite
 
 - The always visible button on a device without hover. The test browser reports hover.
@@ -542,7 +548,8 @@ Unicode spaces, and on arbitrary strings.
 ## Assumptions and limitations
 
 - The Clipboard API needs a secure context, and most browsers also need the document to have focus. When the API
-  rejects or is not available, the component shows the error state.
+  rejects or is not available, the component shows the error state. The component writes through the clipboard of
+  the window that holds it, because Chromium refuses a write from the opener of a focused popout.
 - Only plain text is written. The component writes no HTML or other formats.
 - The text comes from the `innerText` of the component, so the content must be rendered. Without a layout box,
   `innerText` returns all the text, also that of hidden elements and icons, and under `visibility: hidden` it is

@@ -12,6 +12,7 @@ import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { createTimer } from '#internals/timing.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import { addSafeEventListeners } from '#internals/utils/events.js';
 import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/copy-to-clipboard/themes/themes.js';
@@ -125,12 +126,14 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   private readonly _announceTimer = createTimer(
     () => (this._announced = true),
-    ANNOUNCE_DELAY
+    ANNOUNCE_DELAY,
+    this
   );
 
   private readonly _resetTimer = createTimer(
     () => this._setStatus('copy'),
-    STATUS_RESET_DELAY
+    STATUS_RESET_DELAY,
+    this
   );
 
   /** Only the latest copy action shows its result. */
@@ -278,12 +281,16 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
     const text = this._getContentToCopy();
     let status: IgcCopyToClipboardEventArgs['status'] = 'error';
 
-    if (text !== null) {
+    // The element window takes the write: Chromium refuses a write from a
+    // window without focus, such as the opener of a popout.
+    const clipboard = windowOf(this)?.navigator.clipboard;
+
+    if (text !== null && clipboard) {
       try {
-        await navigator.clipboard.writeText(text);
+        await clipboard.writeText(text);
         status = 'success';
       } catch {
-        // The Clipboard API is not available, or the write was denied.
+        // The write was denied.
       }
     }
 
