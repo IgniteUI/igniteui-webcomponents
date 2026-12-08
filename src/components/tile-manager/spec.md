@@ -77,6 +77,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      15 | 2026-11-27 | Test scenarios mirror the `describe` blocks in suite order; the drag and drop, layout and input groups split into their blocks; the resize state property suite |
 |      16 | 2026-11-27 | The tile manager adds its view transition rules to the document, instead of the theme style sheets |
 |      17 | 2026-12-04 | View transition rules in suite order; a drag sees a view transition of its own document |
+|      18 | 2026-12-08 | The maximize fade and the drag ghost scenarios need no theme style sheet; a tile drag and resize in an iframe |
 
 ## Overview
 
@@ -522,8 +523,8 @@ The groups below mirror the `describe` blocks.
     sets `visibility: visible`. A covered tile that goes fullscreen shows.
 15. A maximize marks the tile with `igc-tile-resize` (and `igc-tile-rtl` in RTL) until its view transition ends, also
     after two quick clicks. A view transition class of the author, inline or from a style sheet, stays, and an inline
-    one is the only class left when the transition ends. With a theme style sheet, the new content of a maximizing
-    tile fades in.
+    one is the only class left when the transition ends. The new content of a maximizing tile fades in from the view
+    transition rules of the manager, with no theme style sheet.
 16. While a tile is maximized, the covered tiles have no view transition name. The tiles of a manager have a view
     transition name only while its transition runs, also after two quick clicks, and an inline name of the author
     stays.
@@ -535,7 +536,8 @@ The groups below mirror the `describe` blocks.
 18. A rule of the application in an adopted sheet overrides the view transition rules with the same specificity, and
     not with a lower one.
 19. A tile manager moved into the document of an iframe adds the view transition rules to that document, and its
-    transitions run there. Its drag ghost covers the tile and Escape cancels the drag.
+    transitions run there. The drag and resize ghosts cover the tile, a drop swaps the tiles in a view transition of
+    the iframe, and Escape cancels the drag and the resize.
 
 ### Slot assignment
 
@@ -610,7 +612,8 @@ The groups below mirror the `describe` blocks.
     a layout from `loadLayout()` stays.
 46. The tiles of the manager have a view transition name only while a swap or a restore runs. `igcTileDragEnd` and
     `igcTileDragCancel` fire after the view transition applies the positions, and before the start event of the next
-    drag. With a theme style sheet, the drag ghost has no animation in a swap.
+    drag. From the view transition rules of the manager, with no theme style sheet, the drag ghost has no animation in
+    a swap.
 47. An `igcTileDragStart` listener that moves the tile, and a tile that leaves the page during the drag, cancel the
     drag.
 48. In nested tile managers, only the innermost tile drags, and it does not swap with the outer tile that holds it. A

@@ -15,15 +15,23 @@ import { range } from 'lit/directives/range.js';
 import { match, restore, spy, stub } from 'sinon';
 import { getActiveViewTransition } from '#animations/view-transition.js';
 import { internalsOf } from '#internals/controllers/internals.js';
+import { escapeKey } from '#internals/controllers/keys.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
+  expectCloseTo,
   isFocused,
   isUnderPageLayer,
   viewTransitionComplete,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
-import { simulateClick } from '#internals/testing/simulate.spec.js';
+import {
+  simulateClick,
+  simulateKeyboard,
+  simulateLostPointerCapture,
+  simulatePointerDown,
+  simulatePointerMove,
+} from '#internals/testing/simulate.spec.js';
 import { firstOf } from '#internals/utils/arrays.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
@@ -1357,6 +1365,114 @@ describe('Tile Manager component', () => {
       tileManager.remove();
       await nextFrame();
       await nextFrame();
+    });
+
+    describe('in an iframe', () => {
+      let iframe: HTMLIFrameElement;
+      let doc: Document;
+
+      beforeEach(async () => {
+        iframe = await fixture<HTMLIFrameElement>(
+          html`<iframe
+            style="width: 1000px; height: 1000px; margin: 30px; border: 5px solid"
+          ></iframe>`
+        );
+        doc = iframe.contentDocument!;
+
+        for (const tile of tileManager.tiles) {
+          tile.colSpan = 1;
+          tile.rowSpan = 1;
+        }
+
+        tileManager.dragMode = 'tile';
+        doc.body.append(tileManager);
+        await elementUpdated(tileManager);
+      });
+
+      afterEach(async () => {
+        tileManager.remove();
+        await nextFrame();
+        await nextFrame();
+      });
+
+      it('covers the dragged tile with the drag ghost and cancels the drag on Escape', async () => {
+        const tile = tileManager.tiles[0];
+
+        simulatePointerDown(tile);
+
+        const ghost = document.querySelector<HTMLElement>('[data-drag-ghost]')!;
+        const frame = iframe.getBoundingClientRect();
+        const box = tile.getBoundingClientRect();
+        const covered = ghost.getBoundingClientRect();
+
+        expect(ghost).to.exist;
+        expectCloseTo(
+          [covered.x, covered.y, covered.width, covered.height],
+          [frame.x + 5 + box.x, frame.y + 5 + box.y, box.width, box.height],
+          1
+        );
+
+        // The cancel event waits for the restore to apply.
+        const cancelled = oneEvent(tile, 'igcTileDragCancel');
+        simulateKeyboard(tile, escapeKey);
+
+        expect(document.querySelector('[data-drag-ghost]')).to.be.null;
+        await cancelled;
+      });
+
+      it('covers the resized tile with the resize ghost and cancels the resize on Escape', async () => {
+        const tile = tileManager.tiles[0];
+        tileManager.resizeMode = 'always';
+        await elementUpdated(tileManager);
+
+        const corner =
+          tile.renderRoot.querySelector<HTMLElement>('[part~="trigger"]')!;
+        simulatePointerDown(corner);
+        await elementUpdated(tile);
+
+        const ghost = document.querySelector<HTMLElement>(
+          '[data-resize-ghost]'
+        )!;
+        const frame = iframe.getBoundingClientRect();
+        const box = tile.getBoundingClientRect();
+        const covered = ghost.getBoundingClientRect();
+
+        expectCloseTo(
+          [covered.x, covered.y, covered.width, covered.height],
+          [frame.x + 5 + box.x, frame.y + 5 + box.y, box.width, box.height],
+          1
+        );
+
+        const cancelled = oneEvent(tile, 'igcTileResizeCancel');
+        simulateKeyboard(corner, escapeKey);
+        await cancelled;
+
+        expect(document.querySelector('[data-resize-ghost]')).to.be.null;
+      });
+
+      it('swaps the tiles in a view transition of the iframe', async () => {
+        const [dragged, target] = tileManager.tiles;
+        const { x, y } = getCenterPoint(target);
+
+        simulatePointerDown(dragged);
+        simulatePointerMove(
+          dragged,
+          { clientX: x, clientY: y },
+          { x: 1, y: 1 },
+          3
+        );
+
+        const transition = doc.activeViewTransition!;
+
+        expect(transition).to.exist;
+        expect(getActiveViewTransition()).to.be.null;
+
+        await transition.finished;
+        simulateLostPointerCapture(dragged);
+        await elementUpdated(tileManager);
+
+        expect([dragged.position, target.position]).to.eql([1, 0]);
+      });
     });
 
     it('lets a rule of the application with the same specificity override its view transition rules', async () => {
