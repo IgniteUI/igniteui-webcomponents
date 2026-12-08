@@ -665,6 +665,36 @@ describe('Tile resize', () => {
       expect(DOM.adorners.side).to.be.null;
     });
 
+    it('keeps the handles in hover mode while a resize runs, also after the pointer leaves the tile', async () => {
+      tileManager.resizeMode = 'hover';
+      await elementUpdated(tileManager);
+
+      const DOM = getTileDOM(firstTile);
+      const eventSpy = spy(firstTile, 'emitEvent');
+
+      simulatePointerEnter(DOM.container);
+      await elementUpdated(firstTile);
+
+      simulatePointerDown(DOM.adorners.bottom);
+      await elementUpdated(firstTile);
+
+      // Firefox sends `pointerleave` while the handle holds the pointer capture.
+      simulatePointerLeave(DOM.container);
+      await elementUpdated(firstTile);
+
+      expect(DOM.adorners.bottom).to.not.be.null;
+      expect(eventSpy).not.calledWith('igcTileResizeCancel');
+
+      simulatePointerMove(DOM.adorners.bottom, { clientY: rowSize * 3 });
+      await elementUpdated(firstTile);
+      simulateLostPointerCapture(DOM.adorners.bottom);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect(eventSpy).calledWith('igcTileResizeEnd');
+      expect(DOM.adorners.bottom).to.be.null;
+    });
+
     it('should cancel resize by pressing ESC key', async () => {
       const DOM = getTileDOM(firstTile);
       const eventSpy = spy(firstTile, 'emitEvent');

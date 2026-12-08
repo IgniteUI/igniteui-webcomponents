@@ -30,7 +30,8 @@ function getBaseGhostStyles(
 }
 
 export function createTileDragGhost(tile: IgcTileComponent): IgcTileComponent {
-  const clone = tile.cloneNode(true) as IgcTileComponent;
+  // oxlint-disable-next-line no-restricted-globals -- only the library document upgrades a copy of a library element
+  const clone = document.importNode(tile, true);
   const computed = getComputedStyle(tile);
 
   // An empty id gives the clone a new one when it connects.
@@ -70,7 +71,7 @@ export function createTileDragGhost(tile: IgcTileComponent): IgcTileComponent {
 }
 
 export function createTileGhost(tile: IgcTileComponent): HTMLElement {
-  const element = document.createElement('div');
+  const element = tile.ownerDocument.createElement('div');
 
   setStyles(element, {
     ...getBaseGhostStyles(

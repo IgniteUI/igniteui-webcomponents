@@ -44,7 +44,7 @@ export default class IgcRippleComponent extends LitElement {
       return;
     }
 
-    const element = document.createElement('span');
+    const element = this.ownerDocument.createElement('span');
     const { radius, top, left } = this._getDimensions(
       event.clientX,
       event.clientY
@@ -61,7 +61,7 @@ export default class IgcRippleComponent extends LitElement {
 
     const wave = element.animate(rippleFrames, {
       ...rippleAnimation,
-      duration: getPrefersReducedMotion() ? 0 : rippleAnimation.duration,
+      duration: getPrefersReducedMotion(this) ? 0 : rippleAnimation.duration,
     });
 
     // A cancel rejects `finished`. The wave must go in that case too.

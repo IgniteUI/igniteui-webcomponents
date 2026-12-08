@@ -7,6 +7,7 @@ import {
 } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import { spy } from 'sinon';
+import { frameFixture } from '../testing/helpers.spec.js';
 import {
   simulateComposingKeys,
   simulateKeyboard,
@@ -218,6 +219,23 @@ describe('Key bindings controller', () => {
 
       dispatch(multiInstance, 'keydown', 'z');
       expect(multiInstance.callCount).to.equal(0);
+    });
+
+    it('should clear pressed keys on the blur of its element window', async () => {
+      const home = multiInstance.parentElement!;
+      const view = (await frameFixture()).contentWindow!;
+
+      view.document.body.append(multiInstance);
+
+      try {
+        dispatch(multiInstance, 'keydown', 'x');
+        view.dispatchEvent(new FocusEvent('blur'));
+
+        dispatch(multiInstance, 'keydown', 'z');
+        expect(multiInstance.callCount).to.equal(0);
+      } finally {
+        home.append(multiInstance);
+      }
     });
 
     it('should clear pressed keys on window blur', () => {

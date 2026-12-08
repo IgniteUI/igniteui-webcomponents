@@ -54,8 +54,8 @@ class FullscreenController {
     // back to the browser state.
     if (fullscreen) {
       this._host.requestFullscreen().catch(() => this._sync());
-    } else if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => this._sync());
+    } else if (this._host.ownerDocument.fullscreenElement) {
+      this._host.ownerDocument.exitFullscreen().catch(() => this._sync());
     }
   }
 

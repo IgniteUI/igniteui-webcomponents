@@ -14,6 +14,7 @@ import {
   roundByDPR,
   setStyles,
 } from '../utils/dom.js';
+import { windowOf } from '../utils/element-window.js';
 import { preventDefault } from '../utils/events.js';
 import { getOrInsertComputed } from '../utils/objects.js';
 import { resolveValue } from '../utils/types.js';
@@ -278,9 +279,12 @@ export abstract class PointerOperationDirective<
    * goes into its shadow root.
    */
   protected _createGhost(target: HTMLElement, initial: DOMRect): HTMLElement {
-    const layer = getTopLayerAncestor(target) ?? document.body;
+    // The ghost goes into the document of the target, which also gets the
+    // pointer events, so they share the coordinates in any element window.
+    const doc = target.ownerDocument;
+    const layer = getTopLayerAncestor(target) ?? doc.body;
     const ghost =
-      this._options.ghostFactory?.(initial) ?? document.createElement('div');
+      this._options.ghostFactory?.(initial) ?? doc.createElement('div');
 
     setStyles(ghost, {
       position: 'fixed',
@@ -317,7 +321,10 @@ export abstract class PointerOperationDirective<
     const scale =
       scaleX === 1 && scaleY === 1 ? '' : ` scale(${1 / scaleX},${1 / scaleY})`;
 
-    this._translation = { x: roundByDPR(x), y: roundByDPR(y) };
+    this._translation = {
+      x: roundByDPR(x, element),
+      y: roundByDPR(y, element),
+    };
     element.style.transform = `translate3d(${this._translation.x / scaleX}px,${this._translation.y / scaleY}px,0)${scale}`;
   }
 
@@ -369,9 +376,12 @@ export abstract class PointerOperationDirective<
     );
     element.addEventListener('pointercancel', own(this._cancel), { signal });
     element.addEventListener('contextmenu', preventDefault, { signal });
-    globalThis.addEventListener('keydown', this._handleKeydown, { signal });
 
     const doc = target.ownerDocument;
+    // The key events go to the element window.
+    windowOf(target)?.addEventListener('keydown', this._handleKeydown, {
+      signal,
+    });
     const restoreTarget = guardStyles(target, {
       ...NO_SELECTION,
       'touch-action': 'none',

@@ -19,6 +19,7 @@ import {
   FOCUSABLE_SELECTOR,
   getFocusableElements,
   isElement,
+  isHTMLElement,
   isInShadowTreeOf,
   isLTR,
   isRadioGroupStop,
@@ -69,13 +70,13 @@ function isComposite(element: Element): boolean {
 }
 
 function usesArrows(element: Element): boolean {
-  if (element instanceof HTMLInputElement) {
+  if (isHTMLElement(element, 'input')) {
     return !ARROWLESS_INPUTS.has(element.type);
   }
 
   return (
-    element instanceof HTMLTextAreaElement ||
-    element instanceof HTMLSelectElement ||
+    isHTMLElement(element, 'textarea') ||
+    isHTMLElement(element, 'select') ||
     (element as HTMLElement).isContentEditable ||
     ROLE_KINDS.get(roleOf(element)) === 'arrows'
   );
@@ -90,7 +91,7 @@ function takesArrows(event: Event, row: Element): boolean {
 
   return path
     .slice(0, path.indexOf(row))
-    .some((target) => target instanceof Element && usesArrows(target));
+    .some((target) => isElement(target) && usesArrows(target));
 }
 
 /**
@@ -169,7 +170,7 @@ function findControls(
   const candidates: HTMLElement[] = [];
 
   const visit = (element: Element): void => {
-    if (!(element instanceof HTMLElement)) {
+    if (!isHTMLElement(element)) {
       return;
     }
 

@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- #### All components
+  - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers and its animations there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
 - #### Copy to clipboard
   - New `igc-copy-to-clipboard` component. It overlays a copy button on its slotted content and writes the rendered text to the clipboard. The button appears on hover or when focus enters the component, and stays visible on devices without hover.
     - `format` selects the serialization: `plain` (default) collapses whitespace, with one line break between blocks, and `preserve` keeps paragraph breaks and indentation.
@@ -133,6 +135,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the host, and of the parts of the navigation drawer that scroll. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
   - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100, both at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
 
+- #### Tile manager
+  - The tile transition rules come with the tile manager, first in the adopted style sheets of the document. A rule in a `<link>` or `<style>` element needs a more specific selector to override them, for example `:root::view-transition-group(*.igc-tile-resize)`. An adopted sheet of the application overrides them with the same specificity. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
 ### Removed
 - #### Themes
   - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
@@ -140,6 +144,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 - #### All components
+  - A component moved into the document of another window, such as an iframe, keeps its styles. Before, it lost them and threw `NotAllowedError`.
   - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
 - #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
@@ -223,6 +228,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Form controls
   - A change of the `value` or `checked` attribute keeps the control pristine, so a later `defaultValue` or `defaultChecked` still sets the value, as for a native control.
   - A change of `name` updates the `name` attribute at once, as for a native control, so the form data takes the new name. Before, a control that submits a string kept the old name until the next render. Such controls include the input, the select and a single selection combo. A `null` or `undefined` name also removes the attribute at once.
+- #### Tile manager
+  - The tile transitions are styled also with a theme compiled from Sass. The tile manager adds their rules to the document instead of the theme style sheets. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
+  - In `hover` resize mode, a resize in Firefox no longer cancels when the pointer leaves the tile.
 - #### Input, Textarea
   - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
 - #### List

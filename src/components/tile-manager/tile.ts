@@ -229,7 +229,7 @@ export default class IgcTileComponent extends I18nMixin(
 
   /** Whether the tile is hovered while the tile manager is in `hover` resize mode. */
   @state()
-  private _isResizeActive = false;
+  private _isHoveredForResize = false;
 
   private get _resizeDisabled(): boolean {
     return (
@@ -667,7 +667,7 @@ export default class IgcTileComponent extends I18nMixin(
   }
 
   private _handleResizeHover(event: PointerEvent): void {
-    this._isResizeActive = event.type === 'pointerenter';
+    this._isHoveredForResize = event.type === 'pointerenter';
   }
 
   private _renderAdorner(type: AdornerType): TemplateResult {
@@ -707,8 +707,13 @@ export default class IgcTileComponent extends I18nMixin(
     const isHoverMode = resizable && this._resizeMode === 'hover';
     const parts = {
       'tile-container': resizable,
+      // Firefox sends `pointerleave` during a resize, which would remove the
+      // handles and cancel the resize.
       active:
-        resizable && (this._isResizeActive || this._resizeMode === 'always'),
+        resizable &&
+        (this._isHoveredForResize ||
+          this._isResizing ||
+          this._resizeMode === 'always'),
     };
 
     return html`

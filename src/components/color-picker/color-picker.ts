@@ -34,6 +34,7 @@ import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
 import { renderClearIcon } from '#internals/templates/slotted-icon.js';
+import { requestFrame } from '#internals/timing.js';
 import {
   addSafeEventListener,
   focusLeftHost,
@@ -537,7 +538,7 @@ export default class IgcColorPickerComponent extends I18nMixin(
 
     if (props.has('open') && this.open) {
       // Wait for the paint, then sync the marker position with the color.
-      requestAnimationFrame(() => this._panelRef.value?.[syncMarker]());
+      requestFrame(this, () => this._panelRef.value?.[syncMarker]());
     }
   }
 

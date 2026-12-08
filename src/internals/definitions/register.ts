@@ -1,3 +1,6 @@
+import type { ReactiveElement } from 'lit';
+import { supportElementWindows } from './element-window-support.js';
+
 export type IgniteComponent = CustomElementConstructor & {
   tagName: string;
   register: () => void;
@@ -17,6 +20,11 @@ export function registerComponent(
   const defined = customElements.get(component.tagName);
 
   if (!defined) {
+    // A Lit element.
+    if ('elementStyles' in component) {
+      supportElementWindows(component as unknown as typeof ReactiveElement);
+    }
+
     customElements.define(component.tagName, component);
   } else if (defined !== component && !reportedClashes.has(component.tagName)) {
     // Another copy or version of the library, or another element, owns the tag.

@@ -9,7 +9,8 @@ import {
 import { enterKey, isComposingKey, isKey } from '../../controllers/keys.js';
 import type { CoercedPropertyConfig } from '../../decorators/coerced-property.js';
 import { getHostLocale } from '../../i18n/i18n-controller.js';
-import { setOrRemoveAttribute } from '../../utils/dom.js';
+import { startTimeout } from '../../timing.js';
+import { isHTMLElement, setOrRemoveAttribute } from '../../utils/dom.js';
 import {
   addSafeEventListener,
   preventDefault,
@@ -121,7 +122,7 @@ function cancelInvalidEvents(controls: Element[]): void {
   }
 
   // The pass is synchronous. The listeners must not reach a later pass.
-  setTimeout(() => controller.abort());
+  startTimeout(controls[0], () => controller.abort());
 }
 
 type ListedElement = Element &
@@ -157,7 +158,7 @@ type SubmissionElement = Element & {
 };
 
 function blocksImplicitSubmission(element: SubmissionElement): boolean {
-  return element instanceof HTMLInputElement
+  return isHTMLElement(element, 'input')
     ? textFieldTypes.has(element.type)
     : !!element._blocksImplicitSubmission;
 }

@@ -35,6 +35,7 @@ import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
 import { renderSlottedIcon } from '#internals/templates/slotted-icon.js';
+import { type CancelTimer, startInterval } from '#internals/timing.js';
 import { firstOf, isEmpty, lastOf } from '#internals/utils/arrays.js';
 import { isLTR, setOrRemoveAttribute } from '#internals/utils/dom.js';
 import {
@@ -122,7 +123,7 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   private readonly _carouselId = nextId();
   private _paused = false;
-  private _lastInterval: ReturnType<typeof setInterval> | null = null;
+  private _stopInterval: CancelTimer | null = null;
   private _hasKeyboardInteractionOnIndicators = false;
   private _hasPointerInteraction = false;
   private _hasInnerFocus = false;
@@ -683,10 +684,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   }
 
   private _resetInterval(): void {
-    if (this._lastInterval) {
-      clearInterval(this._lastInterval);
-      this._lastInterval = null;
-    }
+    this._stopInterval?.();
+    this._stopInterval = null;
   }
 
   private _restartInterval(): void {
@@ -697,18 +696,22 @@ export default class IgcCarouselComponent extends I18nMixin(
       return;
     }
 
-    this._lastInterval = setInterval(() => {
-      if (
-        this.isPlaying &&
-        this.total &&
-        !(this.disableLoop && this._nextIndex === 0)
-      ) {
-        this.select(this._slides[this._nextIndex], 'next');
-        this.emitEvent('igcSlideChanged', { detail: this.current });
-      } else {
-        this._pause();
-      }
-    }, this.interval);
+    this._stopInterval = startInterval(
+      this,
+      () => {
+        if (
+          this.isPlaying &&
+          this.total &&
+          !(this.disableLoop && this._nextIndex === 0)
+        ) {
+          this.select(this._slides[this._nextIndex], 'next');
+          this.emitEvent('igcSlideChanged', { detail: this.current });
+        } else {
+          this._pause();
+        }
+      },
+      asNumber(this.interval)
+    );
   }
 
   private async _animateSlides(

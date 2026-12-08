@@ -1,7 +1,13 @@
 import { createRef } from 'lit/directives/ref.js';
 import type { StyleInfo } from 'lit/directives/style-map.js';
 import { finishCSSTransitions } from '#animations/css-transitions.js';
-import { isLTR, replaceStyles, setStyles } from '#internals/utils/dom.js';
+import { requestFrame } from '#internals/timing.js';
+import {
+  isHTMLElement,
+  isLTR,
+  replaceStyles,
+  setStyles,
+} from '#internals/utils/dom.js';
 import { linkOpensElsewhere } from '#internals/utils/events.js';
 import { asNumber } from '#internals/utils/math.js';
 import { equal } from '#internals/utils/objects.js';
@@ -32,7 +38,7 @@ function getPageOffset(element: HTMLElement, vertical: boolean): number {
 
   for (
     let parent = element.offsetParent;
-    parent instanceof HTMLElement;
+    isHTMLElement(parent);
     parent = parent.offsetParent
   ) {
     offset += vertical
@@ -374,7 +380,7 @@ export class TabsHelpers {
     }
 
     if (this.firstRender) {
-      requestAnimationFrame(() => {
+      requestFrame(this._host, () => {
         this.firstRender = false;
       });
     }

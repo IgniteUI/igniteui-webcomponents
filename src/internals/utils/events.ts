@@ -1,4 +1,5 @@
 import { isServer } from 'lit';
+import { startTimeout } from '../timing.js';
 import { firstOf } from './arrays.js';
 import { isElement } from './dom.js';
 import { isEventListenerObject, isString } from './types.js';
@@ -120,7 +121,8 @@ export function runDefaultAction(event: Event, action: () => void): void {
     },
     { signal }
   );
-  setTimeout(run);
+  // The end of the path is the element window, or the root of a detached tree.
+  startTimeout(end as Node | Window, run);
 }
 
 /** Reusable event listener that stops the propagation of the event. */
@@ -235,6 +237,32 @@ export function toggleEventListener<
   active
     ? target.addEventListener(event, listener, options)
     : target.removeEventListener(event, listener, options);
+}
+
+/**
+ * Creates a listener that one target at a time has. The returned function
+ * moves it to `target`, such as the element window or its document after a
+ * move, and removes it without a target.
+ */
+export function createMovableListener(
+  events: readonly string[],
+  listener: EventListener,
+  options?: AddEventListenerOptions
+): (target?: EventTarget) => void {
+  let current: EventTarget | undefined;
+
+  return (target) => {
+    if (target === current) {
+      return;
+    }
+
+    for (const event of events) {
+      current?.removeEventListener(event, listener, options);
+      target?.addEventListener(event, listener, options);
+    }
+
+    current = target;
+  };
 }
 
 /** Adds an unbound `listener` for each of `events`; does nothing during SSR. */

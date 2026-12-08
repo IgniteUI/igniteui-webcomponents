@@ -5,6 +5,7 @@ import {
   fixture,
   nextFrame,
   unsafeStatic,
+  waitUntil,
 } from '@open-wc/testing';
 import { css, html, LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -13,6 +14,8 @@ import { addInternalsController } from '#internals/controllers/internals.js';
 import {
   allowMotion,
   finishAnimationsFor,
+  frameFixture,
+  loadBlankPage,
   painted,
 } from '#internals/testing/helpers.spec.js';
 import { transitionsIn } from '#internals/testing/motion.spec.js';
@@ -21,7 +24,8 @@ import {
   keepUserChangeWhile,
   markUserChange,
 } from '#internals/user-change.js';
-import { addValueStateMotion } from './value-state.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
+import { addValueStateMotion, markInstant } from './value-state.js';
 
 /** A control whose base fades its color on a change of `on`. */
 class TestControl extends LitElement {
@@ -354,6 +358,59 @@ describe('Value state motion', () => {
       control.remove();
 
       expect(base.hasAttribute('data-instant')).to.be.false;
+    });
+
+    it('clears the mark of a control that moves into another window', async () => {
+      const control = await createControl();
+      const base = control.base;
+      const iframe = await frameFixture();
+
+      control.on = true;
+      await elementUpdated(control);
+      expect(base.hasAttribute('data-instant')).to.be.true;
+
+      // The frame of this window that clears the mark has not run yet.
+      iframe.contentDocument!.body.append(control);
+
+      expect(base.hasAttribute('data-instant')).to.be.false;
+    });
+
+    it('clears the marks of a window that goes away', async () => {
+      const iframe = await frameFixture();
+      const element = iframe.contentDocument!.createElement('div');
+
+      iframe.contentDocument!.body.append(element);
+      markInstant(element);
+      document.body.append(element);
+      iframe.remove();
+      await nextFrame();
+
+      expect(element.hasAttribute('data-instant')).to.be.false;
+      element.remove();
+    });
+
+    it('turns the transitions on again in the new document of a navigated iframe', async () => {
+      const iframe = await frameFixture();
+      const view = iframe.contentWindow as ElementWindow;
+      const first = await createControl();
+      const second = await createControl();
+
+      view.document.body.append(first);
+      // The old document loses its pending frame.
+      view.requestAnimationFrame = () => 0;
+      first.on = true;
+      await elementUpdated(first);
+
+      await loadBlankPage(iframe);
+      view.document.body.append(second);
+      second.on = true;
+      await elementUpdated(second);
+      expect(second.base.hasAttribute('data-instant')).to.be.true;
+
+      await waitUntil(
+        () => !second.base.hasAttribute('data-instant'),
+        'the mark stays'
+      );
     });
   });
 });

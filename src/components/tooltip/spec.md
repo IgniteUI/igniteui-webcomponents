@@ -40,6 +40,7 @@
     - [Behaviors tests](#behaviors-tests)
     - [State transitions](#state-transitions)
     - [Events tests](#events-tests)
+    - [In another window](#in-another-window)
     - [Keyboard interaction tests](#keyboard-interaction-tests)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -61,6 +62,7 @@
 |       8 | 2026-11-03 | A change of `open` ends a queued or running transition; a hide trigger during the show animation ends the animation |
 |       9 | 2026-11-03 | White space between the tags no longer hides `message` |
 |      10 | 2026-11-25 | The first render shows the slotted content |
+|      11 | 2026-12-08 | Escape hides a tooltip in the window of an iframe |
 
 ## Overview
 
@@ -523,9 +525,13 @@ The group runs with each position strategy forced.
 55. `igcOpening` and `igcClosing` are emitted and can be canceled to prevent the transition.
 56. `igcOpened` and `igcClosed` are emitted after the transition completes.
 
+### In another window
+
+57. <kbd>Escape</kbd> in the window of an iframe hides a tooltip there.
+
 ### Keyboard interaction tests
 
-57. <kbd>Escape</kbd> closes the last shown tooltip, including in sticky mode.
+58. <kbd>Escape</kbd> closes the last shown tooltip, including in sticky mode.
 
 ## Assumptions and limitations
 

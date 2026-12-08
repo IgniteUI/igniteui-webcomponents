@@ -58,6 +58,7 @@
 |       4 | 2026-10-30 | `zoom` in the fallback; the arrow stays inside the content    |
 |       5 | 2026-11-27 | Test scenarios mirror the `Popover` block and its groups; `Fallback positioning strategy` block |
 |       6 | 2026-12-08 | A new anchor while the content shows binds in Firefox too; the Firefox limits of the native strategy |
+|       7 | 2026-12-08 | The `close` scroll strategy listens in the document of the popover, also in an iframe |
 
 ## Overview
 
@@ -384,7 +385,8 @@ The group is skipped in a browser without native CSS anchor positioning.
 
 35. `hide` hides the content while the anchor is fully out of view, and shows it again afterwards.
 36. `scroll` keeps the content visible and anchored.
-37. `close` emits `igcPopoverScrollClose` on each scroll, without changing `open` itself.
+37. `close` emits `igcPopoverScrollClose` on each scroll, without changing `open` itself. In the document of an
+    iframe, it emits on a scroll there and not on a scroll of this page.
 38. `close` still emits after the anchor changes while the content shows.
 
 #### Fallback positioning strategy

@@ -29,7 +29,7 @@ import {
   createFormAssociatedTestBed,
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import { frameFixture, isFocused } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import {
   simulateKeyboard,
@@ -2303,6 +2303,29 @@ describe('Slider component', () => {
       await elementUpdated(slider);
 
       expect(labelShown(slider)).to.be.false;
+    });
+
+    it('hides a hovered label on Escape in the window of an iframe', async () => {
+      const slider = await fixture<IgcSliderComponent>(
+        html`<igc-slider></igc-slider>`
+      );
+      const home = slider.parentElement!;
+      const doc = (await frameFixture()).contentDocument!;
+
+      doc.body.append(slider);
+
+      try {
+        simulatePointerEnter(getDOM(slider).thumbs.current);
+        await elementUpdated(slider);
+        expect(labelShown(slider)).to.be.true;
+
+        simulateKeyboard(doc.body, escapeKey);
+        await elementUpdated(slider);
+
+        expect(labelShown(slider)).to.be.false;
+      } finally {
+        home.append(slider);
+      }
     });
 
     it('listens for Escape on the page only while the label shows', async () => {
