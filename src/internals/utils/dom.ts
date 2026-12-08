@@ -19,19 +19,20 @@ const PIXEL_LENGTH = /^\d*\.?\d+px$/;
 /** A percentage, such as the `5%` of `calc(5% + 10px)`. */
 const PERCENTAGE = /(-?\d*\.?\d+(?:e[+-]?\d+)?)%/gi;
 
-/** The windows that registered the length property. */
-const lengthPropertyWindows = new WeakSet<Window>();
+/** The documents that have the length property registered. */
+const lengthPropertyDocuments = new WeakSet<Document>();
 
 /**
- * Registers the length property once in `view`. A registration applies only to
- * the document of its window, so the document of an iframe needs its own.
+ * Registers the length property once in the document of `view`. A registration
+ * applies only to that document, and a navigation of an iframe keeps its window
+ * but replaces the document.
  */
 function registerLengthProperty(view: Window & typeof globalThis): void {
-  if (lengthPropertyWindows.has(view)) {
+  if (lengthPropertyDocuments.has(view.document)) {
     return;
   }
 
-  lengthPropertyWindows.add(view);
+  lengthPropertyDocuments.add(view.document);
 
   try {
     view.CSS.registerProperty({
