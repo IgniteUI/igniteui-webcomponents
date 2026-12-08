@@ -39,12 +39,8 @@ export function startViewTransition(
  * `startViewTransition`.
  */
 export function getActiveViewTransition(
-  doc: Document | undefined = documentOf()
+  doc: Document = documentOf()
 ): ViewTransition | null {
-  if (!doc) {
-    return null;
-  }
-
   return 'activeViewTransition' in doc
     ? doc.activeViewTransition
     : (started.get(doc) ?? null);

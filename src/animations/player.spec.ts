@@ -83,6 +83,14 @@ describe('Animations Player', () => {
     expect((await playing).type).to.equal('cancel');
   });
 
+  it('should cancel the animation at once for a signal that is already aborted', async () => {
+    const abort = new AbortController();
+    abort.abort();
+
+    expect((await el.player.play(fade, abort.signal)).type).to.equal('cancel');
+    expect(el.getAnimations()).to.be.empty;
+  });
+
   it('should resolve `playExclusive` `false` when its signal aborts', async () => {
     const abort = new AbortController();
     const playing = el.player.playExclusive(fade, abort.signal);

@@ -645,6 +645,44 @@ describe('Color picker', () => {
       expect(picker.contrastRatio).to.be.closeTo(4.624, 0.001);
     });
 
+    it('`contrastRatio` reads the value before the first render', () => {
+      const unrendered = document.createElement('igc-color-picker');
+      unrendered.value = '#767676';
+      unrendered.contrastAgainst = 'white';
+
+      expect(unrendered.contrastRatio).to.be.closeTo(4.542, 0.001);
+    });
+
+    it('`contrastRatio` reads a new contrastAgainst of the open popup before the render', async () => {
+      picker.value = '#767676';
+      picker.contrastAgainst = 'white';
+      picker.open = true;
+      await elementUpdated(picker);
+
+      picker.contrastAgainst = 'black';
+      expect(picker.contrastRatio).to.be.closeTo(4.624, 0.001);
+    });
+
+    it('`contrastRatio` is null after the `contrast-against` attribute is removed', async () => {
+      picker.value = '#767676';
+      picker.setAttribute('contrast-against', 'white');
+      picker.open = true;
+      await elementUpdated(picker);
+      expect(picker.contrastRatio).to.be.closeTo(4.542, 0.001);
+
+      picker.removeAttribute('contrast-against');
+      await elementUpdated(picker);
+
+      expect(picker.contrastAgainst).to.be.null;
+      expect(picker.contrastRatio).to.be.null;
+      expect(getPanelRoot(picker).querySelector('[part="contrast"]')).to.be
+        .null;
+
+      picker.open = false;
+      await elementUpdated(picker);
+      expect(picker.contrastRatio).to.be.null;
+    });
+
     it('`valueAs()` gives the value in another format', async () => {
       picker.value = 'color(display-p3 1 0 0)';
       picker.format = 'oklch';
@@ -928,17 +966,25 @@ describe('Color picker', () => {
     });
 
     it('does not emit when focus moves within the component', async () => {
-      const eventSpy = spy(picker, 'emitEvent');
-      const anchor = getAnchor(picker);
+      picker.open = true;
+      await elementUpdated(picker);
 
-      picker.dispatchEvent(new FocusEvent('focusin', { relatedTarget: null }));
+      const eventSpy = spy(picker, 'emitEvent');
+      const hue = getHueSlider(picker);
+
+      getAnchor(picker).focus();
       await pickSwatch(picker, '#00ff00');
 
-      picker.dispatchEvent(
-        new FocusEvent('focusout', { relatedTarget: anchor })
-      );
-
+      // A real focus move, from the anchor into the popup.
+      hue.focus();
+      expect(isFocused(hue)).to.be.true;
       expect(eventSpy).not.calledWith('igcChange');
+
+      // The change waits for the focus to leave.
+      hue.blur();
+      expect(emittedEvents(eventSpy, ['igcChange'])).to.eql([
+        ['igcChange', '#00ff00'],
+      ]);
     });
 
     it('does not emit when focus moves to slotted content', async () => {
@@ -1174,6 +1220,29 @@ describe('Color picker', () => {
         // Below the limit the key is left to the browser.
         editor.setSelectionRange(0, 0);
         expect(press(editor, arrowRight).defaultPrevented).to.be.false;
+      });
+
+      it('leaves Right and End alone when they do not come from the text field', () => {
+        const field = getAlphaInput(picker);
+        getAlphaEditor(picker).setSelectionRange(2, 2);
+
+        expect(press(field, arrowRight).defaultPrevented).to.be.false;
+        expect(press(field, endKey).defaultPrevented).to.be.false;
+      });
+
+      it('ignores an input event that does not come from the text field', async () => {
+        const eventSpy = spy(picker, 'emitEvent');
+        const editor = getAlphaEditor(picker);
+        editor.value = '25%';
+
+        getAlphaInput(picker).dispatchEvent(
+          new Event('input', { bubbles: true, composed: true })
+        );
+        await elementUpdated(picker);
+
+        expect(editor.value).to.equal('25%');
+        expect(picker.value).to.equal('rgb(255 0 0 / 0.5)');
+        expect(eventSpy).not.calledWith('igcInput');
       });
 
       it('holds at the bounds without re-emitting', async () => {
@@ -1553,6 +1622,21 @@ describe('Color picker', () => {
         picker.disabled = true;
         await new Promise((resolve) => setTimeout(resolve));
         await elementUpdated(picker);
+
+        expect(picker.value).to.equal(value);
+        expect(eventSpy).not.calledWith('igcInput');
+      });
+
+      it('ignores a pick that ends after the picker leaves the page', async () => {
+        picker = await createDefaultColorPicker();
+        const { value } = picker;
+        const eventSpy = spy(picker, 'emitEvent');
+
+        simulateClick(
+          getPanelRoot(picker).querySelector('[part="eye-dropper"]')!
+        );
+        picker.remove();
+        await new Promise((resolve) => setTimeout(resolve));
 
         expect(picker.value).to.equal(value);
         expect(eventSpy).not.calledWith('igcInput');
@@ -2131,6 +2215,21 @@ describe('Color picker', () => {
       await elementUpdated(picker);
 
       expect(picker.value).to.equal('#00ff00');
+    });
+
+    it('reverts the anchor input on an invalid color', async () => {
+      const input = getInputAnchor();
+      const eventSpy = spy(picker, 'emitEvent');
+
+      picker.value = '#ff0000';
+      await elementUpdated(picker);
+
+      commitColorInput(input, 'not-a-color');
+      await elementUpdated(picker);
+
+      expect(picker.value).to.equal('#ff0000');
+      expect(input.value).to.equal('#ff0000');
+      expect(eventSpy).not.calledWith('igcInput');
     });
 
     it('emits igcInput for a commit of the anchor input, and igcChange when the focus leaves', async () => {

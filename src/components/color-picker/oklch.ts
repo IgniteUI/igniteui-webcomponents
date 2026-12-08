@@ -122,7 +122,7 @@ function addRoots(
       );
     }
 
-    if (high === CHROMA_LIMIT) return;
+    if (high === CHROMA_LIMIT) break;
 
     low = high;
     lowOffset = highOffset;
