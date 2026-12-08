@@ -4,7 +4,6 @@
 $theme: $material;
 
 [part~='button'] {
-
     &::part(icon) {
         color: inherit;
     }
