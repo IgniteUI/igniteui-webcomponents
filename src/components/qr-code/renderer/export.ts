@@ -234,6 +234,7 @@ export function downloadFile(file: File, node: Node): void {
   anchor.download = file.name;
   anchor.click();
 
-  // Revoke after the current task so the navigation has captured the URL.
-  startTimeout(node, () => URL.revokeObjectURL(url));
+  // Revoke after this task, so the navigation has the URL. Use a timer of the
+  // library window, which made the URL: the element window can close first.
+  startTimeout(undefined, () => URL.revokeObjectURL(url));
 }

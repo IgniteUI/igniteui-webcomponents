@@ -7,6 +7,7 @@ import {
 } from '../testing/helpers.spec.js';
 import {
   adoptStylesOnce,
+  createDocumentStore,
   type ElementWindow,
   isLibraryDocument,
   onceForDocument,
@@ -142,6 +143,33 @@ describe('Element window utilities', () => {
       expect(doc.adoptedStyleSheets).to.have.ordered.members([
         sheetFor(styles.styleSheet!, doc),
       ]);
+    });
+  });
+
+  describe('createDocumentStore', () => {
+    it('gives each document its own value, also the new document of a navigated iframe', async () => {
+      const store = createDocumentStore((view) => ({ view }));
+      const first = store.ensure(doc.body)!;
+
+      expect(first.view).to.equal(iframe.contentWindow);
+      expect(store.ensure(doc.body)).to.equal(first);
+      expect(store.get(doc.body)).to.equal(first);
+      expect(store.ensure(document.body)!.view).to.equal(window);
+
+      // The iframe keeps its window, but not its document.
+      await loadBlankPage(iframe);
+      const next = iframe.contentDocument!;
+
+      expect(next.defaultView).to.equal(first.view);
+      expect(store.get(next.body)).to.be.undefined;
+      expect(store.ensure(next.body)).to.not.equal(first);
+    });
+
+    it('gives no value for a document without a window', () => {
+      const store = createDocumentStore((view) => ({ view }));
+      const detached = document.implementation.createHTMLDocument();
+
+      expect(store.ensure(detached.body)).to.be.undefined;
     });
   });
 

@@ -48,6 +48,7 @@ Code that depends on a window uses the element window at the time of the call, n
 | A timeout, an interval or a frame callback                  | `startTimeout`, `startInterval`, `requestFrame` or `createTimer(callback, delay, node)` from `#internals/timing.js` |
 | A listener on the element window or its document            | `createMovableListener(events, listener)` from `#internals/utils/events.js`, which follows a move              |
 | A setup that a module runs once in each document            | `onceForDocument(doc, key, setup)`                                                                             |
+| State that a module keeps for each document                 | A `WeakMap` keyed by `Document`, or `createDocumentStore(create)` when the value needs the window. Never key by window: an iframe keeps its window when it navigates |
 | A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
 | A type check of a node or an event                          | `isElement`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
 | `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights` | The constructor or the member of `windowOf(node)`                                                     |
@@ -70,6 +71,8 @@ The lint rules `no-restricted-globals` and `no-restricted-properties` reject the
 - An event or a value that the library makes keeps the realm of the library window, because the application code
   that listens to it runs there.
 - A pure function or a feature test, such as `CSS.supports()` or `CSS.escape()`.
+- The timer that frees a resource of the library window, such as the `URL.revokeObjectURL()` of a URL that
+  `URL.createObjectURL()` made there. A timer of the element window stops when that window closes.
 
 Reasons: one rule replaces a patch at each site. A hidden opener tab slows its timers and pauses its frames, so an
 element in a popout uses the timers of its own window. The ghost of a drag or a resize goes into the document of

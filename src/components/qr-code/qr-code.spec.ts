@@ -7,13 +7,17 @@ import {
   waitUntil,
 } from '@open-wc/testing';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { restore, type SinonStub, stub } from 'sinon';
+import { restore, type SinonStub, spy, stub } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { expectCloseTo } from '#internals/testing/helpers.spec.js';
+import {
+  expectCloseTo,
+  frameFixture,
+} from '#internals/testing/helpers.spec.js';
 import {
   prepareQrDecoder,
   readQr,
 } from '#internals/testing/qr-decoder.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import { asNumber, clamp } from '#internals/utils/math.js';
 import { configureTheme } from '#theming/config.js';
 import type { ModuleRange } from './model/cutout.js';
@@ -2257,6 +2261,23 @@ describe('IgcQrCodeComponent', () => {
         const anchor = click.thisValues[0] as HTMLAnchorElement;
         expect(anchor.download).to.equal('ticket.png');
         expect(anchor.href).to.match(/^blob:/);
+      });
+
+      it('revokes the download URL also when the window of the code closes first', async () => {
+        const iframe = await frameFixture();
+        const view = iframe.contentWindow as ElementWindow;
+        const click = stub(view.HTMLAnchorElement.prototype, 'click');
+        const revoke = spy(URL, 'revokeObjectURL');
+
+        view.document.body.append(el);
+        await el.toImage({ download: true });
+        const url = (click.thisValues[0] as HTMLAnchorElement).href;
+
+        // A timer of the closed window would never run.
+        iframe.remove();
+        await aTimeout(0);
+
+        expect(revoke.calledWith(url)).to.be.true;
       });
 
       it('does not trigger a download by default', async () => {

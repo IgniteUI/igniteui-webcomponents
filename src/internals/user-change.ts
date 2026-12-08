@@ -1,13 +1,13 @@
 import { requestFrame } from './timing.js';
 import { isShadowRoot } from './utils/dom.js';
-import { createWindowStore } from './utils/element-window.js';
+import { createDocumentStore } from './utils/element-window.js';
 
 /**
  * The elements whose next update is a user change, each with the check that
- * keeps it one, for each element window. The marks of a window end with its
- * frame, so a mark that no update takes does not animate a later change.
+ * keeps it one, for each document. The marks of a document end with the frame
+ * of its window, so a mark that no update takes does not animate a later change.
  */
-const userChanges = createWindowStore<Map<Element, () => boolean>>(
+const userChanges = createDocumentStore<Map<Element, () => boolean>>(
   () => new Map()
 );
 

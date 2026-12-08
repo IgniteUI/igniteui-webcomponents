@@ -73,6 +73,7 @@
 |       8 | 2026-11-23 | Mixed-mode segments; no ECI header; payload helpers; export holds only the code; whole-pixel modules; alignment patterns; new dot styles and `leaf`; gradient; `logo-shape` |
 |       9 | 2026-11-25 | A value that leaves fewer than 4 bits for the terminator fits its version |
 |      10 | 2026-11-27 | The test scenarios list the model suites, the dots path, and the clipboard specs under the export |
+|      11 | 2026-12-08 | The library window revokes the download URL, also when the window of the code closes first |
 
 ## Overview
 
@@ -598,7 +599,8 @@ None. The SVG is rendered entirely from the properties of the component.
     of the parts, and keeps the gradient when the logo cannot be fetched.
 43. `toImage()` exports a PNG at the component size by default, scales the raster output, and exports an opaque
     JPEG, a WebP and an SVG with scaled dimensions. A `size` set right after the call applies to the image.
-44. An existing matching extension in the file name is kept, and the download dialog opens only when requested.
+44. An existing matching extension in the file name is kept, and the download dialog opens only when requested. The
+    download URL is revoked also when the window of the code closes first.
 45. Both methods reject without a value, and `toImage()` rejects invalid options, also a `size` set right after the
     call that makes the image larger than the maximum canvas size. A value that does not fit the pinned version
     renders nothing, warns once and makes the export reject with the encoder error. A version that is not an integer

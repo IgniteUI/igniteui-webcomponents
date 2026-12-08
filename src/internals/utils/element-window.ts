@@ -153,34 +153,43 @@ export function adoptStylesOnce(
   }
 }
 
-/** One value for each element window. */
-export type WindowStore<T> = {
-  /** The value of the window of `node`, if it has one. */
+/** One value for each document of an element window. */
+export type DocumentStore<T> = {
+  /** The value of the document of `node`, if it has one. */
   get(node: Node): T | undefined;
-  /** The value of the window of `node`, made on first use. Undefined without a window. */
+  /** The value of the document of `node`, made on first use. Undefined without a window. */
   ensure(node: Node): T | undefined;
 };
 
-/** Creates a {@link WindowStore}, whose values go with their windows. */
-export function createWindowStore<T>(
+/**
+ * Creates a {@link DocumentStore}, whose values go with their documents. An
+ * iframe keeps its window when it navigates, but the new document starts with
+ * a new value.
+ */
+export function createDocumentStore<T>(
   create: (view: ElementWindow) => T
-): WindowStore<T> {
-  const values = new WeakMap<Window, T>();
+): DocumentStore<T> {
+  const values = new WeakMap<Document, T>();
 
   return {
     get(node) {
-      const view = windowOf(node);
-      return view && values.get(view);
+      return values.get(documentOf(node));
     },
     ensure(node) {
       const view = windowOf(node);
-      return view && getOrInsertComputed(values, view, () => create(view));
+      return (
+        view &&
+        getOrInsertComputed(values, documentOf(node), () => create(view))
+      );
     },
   };
 }
 
-/** The setup keys that each document has run. */
-const documentSetups = new WeakMap<Document, Set<symbol>>();
+/** The window of each document, and the setup keys that it has run. */
+const documentSetups = createDocumentStore((view) => ({
+  view,
+  keys: new Set<symbol>(),
+}));
 
 /**
  * Runs `setup` once for each document and `key`, with the window of the
@@ -192,11 +201,10 @@ export function onceForDocument(
   key: symbol,
   setup: (view: ElementWindow) => void
 ): void {
-  const keys = getOrInsertComputed(documentSetups, doc, () => new Set());
-  const view = doc.defaultView as ElementWindow | null;
+  const setups = documentSetups.ensure(doc);
 
-  if (view && !keys.has(key)) {
-    keys.add(key);
-    setup(view);
+  if (setups && !setups.keys.has(key)) {
+    setups.keys.add(key);
+    setup(setups.view);
   }
 }
