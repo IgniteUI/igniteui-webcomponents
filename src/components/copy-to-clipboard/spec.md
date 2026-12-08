@@ -57,6 +57,7 @@
 |       2 | 2026-11-17 | `copy()`, `focus()` and `blur()`; resource strings; no status parts; announcement and status rules                       |
 |       3 | 2026-12-03 | Own theme and status tokens; close icon for the error status                                                             |
 |       4 | 2026-12-07 | Scenario headings mirror the `describe` blocks; duplicates removed; API tables use the JSDoc; focus look during a status |
+|       5 | 2026-12-08 | `error` icon for the error status, as in the color panel                                                                 |
 
 ## Overview
 
@@ -248,9 +249,9 @@ igc-copy-to-clipboard::part(button) {
 }
 ```
 
-The component has its own theme, `copy-to-clipboard-theme()` in `igniteui-theming`. Its tokens style the button in
-every state. In Sass, the primary token depends on the design system, and the theme function derives the other
-colors from it:
+The component has its own theme, `copy-to-clipboard-theme()` in `igniteui-theming`. Its tokens are set on the inner
+icon button, which paints every state with them. In Sass, the primary token depends on the design system, and the
+theme function derives the other colors from it:
 
 | Design system | Primary token | Derives like              |
 | ------------- | ------------- | ------------------------- |

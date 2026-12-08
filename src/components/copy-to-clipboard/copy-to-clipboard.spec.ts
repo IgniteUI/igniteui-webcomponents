@@ -522,7 +522,7 @@ describe('Copy to clipboard', () => {
       await clickCopy();
 
       expect(writeTextStub).to.have.been.calledOnce;
-      expect(iconName()).to.equal('copy_error');
+      expect(iconName()).to.equal('error');
 
       await waitForAnnouncement();
 

@@ -4,33 +4,14 @@
 $theme: $material;
 
 [part~='button'] {
-    &::part(base) {
-        color: var-get($theme, 'foreground');
-        background: var-get($theme, 'background');
-    }
 
     &::part(icon) {
         color: inherit;
     }
 
-    &::part(base):hover {
-        color: var-get($theme, 'hover-foreground');
-        background: var-get($theme, 'hover-background');
-    }
-
     &::part(base):active {
         color: var-get($theme, 'active-foreground');
         background: var-get($theme, 'active-background');
-    }
-
-    &::part(focused) {
-        color: var-get($theme, 'focus-foreground');
-        background: var-get($theme, 'focus-background');
-    }
-
-    &::part(focused):hover {
-        color: var-get($theme, 'focus-hover-foreground');
-        background: var-get($theme, 'focus-hover-background');
     }
 
     &::part(focused):active {
@@ -39,22 +20,18 @@ $theme: $material;
     }
 }
 
-:host(:state(ig-success)) [part~='button']::part(base) {
-    color: var-get($theme, 'success-foreground');
-    background: var-get($theme, 'success-background');
-}
+@each $status in ('success', 'error') {
+    :host(:state(ig-#{$status})) [part~='button'] {
+        @each $state in ('', 'hover-', 'active-') {
+            --#{$state}background: #{var-get($theme, '#{$status}-background')};
+            --#{$state}foreground: #{var-get($theme, '#{$status}-foreground')};
+        }
 
-:host(:state(ig-error)) [part~='button']::part(base) {
-    color: var-get($theme, 'error-foreground');
-    background: var-get($theme, 'error-background');
-}
-
-// Keyboard focus keeps its look while a status shows (WCAG 2.4.7).
-:host(:state(ig-success)),
-:host(:state(ig-error)) {
-    [part~='button']::part(focused) {
-        color: var-get($theme, 'focus-foreground');
-        background: var-get($theme, 'focus-background');
+        // Keyboard focus keeps its look while a status shows (WCAG 2.4.7).
+        @each $state in ('focus-hover-', 'focus-active-') {
+            --#{$state}background: #{var-get($theme, 'focus-background')};
+            --#{$state}foreground: #{var-get($theme, 'focus-foreground')};
+        }
     }
 }
 

@@ -4,10 +4,6 @@
 $theme: $bootstrap;
 
 [part~='button'] {
-    &::part(base) {
-        border-color: var-get($theme, 'border-color');
-    }
-
     &::part(base):hover {
         border-color: var-get($theme, 'hover-background');
     }
@@ -18,7 +14,6 @@ $theme: $bootstrap;
 
     &::part(focused) {
         border-color: var-get($theme, 'focus-background');
-        box-shadow: 0 0 0 rem(4px) var-get($theme, 'shadow-color');
     }
 
     &::part(focused):hover {

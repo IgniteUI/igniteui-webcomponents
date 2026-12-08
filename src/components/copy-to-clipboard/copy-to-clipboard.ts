@@ -28,7 +28,7 @@ import { styles as shared } from './themes/shared/copy-to-clipboard.common.css.j
 const STATUSES = {
   copy: { icon: 'copy_content', message: undefined },
   success: { icon: 'copy_success', message: 'copy_to_clipboard_success' },
-  error: { icon: 'copy_error', message: 'copy_to_clipboard_error' },
+  error: { icon: 'error', message: 'copy_to_clipboard_error' },
 } as const;
 
 type CopyStatus = keyof typeof STATUSES;

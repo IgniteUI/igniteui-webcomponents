@@ -62,7 +62,6 @@ const ICON_ALIASES: Record<string, Partial<Record<IconThemeKey, string>>> = {
   regenerate: { default: 'reload' },
   copy_content: { default: 'copy' },
   copy_success: { default: 'chip_select', indigo: 'indigo_check' },
-  copy_error: { default: 'close', indigo: 'indigo_clear' },
   collapse: { default: 'keyboard_arrow_up', indigo: 'indigo_chevron_up' },
   eye_dropper: { default: 'colorize' },
   arrow_prev: {
