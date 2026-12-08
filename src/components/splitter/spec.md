@@ -68,6 +68,7 @@
 |       8 | 2026-11-19 | The bar, the drag handle and the expanders follow `--ig-size`, with small as the default. A short bar narrows the gaps around the drag handle, not the handle |
 |       9 | 2026-11-26 | The bar stays above both panes, so the whole icon box of each expander takes the pointer. The limits of the design handoff are listed |
 |      10 | 2026-11-27 | Test scenarios mirror the `Interaction guards` and `Home/End with opposite pane constraints` blocks; the orientation change in a theme moves to `Properties` |
+|      11 | 2026-12-08 | A collapse during a drag cancels the drag |
 
 ## Overview
 
@@ -170,6 +171,8 @@ The splitter component presents users with a clear, intuitive interface for mana
   one. An expand button appears to restore the pane to its previous size.
 - **Keyboard shortcuts**: <kbd>Ctrl</kbd> + arrow keys collapse or expand the panes without leaving the keyboard.
 - **Single pane constraint**: only one pane can be collapsed at a time, so content is always visible.
+- **During a drag**: a collapse, also from code, cancels the drag as a `pointercancel` does. The panes go back to
+  their sizes from before the drag, and `igcResizeEnd` reports a delta of 0.
 
 **Accessibility experience**
 
@@ -487,7 +490,8 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 
 ### Gesture cancellation
 
-25. A cancelled pointer gesture restores the sizes from before the drag.
+25. A cancelled pointer gesture restores the sizes from before the drag. A collapse during a drag cancels it in
+    the same way, and a size that the app sets while the pane is collapsed stays after the expand.
 
 ### Interaction guards
 
