@@ -1681,15 +1681,15 @@ export const ProjectBoard: Story = {
   },
 };
 
-// The doctype keeps the iframe page in standards mode. An `about:blank` page is
-// in quirks mode, where the grid of the manager takes the height of the page
-// instead of growing with its tiles.
-const frameDocument =
-  '<!doctype html><html lang="en"><body><main></main></body></html>';
+// The doctype keeps the page of the other window in standards mode. An
+// `about:blank` page is in quirks mode, where the grid of the manager takes the
+// height of the page instead of growing with its tiles.
+const otherPage =
+  '<!doctype html><html lang="en"><head></head><body><main></main></body></html>';
 
 /**
- * Gives the page of the iframe the theme and the styles of this page, as an
- * application page loads its own theme.
+ * Gives the page of another window the theme and the styles of this page, as
+ * an application page loads its own theme.
  */
 function copyPageStyles(doc: Document): void {
   doc.head.replaceChildren(
@@ -1700,12 +1700,12 @@ function copyPageStyles(doc: Document): void {
   );
 }
 
-export const InAnIframe: Story = {
+export const InAnotherWindow: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'A tile manager that moves between this page and the document of an iframe, as in a dashboard that opens a panel in a frame. The manager renders in this page first, because a component must connect in the window that loads the library before it moves into another window. After the move, the manager adds its view transition rules to the document of the iframe, so maximize, resize and drag animate there. The drag and resize ghosts stay in this page and follow the pointer over the iframe. The iframe page copies the theme and the styles of this page on each move, as an application page loads its own theme.',
+          'A tile manager that moves between this page, the document of an iframe and a popout, as a dashboard that opens a panel in a frame or in its own window. The manager renders in this page first, because only the window that loads the library defines its elements. In the other window, the manager adds its view transition rules to that document, so maximize, resize and drag animate there, and the drag and resize ghosts follow the pointer there. The other page copies the theme and the styles of this page, as an application page loads its own theme. When the popout closes, the manager moves back to this page.',
       },
     },
   },
@@ -1713,25 +1713,40 @@ export const InAnIframe: Story = {
     const manager = createRef<IgcTileManagerComponent>();
     const page = createRef<HTMLElement>();
     const frame = createRef<HTMLIFrameElement>();
-    const toggle = createRef<IgcButtonComponent>();
+    const status = createRef<HTMLElement>();
 
-    const move = () => {
+    const moveTo = (doc: Document | null, where: string) => {
       const tiles = manager.value!;
-      const intoFrame = tiles.ownerDocument === document;
 
-      if (intoFrame) {
-        const doc = frame.value!.contentDocument!;
+      if (doc) {
         copyPageStyles(doc);
         doc.querySelector('main')!.append(tiles);
       } else {
         page.value!.append(tiles);
       }
 
-      page.value!.hidden = intoFrame;
+      page.value!.hidden = doc !== null;
+      status.value!.textContent = `The tile manager is in ${where}.`;
+    };
 
-      toggle.value!.textContent = intoFrame
-        ? 'Move back to this page'
-        : 'Move into the iframe';
+    const openPopout = () => {
+      const popout = window.open(
+        '',
+        'tile-manager-popout',
+        'popup,width=900,height=600'
+      );
+
+      if (!popout) {
+        status.value!.textContent = 'The browser blocked the popout.';
+        return;
+      }
+
+      popout.document.write(otherPage);
+      popout.document.close();
+      moveTo(popout.document, 'the popout');
+      popout.addEventListener('pagehide', () => moveTo(null, 'this page'), {
+        once: true,
+      });
     };
 
     return html`
@@ -1742,7 +1757,7 @@ export const InAnIframe: Story = {
           gap: 1rem;
         }
 
-        /* The iframe page copies these rules, so its own width sets its columns. */
+        /* The other page copies these rules, so its own width sets its columns. */
         .tm-store {
           --column-count: 1;
         }
@@ -1770,10 +1785,21 @@ export const InAnIframe: Story = {
       <div class="tm-frame-layout">
         <div class="tm-toolbar">
           <h3>Store overview</h3>
-          <igc-button ${ref(toggle)} @click=${move}>
-            Move into the iframe
+          <igc-button
+            variant="outlined"
+            @click=${() => moveTo(null, 'this page')}
+          >
+            This page
           </igc-button>
+          <igc-button
+            variant="outlined"
+            @click=${() => moveTo(frame.value!.contentDocument, 'the iframe')}
+          >
+            The iframe
+          </igc-button>
+          <igc-button @click=${openPopout}>Open in a popout</igc-button>
         </div>
+        <p ${ref(status)} role="status">The tile manager is in this page.</p>
         <div ${ref(page)}>
           <igc-tile-manager
             ${ref(manager)}
@@ -1803,7 +1829,7 @@ export const InAnIframe: Story = {
         <iframe
           ${ref(frame)}
           title="Embedded dashboard"
-          srcdoc=${frameDocument}
+          srcdoc=${otherPage}
         ></iframe>
       </div>
     `;
