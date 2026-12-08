@@ -17,6 +17,7 @@ import {
 } from './mask.js';
 import {
   createFunctionPatterns,
+  forEachDataModule,
   generateQRCodeMatrix,
   getAlignmentPatternPositions,
 } from './matrix.js';
@@ -458,6 +459,18 @@ describe('QR model - matrix generation', () => {
     it('returns a higher version for data too large for V1', () => {
       const result = generateQRCodeMatrix('A'.repeat(50), 'M');
       expect(result.version).to.be.greaterThan(1);
+    });
+
+    it('visits each data module once, two columns at a time, also in a grid that ends at column 0', () => {
+      // Five columns: the last pair of the zig-zag has only column 0.
+      const visited: string[] = [];
+      forEachDataModule(makeMatrix(5), (row, col) =>
+        visited.push(`${row},${col}`)
+      );
+
+      expect(new Set(visited).size).to.equal(25);
+      expect(visited.slice(0, 4)).to.eql(['4,4', '4,3', '3,4', '3,3']);
+      expect(visited.slice(-5)).to.eql(['4,0', '3,0', '2,0', '1,0', '0,0']);
     });
   });
 

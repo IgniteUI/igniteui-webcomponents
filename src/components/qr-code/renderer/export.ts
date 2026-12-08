@@ -58,7 +58,10 @@ async function fetchImageAsDataUrl(url: string): Promise<string | null> {
   try {
     const response = await fetch(url);
     const blob = response.ok ? await response.blob() : null;
-    return blob?.type.startsWith('image/') ? readBlobAsDataUrl(blob) : null;
+    // Await, so that a read error also gives `null`.
+    return blob?.type.startsWith('image/')
+      ? await readBlobAsDataUrl(blob)
+      : null;
   } catch {
     return null;
   }

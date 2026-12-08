@@ -113,7 +113,8 @@ function validate(char: string | undefined, flag: string): boolean {
   return (
     char !== undefined &&
     !isSurrogate(char) &&
-    (MASK_PATTERNS.get(flag)?.test(char) ?? false)
+    // Each flag of an input position has a pattern.
+    MASK_PATTERNS.get(flag)!.test(char)
   );
 }
 

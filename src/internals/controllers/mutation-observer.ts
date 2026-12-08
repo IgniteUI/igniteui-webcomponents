@@ -144,6 +144,7 @@ class MutationController<T extends Node = Node> implements ReactiveController {
 
   /** Starts the observation of the configured target. */
   public observe(): void {
+    /* c8 ignore next 3 -- SSR only */
     if (!this._observer) {
       return;
     }

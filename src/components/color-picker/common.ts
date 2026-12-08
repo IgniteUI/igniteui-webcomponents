@@ -210,17 +210,16 @@ let inertReader: HTMLElement | null | undefined;
  */
 function getInertReader(): HTMLElement | null {
   if (inertReader === undefined) {
+    // oxlint-disable-next-line no-restricted-globals -- an inert document only parses
+    const doc = document.implementation.createHTMLDocument('');
+    const element = doc.createElement('div');
+
+    doc.body.append(element);
     inertReader = null;
 
-    try {
-      // oxlint-disable-next-line no-restricted-globals -- an inert document only parses
-      const doc = document.implementation.createHTMLDocument('');
-      const element = doc.createElement('div');
-
-      doc.body.append(element);
-      inertReader = styleSerialize('red', element) ? element : null;
-    } catch {
-      // No DOM, as in a server render.
+    /* c8 ignore next 3 -- Firefox and WebKit only: Chromium computes no style here */
+    if (styleSerialize('red', element)) {
+      inertReader = element;
     }
   }
 

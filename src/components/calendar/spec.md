@@ -49,6 +49,7 @@
     - [Year and month calendar views - Years view](#year-and-month-calendar-views---years-view)
     - [Calendar helpers - DateRange descriptors](#calendar-helpers---daterange-descriptors)
     - [Calendar helpers - createDateConstraints](#calendar-helpers---createdateconstraints)
+    - [Calendar helpers - hasChanged helpers](#calendar-helpers---haschanged-helpers)
     - [Calendar helpers - getViewElement](#calendar-helpers---getviewelement)
     - [Not covered by the suites](#not-covered-by-the-suites)
   - [Assumptions and limitations](#assumptions-and-limitations)
@@ -71,6 +72,7 @@
 |       8 | 2026-11-27 | The user stays in the years 1 to 9999: the keys stop, the buttons are disabled at the ends, the dates outside are disabled and the years outside are hidden |
 |       9 | 2026-11-27 | Test scenarios mirror each `describe` block of the six suites: one heading for each block, not for each file |
 |      10 | 2026-12-02 | The navigation buttons follow `dir` on any ancestor, also `dir="auto"`, in all browsers |
+|      11 | 2026-12-08 | Test scenarios for an unknown active view, a disabled first date of the year range, `disabledDates` set to `undefined` and the `hasChanged` helpers |
 
 ## Overview
 
@@ -447,7 +449,7 @@ with `@open-wc/testing` fixtures and assertions:
 | [`calendar-keyboard-navigation.spec.ts`](./calendar-keyboard-navigation.spec.ts) | Keyboard navigation in all three views, the focus state and more than one visible month. |
 | [`selection.spec.ts`](./selection.spec.ts) | The selection model, independent of the DOM. |
 | [`year-month-views.spec.ts`](./year-month-views.spec.ts) | The months and years views on their own. |
-| [`helpers.spec.ts`](./helpers.spec.ts) | The date range descriptor helpers, `createDateConstraints` and `getViewElement`. |
+| [`helpers.spec.ts`](./helpers.spec.ts) | The date range descriptor helpers, `createDateConstraints`, the `hasChanged` helpers and `getViewElement`. |
 
 The groups below mirror the `describe` blocks of those suites, file by file in the order of the table.
 
@@ -464,7 +466,7 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 6. Enables and disables `hideHeader`, and changes the header orientation.
 7. Displays more than one month.
 8. Exposes a single live region for the active period, and a single tab stop with more than one visible month.
-9. Renders the correct active view.
+9. Renders the correct active view, and no view for an unknown one.
 10. Renders the header container based on the selection mode.
 11. Renders the week numbers, including issue #2035 - correct ISO 8601 week numbering.
 12. Renders the weekday labels based on `weekStart`, and aligns the days grid with the initial `week-start` and when
@@ -509,7 +511,8 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 32. Switches to the month of the activated navigation button.
 33. Moves focus along when a date outside the rendered month is selected, and keeps it in place otherwise.
 34. Disables dates for every `DateRangeType` - Before, After, Between, Specific, Weekdays and Weekends - including
-    equal boundaries, an inverted range, overlapping ranges and multiple descriptors.
+    equal boundaries, an inverted range, overlapping ranges and multiple descriptors. Setting `disabledDates` to
+    `undefined` enables the dates again.
 35. Does not select disabled dates in range selection, and creates no range when the selection is `multiple`.
 36. A click on the selected date emits no `igcChange`, and a click on a disabled date or on a week number does not
     change the selection.
@@ -535,8 +538,8 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 41. Is accessible; <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and their <kbd>Shift</kbd> variants move by month and by
     year; the arrow keys move by day and by week; <kbd>Home</kbd> and <kbd>End</kbd> move to the start and the end of
     the month; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
-42. Skips disabled dates, stays put when every date in the direction of travel is disabled, and when both weekdays and
-    weekends are disabled.
+42. Skips disabled dates, stays put when every date in the direction of travel is disabled, when both weekdays and
+    weekends are disabled, and when the first date of the year range is disabled.
 43. The keys stop at the first and the last date of the years 1 to 9999, the previous or the next button is disabled
     there, the days of January 10000 are disabled, and an active date from code outside the range moves only toward
     it.
@@ -596,9 +599,13 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 54. Returns no constraints without `min`, `max` and disabled dates, and turns `min` and `max` into Before and After
     descriptors ahead of the other descriptors.
 
+### Calendar helpers - hasChanged helpers
+
+55. `datesChanged` and `rangesChanged` treat an empty value as an empty list.
+
 ### Calendar helpers - getViewElement
 
-55. Returns the value of the activated view element, and -1 when the event path holds no view element.
+56. Returns the value of the activated view element, and -1 when the event path holds no view element.
 
 ### Not covered by the suites
 

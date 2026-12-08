@@ -170,6 +170,14 @@ describe('DateTimeMaskParser', () => {
       expect(parser.formatValue(null)).to.equal('__/__/____');
     });
 
+    it('fits no year width to the text of a format without a long year', () => {
+      const parser = new DateTimeMaskParser({ format: 'HH:mm' });
+
+      parser.fitToText('12:30');
+
+      expect(parser.fittedFormat).to.equal('HH:mm');
+    });
+
     it('shows a year before 1 with a sign, and keeps it through an edit', () => {
       const parser = new DateTimeMaskParser({ format: 'MM/dd/yyyy' });
       const date = new Date(2000, 0, 1);

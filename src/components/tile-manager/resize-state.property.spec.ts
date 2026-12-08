@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 
 import { fc } from '#internals/testing/fast-check-setup.spec.js';
 import { parseGridTrack } from './resize-state.js';
+import { calculatePosition } from './resize-util.js';
 
 const line = fc.integer({ min: 1, max: 1000 });
 const negativeLine = fc.integer({ min: -1000, max: -1 });
@@ -72,6 +73,29 @@ describe('Tile resize state properties', () => {
           start: -1,
           span: fallback,
         });
+      })
+    );
+  });
+
+  it('gives the line of the track at a position, and line 1 past the tracks', () => {
+    const sizes = fc.array(fc.integer({ min: 1, max: 500 }), {
+      minLength: 1,
+      maxLength: 12,
+    });
+    const gap = fc.integer({ min: 0, max: 50 });
+
+    fc.assert(
+      fc.property(sizes, gap, fc.nat(), (sizes, gap, pick) => {
+        const index = pick % sizes.length;
+        const offsets = sizes.map((_, i) =>
+          sizes.slice(0, i).reduce((sum, size) => sum + size + gap, 0)
+        );
+        const end = offsets.at(-1)! + sizes.at(-1)!;
+
+        expect(calculatePosition(offsets[index], sizes, gap)).to.equal(
+          index + 1
+        );
+        expect(calculatePosition(end, sizes, gap)).to.equal(1);
       })
     );
   });

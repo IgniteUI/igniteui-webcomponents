@@ -835,6 +835,19 @@ describe('Combo data source binding', () => {
       expect(input.value).to.include('Oslo');
     });
 
+    it('ignores a resolve that answers after dispose', async () => {
+      combo.value = ['OSL'];
+      bind();
+      await waitUntil(() => answers.length);
+
+      binding.dispose();
+      answers[0]();
+      await flush();
+
+      expect(combo.value).to.eql(['OSL']);
+      expect(combo.selection).to.be.empty;
+    });
+
     it('selects the answers of two resolves in flight', async () => {
       combo.value = ['OSL'];
       bind();

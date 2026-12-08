@@ -25,37 +25,19 @@ describe('Ripple', () => {
   });
 
   describe('Ripple element', () => {
-    it('DOM state before and after ripple animation', async () => {
-      ripple.addEventListener(
-        'animationstart',
-        () =>
-          expect(ripple).shadowDom.to.equal('<span></span>', {
-            ignoreAttributes: ['style'],
-          }),
-        { once: true }
-      );
-
-      ripple.addEventListener(
-        'animationend',
-        () => expect(ripple).shadowDom.to.equal('<!----><!--?-->'),
-        { once: true }
-      );
+    it('DOM state before and during ripple animation', () => {
+      expect(ripple).shadowDom.to.equal('');
 
       simulatePointerDown(ripple);
+      expect(ripple).shadowDom.to.equal('<span></span>', {
+        ignoreAttributes: ['style'],
+      });
     });
 
-    it('No ripple on non-primary pointer button', async () => {
-      ripple.addEventListener(
-        'animationstart',
-        () =>
-          expect.fail(
-            'Ripple animation should not start on non-primary button'
-          ),
-        { once: true }
-      );
-
+    it('No ripple on non-primary pointer button', () => {
       simulatePointerDown(ripple, { button: 1 });
-      await elementUpdated(ripple);
+
+      expect(ripple.renderRoot.querySelector('span')).to.be.null;
     });
 
     it('removes the ripple element when its animation finishes', async () => {

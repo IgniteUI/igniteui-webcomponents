@@ -138,6 +138,17 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       }
     });
 
+    it('clears a value set before the first connect', () => {
+      const element = document.createElement(
+        IgcDateRangePickerComponent.tagName
+      ) as IgcDateRangePickerComponent;
+
+      element.value = { start: today.native, end: tomorrow.native };
+      element.clear();
+
+      expect(element.value).to.be.null;
+    });
+
     it('should be successfully initialized in open state in dropdown mode', async () => {
       picker = await fixture<IgcDateRangePickerComponent>(
         html`<igc-date-range-picker open></igc-date-range-picker>`
@@ -2389,6 +2400,24 @@ describe('Date range picker - common tests for single and two inputs mode', () =
 
       expect(picker.validationMessage).to.equal(
         formatString(BG.min_validation_error!, date.format(min))
+      );
+    });
+
+    it('formats the maximum date as the picker displays it', async () => {
+      const max = new Date(2026, 9, 3);
+      const date = new Intl.DateTimeFormat('bg', { dateStyle: 'long' });
+
+      picker = await fixture<IgcDateRangePickerComponent>(
+        html`<igc-date-range-picker
+          locale="bg"
+          display-format="long"
+          .value=${{ start: new Date(2026, 9, 1), end: new Date(2026, 9, 5) }}
+          .max=${max}
+        ></igc-date-range-picker>`
+      );
+
+      expect(picker.validationMessage).to.equal(
+        formatString(BG.max_validation_error!, date.format(max))
       );
     });
   });

@@ -689,7 +689,8 @@ export default class IgcComboComponent<
         role: 'combobox',
         hasPopup: 'listbox',
         expanded: `${this.open}`,
-        controls: this._listRef.value ? [this._listRef.value] : null,
+        // The list renders with the input.
+        controls: [this._listRef.value!],
       }),
       fallbackLabel: () => this._mainAriaLabel,
     });

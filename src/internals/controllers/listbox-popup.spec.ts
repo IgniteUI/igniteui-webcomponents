@@ -1,5 +1,16 @@
-import { expect } from '@open-wc/testing';
 import {
+  defineCE,
+  expect,
+  fixture,
+  html,
+  unsafeStatic,
+} from '@open-wc/testing';
+import { spy } from 'sinon';
+import { IgcComboBoxBaseLikeComponent } from '../bases/combo-box.js';
+import { simulateKeyboard } from '../testing/simulate.spec.js';
+import { shiftKey, tabKey } from './key-bindings.js';
+import {
+  addListboxPopup,
   decideListboxIntent,
   type ListboxIntent,
   type ListboxOutcome,
@@ -106,5 +117,38 @@ describe('Listbox popup rules', () => {
       'tab',
       'escape',
     ]);
+  });
+});
+
+describe('Listbox popup controller', () => {
+  type PopupHost = Parameters<typeof addListboxPopup>[0];
+
+  it('lets a Tab leave an open list without a popup, and keeps a Shift+Tab', async () => {
+    const hide = spy(async () => true);
+    const tag = unsafeStatic(
+      defineCE(
+        class extends IgcComboBoxBaseLikeComponent {
+          constructor() {
+            super();
+
+            addListboxPopup(this as unknown as PopupHost, {
+              itemTag: 'option',
+              popup: () => null,
+              anchor: () => undefined,
+              hide,
+            });
+          }
+        }
+      )
+    );
+    const host = await fixture<IgcComboBoxBaseLikeComponent>(
+      html`<${tag} open></${tag}>`
+    );
+
+    simulateKeyboard(host, [shiftKey, tabKey]);
+    expect(hide.called).to.be.false;
+
+    simulateKeyboard(host, tabKey);
+    expect(hide.calledOnce).to.be.true;
   });
 });

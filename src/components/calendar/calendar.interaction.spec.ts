@@ -732,6 +732,26 @@ describe('Calendar interactions', () => {
       expect(current.equalTo(calendar.value!)).to.be.true;
     });
 
+    it('enables the dates again when `disabledDates` is set to undefined', async () => {
+      const disabled = CalendarDay.from(calendar.value!).add('day', -1);
+
+      calendar.disabledDates = [
+        { type: DateRangeType.Specific, dateRange: [disabled.native] },
+      ];
+      await elementUpdated(calendar);
+
+      expect(getDOMDate(disabled, daysView).part.contains('disabled')).to.be
+        .true;
+
+      calendar.disabledDates = undefined;
+      await elementUpdated(calendar);
+      await elementUpdated(daysView);
+
+      expect(calendar.disabledDates).to.be.undefined;
+      expect(getDOMDate(disabled, daysView).part.contains('disabled')).to.be
+        .false;
+    });
+
     it('does not change the selection when a week number is clicked', async () => {
       const eventSpy = spy(daysView, 'emitEvent');
       const current = CalendarDay.from(calendar.value!);

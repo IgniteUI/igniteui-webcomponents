@@ -94,6 +94,7 @@ function release(): void {
  * document do nothing.
  */
 export function trackPointerPress(node?: Node): void {
+  /* c8 ignore next 3 -- SSR only */
   if (isServer) {
     return;
   }

@@ -75,6 +75,7 @@
 |      10 | 2026-11-27 | The test scenarios list the model suites, the dots path, and the clipboard specs under the export |
 |      11 | 2026-12-08 | The library window revokes the download URL, also when the window of the code closes first |
 |      12 | 2026-12-08 | `copyToClipboard()` writes to the clipboard of the window that holds the code, so it works in a popout |
+|      13 | 2026-12-08 | The export drops a logo that it cannot read. Test scenarios for an unknown dot style and logo shape, the warning for a value that fits no version, and the module walk |
 
 ## Overview
 
@@ -237,7 +238,7 @@ other than `square` hides fewer modules, so a pinned version can keep a larger l
 
 The `rounded`, `liquid` and bar styles do not join a module under the logo to a module outside it, so the visible
 modules end round at the edge of the cutout. The hidden modules stay in the code under the mask: an export whose logo
-cannot be fetched drops the mask and shows them.
+cannot be fetched or read drops the mask and shows them.
 
 The code must stay readable under the logo. The cutout must not hide a finder pattern, its separator, or the format
 or version information, and no error correction block can lose more codewords than it corrects. A codeword with one
@@ -333,8 +334,8 @@ the background, and do not invert the code. Test the colors with the phones and 
 
 `toBlob()` serializes the code to an `image/svg+xml` blob, with the theme colors resolved to plain `fill`
 attributes and a logo that is not a data URI fetched and inlined, so that the blob renders the same outside the
-component. A logo that cannot be fetched, for example a cross-origin URL without CORS headers, is dropped together
-with its mask. The logo is written as both `href` and `xlink:href`: SVG 1.1 consumers, such as Illustrator, the
+component. A logo that cannot be fetched, for example a cross-origin URL without CORS headers, or cannot be read is
+dropped together with its mask. The logo is written as both `href` and `xlink:href`: SVG 1.1 consumers, such as Illustrator, the
 Office import, Batik and older librsvg, read only `xlink:href`, and SVG 2 gives `href` priority when both are
 present.
 
@@ -534,7 +535,8 @@ None. The SVG is rendered entirely from the properties of the component.
 
 ### Dots path
 
-15. The data path follows `dotStyle` and does not change for a `size` change.
+15. The data path follows `dotStyle` and does not change for a `size` change. An unknown `dotStyle` draws as
+    `square`.
 
 ### Pixel snapping
 
@@ -580,7 +582,7 @@ None. The SVG is rendered entirely from the properties of the component.
     resolved level. Without `error-level`, a large logo escalates the level while `errorLevel` reads `M`, a small
     logo keeps `M`, an explicit `M` caps the logo, and removing the attribute restores the escalation.
 34. `logoMargin` reduces the visible logo, stays in pixels when the modules snap to whole pixels, and a margin that
-    consumes the whole logo box renders no image.
+    consumes the whole logo box renders no image and no cutout.
 35. The cutout starts and ends on module boundaries and is centered, and the logo lies inside it, with and without
     `logoMargin`.
 36. A logo that would hide more codewords than the level corrects raises the version, and removing the logo restores
@@ -588,15 +590,16 @@ None. The SVG is rendered entirely from the properties of the component.
 37. A `square` logo has one cut rectangle and no clip. The cutout of a `circle`, `rounded` or `squircle` logo, and of
     a wide `circle` or `squircle` logo, holds each point of the shape and only the modules that the shape covers. The
     image is clipped to the shape drawn in the logo box less `logoMargin`.
-38. On a pinned version, a `circle`, `rounded` or `squircle` logo stays larger than a `square` logo.
+38. On a pinned version, a `circle`, `rounded` or `squircle` logo stays larger than a `square` logo. A logo of an
+    unknown shape is cut and clipped as a `square` one. A value that fits no version warns once, also with a logo.
 39. A change of the cutout redraws the data modules.
 
 ### Export
 
 40. `toBlob()` returns an SVG blob, resolves the theme colors to `fill` attributes and strips the parts.
 41. A data URI logo is kept as it is, a fetched one is inlined as a data URI, a logo assigned right before the
-    export is awaited, and one that cannot be fetched is dropped together with its mask. The logo is written as both
-    `href` and `xlink:href`, and a code without a logo has no `xlink:href`.
+    export is awaited, and one that cannot be fetched or read is dropped together with its mask. The logo is written
+    as both `href` and `xlink:href`, and a code without a logo has no `xlink:href`.
 42. A shaped logo keeps its clip. The export writes the colors of the gradient stops and the gradient as the `fill`
     of the parts, and keeps the gradient when the logo cannot be fetched.
 43. `toImage()` exports a PNG at the component size by default, scales the raster output, and exports an opaque
@@ -690,7 +693,8 @@ each module.
 ### QR model - matrix generation
 
 72. The matrix is square, with a side of 4 × version + 17 and boolean modules, and data too large for version 1
-    gets a higher version.
+    gets a higher version. The data modules are visited once each, two columns at a time, also in a grid that ends
+    at column 0.
 73. The finder, timing and alignment patterns, the dark module and the version information from version 7 are in
     place. Version 1 has no alignment pattern, and the alignment centers match the ISO table, from 6 to 4v + 10 with
     even spacing.

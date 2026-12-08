@@ -591,7 +591,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
     if (!input || !native) return;
 
-    const caret = native.selectionStart ?? native.value.length;
+    // The alpha field is a text field, which always has a selection.
+    const caret = native.selectionStart!;
     const typed = native.value.slice(0, caret).replace(nonDigits, '').length;
     const digits = native.value.replace(nonDigits, '');
     const percent = clamp(asNumber(digits), 0, 100);
@@ -616,8 +617,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     const limit = caretLimit(native.value);
 
     native.setSelectionRange(
-      Math.min(native.selectionStart ?? 0, limit),
-      Math.min(native.selectionEnd ?? 0, limit)
+      Math.min(native.selectionStart!, limit),
+      Math.min(native.selectionEnd!, limit)
     );
   }
 
@@ -648,7 +649,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
     const limit = caretLimit(native.value);
 
-    if (isKey(event, endKey) || (native.selectionEnd ?? 0) >= limit) {
+    if (isKey(event, endKey) || native.selectionEnd! >= limit) {
       event.preventDefault();
       native.setSelectionRange(limit, limit);
     }

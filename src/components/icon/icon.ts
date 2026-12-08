@@ -220,7 +220,7 @@ export default class IgcIconComponent extends HydrationMixin(
       : toTemplate(this._icon);
   }
 
-  /* c8 ignore next 8 */
+  /* c8 ignore next 9 -- Blazor only */
   @blazorInclude()
   protected async registerIcon(
     name: string,
@@ -231,7 +231,7 @@ export default class IgcIconComponent extends HydrationMixin(
     await registerIcon_impl(name, url, { collection, stripMeta });
   }
 
-  /* c8 ignore next 8 */
+  /* c8 ignore next 9 -- Blazor only */
   @blazorInclude()
   protected registerIconFromText(
     name: string,
@@ -242,7 +242,7 @@ export default class IgcIconComponent extends HydrationMixin(
     registerIconFromText_impl(name, iconText, { collection, stripMeta });
   }
 
-  /* c8 ignore next 4 */
+  /* c8 ignore next 4 -- Blazor only */
   @blazorInclude()
   protected setIconRef(name: string, collection: string, icon: IconMeta) {
     setIconRef_impl(name, collection, icon);

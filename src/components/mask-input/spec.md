@@ -75,6 +75,7 @@
 |      18 | 2026-11-25 | The first render shows the slotted content |
 |      19 | 2026-11-27 | Typing past the end of a mask with an escaped character emits no `igcInput` |
 |      20 | 2026-11-27 | Test scenarios mirror the `Mask parser` blocks and the property suite; the unit suites move to the suite list |
+|      21 | 2026-12-08 | Test scenario for the mask validation message |
 
 ## Overview
 
@@ -523,7 +524,7 @@ Driven by `createFormAssociatedTestBed`.
     submits once.
 33. Reflects the disabled state of an ancestor `fieldset`.
 34. Fulfils the required constraint, including with value formatting, the mask pattern constraint and a custom
-    constraint.
+    constraint. An incomplete value reports the mask validation message.
 35. An empty optional control is valid for any mask, and a value that fits no position of a letter mask is a bad
     input.
 

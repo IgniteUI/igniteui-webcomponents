@@ -515,9 +515,7 @@ export default class IgcVirtualScrollComponent<
     }
 
     return this._withDeadline(SCROLL_END_TIMEOUT_MS, (signal) => {
-      const settled = SUPPORTS_SCROLL_END
-        ? this._waitForScrollEnd(signal)
-        : this._waitForScrollIdle(signal);
+      const settled = this._waitForScrollSettle(signal);
 
       // Applied only after the listener is attached, so an instant scroll
       // cannot settle before something watches for it.
@@ -542,7 +540,13 @@ export default class IgcVirtualScrollComponent<
     ]).finally(() => controller.abort());
   }
 
-  private _waitForScrollEnd(signal: AbortSignal): Promise<void> {
+  /** Waits for `scrollend`, or for a scroll pause where it is missing. */
+  private _waitForScrollSettle(signal: AbortSignal): Promise<void> {
+    /* c8 ignore next 3 -- WebKit before 26.2 has no scrollend */
+    if (!SUPPORTS_SCROLL_END) {
+      return this._waitForScrollIdle(signal);
+    }
+
     return new Promise((resolve) => {
       this.addEventListener('scrollend', () => resolve(), {
         once: true,
@@ -556,6 +560,7 @@ export default class IgcVirtualScrollComponent<
    * closest replacement for `scrollend`. The first timer starts immediately, so
    * a scroll that does not move also settles.
    */
+  /* c8 ignore start -- WebKit before 26.2 has no scrollend */
   private _waitForScrollIdle(signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
       let cancel = startTimeout(this, resolve, SCROLL_IDLE_MS);
@@ -572,6 +577,7 @@ export default class IgcVirtualScrollComponent<
       signal.addEventListener('abort', () => cancel(), { once: true });
     });
   }
+  /* c8 ignore stop */
 
   private _timeout(ms: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
@@ -672,8 +678,8 @@ export default class IgcVirtualScrollComponent<
 
   private _handleItemResize(entries: ResizeObserverEntry[]): void {
     for (const entry of entries) {
-      const index = this._observedItemIndexes.get(entry.target) ?? -1;
-      if (index < 0) continue;
+      // Each observed wrapper has an index from its `data-vs-index`.
+      const index = this._observedItemIndexes.get(entry.target)!;
 
       const [{ blockSize, inlineSize }] = entry.borderBoxSize;
       const measured = this._isVertical ? blockSize : inlineSize;

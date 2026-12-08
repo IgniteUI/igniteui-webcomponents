@@ -12,7 +12,7 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { sheetText } from '#internals/testing/helpers.spec.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import IgcThemeProviderComponent from '../components/theme-provider/theme-provider.js';
-import { configureTheme } from './config.js';
+import { configureTheme, getTheme } from './config.js';
 import {
   addThemingController,
   type ThemingController,
@@ -92,6 +92,44 @@ type ThemedTestComponentElement = LitElement & {
 type ThemedTestComponentNoCallbackElement = LitElement & {
   themingController: ThemingController;
 };
+
+// Runs first: the theme context starts with the first provider of the page.
+describe('Theming Controller before the first theme provider', () => {
+  it('sends the context request of a component that connected before the provider', async () => {
+    expect(customElements.get(IgcThemeProviderComponent.tagName)).to.be
+      .undefined;
+
+    const tag = defineCE(
+      class extends LitElement {
+        public themingController = addThemingController(this, mockThemes);
+      }
+    );
+    const container = await fixture<HTMLDivElement>(html`
+      <div>
+        <igc-theme-provider theme="material" variant="dark">
+          <${unsafeStatic(tag)}></${unsafeStatic(tag)}>
+        </igc-theme-provider>
+      </div>
+    `);
+    const el = container.querySelector(
+      tag
+    ) as ThemedTestComponentNoCallbackElement;
+    const { theme, themeVariant } = getTheme();
+
+    expect([el.themingController.theme, el.themingController.variant]).to.eql([
+      theme,
+      themeVariant,
+    ]);
+
+    defineComponents(IgcThemeProviderComponent);
+    await elementUpdated(el);
+
+    expect([el.themingController.theme, el.themingController.variant]).to.eql([
+      'material',
+      'dark',
+    ]);
+  });
+});
 
 describe('Theming Controller', () => {
   let themedTag: string;

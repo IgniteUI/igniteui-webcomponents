@@ -29,7 +29,8 @@ const ACTIVE_HOSTS = new WeakMap<
 >();
 
 function activeHostsOf(event: Event): Set<RootClickControllerHost> {
-  return ACTIVE_HOSTS.get(event.currentTarget as Document)?.hosts ?? new Set();
+  // The entry goes only together with the abort of these listeners.
+  return ACTIVE_HOSTS.get(event.currentTarget as Document)!.hosts;
 }
 
 /**

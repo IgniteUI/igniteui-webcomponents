@@ -1,5 +1,6 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { ValidationResourceStringsEN } from 'igniteui-i18n-core';
 import { spy } from 'sinon';
 import { tabKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
@@ -411,6 +412,12 @@ describe('Checkbox', () => {
       spec.element.click();
       expect(spec.form.checkValidity()).to.be.true;
       spec.assertSubmitPasses();
+    });
+
+    it('reports the required message while unchecked', () => {
+      expect(spec.element.validationMessage).to.equal(
+        ValidationResourceStringsEN.required_validation_error
+      );
     });
   });
 

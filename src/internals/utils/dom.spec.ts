@@ -4,6 +4,7 @@ import { frameFixture, loadBlankPage } from '../testing/helpers.spec.js';
 import {
   canTakeFocus,
   getDeepActiveElement,
+  getCSSZoom,
   getFocusableElements,
   getScaleFactor,
   getVisibleAncestor,
@@ -234,6 +235,13 @@ describe('DOM utilities', () => {
       expect(element.getAttribute('style')).to.equal('font-size: 20px;');
     });
 
+    it('should return 0 for an element in a document without a window', () => {
+      const doc = document.implementation.createHTMLDocument();
+      doc.body.append(element);
+
+      expect(resolveCssLength(element, '2em')).to.equal(0);
+    });
+
     it('should restore a custom property the caller had already set inline', () => {
       element.style.setProperty('--igc-resolved-length', '7px');
 
@@ -377,6 +385,26 @@ describe('DOM utilities', () => {
         x: 1,
         y: 1,
       });
+    });
+  });
+
+  describe('getCSSZoom', () => {
+    it('returns the zoom that an ancestor sets', async function () {
+      // WebKit has no `currentCSSZoom`, so it gives 1 there.
+      if (!('currentCSSZoom' in Element.prototype)) {
+        this.skip();
+      }
+
+      const root = await fixture<HTMLElement>(
+        html`<div style="zoom: 2"><div></div></div>`
+      );
+
+      expect(getCSSZoom(root.firstElementChild)).to.equal(2);
+    });
+
+    it('returns 1 without an element', () => {
+      expect(getCSSZoom()).to.equal(1);
+      expect(getCSSZoom(null)).to.equal(1);
     });
   });
 

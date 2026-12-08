@@ -246,7 +246,7 @@ export default class IgcDialogComponent extends I18nMixin(
 
     if (form.method === 'dialog') {
       if (hasSubmitter(event.submitter)) {
-        this.returnValue = event.submitter.value ?? '';
+        this.returnValue = event.submitter.value;
       }
 
       if (!event.defaultPrevented) {

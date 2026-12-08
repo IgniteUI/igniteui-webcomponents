@@ -49,6 +49,7 @@
 |       5 | 2026-10-29 | Colors kept in other components   |
 |       6 | 2026-11-04 | Content observed; early search    |
 |       7 | 2026-12-08 | Highlights and rules in the window of an iframe |
+|       8 | 2026-12-08 | Test scenario for a document without a window |
 
 ## Overview
 
@@ -238,7 +239,8 @@ None applicable.
 ### In another window
 
 1. A highlight moved into the document of an iframe registers its highlights and adopts its `::highlight()` rules
-   there. A move back registers them in this page again.
+   there. A move back registers them in this page again. In a document without a window, it registers nothing, and
+   it searches again back in a window.
 
 ### Initial render
 

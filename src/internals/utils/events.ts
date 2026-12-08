@@ -219,27 +219,6 @@ type EventTypeOf<T extends keyof HTMLElementEventMap | keyof WindowEventMap> =
   (HTMLElementEventMap & WindowEventMap)[T];
 
 /**
- * Adds the `listener` to the `target` if `active` is true. Removes it if
- * `active` is false.
- *
- * The caller must pass a stable listener reference. `addEventListener` and
- * `removeEventListener` are then idempotent, and the caller needs no state.
- */
-export function toggleEventListener<
-  E extends keyof HTMLElementEventMap | keyof WindowEventMap,
->(
-  target: EventTarget,
-  active: boolean,
-  event: E,
-  listener: EventListenerOrEventListenerObject,
-  options?: AddEventListenerOptions
-): void {
-  active
-    ? target.addEventListener(event, listener, options)
-    : target.removeEventListener(event, listener, options);
-}
-
-/**
  * Creates a listener that one target at a time has. The returned function
  * moves it to `target`, such as the element window or its document after a
  * move, and removes it without a target.
@@ -272,6 +251,7 @@ export function addSafeEventListeners(
   listener: EventListenerOrEventListenerObject,
   options?: AddEventListenerOptions
 ): void {
+  /* c8 ignore next 3 -- SSR only */
   if (isServer) {
     return;
   }

@@ -630,6 +630,23 @@ describe('Chat', () => {
       }
     });
 
+    it('renders the result of an async renderer when it resolves', async () => {
+      chat.options = {
+        renderers: {
+          messageContent: async ({ message }) =>
+            html`${message.text.toUpperCase()}`,
+        },
+      };
+      await elementUpdated(chat);
+      await nextFrame();
+
+      for (const [index, message] of getChatDOM(chat).messages.entries()) {
+        expect(getChatMessageDOM(message).content.textContent?.trim()).to.equal(
+          chat.messages[index].text.toUpperCase()
+        );
+      }
+    });
+
     it('should render messageActionsTemplate', async () => {
       chat.options = {
         renderers: {
@@ -1218,6 +1235,21 @@ describe('Chat', () => {
       expect(inputArea?.chips.length).to.equal(0);
     });
 
+    it('can cancel `igcAttachmentRemoved` event', async () => {
+      const inputArea = getChatDOM(chat).input;
+
+      chat.addEventListener('igcAttachmentRemoved', preventDefault);
+
+      simulateFileUpload(inputArea.fileInput, files);
+      await elementUpdated(chat);
+
+      simulateClick(inputArea.chips[1].renderRoot.querySelector('igc-icon')!);
+      await elementUpdated(chat);
+
+      expect(inputArea.chips.length).to.equal(2);
+      expect(chat.draftMessage.attachments).lengthOf(2);
+    });
+
     describe('Inner events', () => {
       it('keeps the igcInput and igcChange of the text area inside', async () => {
         const textArea = getChatDOM(chat).input.textarea;
@@ -1744,6 +1776,17 @@ describe('Chat', () => {
       expect(getChatDOM(chat).input.chips).lengthOf(2);
     });
 
+    it('attaches nothing for a drop without data transfer', async () => {
+      const eventSpy = spy(chat, 'emitEvent');
+
+      getDropZone().dispatchEvent(createDragEvent('drop'));
+      await elementUpdated(chat);
+
+      expect(eventSpy).calledWith('igcAttachmentDrop');
+      expect(eventSpy).not.calledWith('igcAttachmentAdded');
+      expect(getChatDOM(chat).input.chips).to.be.empty;
+    });
+
     it('does not mark the drop zone as dragging without data transfer', async () => {
       const eventSpy = spy(chat, 'emitEvent');
       const dropZone = getDropZone();
@@ -2043,6 +2086,22 @@ describe('Chat', () => {
         window.removeEventListener('unhandledrejection', onRejection);
         clipboardWriteText.restore();
       }
+    });
+
+    it('does nothing on copy without a clipboard', async () => {
+      // A page outside a secure context has no clipboard.
+      stub(Navigator.prototype, 'clipboard').get(() => undefined);
+
+      chat.messages = [messages[0]];
+      await elementUpdated(chat);
+
+      simulateClick(
+        getActionButton(getChatDOM(chat).messages[0], 'copy_content')
+      );
+      await nextFrame();
+
+      expect(chat.renderRoot.querySelector(IgcToastComponent.tagName)).to.be
+        .null;
     });
 
     it('copies to the clipboard of a popout that holds the chat', async () => {

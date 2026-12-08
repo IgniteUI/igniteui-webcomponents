@@ -140,6 +140,22 @@ describe('Calendar keyboard interaction', () => {
       expect(next.disabled).to.be.false;
     });
 
+    it('stays put when the first date of the year range is disabled', async () => {
+      const first = CalendarDay.from(createDate(1, 0, 1));
+      const second = first.add('day', 1);
+
+      calendar.activeDate = second.native;
+      calendar.disabledDates = [
+        { type: DateRangeType.Specific, dateRange: [first.native] },
+      ];
+      await elementUpdated(calendar);
+
+      simulateKeyboard(getDOMDate(second, daysView), arrowLeft);
+      await elementUpdated(calendar);
+
+      expect(second.equalTo(calendar.activeDate)).to.be.true;
+    });
+
     it('moves an active date from code outside the year range only toward it', async () => {
       const outside = CalendarDay.from(new Date(10_005, 2, 15));
       calendar.activeDate = outside.native;

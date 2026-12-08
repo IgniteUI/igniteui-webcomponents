@@ -142,7 +142,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   private _symbols: IgcRatingSymbolComponent[] = [];
 
   @query('[part="symbols"]', true)
-  private _symbolsContainer?: HTMLElement;
+  private readonly _symbolsContainer!: HTMLElement;
 
   @query('[part="base"]', true)
   private readonly _base!: HTMLElement;
@@ -414,10 +414,9 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
     }
   }
 
+  /** Only the pointer handlers of the symbols container call it. */
   private _calcNewValue(x: number): number {
-    const fraction = this._symbolsContainer
-      ? pointToFraction(this._symbolsContainer, x, isLTR(this))
-      : 0;
+    const fraction = pointToFraction(this._symbolsContainer, x, isLTR(this));
 
     return clamp(this._ceilToStep(this.max * fraction), this.step, this.max);
   }

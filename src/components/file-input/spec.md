@@ -65,6 +65,7 @@
 |      14 | 2026-11-25 | `defaultValue` is always `null`; a file list or a string written to it no longer survives a form reset |
 |      15 | 2026-11-25 | The first render shows the slotted content |
 |      16 | 2026-11-27 | Test scenarios mirror the `File Input component` block; its groups are subsections |
+|      17 | 2026-12-08 | Test scenario for `files` before the first render |
 
 ## Overview
 
@@ -419,7 +420,7 @@ The groups follow the nested `describe` blocks of `File Input component`.
 1. Sets the `multiple` property.
 2. Sets the `accept` property.
 3. Sets the `directory` property on the native input, from the property and from the attribute.
-4. Returns the uploaded files through `files`.
+4. Returns the uploaded files through `files`, and an empty file list before the first render.
 5. Shows the placeholder text when no file is selected.
 6. Shows the folder name, not the file names, for a folder selection, and keeps the `webkitRelativePath` of each file.
 7. Resets the file selection when an empty string is assigned to `value`.

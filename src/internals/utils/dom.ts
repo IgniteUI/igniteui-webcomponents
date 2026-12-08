@@ -93,6 +93,7 @@ export function* iterNodes<T extends Node>(
   root: Node,
   options?: IterNodesOptions
 ): Generator<T> {
+  /* c8 ignore next 3 -- SSR only */
   if (isServer) {
     return;
   }

@@ -17,8 +17,8 @@ const POLYNOMIALS = new Map<number, number[]>();
   }
 })();
 
+/** Multiplies two nonzero elements of GF(256). The callers never pass 0. */
 function gfMul(a: number, b: number): number {
-  if (a === 0 || b === 0) return 0;
   return EXP_TABLE[(LOG_TABLE[a] + LOG_TABLE[b]) % 255];
 }
 

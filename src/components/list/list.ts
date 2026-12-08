@@ -422,11 +422,9 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
     if (focused && !this._shownItems.includes(focused)) {
       this._focused = undefined;
 
-      // The browser moves the focus off a hidden item later.
-      if (
-        this._focusIsLost() ||
-        focused.contains(this._activeElement ?? null)
-      ) {
+      // The browser moves the focus off a hidden item later. Past
+      // `_focusIsLost()`, an element has the focus.
+      if (this._focusIsLost() || focused.contains(this._activeElement!)) {
         const next =
           this._items.slice(index).find(isRendered) ??
           this._items.slice(0, index).findLast(isRendered);

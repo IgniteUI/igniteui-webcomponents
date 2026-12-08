@@ -243,8 +243,6 @@ export const converter = Object.freeze({
 
         if (h < 0) {
           h += 1;
-        } else if (h > 1) {
-          h -= 1;
         }
       }
 

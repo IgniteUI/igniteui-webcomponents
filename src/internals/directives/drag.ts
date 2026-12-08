@@ -122,11 +122,11 @@ class DraggableDirective extends PointerOperationDirective<
 
   // #region Internal API
 
-  protected override _getTriggerElement(): HTMLElement | null {
+  protected override _getTriggerElement(): HTMLElement {
     return this._resolveTarget();
   }
 
-  protected override _getTouchElement(): HTMLElement | null {
+  protected override _getTouchElement(): HTMLElement {
     return this._options.trigger?.() ?? this._resolveTarget();
   }
 
