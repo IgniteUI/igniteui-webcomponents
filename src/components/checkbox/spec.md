@@ -70,6 +70,7 @@ This directory hosts two form-associated components that share the same base imp
 |      15 | 2026-11-25 | The first render shows the slotted label |
 |      16 | 2026-11-27 | Test scenarios mirror the `With a label`, `Synchronous validation` and `Initial checked state is submitted` blocks |
 |      17 | 2026-12-08 | The `indeterminate` part on the control and the indicator, so a parent such as the combo can export it in Firefox |
+|      18 | 2026-12-08 | The checkbox and switch themes match the parts by token, and a stylelint rule keeps it so. A checked indeterminate checkbox keeps its styles |
 
 ## Overview
 
@@ -440,7 +441,8 @@ Present in both suites unless noted.
 6. Sets the `value` property correctly.
 7. Sets the `disabled` property correctly.
 8. Correctly reports the validity status.
-9. Adds the `indeterminate` part to the control and the indicator while the checkbox is indeterminate (checkbox only).
+9. Adds the `indeterminate` part to the control and the indicator while the checkbox is indeterminate (checkbox
+   only). A checked indeterminate checkbox keeps the Indigo focus ring.
 
 #### Interactions and events
 

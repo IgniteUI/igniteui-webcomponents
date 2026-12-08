@@ -19,7 +19,7 @@ $theme: $material;
     }
 
     &:focus-visible,
-    [part='control focused'] {
+    [part~='control']:where([part~='focused']:not([part~='checked'])) {
         [part~='thumb'] {
             &::after {
                 opacity: .24;
@@ -28,7 +28,7 @@ $theme: $material;
     }
 
     &:focus-visible,
-    [part='control checked focused'] {
+    [part~='control']:where([part~='checked'][part~='focused']) {
         [part~='thumb'][part~='checked'] {
             &::after {
                 opacity: .24;

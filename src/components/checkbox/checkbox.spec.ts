@@ -1,5 +1,7 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { spy } from 'sinon';
+import { tabKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFirstRenderLabelTests } from '#internals/testing/first-render.spec.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
@@ -9,6 +11,7 @@ import {
 } from '#internals/testing/form-testbed.spec.js';
 import { isUnderPageLayer } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
 import {
   runValidationContainerTests,
@@ -204,6 +207,26 @@ describe('Checkbox', () => {
         await elementUpdated(element);
 
         expect(indeterminatePartOwners()).to.be.empty;
+      });
+
+      it('keeps the Indigo focus ring of a checked indeterminate checkbox', async () => {
+        await withTheme('indigo', async () => {
+          const root = await fixture<HTMLDivElement>(html`
+            <div>
+              <input aria-label="Before" />
+              <igc-checkbox checked indeterminate>${label}</igc-checkbox>
+            </div>
+          `);
+          const checkbox = root.querySelector(IgcCheckboxComponent.tagName)!;
+
+          root.querySelector('input')!.focus();
+          await sendKeys({ press: tabKey });
+          await elementUpdated(checkbox);
+
+          const control =
+            checkbox.renderRoot.querySelector('[part~="control"]')!;
+          expect(getComputedStyle(control).boxShadow).to.not.equal('none');
+        });
       });
     });
 
