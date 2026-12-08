@@ -30,6 +30,7 @@ import {
   axeHiddenLabelOptions,
   emittedEvents,
   expectCloseTo,
+  openPopout,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
 import {
@@ -642,6 +643,30 @@ describe('Color panel', () => {
         ['igcChange', '#112233'],
       ]);
     });
+
+    it('opens the eye dropper of a popout that holds the panel', async () => {
+      panel = await fixture<IgcColorPanelComponent>(
+        html`<igc-color-panel></igc-color-panel>`
+      );
+      const popout = openPopout();
+      (popout as any).EyeDropper = class {
+        public open() {
+          return Promise.resolve({ sRGBHex: '#445566' });
+        }
+      };
+
+      try {
+        popout.document.body.append(panel);
+        await elementUpdated(panel);
+
+        simulateClick(query<HTMLElement>(panel, '[part="eye-dropper"]'));
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(panel.value).to.equal('#445566');
+      } finally {
+        popout.close();
+      }
+    });
   });
 
   describe('Marker', () => {
@@ -937,6 +962,25 @@ describe('Color panel', () => {
         expect(copyButton()).to.eql(idle);
       } finally {
         writeText.restore();
+      }
+    });
+
+    it('writes to the clipboard of a popout that holds the panel', async () => {
+      const popout = openPopout();
+      const popoutWriteText = stub(
+        popout.navigator.clipboard,
+        'writeText'
+      ).resolves();
+
+      try {
+        popout.document.body.append(panel);
+        await elementUpdated(panel);
+        await copy();
+
+        expect(popoutWriteText).calledOnceWith('#ff0000');
+        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+      } finally {
+        popout.close();
       }
     });
   });

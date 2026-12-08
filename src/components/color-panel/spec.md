@@ -69,6 +69,7 @@
 |      10 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, and the hex, RGB and HSL formats give its sRGB copy |
 |      11 | 2026-12-02 | `contrastRatio` and `valueAs()`; a commit of the color text emits `igcInput`; a named panel is a `group` |
 |      12 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color |
+|      13 | 2026-12-08 | The copy and the eye dropper use the clipboard and the EyeDropper of the window that holds the panel, so they work in a popout |
 
 ## Overview
 
@@ -355,7 +356,8 @@ hue slider still names its hue, which is the hue of the canvas.
 
 #### Copy
 
-The copy button writes the value to the clipboard. After a copy, the button shows a check icon and the name "Copied"
+The copy button writes the value to the clipboard of the window that holds the panel, so a copy works also in a
+popout. After a copy, the button shows a check icon and the name "Copied"
 for one second. After a failure, it shows an error icon and the name "Copy failed". A copy without the clipboard API,
 as outside a secure context, fails. Only the latest copy shows its result, and a copy that ends after the panel leaves
 the page shows nothing. The panel has no live region, so a screen reader can miss the new name.
@@ -597,7 +599,7 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 
 ### Eye dropper
 
-15. A pick emits `igcInput` and `igcChange`.
+15. A pick emits `igcInput` and `igcChange`. In a popout, the panel opens the eye dropper of the popout.
 
 ### Marker
 
@@ -616,7 +618,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 20. After a copy, the copy button shows the success icon and "Copied" for one second. After a failed copy, and without a
     clipboard, it shows the error icon and "Copy failed".
 21. A second copy restarts the timer, and only the result of the latest copy shows.
-22. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again.
+22. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again. In a popout, the copy
+    writes to the clipboard of the popout.
 
 ### Swatches
 

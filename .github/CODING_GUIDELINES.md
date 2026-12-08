@@ -51,7 +51,7 @@ Code that depends on a window uses the element window at the time of the call, n
 | State that a module keeps for each document                 | A `WeakMap` keyed by `Document`, or `createDocumentStore(create)` when the value needs the window. Never key by window: an iframe keeps its window when it navigates |
 | A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
 | A type check of a node or an event                          | `isElement`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
-| `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights` | The constructor or the member of `windowOf(node)`                                                     |
+| `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights`, `navigator`, `ClipboardItem`, `EyeDropper` | The constructor or the member of `windowOf(node)`                                                     |
 
 `registerComponent()` handles the shadow root styles of every component, through `supportElementWindows()`. The
 first render root in another window and each move adopt copies of the sheets, and a window that goes away runs the
@@ -77,8 +77,10 @@ The lint rules `no-restricted-globals` and `no-restricted-properties` reject the
   `URL.createObjectURL()` made there. A timer of the element window stops when that window closes.
 
 Reasons: one rule replaces a patch at each site. A hidden opener tab slows its timers and pauses its frames, so an
-element in a popout uses the timers of its own window. The ghost of a drag or a resize goes into the document of
-its target, so it shares the coordinates of the pointer in a scaled or nested iframe and in a popout.
+element in a popout uses the timers of its own window. An API that needs the focus or the user activation of its
+window, such as a clipboard write or the eye dropper, fails in the opener of a popout: Chromium refuses a clipboard
+write from the opener, which has no focus. The ghost of a drag or a resize goes into the document of its target, so
+it shares the coordinates of the pointer in a scaled or nested iframe and in a popout.
 
 In a spec, `frameFixture()` and `openPopout()` from `#internals/testing/helpers.spec.js` give a window to move a
 fixture into.

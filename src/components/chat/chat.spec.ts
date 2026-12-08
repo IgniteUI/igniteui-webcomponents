@@ -16,6 +16,7 @@ import {
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   isFocused,
+  openPopout,
   suppressResizeObserverLoopError,
 } from '#internals/testing/helpers.spec.js';
 import {
@@ -2041,6 +2042,31 @@ describe('Chat', () => {
       } finally {
         window.removeEventListener('unhandledrejection', onRejection);
         clipboardWriteText.restore();
+      }
+    });
+
+    it('copies to the clipboard of a popout that holds the chat', async () => {
+      const popout = openPopout();
+      const popoutWriteText = stub(
+        popout.navigator.clipboard,
+        'writeText'
+      ).resolves();
+
+      try {
+        chat.messages = [messages[0]];
+        popout.document.body.append(chat);
+        await elementUpdated(chat);
+
+        simulateClick(
+          getActionButton(getChatDOM(chat).messages[0], 'copy_content')
+        );
+        await nextFrame();
+
+        expect(popoutWriteText).calledOnceWith(messages[0].text);
+        expect(chat.renderRoot.querySelector(IgcToastComponent.tagName)!.open)
+          .to.be.true;
+      } finally {
+        popout.close();
       }
     });
 
