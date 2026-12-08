@@ -81,6 +81,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      17 | 2026-12-04 | View transition rules in suite order; a drag sees a view transition of its own document |
 |      18 | 2026-12-08 | The maximize fade and drag ghost scenarios need no theme style sheet; the iframe scenarios in their own group |
 |      19 | 2026-12-08 | The ghosts go into the document of the tile in an iframe or a popout; a popout scenario |
+|      20 | 2026-12-08 | A resize in `hover` mode keeps its handles after the pointer leaves the tile |
 
 ## Overview
 
@@ -665,7 +666,8 @@ The groups below mirror the `describe` blocks.
     and does not widen a tile in the last column past the column count. A tile that moved back from a start after the
     last column stays in place.
 62. Resizing works with a grid placement from author CSS, and the spans and starts are whole numbers.
-63. In `hover` mode, the handles show only while the pointer is over the tile.
+63. In `hover` mode, the handles show only while the pointer is over the tile, and stay while a resize runs, also when
+    the pointer leaves the tile.
 64. `igcTileResizeStart` is cancelable, and `igcTileResizeEnd` and `igcTileResizeCancel` report the outcome.
     <kbd>Escape</kbd> cancels the resize.
 65. `disableResize` on a tile prevents resizing regardless of the manager mode.

@@ -707,8 +707,13 @@ export default class IgcTileComponent extends I18nMixin(
     const isHoverMode = resizable && this._resizeMode === 'hover';
     const parts = {
       'tile-container': resizable,
+      // Firefox sends `pointerleave` mid-resize, which would drop the handles
+      // and cancel the resize.
       active:
-        resizable && (this._isResizeActive || this._resizeMode === 'always'),
+        resizable &&
+        (this._isResizeActive ||
+          this._isResizing ||
+          this._resizeMode === 'always'),
     };
 
     return html`
