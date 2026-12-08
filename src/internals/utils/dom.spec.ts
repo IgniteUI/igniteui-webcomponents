@@ -18,6 +18,7 @@ import {
   resolveCssLength,
   roundByDPR,
   setOrRemoveAttribute,
+  sheetForDocument,
 } from './dom.js';
 
 describe('DOM utilities', () => {
@@ -547,6 +548,21 @@ describe('DOM utilities', () => {
       expect(sheet.cssRules[0].cssText).to.equal(
         styles.styleSheet!.cssRules[0].cssText
       );
+    });
+  });
+
+  describe('sheetForDocument', () => {
+    it('keeps the media and the disabled state in a copy for another window', async () => {
+      const doc = (await frameFixture()).contentDocument!;
+      const sheet = new CSSStyleSheet({ media: 'print', disabled: true });
+      sheet.replaceSync('.printed { color: red; }');
+
+      const copy = sheetForDocument(sheet, doc)!;
+
+      expect(copy).to.not.equal(sheet);
+      expect(copy.media.mediaText).to.equal('print');
+      expect(copy.disabled).to.be.true;
+      expect(copy.cssRules[0].cssText).to.equal(sheet.cssRules[0].cssText);
     });
   });
 });

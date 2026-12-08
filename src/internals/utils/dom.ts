@@ -618,7 +618,10 @@ function sheetForWindow(
     getOrInsertComputed(documentSheets, sheet, () => new WeakMap()),
     doc,
     () => {
-      const copy = new view.CSSStyleSheet();
+      const copy = new view.CSSStyleSheet({
+        media: sheet.media.mediaText,
+        disabled: sheet.disabled,
+      });
       copy.replaceSync(
         Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
       );
