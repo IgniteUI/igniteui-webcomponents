@@ -20,6 +20,7 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
   expectCloseTo,
+  frameFixture,
   isFocused,
   isUnderPageLayer,
   viewTransitionComplete,
@@ -1338,143 +1339,6 @@ describe('Tile Manager component', () => {
       });
     });
 
-    it('adds its view transition rules to another document and runs its transitions there', async () => {
-      const iframe = await fixture<HTMLIFrameElement>(
-        html`<iframe style="width: 800px; height: 600px"></iframe>`
-      );
-      const doc = iframe.contentDocument!;
-      const tile = tileManager.tiles[0];
-
-      doc.body.append(tileManager);
-      simulateClick(getActionButtons(tile)[0]);
-
-      const transition = doc.activeViewTransition!;
-      const [sheet] = doc.adoptedStyleSheets;
-
-      expect(transition).to.exist;
-      expect(getActiveViewTransition()).to.be.null;
-      expect(
-        Array.from(sheet.cssRules).some((rule) =>
-          rule.cssText.includes('igc-tile-resize')
-        )
-      ).to.be.true;
-
-      await transition.finished;
-      expect(tile.maximized).to.be.true;
-
-      tileManager.remove();
-      await nextFrame();
-      await nextFrame();
-    });
-
-    describe('in an iframe', () => {
-      let iframe: HTMLIFrameElement;
-      let doc: Document;
-
-      beforeEach(async () => {
-        iframe = await fixture<HTMLIFrameElement>(
-          html`<iframe
-            style="width: 1000px; height: 1000px; margin: 30px; border: 5px solid"
-          ></iframe>`
-        );
-        doc = iframe.contentDocument!;
-
-        for (const tile of tileManager.tiles) {
-          tile.colSpan = 1;
-          tile.rowSpan = 1;
-        }
-
-        tileManager.dragMode = 'tile';
-        doc.body.append(tileManager);
-        await elementUpdated(tileManager);
-      });
-
-      afterEach(async () => {
-        tileManager.remove();
-        await nextFrame();
-        await nextFrame();
-      });
-
-      it('covers the dragged tile with the drag ghost and cancels the drag on Escape', async () => {
-        const tile = tileManager.tiles[0];
-
-        simulatePointerDown(tile);
-
-        const ghost = document.querySelector<HTMLElement>('[data-drag-ghost]')!;
-        const frame = iframe.getBoundingClientRect();
-        const box = tile.getBoundingClientRect();
-        const covered = ghost.getBoundingClientRect();
-
-        expect(ghost).to.exist;
-        expectCloseTo(
-          [covered.x, covered.y, covered.width, covered.height],
-          [frame.x + 5 + box.x, frame.y + 5 + box.y, box.width, box.height],
-          1
-        );
-
-        // The cancel event waits for the restore to apply.
-        const cancelled = oneEvent(tile, 'igcTileDragCancel');
-        simulateKeyboard(tile, escapeKey);
-
-        expect(document.querySelector('[data-drag-ghost]')).to.be.null;
-        await cancelled;
-      });
-
-      it('covers the resized tile with the resize ghost and cancels the resize on Escape', async () => {
-        const tile = tileManager.tiles[0];
-        tileManager.resizeMode = 'always';
-        await elementUpdated(tileManager);
-
-        const corner =
-          tile.renderRoot.querySelector<HTMLElement>('[part~="trigger"]')!;
-        simulatePointerDown(corner);
-        await elementUpdated(tile);
-
-        const ghost = document.querySelector<HTMLElement>(
-          '[data-resize-ghost]'
-        )!;
-        const frame = iframe.getBoundingClientRect();
-        const box = tile.getBoundingClientRect();
-        const covered = ghost.getBoundingClientRect();
-
-        expectCloseTo(
-          [covered.x, covered.y, covered.width, covered.height],
-          [frame.x + 5 + box.x, frame.y + 5 + box.y, box.width, box.height],
-          1
-        );
-
-        const cancelled = oneEvent(tile, 'igcTileResizeCancel');
-        simulateKeyboard(corner, escapeKey);
-        await cancelled;
-
-        expect(document.querySelector('[data-resize-ghost]')).to.be.null;
-      });
-
-      it('swaps the tiles in a view transition of the iframe', async () => {
-        const [dragged, target] = tileManager.tiles;
-        const { x, y } = getCenterPoint(target);
-
-        simulatePointerDown(dragged);
-        simulatePointerMove(
-          dragged,
-          { clientX: x, clientY: y },
-          { x: 1, y: 1 },
-          3
-        );
-
-        const transition = doc.activeViewTransition!;
-
-        expect(transition).to.exist;
-        expect(getActiveViewTransition()).to.be.null;
-
-        await transition.finished;
-        simulateLostPointerCapture(dragged);
-        await elementUpdated(tileManager);
-
-        expect([dragged.position, target.position]).to.eql([1, 0]);
-      });
-    });
-
     it('lets a rule of the application with the same specificity override its view transition rules', async () => {
       const tile = tileManager.tiles[0];
       const application = new CSSStyleSheet();
@@ -1504,6 +1368,158 @@ describe('Tile Manager component', () => {
       });
 
       expect(zIndexes).to.deep.equal(['1', '5']);
+    });
+  });
+
+  describe('In an iframe', () => {
+    allowMotion();
+
+    let iframe: HTMLIFrameElement;
+    let doc: Document;
+
+    /** Expects `ghost`, which stays in this page, to cover `tile` in the iframe. */
+    function expectToCover(ghost: Element, tile: Element): void {
+      const frame = iframe.getBoundingClientRect();
+      const left = frame.left + iframe.clientLeft;
+      const top = frame.top + iframe.clientTop;
+      const box = tile.getBoundingClientRect();
+      const covered = ghost.getBoundingClientRect();
+
+      expectCloseTo(
+        [covered.x, covered.y, covered.width, covered.height],
+        [left + box.x, top + box.y, box.width, box.height],
+        1
+      );
+    }
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+      iframe = await frameFixture(
+        'width: 1000px; height: 1000px; margin: 30px; border: 5px solid'
+      );
+      doc = iframe.contentDocument!;
+
+      for (const tile of tileManager.tiles) {
+        tile.colSpan = 1;
+        tile.rowSpan = 1;
+      }
+
+      tileManager.dragMode = 'tile';
+      doc.body.append(tileManager);
+      await elementUpdated(tileManager);
+    });
+
+    afterEach(() => {
+      // The fixture cleanup removes only the containers in this page.
+      tileManager.remove();
+    });
+
+    it('adds its view transition rules to the document of the iframe and runs its transitions there', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulateClick(getActionButtons(tile)[0]);
+
+      const transition = doc.activeViewTransition!;
+      const [sheet] = doc.adoptedStyleSheets;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+      expect(
+        Array.from(sheet.cssRules).some((rule) =>
+          rule.cssText.includes('igc-tile-resize')
+        )
+      ).to.be.true;
+
+      await transition.finished;
+      expect(tile.maximized).to.be.true;
+    });
+
+    it('covers the dragged tile with the drag ghost and cancels the drag on Escape', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulatePointerDown(tile);
+      expectToCover(document.querySelector('[data-drag-ghost]')!, tile);
+
+      // The cancel event waits for the restore to apply.
+      const cancelled = oneEvent(tile, 'igcTileDragCancel');
+      simulateKeyboard(tile, escapeKey);
+
+      expect(document.querySelector('[data-drag-ghost]')).to.be.null;
+      await cancelled;
+    });
+
+    it('swaps the tiles in a view transition of the iframe', async () => {
+      const [dragged, target] = tileManager.tiles;
+      const { x, y } = getCenterPoint(target);
+
+      simulatePointerDown(dragged);
+      simulatePointerMove(
+        dragged,
+        { clientX: x, clientY: y },
+        { x: 1, y: 1 },
+        3
+      );
+
+      const transition = doc.activeViewTransition!;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+
+      await transition.finished;
+      simulateLostPointerCapture(dragged);
+      await elementUpdated(tileManager);
+
+      expect([dragged.position, target.position]).to.eql([1, 0]);
+    });
+
+    it('covers the resized tile with the resize ghost and cancels the resize on Escape', async () => {
+      const tile = tileManager.tiles[0];
+      tileManager.resizeMode = 'always';
+      await elementUpdated(tileManager);
+
+      const corner =
+        tile.renderRoot.querySelector<HTMLElement>('[part~="trigger"]')!;
+      simulatePointerDown(corner);
+      await elementUpdated(tile);
+
+      expectToCover(document.querySelector('[data-resize-ghost]')!, tile);
+
+      const cancelled = oneEvent(tile, 'igcTileResizeCancel');
+      simulateKeyboard(corner, escapeKey);
+      await cancelled;
+
+      expect(document.querySelector('[data-resize-ghost]')).to.be.null;
+    });
+
+    it('adds rows of a minimum height in rem when a resize passes the last row', async () => {
+      // 200px with the default root font size.
+      tileManager.minRowHeight = '12.5rem';
+      tileManager.resizeMode = 'always';
+      await elementUpdated(tileManager);
+
+      const tile = tileManager.tiles[0];
+      const handle = tile.renderRoot.querySelector<HTMLElement>(
+        '[part~="trigger-bottom"]'
+      )!;
+      const start = getCenterPoint(handle);
+      const pointerY = 900;
+      const rowStep =
+        200 + Number.parseFloat(getComputedStyle(getTileManagerBase()).rowGap);
+
+      simulatePointerDown(handle, { clientX: start.x, clientY: start.y });
+      await elementUpdated(tile);
+      simulatePointerMove(handle, { clientY: pointerY });
+      await elementUpdated(tile);
+      simulateLostPointerCapture(handle);
+      await doc.activeViewTransition?.finished;
+      await elementUpdated(tile);
+
+      // Past the last row, the span rounds up to whole rows of the minimum
+      // height, so the tile ends less than one row below the pointer.
+      const { bottom } = tile.getBoundingClientRect();
+
+      expect(bottom).to.be.at.least(pointerY);
+      expect(bottom).to.be.below(pointerY + rowStep);
     });
   });
 

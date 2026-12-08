@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { css } from 'lit';
 import sinon from 'sinon';
+import { frameFixture } from '../testing/helpers.spec.js';
 import {
   adoptStylesOnce,
   canTakeFocus,
@@ -170,6 +171,18 @@ describe('DOM utilities', () => {
       const rootFontSize = Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize
       );
+
+      expect(resolveCssLength(element, '2em')).to.equal(40);
+      expect(resolveCssLength(element, '5rem')).to.equal(5 * rootFontSize);
+    });
+
+    it('should resolve lengths of an element moved into an iframe', async () => {
+      const doc = (await frameFixture()).contentDocument!;
+      const rootFontSize = Number.parseFloat(
+        getComputedStyle(doc.documentElement).fontSize
+      );
+
+      doc.body.append(element);
 
       expect(resolveCssLength(element, '2em')).to.equal(40);
       expect(resolveCssLength(element, '5rem')).to.equal(5 * rootFontSize);

@@ -1,4 +1,4 @@
-import { expect, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, oneEvent } from '@open-wc/testing';
 import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
 import { type SinonSpy, stub } from 'sinon';
 import { type CalendarDay, toCalendarDay } from '../date/model.js';
@@ -243,6 +243,26 @@ export async function withDocumentSheets<R>(
   } finally {
     document.adoptedStyleSheets = adopted;
   }
+}
+
+/**
+ * Adds an iframe with `style` and resolves when its empty page loads. The page
+ * has a doctype, as an application page does, so it is in standards mode. An
+ * `about:blank` page is in quirks mode, where a percentage height resolves
+ * against the viewport.
+ */
+export async function frameFixture(style = ''): Promise<HTMLIFrameElement> {
+  const container = await fixture<HTMLDivElement>(html`<div></div>`);
+  const iframe = document.createElement('iframe');
+
+  iframe.style.cssText = style;
+  iframe.srcdoc = '<!doctype html><html lang="en"><body></body></html>';
+
+  const loaded = oneEvent(iframe, 'load');
+  container.append(iframe);
+  await loaded;
+
+  return iframe;
 }
 
 /** Runs `fn` as in a browser without `document.activeViewTransition`. */

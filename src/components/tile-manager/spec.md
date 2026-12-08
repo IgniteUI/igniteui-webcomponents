@@ -33,6 +33,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
     - [Stacking](#stacking)
     - [Maximize](#maximize)
     - [View transition rules](#view-transition-rules)
+    - [In an iframe](#in-an-iframe)
     - [Slot assignment](#slot-assignment)
     - [Tile manager context](#tile-manager-context)
     - [Fullscreen sync](#fullscreen-sync)
@@ -77,7 +78,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      15 | 2026-11-27 | Test scenarios mirror the `describe` blocks in suite order; the drag and drop, layout and input groups split into their blocks; the resize state property suite |
 |      16 | 2026-11-27 | The tile manager adds its view transition rules to the document, instead of the theme style sheets |
 |      17 | 2026-12-04 | View transition rules in suite order; a drag sees a view transition of its own document |
-|      18 | 2026-12-08 | The maximize fade and the drag ghost scenarios need no theme style sheet; a tile drag and resize in an iframe |
+|      18 | 2026-12-08 | The maximize fade and drag ghost scenarios need no theme style sheet; the iframe scenarios in their own group |
 
 ## Overview
 
@@ -535,9 +536,13 @@ The groups below mirror the `describe` blocks.
     transition adds them again after the application replaced the adopted style sheets.
 18. A rule of the application in an adopted sheet overrides the view transition rules with the same specificity, and
     not with a lower one.
+
+### In an iframe
+
 19. A tile manager moved into the document of an iframe adds the view transition rules to that document, and its
     transitions run there. The drag and resize ghosts cover the tile, a drop swaps the tiles in a view transition of
-    the iframe, and Escape cancels the drag and the resize.
+    the iframe, and Escape cancels the drag and the resize. A resize past the last row adds rows of the minimum
+    height, also in `rem`.
 
 ### Slot assignment
 

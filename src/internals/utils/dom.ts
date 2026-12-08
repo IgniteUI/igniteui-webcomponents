@@ -19,28 +19,31 @@ const PIXEL_LENGTH = /^\d*\.?\d+px$/;
 /** A percentage, such as the `5%` of `calc(5% + 10px)`. */
 const PERCENTAGE = /(-?\d*\.?\d+(?:e[+-]?\d+)?)%/gi;
 
-let lengthPropertyUsable: boolean | undefined;
+/** The windows that registered the length property. */
+const lengthPropertyWindows = new WeakSet<Window>();
 
-function canResolveLengths(): boolean {
-  if (lengthPropertyUsable === undefined) {
-    lengthPropertyUsable = !isServer;
-
-    if (lengthPropertyUsable) {
-      try {
-        CSS.registerProperty({
-          name: LENGTH_PROPERTY,
-          syntax: '<length>',
-          inherits: false,
-          initialValue: '0px',
-        });
-      } catch {
-        // The descriptor is constant, so a rejection means another bundle
-        // instance already registered it. The property stays usable.
-      }
-    }
+/**
+ * Registers the length property once in `view`. A registration applies only to
+ * the document of its window, so the document of an iframe needs its own.
+ */
+function registerLengthProperty(view: Window & typeof globalThis): void {
+  if (lengthPropertyWindows.has(view)) {
+    return;
   }
 
-  return lengthPropertyUsable;
+  lengthPropertyWindows.add(view);
+
+  try {
+    view.CSS.registerProperty({
+      name: LENGTH_PROPERTY,
+      syntax: '<length>',
+      inherits: false,
+      initialValue: '0px',
+    });
+  } catch {
+    // The descriptor is constant, so a rejection means another bundle
+    // instance already registered it. The property stays usable.
+  }
 }
 
 /**
@@ -50,17 +53,22 @@ function canResolveLengths(): boolean {
  * @remarks
  * Registration makes the property compute to an absolute length, so the
  * browser converts font, viewport and container relative units. Returns 0
- * for percentages without a `basis`, for invalid lengths, during SSR and in
- * a browser without registered custom properties.
+ * for percentages without a `basis`, for invalid lengths, during SSR, for an
+ * element in a document without a window and in a browser without registered
+ * custom properties.
  */
 export function resolveCssLength(
   element: HTMLElement,
   value: string,
   basis?: number
 ): number {
-  if (!canResolveLengths()) {
+  const view = isServer ? null : element.ownerDocument.defaultView;
+
+  if (!view) {
     return 0;
   }
+
+  registerLengthProperty(view);
 
   const length =
     basis === undefined
