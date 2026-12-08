@@ -1700,6 +1700,22 @@ function copyPageStyles(doc: Document): void {
   );
 }
 
+/**
+ * Clears the page of the iframe when it hides, as when Storybook removes the
+ * story with the iframe. A page that goes away does not disconnect its
+ * elements, so a manager moved there would keep listening to the theme of this
+ * window.
+ */
+function clearFrameOnPagehide({ currentTarget }: Event): void {
+  const view = (currentTarget as HTMLIFrameElement).contentWindow;
+
+  view?.addEventListener(
+    'pagehide',
+    () => view.document.body.replaceChildren(),
+    { once: true }
+  );
+}
+
 export const InAnIframe: Story = {
   parameters: {
     docs: {
@@ -1804,6 +1820,7 @@ export const InAnIframe: Story = {
           ${ref(frame)}
           title="Embedded dashboard"
           srcdoc=${frameDocument}
+          @load=${clearFrameOnPagehide}
         ></iframe>
       </div>
     `;

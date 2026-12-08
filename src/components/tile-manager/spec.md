@@ -79,6 +79,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      16 | 2026-11-27 | The tile manager adds its view transition rules to the document, instead of the theme style sheets |
 |      17 | 2026-12-04 | View transition rules in suite order; a drag sees a view transition of its own document |
 |      18 | 2026-12-08 | The maximize fade and drag ghost scenarios need no theme style sheet; the iframe scenarios in their own group |
+|      19 | 2026-12-08 | The ghosts in a scaled or nested iframe |
 
 ## Overview
 
@@ -717,6 +718,9 @@ A rotation of a top-layer element is not supported.
   of a tile creates its buttons and icons. After the move, the drag and resize ghosts stay in the page of the
   library, where the tiles render, and follow the pointer over the iframe. The styles of the iframe page do not
   apply to the content of the drag ghost, and the iframe does not clip it.
+- In an iframe, the ghosts add the position and the border of the iframe element to the pointer. In an iframe with
+  padding, or in an iframe inside another iframe, they are away from the pointer. A `scale`, a `rotate` or a `zoom`
+  on the iframe or on an ancestor also changes their size.
 - The manager counts the responsive columns in JavaScript. A change of the width, or of `--min-col-width` or
   `--grid-gap` in a style sheet, applies in the next frame. Without JavaScript, as in a server render, the tiles do not
   fit into the responsive columns. When a lower count removes the page scrollbar and so adds a column, the tiles keep
