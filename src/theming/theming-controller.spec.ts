@@ -550,17 +550,24 @@ describe('Theming Controller', () => {
         Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
 
       iframe.contentDocument!.body.append(el);
-      const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
 
-      expect(moved.map(text)).to.deep.equal(sheets.map(text));
-      expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
+      try {
+        const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
 
-      iframe.remove();
-      setTimeout(() => configureTheme('material', 'dark'));
-      await oneEvent(window, CHANGE_THEME_EVENT);
-      expect(Array.from(el.shadowRoot!.adoptedStyleSheets)).to.deep.equal(
-        moved
-      );
+        expect(moved.map(text)).to.deep.equal(sheets.map(text));
+        expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
+
+        iframe.remove();
+        setTimeout(() => configureTheme('material', 'dark'));
+        await oneEvent(window, CHANGE_THEME_EVENT);
+        expect(Array.from(el.shadowRoot!.adoptedStyleSheets)).to.deep.equal(
+          moved
+        );
+      } finally {
+        // The removed iframe leaves the element connected to its document, out
+        // of the fixture cleanup, and its controller listening to the theme.
+        el.remove();
+      }
     });
 
     it('adopts its style sheets of this document again when it moves back', async () => {

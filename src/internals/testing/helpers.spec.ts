@@ -265,21 +265,31 @@ export async function frameFixture(style = ''): Promise<HTMLIFrameElement> {
   return iframe;
 }
 
-/** Runs `fn` as in a browser without `document.activeViewTransition`. */
+/**
+ * Runs `fn` as in a browser without `document.activeViewTransition`, also in
+ * `documents` of other windows, such as iframes. Each window has its own
+ * `Document` prototype.
+ */
 export async function withoutActiveViewTransition(
-  fn: () => unknown
+  fn: () => unknown,
+  ...documents: Document[]
 ): Promise<void> {
   const property = 'activeViewTransition';
-  const descriptor = Object.getOwnPropertyDescriptor(
-    Document.prototype,
-    property
-  )!;
-  Reflect.deleteProperty(Document.prototype, property);
+  const prototypes = new Set(
+    [document, ...documents].map((doc) => doc.defaultView!.Document.prototype)
+  );
+  const restores = Array.from(prototypes, (prototype) => {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, property)!;
+    Reflect.deleteProperty(prototype, property);
+    return () => Object.defineProperty(prototype, property, descriptor);
+  });
 
   try {
     await fn();
   } finally {
-    Object.defineProperty(Document.prototype, property, descriptor);
+    for (const restore of restores) {
+      restore();
+    }
   }
 }
 
