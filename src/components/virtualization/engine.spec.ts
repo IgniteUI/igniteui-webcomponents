@@ -689,5 +689,15 @@ describe('VirtualScrollEngine', () => {
       // report 7500 and the content would be compressed into it.
       expect(engine.domSize).to.equal(MAX_SIZE);
     });
+
+    it('takes a probed size from 2^23 px one float32 step lower', () => {
+      // Firefox reports 17,895,698 for its limit of 17,895,697.05.
+      const engine = new VirtualScrollEngine();
+
+      engine.initMaxBrowserSize(createProbeDocument(17_895_698).doc);
+      engine.resize(1_000_000, ESTIMATE);
+
+      expect(engine.domSize).to.equal(17_895_696);
+    });
   });
 });

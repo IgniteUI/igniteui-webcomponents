@@ -1013,6 +1013,7 @@
         "checked",
         "control",
         "focused",
+        "indeterminate",
         "indicator",
         "label"
       ],

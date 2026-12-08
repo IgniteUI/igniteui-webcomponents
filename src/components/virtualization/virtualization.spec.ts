@@ -1128,7 +1128,9 @@ describe('VirtualScroll', () => {
       const el = await createHugeScroll();
       await el.scrollToIndex(500_000);
 
-      const index = 500_001;
+      // The item starts 250px down, so it stays rendered while the 10 steps move
+      // up to 350 virtual px. Firefox, with a smaller max size, moves about 280.
+      const index = 500_005;
       const steps: number[] = [];
       let previous = edgeDistance(el, index, 'start');
 

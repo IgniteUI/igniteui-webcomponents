@@ -4,6 +4,15 @@ import type { ScrollAlignment, VisibleRange } from './types.js';
 /** The max scrollable coordinate of a document is fixed, so instances share one probe. */
 const _maxBrowserSizeCache = new WeakMap<Document, number>();
 
+/**
+ * The float32 step at `size`, or 0 below 2^23 px. Firefox keeps layout rects as
+ * float32 and can round the probe up past the real limit. A spacer past the
+ * limit collapses to 0 px, so the probe gives up one step.
+ */
+function float32Step(size: number): number {
+  return size < 2 ** 23 ? 0 : 2 ** (Math.floor(Math.log2(size)) - 23);
+}
+
 /** Measures the maximum scrollable coordinate that the browser supports. */
 function getMaxBrowserSizeProbePx(doc: Document): number {
   const cached = _maxBrowserSizeCache.get(doc);
@@ -24,7 +33,8 @@ function getMaxBrowserSizeProbePx(doc: Document): number {
   div.style.visibility = 'hidden';
   container.appendChild(div);
   const scrollOffset = doc.documentElement?.scrollTop ?? 0;
-  const size = Math.abs(div.getBoundingClientRect().top) + scrollOffset;
+  const measured = Math.abs(div.getBoundingClientRect().top) + scrollOffset;
+  const size = measured - float32Step(measured);
   container.removeChild(div);
 
   _maxBrowserSizeCache.set(doc, size);

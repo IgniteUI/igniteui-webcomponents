@@ -121,6 +121,7 @@
 |      36 | 2026-12-02 | A range chip is a user change, as a calendar pick: it animates the inputs and the chips, and marks the picker as touched |
 |      37 | 2026-12-02 | The labels of the new built-in ranges come from `igniteui-i18n-core` 2.1, and the languages of `igniteui-i18n-resources` 2.1 translate them; no English fallback for other locales |
 |      38 | 2026-12-02 | Another key from code with the same dates ends a dialog draft, as a value from code does |
+|      39 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 
 ## Overview
 

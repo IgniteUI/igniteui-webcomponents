@@ -15,10 +15,10 @@ $theme: $material;
 }
 
 
-[part='base']:focus-visible,
-[part='base focused'],
-[part='base checked']:focus-visible,
-[part='base checked focused'] {
+[part~='base']:where(:not([part~='checked'], [part~='focused'])):focus-visible,
+[part~='base']:where([part~='focused']:not([part~='checked'])),
+[part~='base']:where([part~='checked']:not([part~='focused'])):focus-visible,
+[part~='base']:where([part~='checked'][part~='focused']) {
     &:hover [part~='control'],
     [part~='control'] {
         &::before {
