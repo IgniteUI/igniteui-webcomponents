@@ -14,7 +14,10 @@ import {
   tabKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  isFocused,
+  keyMicrotasksRunFirst,
+} from '#internals/testing/helpers.spec.js';
 import { runListboxPopupTests } from '#internals/testing/listbox-popup.spec.js';
 import {
   simulateClick,
@@ -1240,7 +1243,11 @@ describe('Dropdown', () => {
       expectFocus(getTarget());
     });
 
-    it('selects the active item, closes and moves the focus on with Tab from the last footer control', async () => {
+    it('selects the active item, closes and moves the focus on with Tab from the last footer control', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       dropDown.navigateTo(1);
       apply.focus();
 
@@ -1251,7 +1258,11 @@ describe('Dropdown', () => {
       expectFocus(after, false);
     });
 
-    it('closes and moves the focus back with Shift+Tab from the target', async () => {
+    it('closes and moves the focus back with Shift+Tab from the target', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       getTarget().focus();
 
       await shiftTab();
@@ -1378,7 +1389,11 @@ describe('Dropdown', () => {
   });
 
   describe('Interactive content edge cases', () => {
-    it('does not stop on a control inside an item', async () => {
+    it('does not stop on a control inside an item', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       const container = await fixture<HTMLDivElement>(html`
         <div>
           <igc-dropdown>

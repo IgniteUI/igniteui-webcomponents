@@ -78,17 +78,13 @@ export default class IgcComboItemComponent extends LitElement {
   }
 
   private _renderCheckbox() {
-    const parts = this.indeterminate
-      ? 'control: checkbox, control: indeterminate, indicator: checkbox-indicator, indicator: indeterminate, checked'
-      : 'control: checkbox, indicator: checkbox-indicator, checked';
-
     return html`
       <section part="prefix">
         <igc-checkbox
           .inert=${true}
           ?checked=${this.selected}
           ?indeterminate=${this.indeterminate}
-          exportparts=${parts}
+          exportparts="control: checkbox, indicator: checkbox-indicator, checked, indeterminate"
         ></igc-checkbox>
       </section>
     `;

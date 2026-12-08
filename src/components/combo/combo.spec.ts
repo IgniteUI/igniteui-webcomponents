@@ -35,6 +35,7 @@ import {
 import {
   axeReflectedRelationsOptions,
   isFocused,
+  keyMicrotasksRunFirst,
   suppressResizeObserverLoopError,
 } from '#internals/testing/helpers.spec.js';
 import {
@@ -2324,7 +2325,11 @@ describe('Combo', () => {
       expectFocus(dom.searchInput);
     });
 
-    it('closes the list and moves the focus on with Tab from the last footer control', async () => {
+    it('closes the list and moves the focus on with Tab from the last footer control', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       apply.focus();
 
       await tab();
@@ -2354,7 +2359,11 @@ describe('Combo', () => {
       expectFocus(buttonAfter, false);
     });
 
-    it('closes the list and moves the focus back with Shift+Tab from the search input', async () => {
+    it('closes the list and moves the focus back with Shift+Tab from the search input', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       await shiftTab();
       await elementUpdated(combo);
 
@@ -2372,7 +2381,11 @@ describe('Combo', () => {
       expectFocus(dom.input);
     });
 
-    it('selects the active item when Tab leaves the list in single selection', async () => {
+    it('selects the active item when Tab leaves the list in single selection', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       await openInSingleSelection();
 
       simulateKeyboard(dom.input, arrowDown);
@@ -2471,7 +2484,11 @@ describe('Combo', () => {
       expectFocus(header);
     });
 
-    it('closes the list with Tab from the search input when the slots have no focusable content', async () => {
+    it('closes the list with Tab from the search input when the slots have no focusable content', async function () {
+      if (!keyMicrotasksRunFirst) {
+        this.skip();
+      }
+
       header.remove();
       cancel.disabled = true;
       apply.hidden = true;

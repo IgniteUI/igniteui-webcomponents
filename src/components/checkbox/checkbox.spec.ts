@@ -185,6 +185,26 @@ describe('Checkbox', () => {
 
         expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
       });
+
+      it('adds the `indeterminate` part to the control and the indicator', async () => {
+        const indeterminatePartOwners = () =>
+          Array.from(
+            element.renderRoot.querySelectorAll('[part~="indeterminate"]'),
+            (el) => el.part[0]
+          );
+
+        expect(indeterminatePartOwners()).to.be.empty;
+
+        element.indeterminate = true;
+        await elementUpdated(element);
+
+        expect(indeterminatePartOwners()).to.eql(['control', 'indicator']);
+
+        element.indeterminate = false;
+        await elementUpdated(element);
+
+        expect(indeterminatePartOwners()).to.be.empty;
+      });
     });
 
     describe('Interactions and events', () => {
