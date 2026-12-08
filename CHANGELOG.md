@@ -151,6 +151,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Carousel
   - The first render shows the active slide and its indicator, or the label when there are more slides than `maximumIndicatorsCount`. A navigation button at an end that `disableLoop` stops is disabled from the first render too. Before, the carousel showed these states only after the next update.
   - After the hydration of a server render, the carousel uses the projected indicators. Before, when the carousel loaded after the page, it added its default indicators and the projected indicators stayed inactive.
+- #### Chat
+  - In Safari, a new `messages` array without the previous last message scrolls the list to the bottom, as when an app switches conversations. Before, a list away from the top moved to the top.
 - #### Checkbox, Radio, Switch
   - A change of `value` no longer makes a checked control dirty, so a later `defaultChecked` still sets the checked state, as for a native checkbox or radio.
 - #### Color picker, Combo, Date picker, Date range picker, Dropdown
