@@ -549,17 +549,24 @@ describe('Theming Controller', () => {
       const sheets = Array.from(el.shadowRoot!.adoptedStyleSheets);
 
       iframe.contentDocument!.body.append(el);
-      const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
 
-      expect(moved.map(sheetText)).to.deep.equal(sheets.map(sheetText));
-      expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
+      try {
+        const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
 
-      iframe.remove();
-      setTimeout(() => configureTheme('material', 'dark'));
-      await oneEvent(window, CHANGE_THEME_EVENT);
-      expect(Array.from(el.shadowRoot!.adoptedStyleSheets)).to.deep.equal(
-        moved
-      );
+        expect(moved.map(sheetText)).to.deep.equal(sheets.map(sheetText));
+        expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
+
+        iframe.remove();
+        setTimeout(() => configureTheme('material', 'dark'));
+        await oneEvent(window, CHANGE_THEME_EVENT);
+        expect(Array.from(el.shadowRoot!.adoptedStyleSheets)).to.deep.equal(
+          moved
+        );
+      } finally {
+        // A test element gets no release on pagehide, so it would stay
+        // connected and listening to the theme.
+        el.remove();
+      }
     });
 
     it('adopts its style sheets of this document again when it moves back', async () => {
