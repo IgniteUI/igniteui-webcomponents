@@ -66,10 +66,6 @@ class ResizableDirective extends PointerOperationDirective<
 
   protected override _start(event: PointerEvent): void {
     const target = this._resolveTarget();
-    if (!target) {
-      return;
-    }
-
     const initial = target.getBoundingClientRect();
     // Not `isLTR`: `:dir()` misses a CSS `direction`.
     const rtl = getComputedStyle(target).direction === 'rtl';
@@ -90,7 +86,7 @@ class ResizableDirective extends PointerOperationDirective<
     }
 
     this._startOperationListeners(
-      this._host!,
+      this._host,
       this._handlePointerMove,
       this._handlePointerEnd
     );

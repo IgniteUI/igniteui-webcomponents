@@ -500,6 +500,7 @@ function BaseFormAssociated<T extends LitElementConstructor>(
      */
     private _handleHostFocus(event: FocusEvent): void {
       if (event.isTrusted && event.composedPath()[0] === this) {
+        /* c8 ignore next 2 -- WebKit only */
         this.focus();
       }
     }

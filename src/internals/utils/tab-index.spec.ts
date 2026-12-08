@@ -28,6 +28,17 @@ describe('Tab index claims', () => {
       expect(element.getAttribute('tabindex')).to.equal('2');
     });
 
+    it('reads the attribute of an element without claims', () => {
+      const element = document.createElement('div');
+      expect(isTabStopWithout(element, {})).to.be.false;
+
+      element.setAttribute('tabindex', '0');
+      expect(isTabStopWithout(element, {})).to.be.true;
+
+      element.setAttribute('tabindex', '-1');
+      expect(isTabStopWithout(element, {})).to.be.false;
+    });
+
     it('changes nothing for an owner without a claim', () => {
       const element = document.createElement('div');
       claimTabIndex(element, '-1', element);

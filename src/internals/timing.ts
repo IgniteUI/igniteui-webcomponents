@@ -85,7 +85,8 @@ class ElementWindowTimer {
           // After all the listeners, as one of the app that moves a node out.
           if (!event.persisted) {
             startTimeout(undefined, () => {
-              for (const timer of pendingTimers.get(doc) ?? []) {
+              // The set is made with this listener and never deleted.
+              for (const timer of pendingTimers.get(doc)!) {
                 timer.move();
               }
             });

@@ -154,17 +154,17 @@ export const stepValidator: Validator<{
   },
 };
 
-export const emailValidator: Validator<{ value: string }> = {
+export const emailValidator = {
   key: 'typeMismatch',
   message: (_, localize) => localize('email_validation_error'),
   isValid: ({ value }) => (value ? emailRegex.test(value) : true),
-};
+} satisfies Validator<{ value: string }>;
 
-export const urlValidator: Validator<{ value: string }> = {
+export const urlValidator = {
   key: 'typeMismatch',
   message: (_, localize) => localize('url_validation_error'),
   isValid: ({ value }) => (value ? URL.canParse(value) : true),
-};
+} satisfies Validator<{ value: string }>;
 
 export const minDateValidator: Validator<{
   value?: Date | null;

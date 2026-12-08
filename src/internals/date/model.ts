@@ -65,11 +65,6 @@ export function toCalendarDayOrNull(
   return date ? toCalendarDay(date) : null;
 }
 
-/** Truncates the time portion of `date`. An empty value gives `null`. */
-export function truncateTime(date?: Date | null): Date | null {
-  return date ? CalendarDay.from(date).native : null;
-}
-
 /**
  * Yields the days between `start` and `end`, stepped by `unit`. Stops before
  * `end`, unless `inclusive` is `true`.

@@ -132,6 +132,16 @@ describe('IdRefResolverController', () => {
       expect(instance.received).to.eql([other]);
     });
 
+    it('observe() reports null when the id is cleared', () => {
+      const target = add(createTarget());
+      instance.resolver.observe();
+
+      instance.watched = null;
+      instance.resolver.observe();
+
+      expect(instance.received).to.eql([target, null]);
+    });
+
     it('after unobserve(), callback stops firing', async () => {
       instance.resolver.observe();
 

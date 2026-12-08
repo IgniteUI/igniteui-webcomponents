@@ -45,11 +45,8 @@ interface GroupRegistry<T extends GroupHost, S> {
   membersOf(member: T, ordered?: boolean): T[];
 }
 
+/** Orders distinct nodes, such as the hosts of one group. */
 function byDocumentOrder(a: Node, b: Node): number {
-  if (a === b) {
-    return 0;
-  }
-
   return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
     ? -1
     : 1;

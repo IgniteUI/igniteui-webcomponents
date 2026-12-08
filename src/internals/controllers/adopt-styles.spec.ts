@@ -190,4 +190,30 @@ describe('Adopted styles controller', () => {
       home.append(host);
     }
   });
+
+  it('leaves the styles of its old document when it adopts while disconnected and connects in another window', async () => {
+    const tagName = unsafeStatic(tag);
+    const host = await fixture<AdoptingHost>(html`<${tagName}></${tagName}>`);
+    const home = host.parentElement!;
+    const doc = (await frameFixture()).contentDocument!;
+
+    host.remove();
+    host.adopted.shouldAdoptStyles(true);
+    doc.body.append(host);
+
+    const update = spy(host.adopted, 'updateAdoptedStyles');
+
+    try {
+      addDocumentStyle('.old-document { color: red; }');
+      await nextFrame();
+      expect(update.called).to.be.false;
+
+      addDocumentStyle('.new-document { color: red; }', doc.head);
+      await nextFrame();
+      expect(adoptedSelectors(host)).to.include('.new-document');
+    } finally {
+      update.restore();
+      home.append(host);
+    }
+  });
 });

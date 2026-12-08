@@ -26,6 +26,7 @@ export function documentOf(node?: Node): Document {
  * closed popout.
  */
 export function windowOf(target?: Node | Window): ElementWindow | undefined {
+  /* c8 ignore next 3 -- SSR only */
   if (isServer) {
     return undefined;
   }
