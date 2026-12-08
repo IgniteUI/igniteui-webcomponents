@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { expect, nextFrame } from '@open-wc/testing';
 import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
 import { frameFixture } from './testing/helpers.spec.js';
 import {
@@ -118,6 +118,67 @@ describe('Timing utilities', () => {
       startTimeout(node, callback);
       requestFrame(node, callback);
       await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(callback.called).to.be.false;
+    });
+
+    it('moves the pending timers of a node that moved home when its window goes away', async () => {
+      const iframe = await frameFixture();
+      const node = document.createElement('div');
+      const [timeout, frame, interval, debounced] = [
+        spy(),
+        spy(),
+        spy(),
+        spy(),
+      ];
+      const timer = createTimer(debounced, 20, node);
+
+      iframe.contentDocument!.body.append(node);
+      startTimeout(node, timeout, 20);
+      requestFrame(node, frame);
+      const stopInterval = startInterval(node, interval, 10);
+      timer.start();
+
+      document.body.append(node);
+      iframe.remove();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      stopInterval();
+      node.remove();
+
+      expect(timeout.calledOnce).to.be.true;
+      expect(frame.calledOnce).to.be.true;
+      expect(interval.called).to.be.true;
+      expect(debounced.calledOnce).to.be.true;
+      expect(timer.active).to.be.false;
+    });
+
+    it('stops the timers of a node that goes away with its window', async () => {
+      const iframe = await frameFixture();
+      const node = iframe.contentDocument!.body;
+      const callback = spy();
+
+      startTimeout(node, callback, 10);
+      startInterval(node, callback, 10);
+      requestFrame(node, callback);
+      iframe.remove();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(callback.called).to.be.false;
+    });
+
+    it('cancels a timer that moved to another window', async () => {
+      const iframe = await frameFixture();
+      const node = document.createElement('div');
+      const callback = spy();
+
+      iframe.contentDocument!.body.append(node);
+      const cancel = startTimeout(node, callback, 30);
+      document.body.append(node);
+      iframe.remove();
+      await nextFrame();
+      cancel();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      node.remove();
 
       expect(callback.called).to.be.false;
     });

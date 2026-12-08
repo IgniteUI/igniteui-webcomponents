@@ -8,7 +8,10 @@ import {
 } from '@open-wc/testing';
 import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { suppressResizeObserverLoopError } from '#internals/testing/helpers.spec.js';
+import {
+  frameFixture,
+  suppressResizeObserverLoopError,
+} from '#internals/testing/helpers.spec.js';
 import {
   simulateClick,
   simulateInput,
@@ -285,6 +288,28 @@ describe('Combo data source binding', () => {
     await open();
 
     expect(requests).to.be.empty;
+  });
+
+  it('runs a search that is pending in a window that goes away', async () => {
+    const home = combo.parentElement!;
+    const iframe = await frameFixture();
+
+    bind({ debounce: 20 });
+    iframe.contentDocument!.body.append(combo);
+    await open();
+    simulateInput(searchNative, { value: 'ber' });
+    // The window loses the focus, as on a click in the opener. The blur clears
+    // the search there, and the move home does not search again.
+    searchNative.blur();
+    expect(combo.loading).to.be.true;
+
+    home.append(combo);
+    iframe.remove();
+    await waitUntil(() => requests.length === 2, 'the search does not load');
+    requests[1].answer();
+    await flush();
+
+    expect(combo.loading).to.be.false;
   });
 
   describe('Search', () => {

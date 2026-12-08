@@ -226,7 +226,8 @@ popout.document.body.append(document.querySelector('igc-tile-manager')!);
 - The events of a component use the constructors of the window that loaded the library, so `instanceof` checks
   there pass.
 - To go full screen in an iframe, the iframe needs `allow="fullscreen"`.
-- When the window closes, its components stop to listen for events. You can move them back later.
+- When the window closes, its components stop to listen for events. You can move them back later. A component that
+  you moved out before the window closes keeps its pending delays, such as the debounce of a combo search.
 - A window of another origin is not supported.
 
 ## Tooling
