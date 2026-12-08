@@ -413,7 +413,8 @@ export default class IgcChatComponent extends I18nMixin(
     if (scrollHeight - scrollTop - clientHeight <= BOTTOM_TOLERANCE) {
       this._followNewest = true;
     } else if (scrollTop < this._lastScrollTop) {
-      // New content and the scroll to the bottom never move the list up.
+      // New content and the scroll to the bottom never move the list up, except
+      // replaced messages in WebKit (see `_lowerLastScrollTop`).
       this._followNewest = false;
     }
 
@@ -427,14 +428,33 @@ export default class IgcChatComponent extends I18nMixin(
       ({ id }) => id === this._lastMessageId
     );
 
+    const messagesReplaced = previous < 0 && this._lastMessageId !== undefined;
+
+    if (messagesReplaced) {
+      this._lowerLastScrollTop();
+    }
+
     // One update can add a message of the current user and a reply after it.
     this._followNewest ||=
-      (previous < 0 && this._lastMessageId !== undefined) ||
+      messagesReplaced ||
       messages
         .slice(previous + 1)
         .some((message) => this._state.isCurrentUserMessage(message));
 
     this._lastMessageId = messages.at(-1)?.id;
+  }
+
+  /**
+   * WebKit moves the list to the top when the messages are replaced. That
+   * scroll is not the user's, so it must not stop the follow.
+   */
+  private _lowerLastScrollTop(): void {
+    if (this._lastScrollTop > 0) {
+      this._lastScrollTop = Math.min(
+        this._lastScrollTop,
+        this._scrollContainer.scrollTop
+      );
+    }
   }
 
   protected override updated(properties: PropertyValues<this>): void {

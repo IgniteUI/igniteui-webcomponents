@@ -52,7 +52,7 @@ $theme: $bootstrap;
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::after {
         background: var-get($theme, 'fill-color');
         box-shadow: inset 0 0 0 rem(1px) var-get($theme, 'fill-color');
@@ -60,7 +60,7 @@ $theme: $bootstrap;
 }
 
 :host(:hover) {
-    [part='control']::after {
+    [part~='control']:where(:not([part~='checked']))::after {
         box-shadow: inset 0 0 0 rem(1px) var-get($theme, 'empty-color-hover');
     }
 }
@@ -71,14 +71,14 @@ $theme: $bootstrap;
         box-shadow: 0 0 0 rem(4px) var-get($theme, 'focus-outline-color');
     }
 
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::after {
             box-shadow: inset 0 0 0 rem(1px) var-get($theme, 'focus-border-color');
         }
     }
 
     &:hover {
-        [part='control']::after {
+        [part~='control']:where(:not([part~='checked']))::after {
             box-shadow: inset 0 0 0 rem(1px) hsl(from var-get($theme, 'focus-border-color') h calc(s * 1.12) calc(l * 0.82));;
         }
     }
@@ -111,15 +111,14 @@ $theme: $bootstrap;
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'error-color');
         }
     }
 
     &:focus-visible {
-        [part~='control'],
-        [part='control checked'] {
+        [part~='control'] {
             box-shadow: 0 0 0 rem(4px) var-get($theme, 'focus-outline-color-error');
         }
     }
@@ -129,14 +128,13 @@ $theme: $bootstrap;
 :host(:hover:not(:disabled):state(ig-invalid)),
 :host(:hover:not([disabled]):state(ig-invalid)[indeterminate]),
 :host(:hover:not(:disabled):state(ig-invalid)[indeterminate]) {
-    [part~='control'],
-    [part='control checked'] {
+    [part~='control'] {
         &::after {
             box-shadow: inset 0 0 0 rem(1px) var-get($theme, 'error-color-hover');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'error-color-hover');
         }
@@ -176,7 +174,7 @@ $theme: $bootstrap;
         }
     }
 
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         box-shadow: none;
     }
 }

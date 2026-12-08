@@ -136,6 +136,7 @@
 |      39 | 2026-11-25 | The first render shows the slotted content |
 |      40 | 2026-11-27 | Test scenarios mirror the spec files: `Enter submission`, `A write of the same value`, `Primitive data` and `One record for each value` headings, `Placeholders and loading` under `Remote data`, one heading for each block of the unit specs |
 |      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection, also when a record has a nullish key; the clear icon and typing clear a record whose key is an object; in single selection, a key that is an array stays one value; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
+|      42 | 2026-12-08 | The checkbox exports `indeterminate` one-to-one, so the part reaches the box in Firefox; an external label focuses the input in WebKit; the Tab cases that close the list skip in Firefox |
 
 ## Overview
 
@@ -934,6 +935,9 @@ the shadow DOM through `getComboDOM()`.
     `hide()` from a footer control, or `open` set to `false` with the focus in the search input, moves the focus to
     the main input. A focus outside the list stays where it is.
 19. Without focusable slot content, Tab from the search input closes the list and moves the focus on.
+
+The cases of 18 and 19 where Tab or Shift+Tab closes the list need a Lit update before the default action.
+Firefox skips these cases: under Playwright it runs the microtasks of a key listener only after the default action.
 20. Tab moves out of a stop inside another stop. It does not stop on a host that delegates the focus or on a control
     with `visibility: hidden`. A slotted control that handles Tab keeps it. Escape from a slotted control closes the
     list and focuses the main input, unless the control handles the key.

@@ -96,6 +96,7 @@
 |      26 | 2026-11-25 | The first render shows the slotted content |
 |      27 | 2026-11-27 | `inputFormat` and `displayFormat` return the locale formats before the first render |
 |      28 | 2026-11-27 | The focused input shows every digit of a year past 9999 or before year 1; the calendar stays in the years 1 to 9999 |
+|      29 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 
 ## Overview
 

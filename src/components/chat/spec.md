@@ -72,6 +72,7 @@
 |      12 | 2026-11-12 | A message far from the view skips its rendering; the list also follows the bottom when it grows |
 |      13 | 2026-11-25 | The first render shows the slotted content |
 |      14 | 2026-11-27 | Test scenarios mirror the `describe` blocks in suite order: `Interactions`, `Inner events`, `Attachments, focus and names` and `Rendering cost` |
+|      15 | 2026-12-08 | A new `messages` array without the previous last message scrolls the list to the bottom in WebKit too |
 
 ## Overview
 
@@ -580,7 +581,8 @@ The groups follow the nested `describe` blocks of `Interactions`.
     bottom.
 50. A new message of the current user, also with a reply after it in the same update, and a new `messages` array
     without the previous last message, scroll the list to the bottom. So do slotted suggestions that appear while the
-    list is at the bottom.
+    list is at the bottom. Such an array keeps the list at the bottom and scrolls it there from the middle. This
+    applies also when the list moves to the top during the update.
 
 #### Messages far from the view
 
@@ -611,6 +613,8 @@ The groups follow the nested `describe` blocks of `Interactions`.
 ### Not covered by the suite
 
 - Scrolling with the wheel, touch or the keyboard is not covered. The tests set `scrollTop`.
+- The suite runs in Chromium only. Scenario 50 simulates the WebKit move to the top on a new `messages` array; the
+  real move shows only in a WebKit run.
 - Markdown rendering and the sanitization of the message content are not covered by the component suite.
 - The `locale` fallback and the localized strings are not asserted; the suite runs against the English defaults.
 - Keyboard navigation inside the message list is neither implemented nor covered.

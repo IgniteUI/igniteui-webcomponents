@@ -154,6 +154,7 @@
 |      34 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, the hex, RGB and HSL formats give its sRGB copy, and a write of that copy keeps the color |
 |      35 | 2026-12-02 | `contrastRatio` and `valueAs()`; a commit of the color text emits `igcInput`, in the popup and in the text field of the input mode |
 |      36 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color; near black, display-p3 gives no less chroma than sRGB |
+|      37 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 
 ## Overview
 

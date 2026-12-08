@@ -82,7 +82,7 @@ $theme: $bootstrap;
         border: rem(5px) solid CanvasText;
     }
 
-    [part='control focused'] [part='thumb'] {
+    [part~='control']:where([part~='focused']:not([part~='checked'])) [part~='thumb']:where(:not([part~='checked'])) {
         outline-width: rem(1px);
     }
 }

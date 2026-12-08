@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- #### Checkbox
+  - The `indeterminate` part is added to the `control` and `indicator` parts while the checkbox is indeterminate.
 - #### Color panel
   - New `igc-color-panel` component: the surface of the color picker, alone in the page, for theme editors and sidebars. It has `value`, `format`, `show-alpha`, `hide-formats` and `swatches`. It emits `igcInput` while the user changes the color and `igcChange` when the change ends, as a native range input does. It is not a form control. The color picker shows a panel in its popup, and its parts and behavior do not change.
   - New `igc-color-swatch` and `igc-color-swatch-group` components: swatches as light DOM children of a color panel or a color picker, in groups with a label. A swatch has `color` and `label`. A swatch without a color is the no-color swatch, and a pick of it clears the value. A swatch resolves `var()`, and a pick writes the resolved color.
@@ -149,6 +151,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Carousel
   - The first render shows the active slide and its indicator, or the label when there are more slides than `maximumIndicatorsCount`. A navigation button at an end that `disableLoop` stops is disabled from the first render too. Before, the carousel showed these states only after the next update.
   - After the hydration of a server render, the carousel uses the projected indicators. Before, when the carousel loaded after the page, it added its default indicators and the projected indicators stayed inactive.
+- #### Chat
+  - In Safari, a new `messages` array without the previous last message scrolls the list to the bottom, as when an app switches conversations. Before, a list away from the top moved to the top.
 - #### Checkbox, Radio, Switch
   - A change of `value` no longer makes a checked control dirty, so a later `defaultChecked` still sets the checked state, as for a native checkbox or radio.
 - #### Color picker, Combo, Date picker, Date range picker, Dropdown
@@ -161,7 +165,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In input mode, the text input no longer shows the invalid styles when the focus moves from it to the color button. The text input shows the invalid state of the picker, together with its validation message.
 - #### Color picker, Combo, Date picker, Date range picker, Select
   - Disabling an open component closes it, also when a disabled fieldset disables it. A disabled component does not open: `show()` and `toggle()` resolve to `false`, and the `open` attribute does not apply. In dialog mode, disabling the date range picker discards a range that you did not confirm with Done, as Cancel does. Before, the popup stayed open next to the disabled control, and a click in the color picker or the select changed the value. [#2601](https://github.com/IgniteUI/igniteui-webcomponents/issues/2601)
+  - In Safari, a click on an external `<label>` moves the focus into the input of the component. Before, the focus stopped on the element around the input, and the input itself did not have the focus.
 - #### Combo
+  - In Firefox, the checkbox of the select-all option and of a group header of `groupSelection` gets the `indeterminate` part, as the indicator does. Before, only the indicator got it.
   - A closed list has no active option. Before, when code closed the list and opened it again, the old option was still active. When an app canceled `igcOpening` while the user typed, Arrow Down opened the list on the second match.
   - In single selection, the input no longer shows the invalid styles when the focus moves from it to slotted content of the combo. The input shows the invalid state of the combo, together with its validation message.
   - In multiple selection, a change of `name` moves the submitted values to the new name at once. Before, the form submitted them under the old name.
@@ -199,6 +205,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+- #### Dropdown, Tooltip
+  - In Firefox, a new anchor while the popup is open, such as a `show(target)` of the dropdown or a new `anchor` of the tooltip, moves the popup to it. Before, the popup stayed at the old anchor.
 - #### File input
   - A form reset always clears the selection and submits no files, also after code writes `defaultValue`. Before, the form submitted a file list written to `defaultValue` while the control showed no files, and a string one character per entry.
   - The selected files are submitted under the current `name`. Before, a change of `name` kept them under the old name, and a `name` set after the selection submitted no files.
@@ -248,6 +256,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
 - #### Stepper
   - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
+- #### Virtual scroll
+  - In Firefox, a list whose total size passes the largest size that the browser supports, about 17.9 million pixels, scrolls and shows its items. Before, the list could not scroll, so only its first items showed.
 
 ## [7.5.0] - 2026-11-16
 ### Added

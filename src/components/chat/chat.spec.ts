@@ -2436,8 +2436,6 @@ describe('Chat', () => {
     describe('Messages far from the view', () => {
       const text = (i: number) => `${i} `.repeat(10 + (i % 7) * 40);
 
-      // Appended to the current messages: WebKit moves the list to the top when
-      // all the messages are replaced.
       const longHistory = (): IgcChatMessage[] => [
         ...chat.messages,
         ...Array.from({ length: 300 }, (_, i) => ({
@@ -2500,6 +2498,36 @@ describe('Chat', () => {
       await simulateScroll(getChatDOM(chat).messageArea, { top: 0 });
 
       await setMessages(createMessages('second'));
+
+      expectAtBottom();
+    });
+
+    it('stays at the bottom when the messages are replaced at the bottom', async () => {
+      expectAtBottom();
+
+      await setMessages(createMessages('second'));
+
+      expectAtBottom();
+    });
+
+    it('scrolls to the bottom when the messages are replaced from the middle', async () => {
+      const { messageArea } = getChatDOM(chat);
+      await simulateScroll(messageArea, {
+        top: (messageArea.scrollHeight - messageArea.clientHeight) / 2,
+      });
+
+      await setMessages(createMessages('second'));
+
+      expectAtBottom();
+    });
+
+    it('scrolls to the bottom when the list moves to the top during a replace', async () => {
+      // WebKit makes this move itself; here it runs in every browser.
+      chat.messages = createMessages('second');
+      getChatDOM(chat).messageArea.scrollTop = 0;
+      await elementUpdated(chat);
+      await nextFrame();
+      await nextFrame();
 
       expectAtBottom();
     });
