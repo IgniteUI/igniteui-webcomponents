@@ -12,6 +12,7 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   expectCloseTo,
   frameFixture,
+  openPopout,
 } from '#internals/testing/helpers.spec.js';
 import {
   prepareQrDecoder,
@@ -2333,9 +2334,9 @@ describe('IgcQrCodeComponent', () => {
         await Promise.all(item.types.map((type) => item.getType(type)));
       }
 
-      function getWrittenItem(): ClipboardItem {
-        expect(write.calledOnce).to.be.true;
-        const [items] = write.firstCall.args as [ClipboardItem[]];
+      function getWrittenItem(writeStub = write): ClipboardItem {
+        expect(writeStub.calledOnce).to.be.true;
+        const [items] = writeStub.firstCall.args as [ClipboardItem[]];
         expect(items).to.have.length(1);
         return items[0];
       }
@@ -2462,6 +2463,24 @@ describe('IgcQrCodeComponent', () => {
 
         await expectRejection(el.copyToClipboard(), Error);
         expect(write.called).to.be.false;
+      });
+
+      it('writes to the clipboard of a popout that holds the code', async () => {
+        const popout = openPopout();
+        const popoutWrite = stub(popout.navigator.clipboard, 'write').callsFake(
+          readItem
+        );
+
+        try {
+          popout.document.body.append(el);
+          await el.copyToClipboard();
+
+          expect(getWrittenItem(popoutWrite)).to.be.instanceOf(
+            popout.ClipboardItem
+          );
+        } finally {
+          popout.close();
+        }
       });
     });
 

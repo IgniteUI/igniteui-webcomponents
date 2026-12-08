@@ -80,7 +80,10 @@
           { "name": "SVGAElement", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
           { "name": "CSSTransition", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
           { "name": "CSSAnimation", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
-          { "name": "CSSImportRule", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." }
+          { "name": "CSSImportRule", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "navigator", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "ClipboardItem", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "name": "EyeDropper", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." }
         ],
         "no-restricted-properties": [
           "error",
@@ -96,6 +99,7 @@
           { "object": "globalThis", "property": "clearInterval", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
           { "object": "globalThis", "property": "devicePixelRatio", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
           { "object": "globalThis", "property": "getSelection", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
+          { "object": "globalThis", "property": "navigator", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
           { "object": "CSS", "property": "highlights", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
           { "object": "CSS", "property": "registerProperty", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." }
         ]

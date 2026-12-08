@@ -45,6 +45,7 @@ import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
 import { createTimer, requestFrame } from '#internals/timing.js';
 import { isEmpty } from '#internals/utils/arrays.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import {
   getElementFromPath,
   stopPropagation,
@@ -132,8 +133,10 @@ interface EyeDropperLike {
 
 type EyeDropperConstructor = new () => EyeDropperLike;
 
-function getEyeDropper(): EyeDropperConstructor | undefined {
-  return (globalThis as { EyeDropper?: EyeDropperConstructor }).EyeDropper;
+/** The EyeDropper of `view`, undefined where the browser has none. */
+function getEyeDropper(view?: Window): EyeDropperConstructor | undefined {
+  return (view as { EyeDropper?: EyeDropperConstructor } | undefined)
+    ?.EyeDropper;
 }
 
 /** Whether a resolved color differs from the last one, as a render needs. */
@@ -242,7 +245,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   private readonly _canvasRef = createRef<IgcPickerCanvasComponent>();
   private readonly _listboxRef = createRef<HTMLElement>();
 
-  private readonly _supportsEyeDropper = Boolean(getEyeDropper());
+  // A feature test, so the library window answers it.
+  private readonly _supportsEyeDropper = Boolean(getEyeDropper(windowOf()));
   private _color = ColorModel.empty();
 
   /** The color of the last `igcChange` or the last value from code. */
@@ -686,7 +690,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   }
 
   private _handleEyeDropperClick(): void {
-    const EyeDropper = getEyeDropper();
+    // `open()` needs the user activation of its own window.
+    const EyeDropper = getEyeDropper(windowOf(this));
 
     if (!EyeDropper) return;
 
@@ -698,13 +703,17 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   private async _handleCopy(): Promise<void> {
     const id = ++this._copyId;
-    let status: CopyStatus = 'success';
+    // There is no clipboard outside a secure context or without a window.
+    const clipboard = windowOf(this)?.navigator.clipboard;
+    let status: CopyStatus = 'error';
 
-    try {
-      // Outside a secure context there is no clipboard, and this throws.
-      await navigator.clipboard.writeText(this.value);
-    } catch {
-      status = 'error';
+    if (clipboard) {
+      try {
+        await clipboard.writeText(this.value);
+        status = 'success';
+      } catch {
+        // The browser refused the write.
+      }
     }
 
     if (id === this._copyId) {

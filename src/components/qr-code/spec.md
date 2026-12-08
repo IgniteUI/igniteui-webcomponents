@@ -74,6 +74,7 @@
 |       9 | 2026-11-25 | A value that leaves fewer than 4 bits for the terminator fits its version |
 |      10 | 2026-11-27 | The test scenarios list the model suites, the dots path, and the clipboard specs under the export |
 |      11 | 2026-12-08 | The library window revokes the download URL, also when the window of the code closes first |
+|      12 | 2026-12-08 | `copyToClipboard()` writes to the clipboard of the window that holds the code, so it works in a popout |
 
 ## Overview
 
@@ -373,7 +374,8 @@ copyButton.addEventListener('click', async () => {
 
 The method rejects when the component has no value, on an unsupported format or an invalid scale, without the
 Clipboard API (an insecure context), and when the browser refuses the write, for example in a document that does not
-have focus.
+have focus. The method writes to the clipboard of the window that holds the code, so a copy in a popout works also
+while the opener has no focus.
 
 #### Payloads
 
@@ -613,7 +615,7 @@ None. The SVG is rendered entirely from the properties of the component.
 48. The clipboard write starts before the first `await` of the method, for a PNG copy and an SVG copy.
 49. The method rejects when the clipboard refuses the write and without the Clipboard API. It also rejects on invalid
     options and without a value, and then it writes nothing. A refused write that skips a failed export leaves no
-    unhandled rejection.
+    unhandled rejection. In a popout, the method writes an item of the popout to the clipboard of the popout.
 
 ### QR model properties
 

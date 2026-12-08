@@ -221,11 +221,6 @@ export async function rasterizeSvg(
   }
 }
 
-/** Whether the clipboard takes SVG images. */
-export function canCopySvg(): boolean {
-  return ClipboardItem.supports(MIME_TYPES.svg);
-}
-
 /** Triggers the browser download dialog for the given file, in the element window of `node`. */
 export function downloadFile(file: File, node: Node): void {
   const url = URL.createObjectURL(file);
