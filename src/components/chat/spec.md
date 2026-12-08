@@ -73,6 +73,7 @@
 |      13 | 2026-11-25 | The first render shows the slotted content |
 |      14 | 2026-11-27 | Test scenarios mirror the `describe` blocks in suite order: `Interactions`, `Inner events`, `Attachments, focus and names` and `Rendering cost` |
 |      15 | 2026-12-08 | A new `messages` array without the previous last message scrolls the list to the bottom in WebKit too |
+|      16 | 2026-12-08 | The copy action writes to the clipboard of the window that holds the chat, so it works in a popout |
 
 ## Overview
 
@@ -559,7 +560,8 @@ The groups follow the nested `describe` blocks of `Interactions`.
 40. An active dislike toggles back to inactive, `regenerate` emits its reaction, an unknown action button emits an
     empty reaction, and a click in the actions area outside of a button emits no reaction.
 41. The copy action copies the message text with its attachments, and only the attachments of a message without
-    text. A failed copy shows no toast and leaves no rejection.
+    text. A failed copy shows no toast and leaves no rejection. In a popout, the copy writes to the clipboard of the
+    popout.
 42. An image attachment renders from its file, an image attachment without a source renders an empty `src`, and an
     attachment with an image MIME type in `type` renders as an image. A name without an extension and an attachment
     without a name render the generic file icon.
