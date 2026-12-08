@@ -1680,3 +1680,132 @@ export const ProjectBoard: Story = {
     `;
   },
 };
+
+// The doctype keeps the iframe page in standards mode. An `about:blank` page is
+// in quirks mode, where the grid of the manager takes the height of the page
+// instead of growing with its tiles.
+const frameDocument =
+  '<!doctype html><html lang="en"><body><main></main></body></html>';
+
+/**
+ * Gives the page of the iframe the theme and the styles of this page, as an
+ * application page loads its own theme.
+ */
+function copyPageStyles(doc: Document): void {
+  doc.head.replaceChildren(
+    ...Array.from(
+      document.querySelectorAll('link[rel="stylesheet"], style'),
+      (style) => style.cloneNode(true)
+    )
+  );
+}
+
+export const InAnIframe: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A tile manager that moves between this page and the document of an iframe, as in a dashboard that opens a panel in a frame. The manager renders in this page first, because a component must connect in the window that loads the library before it moves into another window. After the move, the manager adds its view transition rules to the document of the iframe, so maximize, resize and drag animate there. The drag and resize ghosts stay in this page and follow the pointer over the iframe. The iframe page copies the theme and the styles of this page on each move, as an application page loads its own theme.',
+      },
+    },
+  },
+  render: () => {
+    const manager = createRef<IgcTileManagerComponent>();
+    const page = createRef<HTMLElement>();
+    const frame = createRef<HTMLIFrameElement>();
+    const toggle = createRef<IgcButtonComponent>();
+
+    const move = () => {
+      const tiles = manager.value!;
+      const intoFrame = tiles.ownerDocument === document;
+
+      if (intoFrame) {
+        const doc = frame.value!.contentDocument!;
+        copyPageStyles(doc);
+        doc.querySelector('main')!.append(tiles);
+      } else {
+        page.value!.append(tiles);
+      }
+
+      page.value!.hidden = intoFrame;
+
+      toggle.value!.textContent = intoFrame
+        ? 'Move back to this page'
+        : 'Move into the iframe';
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .tm-frame-layout {
+          display: grid;
+          gap: 1rem;
+        }
+
+        /* The iframe page copies these rules, so its own width sets its columns. */
+        .tm-store {
+          --column-count: 1;
+        }
+
+        @media (min-width: 32rem) {
+          .tm-store {
+            --column-count: 2;
+          }
+        }
+
+        @media (min-width: 60rem) {
+          .tm-store {
+            --column-count: 4;
+          }
+        }
+
+        .tm-frame-layout iframe {
+          box-sizing: border-box;
+          width: 100%;
+          height: 28rem;
+          border: 1px dashed var(--ig-gray-500);
+          border-radius: 0.375rem;
+        }
+      </style>
+      <div class="tm-frame-layout">
+        <div class="tm-toolbar">
+          <h3>Store overview</h3>
+          <igc-button ${ref(toggle)} @click=${move}>
+            Move into the iframe
+          </igc-button>
+        </div>
+        <div ${ref(page)}>
+          <igc-tile-manager
+            ${ref(manager)}
+            class="tm-store"
+            drag-mode="tile-header"
+            resize-mode="hover"
+            min-row-height="8rem"
+            gap="1rem"
+          >
+            ${kpiTile('Revenue', '$12,480', 'up', '8% more than last Tuesday')}
+            ${kpiTile('Orders', '184', 'up', '12 more than last Tuesday')}
+            ${kpiTile('Conversion', '3.2%', 'down', '0.4 points lower')}
+            <igc-tile>
+              <h3 slot="title">Low stock</h3>
+              <ul class="tm-list">
+                <li>
+                  <span>Rain jacket, M</span><span class="muted">3 left</span>
+                </li>
+                <li>
+                  <span>Wool beanie, grey</span>
+                  <span class="muted">5 left</span>
+                </li>
+              </ul>
+            </igc-tile>
+          </igc-tile-manager>
+        </div>
+        <iframe
+          ${ref(frame)}
+          title="Embedded dashboard"
+          srcdoc=${frameDocument}
+        ></iframe>
+      </div>
+    `;
+  },
+};
