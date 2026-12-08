@@ -242,6 +242,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### QR code
   - A logo no longer makes a short value unreadable. The component selects a larger version, so that the logo hides no more codewords than the error correction recovers. When you set `version`, the logo gets smaller.
   - A code with `square-style="circle"` no longer fails to scan at some sizes, about 1 time in 10. For this fix, a `square` corner dot in a `circle` corner square draws as a circle.
+  - `toBlob()` and `toImage()` drop a logo that they fetch but cannot read, as they drop a logo that they cannot fetch. Before, the export failed with an error.
   - A value that leaves fewer than 4 bits of a version for the terminator at the end of the data gets that version. The terminator gets shorter or goes, as ISO/IEC 18004 allows. Before, such a value got the next version, for example 41 digits at level `L` got version 2, not 1. On a pinned `version`, and for 7089 digits at level `L`, the code rendered nothing. A value that the code writes as bytes only, such as lowercase text, keeps its version.
 - #### Radio
   - The validity of a group changes at once when a radio joins or leaves the group, and on a form reset. A radio joins or leaves by `name`, by form owner or by a DOM change. A removed radio has the validity of a group of its own, as a native radio does. Before, the other radios kept the old validity. A group stayed invalid after its required radio left. After a form reset, the validity was correct only after the next render.
@@ -262,6 +263,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Splitter
   - On a bar too short for the drag handle, the two expanders and the 48px gaps between them, the drag handle keeps 25% of the bar length and the gaps get narrower. Before, the gaps stayed 48px, so the handle shrank and the expanders touched the ends of the bar. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
   - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - A collapse during a drag, from `toggle()`, `startCollapsed`, `endCollapsed` or the keyboard, cancels the drag, as a `pointercancel` does. Before, the drag kept resizing the collapsed panes and replaced a size that the app set while a pane was collapsed.
 - #### Stepper
   - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
 - #### Virtual scroll
