@@ -10,6 +10,15 @@ import type IgcTileComponent from './tile.js';
  */
 const sizeTransitions = new WeakMap<HTMLElement, { inline: string }>();
 
+/**
+ * Adds the view transition rules of the tiles to `doc`, unless it has them. The
+ * rules style the pseudo-elements of a document transition, which the shadow
+ * styles of a tile manager can't reach.
+ */
+export function adoptTransitionStyles(doc: Document): void {
+  adoptStylesOnce(doc, transitionStyles);
+}
+
 export function childTiles(parent: ParentNode | null): IgcTileComponent[] {
   return Array.from(parent?.children ?? []).filter(
     (element): element is IgcTileComponent => element.localName === 'igc-tile'
@@ -56,7 +65,8 @@ export function startTileTransition(
   update: () => void
 ): ViewTransition {
   const doc = parent?.ownerDocument ?? document;
-  adoptStylesOnce(doc, transitionStyles);
+  // The application may have replaced the adopted sheets since the connect.
+  adoptTransitionStyles(doc);
 
   const releases = childTiles(parent).map(holdName);
   const transition = startViewTransition(doc, update);

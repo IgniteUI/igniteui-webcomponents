@@ -9,6 +9,7 @@ import {
 import { createAbortHandle } from '../abort-handler.js';
 import { escapeKey, isKey } from '../controllers/keys.js';
 import {
+  getFrameElement,
   getTopLayerAncestor,
   replaceStyles,
   roundByDPR,
@@ -301,14 +302,12 @@ export abstract class PointerOperationDirective<
   /**
    * The viewport position of the ghost without its translate. A transform or a
    * filter on an ancestor moves it from the viewport corner, also on scroll, so
-   * it is measured.
+   * it is measured. When the target is in an iframe of the ghost's page, the
+   * position is relative to that iframe, like the pointer events of the target.
    */
-  protected _getGhostOrigin(ghost: HTMLElement): Point {
+  protected _getGhostOrigin({ ghost, target }: PointerOperationState): Point {
     let { left, top } = ghost.getBoundingClientRect();
-    // The pointer events of a target moved into an iframe are relative to the
-    // iframe, and the ghost stays in this page, where the tiles render.
-    const frame =
-      this._operation!.target.ownerDocument.defaultView?.frameElement;
+    const frame = getFrameElement(target);
 
     if (frame?.ownerDocument === ghost.ownerDocument) {
       const rect = frame.getBoundingClientRect();

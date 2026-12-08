@@ -6,7 +6,7 @@ import {
   type ReactiveElement,
 } from 'lit';
 
-import { sheetForDocument } from '#internals/utils/dom.js';
+import { sheetsForDocument } from '#internals/utils/dom.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import { _globalThemeListeners, getTheme } from './config.js';
@@ -30,12 +30,6 @@ type ElementClass = typeof ReactiveElement;
 const resolvedSheets = new WeakMap<
   ComponentThemes,
   WeakMap<ElementClass, Map<string, ReadonlySet<CSSStyleSheet>>>
->();
-
-/** The copies of the resolved sheets for the documents of other windows. */
-const documentSheets = new WeakMap<
-  ReadonlySet<CSSStyleSheet>,
-  WeakMap<Document, ReadonlySet<CSSStyleSheet>>
 >();
 
 /** Set by the first theme provider. Until then, nothing can answer a request. */
@@ -278,14 +272,6 @@ class ThemingController implements ReactiveController {
 
   private _adoptStyles(): void {
     const root = this._host.shadowRoot!;
-    const doc = root.ownerDocument;
-    const own = doc === globalThis.document;
-
-    // The document of a removed iframe has no window to adopt into.
-    if (!(own || doc.defaultView)) {
-      return;
-    }
-
     const resolved = resolveSheets(
       this._host.constructor as ElementClass,
       this._themes,
@@ -293,17 +279,13 @@ class ThemingController implements ReactiveController {
       this._variant
     );
 
-    // A host moved to the document of another window adopts copies.
-    const sheets = own
-      ? resolved
-      : getOrInsertComputed(
-          getOrInsertComputed(documentSheets, resolved, () => new WeakMap()),
-          doc,
-          () =>
-            new Set(
-              Array.from(resolved, (sheet) => sheetForDocument(sheet, doc)!)
-            )
-        );
+    // A host moved to the document of another window adopts copies. The
+    // document of a removed iframe has no window to adopt into.
+    const sheets = sheetsForDocument(resolved, root.ownerDocument);
+
+    if (!sheets) {
+      return;
+    }
 
     // Adopted already; the check still repairs a root whose sheets were replaced.
     if (
@@ -319,7 +301,7 @@ class ThemingController implements ReactiveController {
     );
 
     // Lit's `adoptStyles` accepts only the sheets of this window.
-    if (own) {
+    if (sheets === resolved) {
       adoptStyles(root, [...sheets, ...foreign]);
     } else {
       root.adoptedStyleSheets = [...sheets, ...foreign];

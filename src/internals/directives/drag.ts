@@ -154,7 +154,7 @@ class DraggableDirective extends PointerOperationDirective<
 
   private _updatePosition({ clientX, clientY }: PointerEvent): void {
     const operation = this._operation!;
-    const origin = this._getGhostOrigin(operation.ghost);
+    const origin = this._getGhostOrigin(operation);
 
     operation.position = {
       x: clientX - origin.x + operation.offset.x,

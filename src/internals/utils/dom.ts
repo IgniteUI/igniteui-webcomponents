@@ -578,27 +578,29 @@ export function getVisibleAncestor(startNode: Node): HTMLElement | null {
   return null;
 }
 
+/** Returns the iframe or other frame element that holds the document of `node`. */
+export function getFrameElement(node: Node): Element | null {
+  return node.ownerDocument?.defaultView?.frameElement ?? null;
+}
+
 /** The copies of each style sheet for the documents of other windows. */
 const documentSheets = new WeakMap<
   CSSStyleSheet,
   WeakMap<Document, CSSStyleSheet>
 >();
 
-/**
- * Returns `sheet`, or a copy of it from the window of `doc`, which adopts only
- * its own sheets. A document without a window, such as the one of a removed
- * iframe, gets none.
- */
-export function sheetForDocument(
+/** The copies of each set of style sheets for the documents of other windows. */
+const documentSheetSets = new WeakMap<
+  ReadonlySet<CSSStyleSheet>,
+  WeakMap<Document, ReadonlySet<CSSStyleSheet>>
+>();
+
+/** Returns `sheet`, or its copy from `view`, the window of `doc`. */
+function sheetForWindow(
   sheet: CSSStyleSheet,
-  doc: Document
-): CSSStyleSheet | undefined {
-  const view = doc.defaultView;
-
-  if (!view) {
-    return undefined;
-  }
-
+  doc: Document,
+  view: Window & typeof globalThis
+): CSSStyleSheet {
   if (sheet.constructor === view.CSSStyleSheet) {
     return sheet;
   }
@@ -613,6 +615,45 @@ export function sheetForDocument(
       );
       return copy;
     }
+  );
+}
+
+/**
+ * Returns `sheet`, or a copy of it from the window of `doc`, which adopts only
+ * its own sheets. A document without a window, such as the one of a removed
+ * iframe, gets none.
+ */
+export function sheetForDocument(
+  sheet: CSSStyleSheet,
+  doc: Document
+): CSSStyleSheet | undefined {
+  const view = doc.defaultView;
+  return view ? sheetForWindow(sheet, doc, view) : undefined;
+}
+
+/**
+ * Returns `sheets` for the global document, or the same set of copies from the
+ * window of `doc` on each call. A document without a window gets none.
+ */
+export function sheetsForDocument(
+  sheets: ReadonlySet<CSSStyleSheet>,
+  doc: Document
+): ReadonlySet<CSSStyleSheet> | undefined {
+  if (doc === globalThis.document) {
+    return sheets;
+  }
+
+  const view = doc.defaultView;
+
+  if (!view) {
+    return undefined;
+  }
+
+  return getOrInsertComputed(
+    getOrInsertComputed(documentSheetSets, sheets, () => new WeakMap()),
+    doc,
+    () =>
+      new Set(Array.from(sheets, (sheet) => sheetForWindow(sheet, doc, view)))
   );
 }
 
