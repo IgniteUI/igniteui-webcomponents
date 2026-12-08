@@ -5,7 +5,8 @@ import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.j
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { addSlotController, DefaultSlot } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import { getTabbables, setOrRemoveAttribute } from '#internals/utils/dom.js';
+import { getTabbables } from '#internals/utils/dom.js';
+import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import { all } from '#themes/breadcrumb/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -67,8 +68,8 @@ export default class IgcBreadcrumbComponent extends LitElement {
     onChange: this._syncTabbable,
   });
 
-  /** Slotted tabbables taken out of the tab sequence, keyed to their original `tabindex`. */
-  private readonly _suppressedTabbables = new Map<HTMLElement, string | null>();
+  /** The slotted tabbables that this item claims. */
+  private _claimedTabbables: HTMLElement[] = [];
 
   private get _separator(): string {
     return this._separatorConsumer.value ?? 'tree_expand';
@@ -147,28 +148,29 @@ export default class IgcBreadcrumbComponent extends LitElement {
    * `pointer-events: none` alone does not stop Tab.
    */
   private _syncTabbable(): void {
-    this._restoreTabbables();
+    const assigned = this.disabled
+      ? this._slots.getAssignedElements<HTMLElement>(DefaultSlot)
+      : [];
 
-    if (this.disabled) {
-      this._suppressTabbables();
-    }
-  }
+    // Keep the claims on projected content: the query misses a claimed
+    // `tabindex`-only element.
+    const kept: HTMLElement[] = [];
 
-  private _suppressTabbables(): void {
-    const assigned = this._slots.getAssignedElements<HTMLElement>(DefaultSlot);
-
-    for (const element of assigned.flatMap(getTabbables)) {
-      this._suppressedTabbables.set(element, element.getAttribute('tabindex'));
-      element.tabIndex = -1;
-    }
-  }
-
-  private _restoreTabbables(): void {
-    for (const [element, tabindex] of this._suppressedTabbables) {
-      setOrRemoveAttribute(element, 'tabindex', tabindex);
+    for (const element of this._claimedTabbables) {
+      if (assigned.some((root) => root.contains(element))) {
+        kept.push(element);
+      } else {
+        releaseTabIndex(element, this);
+      }
     }
 
-    this._suppressedTabbables.clear();
+    this._claimedTabbables = [
+      ...new Set([...kept, ...assigned.flatMap(getTabbables)]),
+    ];
+
+    for (const element of this._claimedTabbables) {
+      claimTabIndex(element, '-1', this);
+    }
   }
 
   //#endregion

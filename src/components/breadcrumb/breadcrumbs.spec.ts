@@ -8,6 +8,7 @@ import {
 import { internalsOf } from '#internals/controllers/internals.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
+import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import IgcBreadcrumbComponent from './breadcrumb.js';
 import IgcBreadcrumbsComponent from './breadcrumbs.js';
 
@@ -294,6 +295,86 @@ describe('Breadcrumbs', () => {
       await nextFrame();
 
       expect(anchor.tabIndex).to.equal(-1);
+    });
+
+    it('keeps an element with only a tabindex out of the tab sequence after a slot change', async () => {
+      const item = await fixture<IgcBreadcrumbComponent>(html`
+        <igc-breadcrumb disabled>
+          <span tabindex="0">Home</span>
+        </igc-breadcrumb>
+      `);
+      const span = item.querySelector('span')!;
+
+      item.append(document.createElement('a'));
+      await elementUpdated(item);
+      await nextFrame();
+      expect(span.getAttribute('tabindex')).to.equal('-1');
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(span.getAttribute('tabindex')).to.equal('0');
+    });
+
+    it('keeps the claim on an element with only a tabindex that another owner also holds', async () => {
+      const owner = {};
+      const item = await fixture<IgcBreadcrumbComponent>(html`
+        <igc-breadcrumb disabled>
+          <span tabindex="0">Home</span>
+        </igc-breadcrumb>
+      `);
+      const span = item.querySelector('span')!;
+
+      claimTabIndex(span, '-1', owner);
+      item.append(document.createElement('a'));
+      await elementUpdated(item);
+      await nextFrame();
+      releaseTabIndex(span, owner);
+      expect(span.getAttribute('tabindex')).to.equal('-1');
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(span.getAttribute('tabindex')).to.equal('0');
+    });
+
+    it('gives the tabindex back to an element that leaves the disabled item', async () => {
+      const item = await fixture<IgcBreadcrumbComponent>(html`
+        <igc-breadcrumb disabled>
+          <span tabindex="0">Home</span>
+        </igc-breadcrumb>
+      `);
+      const span = item.querySelector('span')!;
+
+      span.remove();
+      await elementUpdated(item);
+      await nextFrame();
+      expect(span.getAttribute('tabindex')).to.equal('0');
+    });
+
+    it('shares the tabindex of a slotted link with another owner', async () => {
+      const owner = {};
+      const item = await fixture<IgcBreadcrumbComponent>(html`
+        <igc-breadcrumb>
+          <a href="#">Home</a>
+        </igc-breadcrumb>
+      `);
+      const anchor = item.querySelector('a')!;
+
+      claimTabIndex(anchor, '-1', owner);
+      item.disabled = true;
+      await elementUpdated(item);
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(anchor.getAttribute('tabindex')).to.equal('-1');
+
+      item.disabled = true;
+      await elementUpdated(item);
+      releaseTabIndex(anchor, owner);
+      expect(anchor.getAttribute('tabindex')).to.equal('-1');
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(anchor.hasAttribute('tabindex')).to.be.false;
     });
   });
 
