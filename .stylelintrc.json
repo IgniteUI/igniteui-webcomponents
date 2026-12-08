@@ -82,5 +82,18 @@
     "scss/dollar-variable-colon-space-after": "always",
     "scss/selector-no-redundant-nesting-selector": true,
     "scss/dollar-variable-no-missing-interpolation": true
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/components/checkbox/**/*.scss"],
+      "rules": {
+        "selector-disallowed-list": [
+          ["/\\[part=['\"]/"],
+          {
+            "message": "Match parts by token, as [part~='name']. An exact [part='...'] selector stops matching when partMap adds a name."
+          }
+        ]
+      }
+    }
+  ]
 }

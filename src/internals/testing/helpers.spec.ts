@@ -187,6 +187,13 @@ export function isFocused(element?: Element): boolean {
   return element ? element.matches(':focus') : false;
 }
 
+/**
+ * Whether the microtasks of a key listener run before the default action of the
+ * key. User input runs them first in every browser, but the specs run Firefox
+ * through Playwright, which runs them after it. So this is false in Firefox.
+ */
+export const keyMicrotasksRunFirst = !navigator.userAgent.includes('Firefox/');
+
 /** Returns whether the computed styles of the element match `values`. */
 export function compareStyles(
   element: Element,

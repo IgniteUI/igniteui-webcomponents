@@ -89,7 +89,7 @@ label {
     flex-flow: row nowrap;
 }
 
-[part='indicator checked'] {
+[part~='indicator']:where([part~='checked']) {
     @include with-motion() {
         transition-property: opacity, stroke, stroke-dashoffset, transform;
         transition-duration: .2s;

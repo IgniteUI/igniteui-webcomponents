@@ -14,7 +14,7 @@ $theme: $material;
 
 :host(:not([disabled], :state(ig-invalid)):hover),
 :host(:not([disabled], :state(ig-invalid))[indeterminate]:hover) {
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         border-color: var-get($theme, 'fill-color-hover');
     }
 }
@@ -48,7 +48,7 @@ $theme: $material;
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::after {
         border-color: var-get($theme, 'fill-color');
         background: var-get($theme, 'fill-color');
@@ -73,7 +73,7 @@ $theme: $material;
     }
 }
 
-[part='base checked'] {
+[part~='base']:where([part~='checked']:not([part~='focused'])) {
     &:hover {
         [part~='control'] {
             &::before {
@@ -83,8 +83,8 @@ $theme: $material;
     }
 }
 
-[part='base']:focus-visible,
-[part='base focused'] {
+[part~='base']:where(:not([part~='checked'], [part~='focused'])):focus-visible,
+[part~='base']:where([part~='focused']:not([part~='checked'])) {
     &:hover [part~='control'],
     [part~='control'] {
         &::before {
@@ -94,8 +94,8 @@ $theme: $material;
     }
 }
 
-[part='base checked']:focus-visible,
-[part='base checked focused'] {
+[part~='base']:where([part~='checked']:not([part~='focused'])):focus-visible,
+[part~='base']:where([part~='checked'][part~='focused']) {
     &:hover [part~='control'],
     [part~='control'] {
         &::before {
@@ -119,8 +119,8 @@ $theme: $material;
         }
     }
 
-    [part='base']:focus-visible,
-    [part='base focused'] {
+    [part~='base']:where(:not([part~='checked'], [part~='focused'])):focus-visible,
+    [part~='base']:where([part~='focused']:not([part~='checked'])) {
         [part~='control']::before {
             background: var-get($theme, 'fill-color');
         }
@@ -146,20 +146,20 @@ $theme: $material;
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'error-color');
         }
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']:not([part~='checked'])) {
         [part~='control']::before {
             background: var-get($theme, 'error-color');
         }
     }
 
-    [part='base checked']:focus-visible,
-    [part='base checked focused'] {
+    [part~='base']:where([part~='checked']:not([part~='focused'])):focus-visible,
+    [part~='base']:where([part~='checked'][part~='focused']) {
         [part~='control']::before {
             background: var-get($theme, 'error-color');
             opacity: .12;
@@ -177,7 +177,7 @@ $theme: $material;
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'error-color-hover');
         }
@@ -187,8 +187,8 @@ $theme: $material;
         background: var-get($theme, 'error-color-hover');
     }
 
-    [part='base checked']:focus-visible,
-    [part='base checked focused'] {
+    [part~='base']:where([part~='checked']:not([part~='focused'])):focus-visible,
+    [part~='base']:where([part~='checked'][part~='focused']) {
         [part~='control'] {
             &::before {
                 background: var-get($theme, 'error-color-hover');
@@ -227,7 +227,7 @@ $theme: $material;
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             border-color: transparent;
         }

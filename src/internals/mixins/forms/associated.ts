@@ -392,6 +392,10 @@ function BaseFormAssociated<T extends LitElementConstructor>(
       wrapFormChecks();
       addSafeEventListener(this, 'invalid', this._handleInvalid);
       addSafeEventListener(this, 'click', this._handleHostClick);
+      const { shadowRootOptions } = this.constructor as typeof LitElement;
+      if (shadowRootOptions.delegatesFocus) {
+        addSafeEventListener(this, 'focus', this._handleHostFocus);
+      }
       trackLabels(this);
     }
 
@@ -483,9 +487,21 @@ function BaseFormAssociated<T extends LitElementConstructor>(
 
     /**
      * Runs when a `<label>` or a click on the host activates the component. A
-     * component that delegates focus needs no override: the browser focuses it.
+     * component that delegates focus needs no override: the browser focuses it
+     * (see `_handleHostFocus` for WebKit).
      */
     protected _handleLabelActivation(): void {}
+
+    /**
+     * WebKit stops the delegated focus of a label click at a nested host, such
+     * as the input component in a select, so pass the focus on. A focus event
+     * from code moves no focus.
+     */
+    private _handleHostFocus(event: FocusEvent): void {
+      if (event.isTrusted && event.composedPath()[0] === this) {
+        this.focus();
+      }
+    }
 
     //#endregion
 
