@@ -26,6 +26,7 @@
 - [Bundling a single theme](#bundling-a-single-theme)
 - [Extras](#extras)
 - [Browser support](#browser-support)
+- [Moving elements into another window](#moving-elements-into-another-window)
 - [Tooling](#tooling)
   - [Editor metadata](#editor-metadata)
   - [AI agent skills](#ai-agent-skills)
@@ -202,6 +203,31 @@ The extras are opt-in add-ons that build on the public API of the components. A 
 | Last 2 ✔️        | Last 2 ✔️         | Last 2 ✔️      | Last 2 ✔️       | Last 2 ✔️        |
 
 The library supports the last 2 major versions of each browser.
+
+## Moving elements into another window
+
+You can move a component into the document of another window of the same origin, such as an iframe or a popout,
+and back. The component keeps its styles and its behavior there, also in a nested or scaled iframe.
+
+```ts
+const popout = window.open('', 'dashboard', 'popup,width=900,height=700')!;
+
+// The popout needs the theme CSS of the page.
+for (const style of document.querySelectorAll('link[rel="stylesheet"], style')) {
+  popout.document.head.append(style.cloneNode(true));
+}
+
+popout.document.body.append(document.querySelector('igc-tile-manager')!);
+```
+
+- Load the library and create the elements in one window. Another window does not define them, so an element
+  that it creates or clones is not upgraded.
+- Load the same theme CSS in each window. All windows follow one theme, which `configureTheme()` sets.
+- The events of a component use the constructors of the window that loaded the library, so `instanceof` checks
+  there pass.
+- To go full screen in an iframe, the iframe needs `allow="fullscreen"`.
+- When the window closes, its components stop to listen for events. You can move them back later.
+- A window of another origin is not supported.
 
 ## Tooling
 

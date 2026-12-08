@@ -34,6 +34,50 @@ entry in `package.json` holds the same list.
 2. Any other feature needs feature detection and a fallback that keeps the component usable.
 3. When a fallback becomes redundant, remove it together with its tests.
 
+## Element window
+
+An application can move a library element into the document of another same-origin window, such as an iframe or a
+popout from `window.open()`, and back. The **library window** loads the library and defines its elements. The
+**element window** is the window of the document that holds an element now.
+
+Code that depends on a window uses the element window at the time of the call, never the library window:
+
+| Need                                                       | Use                                                                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| The window or the document of a node                        | `windowOf(node)` and `documentOf(node)` from `#internals/utils/element-window.js`                             |
+| A timeout, an interval or a frame callback                  | `startTimeout`, `startInterval`, `requestFrame` or `createTimer(callback, delay, node)` from `#internals/timing.js` |
+| A listener on the element window or its document            | `createMovableListener(events, listener)` from `#internals/utils/events.js`, which follows a move              |
+| A setup that a module runs once in each document            | `onceForDocument(doc, key, setup)`                                                                             |
+| A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
+| A type check of a node or an event                          | `isElement`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
+| `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights` | The constructor or the member of `windowOf(node)`                                                     |
+
+`registerComponent()` handles the shadow root styles of every component, through `supportElementWindows()`. The
+first render root in another window and each move adopt copies of the sheets, and a window that goes away runs the
+disconnect path of its elements. The browser runs the disconnect of a move after the adoption, so read the document
+of a disconnect from a field that the connect set, not from `ownerDocument`.
+
+The lint rules `no-restricted-globals` and `no-restricted-properties` reject the globals of the library window in
+`src`. Some code must use the library window. Mark each such line with
+`// oxlint-disable-next-line <rule> -- <reason>`, or with a comment where the rules do not see it, such as
+`globalThis` as an argument:
+
+- Create a library element in the library `document`, or with `document.importNode()`, and then move it. Only the
+  library window defines the library elements, so the element of a `cloneNode()` or a `createElement()` in another
+  document is not upgraded.
+- The global theme: `configureTheme()` and `getTheme()`. All windows have one theme, and the application loads the
+  theme CSS into each element window.
+- An event or a value that the library makes keeps the realm of the library window, because the application code
+  that listens to it runs there.
+- A pure function or a feature test, such as `CSS.supports()` or `CSS.escape()`.
+
+Reasons: one rule replaces a patch at each site. A hidden opener tab slows its timers and pauses its frames, so an
+element in a popout uses the timers of its own window. The ghost of a drag or a resize goes into the document of
+its target, so it shares the coordinates of the pointer in a scaled or nested iframe and in a popout.
+
+In a spec, `frameFixture()` and `openPopout()` from `#internals/testing/helpers.spec.js` give a window to move a
+fixture into.
+
 ## Project Structure
 
 ```
@@ -55,18 +99,18 @@ src/
 | `controllers/`     | Reactive controllers. See [Controllers](#controllers).                                              |
 | `date/`            | The `CalendarDay` model, date comparison and conversion helpers                                     |
 | `decorators/`      | `coercedProperty`, `shadowOptions`, the Blazor markers                                              |
-| `definitions/`     | `registerComponent`, `defineComponents`, `defineAllComponents`                                      |
+| `definitions/`     | `registerComponent`, `supportElementWindows`, `defineComponents`, `defineAllComponents`              |
 | `directives/`      | The `resizable()` and `draggable()` pointer directives                                              |
 | `i18n/`            | The localization controller and the deprecated EN resource shapes                                   |
 | `mixins/`          | `EventEmitterMixin`, `I18nMixin`, `HostAriaMixin`, the form-associated mixins, mask behavior        |
 | `templates/`       | Shared render fragments: `input-shell`, `masked-input`, `toggle-shell`, `slotted-icon`              |
 | `testing/`         | Test helpers and shared suites. They are `*.spec.ts` files, and production code never imports them. |
-| `utils/`           | Helpers split by domain: `arrays`, `dom`, `events`, `lit`, `math`, `objects`, `strings`, `types`    |
+| `utils/`           | Helpers split by domain: `arrays`, `dom`, `element-window`, `events`, `lit`, `math`, `objects`, `strings`, `types` |
 | `abort-handler.ts` | `createAbortHandle`, a resettable `AbortController`                                                 |
 | `context.ts`       | The Lit context keys that components share                                                          |
 | `mask-history.ts`  | `createMaskHistory`, the undo and redo history of the mask editors                                  |
 | `part-map.ts`      | The `partMap` directive                                                                             |
-| `timing.ts`        | `createTimer`, a restartable timeout                                                                |
+| `timing.ts`        | `createTimer`, a restartable timeout, and the timers and frames of the element window              |
 | `validators.ts`    | The shared constraint validators                                                                    |
 
 `src/index.ts` re-exports only a few approved symbols from `src/internals`:
@@ -656,7 +700,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                        |
   | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration` |
   | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                      |
-  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, and `axeReflectedRelationsOptions`                   |
+  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout`, and `axeReflectedRelationsOptions` |
   | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                  |
   | `value-state.spec.js`         | `runValueStateMotionTests` and `instantMarksEnded`                                               |
   | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                 |
@@ -941,11 +985,13 @@ export default class IgcChipComponent extends I18nMixin(LitElement, i18n) {
   - Lit manages template listeners (`@event`) and listeners on the host. They need no clean-up.
     Add host listeners with `addSafeEventListener` from `#internals/utils/events.js`, which does
     nothing during SSR. `addSafeEventListeners` adds one listener object for several events.
-  - Add a listener on another target (`window`, `document`) in `connectedCallback` and remove it
-    in `disconnectedCallback`. Use an arrow function field, so that both calls get the same
+  - Add a listener on another target (the element window or its document) in `connectedCallback`
+    and remove it in `disconnectedCallback`. Use an arrow function field, so that both calls get the same
     function:
 
     ```ts
+    private _view?: Window;
+
     constructor() {
       super();
       addSafeEventListener(this, 'click', this._handleClick);
@@ -953,11 +999,13 @@ export default class IgcChipComponent extends I18nMixin(LitElement, i18n) {
 
     public override connectedCallback(): void {
       super.connectedCallback();
-      window.addEventListener('resize', this._handleResize);
+      // The element window, as the host can move into another window.
+      this._view = windowOf(this);
+      this._view?.addEventListener('resize', this._handleResize);
     }
 
     public override disconnectedCallback(): void {
-      window.removeEventListener('resize', this._handleResize);
+      this._view?.removeEventListener('resize', this._handleResize);
       super.disconnectedCallback();
     }
 
@@ -1019,6 +1067,13 @@ does not need it, for example `slider-label.ts`, which renders only hidden light
 
 The `.css.ts` files are build output. Edit the `.scss` source. `npm run build:styles`
 overwrites other edits.
+
+### 7. Reaching for the library window
+
+`document.querySelector()`, `window.addEventListener()`, `setTimeout()` and
+`instanceof HTMLElement` work only while the element is in the library window. After the
+application moves the element into an iframe or a popout, they read the wrong document, miss
+the events or fail. See [Element window](#element-window).
 
 ## API Documentation
 
