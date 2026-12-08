@@ -100,7 +100,10 @@ export function sheetFor(
     getOrInsertComputed(sheetCopies, doc, () => new WeakMap()),
     sheet,
     () => {
-      const copy = new view.CSSStyleSheet();
+      const copy = new view.CSSStyleSheet({
+        media: sheet.media.mediaText,
+        disabled: sheet.disabled,
+      });
       copy.replaceSync(
         sourceText.get(sheet) ??
           Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')

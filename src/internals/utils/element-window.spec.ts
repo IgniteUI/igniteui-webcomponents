@@ -92,6 +92,18 @@ describe('Element window utilities', () => {
       ).to.equal('rgb(0, 0, 255)');
     });
 
+    it('keeps the media and the disabled state in a copy for another window', () => {
+      const sheet = new CSSStyleSheet({ media: 'print', disabled: true });
+      sheet.replaceSync('.printed { color: red; }');
+
+      const copy = sheetFor(sheet, doc)!;
+
+      expect(copy).to.not.equal(sheet);
+      expect(copy.media.mediaText).to.equal('print');
+      expect(copy.disabled).to.be.true;
+      expect(sheetText(copy)).to.equal(sheetText(sheet));
+    });
+
     it('gives the same set of copies for the same set of sheets', () => {
       const sheets: ReadonlySet<CSSStyleSheet> = new Set([toSheet(styles)!]);
 
