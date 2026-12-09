@@ -192,7 +192,7 @@ them. In a `method="dialog"` form, the value becomes the `returnValue` of the di
 
 An `igc-button` that is a child of an `igc-button-group` is an item of the group. The
 [button group](../button-group/spec.md) selects it, and its `value` goes into the value of the group while it is
-selected. `selected` is the selected state of the item. Outside a group, `selected` changes neither the ARIA nor the
+selected. The specs of a button in a group are in `button-group-member.spec.ts`, with the button group. `selected` is the selected state of the item. Outside a group, `selected` changes neither the ARIA nor the
 look of the button.
 
 ```html
@@ -361,7 +361,7 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 16. It follows the disabled state of an ancestor, also of a fieldset that is disabled at its first render, which
     enables it again. <kbd>Enter</kbd> in a field clicks it as the default button, also in a form with two text
     fields. While disabled, it stops the <kbd>Enter</kbd> submission. With `href`, it is not the default button.
-17. `name` and `value` are not reflected. A submit by the button, also through <kbd>Enter</kbd> and through the `form`
+17. `name` and `value` start unset and are not reflected. A submit by the button, also through <kbd>Enter</kbd> and through the `form`
     attribute, sends them, also an empty value, and the `submitter` has them. A submit by another button or from code
     does not send them, and neither does a disabled button, a reset button or a link. The form has the same children after the
     submit, also when validation blocks it. Without a name and a value, the `submitter` is `null`. In a
@@ -418,8 +418,6 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 
 ### Not covered by the suite
 
-- The button as an item of a button group is covered by `button-group-member.spec.ts` (see the
-  [button group specification](../button-group/spec.md)).
 - The `prefix` and `suffix` slots of the regular button are not covered.
 - The `fab` variant is not asserted separately from the other variants.
 - Custom `--`-prefixed commands on components of the library are covered by the suites of those components rather

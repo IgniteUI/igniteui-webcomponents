@@ -31,19 +31,15 @@ describe('Button group form', () => {
   let buttons: IgcToggleButtonComponent[];
 
   /**
-   * Creates a form with the group. Markup sets the attributes before the
-   * first render; a JSON attribute in a template is a complex binding for
-   * lit-analyzer.
+   * Creates a form with the group. A string sets the JSON attributes, which
+   * lit-analyzer rejects in a template.
    */
   async function setup(content: TemplateResult | string): Promise<void> {
     form = await fixture<HTMLFormElement>(
       typeof content === 'string'
-        ? html`<form></form>`
+        ? `<form>${content}</form>`
         : html`<form>${content}</form>`
     );
-    if (typeof content === 'string') {
-      form.innerHTML = content;
-    }
     group = form.querySelector(IgcButtonGroupComponent.tagName)!;
     buttons = Array.from(
       group.querySelectorAll(IgcToggleButtonComponent.tagName)
@@ -337,6 +333,7 @@ describe('Button group form', () => {
 
       expect(internalsOf(group)?.labels).to.eql([label]);
       await expect(form).to.be.accessible();
+      await expect(group).shadowDom.to.be.accessible();
     });
 
     it('focuses the tab stop on a label click without a selection', async () => {

@@ -347,7 +347,8 @@ For pointer resizing and dragging, use the `resizable()` and `draggable()` direc
 Store a controller in a `readonly` field that is initialized inline. Call these controllers in the
 constructor instead: `addThemingController`, `addKeybindings`, and a controller that the component
 never reads after it adds it, such as `addAriaProjector` or the combo navigation. TypeScript rejects
-a private field that is never read.
+a private field that is never read. A component that reads one of them later, such as `igc-button`,
+which calls `useStyles()` on its theming controller, stores it in a field.
 
 A controller in a field:
 
@@ -789,6 +790,10 @@ A parser, converter or serializer that takes user or stored input also gets prop
   @property({ attribute: false })
   public items: Array<Item> = [];
   ```
+
+  Exception: the array `value` of a form control, such as the combo or the button group, has a
+  JSON `value` attribute, because the attribute is the default value of a form reset. Parse it with
+  `readArrayAttribute()` from `#internals/mixins/forms/form-transformers.js`.
 
 - To coerce a value or run a side effect on a change, use `@coercedProperty` below `@property`.
   Do not write a backing-field accessor pair:

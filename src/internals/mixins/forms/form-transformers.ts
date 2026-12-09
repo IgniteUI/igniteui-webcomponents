@@ -26,6 +26,26 @@ export type FormValueConfig<T> = {
   transformers?: Partial<FormValueTransformers<T>>;
 };
 
+/**
+ * Writes the items of a JSON array attribute, such as a `value` attribute that
+ * sets the default value. A malformed attribute writes nothing. Other JSON goes
+ * through, as before, so the `asArray` transformer makes one item of a string.
+ */
+export function readArrayAttribute<T>(
+  attribute: string | null,
+  write: (items: T[]) => void
+): void {
+  let items: T[];
+
+  try {
+    items = JSON.parse(attribute || '[]');
+  } catch {
+    return;
+  }
+
+  write(items);
+}
+
 /** One form entry for each item under `name`; `null` without items or name. */
 export function formDataOf(
   name: string | null | undefined,

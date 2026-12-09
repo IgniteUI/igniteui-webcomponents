@@ -9,9 +9,13 @@ import {
   type AsyncContextConsumer,
   addAsyncContextConsumer,
 } from '#internals/controllers/async-consumer.js';
-import { internalsOf } from '#internals/controllers/internals.js';
+import {
+  addInternalsController,
+  type ElementInternalsController,
+} from '#internals/controllers/internals.js';
 import { sameItems } from '#internals/utils/arrays.js';
 import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
+import type { NativeButtonState } from '../button/button-base.js';
 
 type ButtonGroupMemberOptions = {
   /** The native button, which shows the motion of the value state. */
@@ -28,6 +32,7 @@ const NO_STATE: readonly unknown[] = [];
  */
 class ButtonGroupMemberController implements ReactiveController {
   private readonly _host: ButtonGroupMember;
+  private readonly _internals: ElementInternalsController;
   private readonly _context: AsyncContextConsumer<
     typeof buttonGroupContext,
     ButtonGroupMember
@@ -49,15 +54,22 @@ class ButtonGroupMemberController implements ReactiveController {
   }
 
   /**
-   * What the group gives the host: a radio role in a single selection mode,
-   * and its disabled state.
+   * What the group gives the native button of the host: a radio in a single
+   * selection mode, a pressed state in multiple mode, and its disabled state.
    */
-  public get semantics(): { radio: boolean; disabled: boolean } | undefined {
+  public get nativeState(): NativeButtonState | undefined {
     const group = this.group?.instance;
 
-    return group
-      ? { radio: group.selection !== 'multiple', disabled: group.disabled }
-      : undefined;
+    if (!group) {
+      return undefined;
+    }
+
+    const selected = this._host.selected ? 'true' : 'false';
+    const disabled = group.disabled;
+
+    return group.selection === 'multiple'
+      ? { pressed: selected, disabled }
+      : { role: 'radio', checked: selected, disabled };
   }
 
   constructor(
@@ -65,6 +77,7 @@ class ButtonGroupMemberController implements ReactiveController {
     { target, standalone }: ButtonGroupMemberOptions
   ) {
     this._host = host;
+    this._internals = addInternalsController(host);
     this._context = addAsyncContextConsumer(host, buttonGroupContext);
     host.addController(this);
 
@@ -107,7 +120,7 @@ class ButtonGroupMemberController implements ReactiveController {
     }
 
     // The group, or a disabled fieldset around it, disables the button.
-    internalsOf(this._host)?.setState(
+    this._internals.setState(
       'ig-group-disabled',
       Boolean(group?.instance.disabled)
     );

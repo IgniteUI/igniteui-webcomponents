@@ -6,7 +6,7 @@ import {
   captureSubmit,
   createFormAssociatedTestBed,
 } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import { isFocused, resetLocation } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
@@ -28,12 +28,7 @@ const Types: Array<IgcButtonComponent['type']> = ['button', 'reset', 'submit'];
 describe('Button tests', () => {
   let button: IgcButtonComponent;
   before(() =>
-    defineComponents(
-      IgcButtonComponent,
-      IgcDialogComponent,
-      IgcInputComponent,
-      IgcTooltipComponent
-    )
+    defineComponents(IgcButtonComponent, IgcInputComponent, IgcTooltipComponent)
   );
 
   describe('Button component', () => {
@@ -49,12 +44,7 @@ describe('Button tests', () => {
     });
 
     it('is initialized with sensible default values', async () => {
-      expect([
-        button.disabled,
-        button.variant,
-        button.name,
-        button.value,
-      ]).to.eql([false, 'contained', undefined, undefined]);
+      expect([button.disabled, button.variant]).to.eql([false, 'contained']);
       expect(button).shadowDom.to.equal(
         `<button type="${button.type}"></button>`,
         ignored_DOM_parts
@@ -754,6 +744,8 @@ describe('Button tests', () => {
       simulateClick(target.renderRoot.querySelector('[part~="base"]')!);
 
     it('sets name and value without reflecting them', async () => {
+      expect([button.name, button.value]).to.eql([undefined, undefined]);
+
       button.name = 'action';
       button.value = 'save';
       await elementUpdated(button);
@@ -773,18 +765,22 @@ describe('Button tests', () => {
       expect(submit?.submitter).to.be.null;
     });
 
-    it('sets the return value of a dialog with its value', async () => {
-      const dialog = await fixture<IgcDialogComponent>(html`
-        <igc-dialog>
-          <form method="dialog">
-            <igc-button type="submit" value="Done">Submit</igc-button>
-          </form>
-        </igc-dialog>
-      `);
-      await dialog.show();
+    describe('In a dialog', () => {
+      before(() => defineComponents(IgcDialogComponent));
 
-      clickBase(dialog.querySelector(IgcButtonComponent.tagName)!);
-      expect(dialog.returnValue).to.equal('Done');
+      it('sets the return value of a dialog with its value', async () => {
+        const dialog = await fixture<IgcDialogComponent>(html`
+          <igc-dialog>
+            <form method="dialog">
+              <igc-button type="submit" value="Done">Submit</igc-button>
+            </form>
+          </igc-dialog>
+        `);
+        await dialog.show();
+
+        clickBase(dialog.querySelector(IgcButtonComponent.tagName)!);
+        expect(dialog.returnValue).to.equal('Done');
+      });
     });
 
     describe('Name and value', () => {
@@ -885,7 +881,7 @@ describe('Button tests', () => {
           expect(submitBy()).to.be.undefined;
         } finally {
           // The click follows the link to the empty fragment.
-          history.replaceState(null, '', location.href.split('#')[0]);
+          await resetLocation();
         }
       });
     });

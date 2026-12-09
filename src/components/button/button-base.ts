@@ -22,7 +22,6 @@ import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
 import { runDefaultAction } from '#internals/utils/events.js';
-import { bindIf } from '#internals/utils/lit.js';
 
 /**
  * As for a native button, the host `aria-label` wins over a `<label>`. The
@@ -37,12 +36,15 @@ function nativeAria(host: Element): ARIABindings {
     : aria;
 }
 
-/** The state that a button group gives its member. */
-export type GroupItem = {
-  /** Whether the button is a radio, as in a single selection mode. */
-  radio: boolean;
-  selected: boolean;
-  /** Whether the group is disabled. */
+/**
+ * A state that replaces the semantics of the native button, as a button group
+ * gives its member. The button then has no form action and no command.
+ */
+export type NativeButtonState = {
+  role?: 'radio';
+  checked?: 'true' | 'false';
+  pressed?: 'true' | 'false';
+  /** Disables the native button, in addition to `disabled`. */
   disabled: boolean;
 };
 
@@ -274,14 +276,14 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
 
   //#region Internal API
 
-  /** The state of the button in a button group, or `undefined` outside one. */
-  protected get _groupItem(): GroupItem | undefined {
+  /** A state that replaces the semantics of the native button, if any. */
+  protected get _nativeState(): NativeButtonState | undefined {
     return undefined;
   }
 
-  /** The type that the form action follows. A group item has no form action. */
+  /** The type that the form action follows. A replaced state has none. */
   private get _formType(): this['type'] {
-    return this._groupItem ? 'button' : this.type;
+    return this._nativeState ? 'button' : this.type;
   }
 
   /**
@@ -324,26 +326,24 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   /**
    * A disabled link renders a disabled native button with the link role, because an anchor has no disabled state.
    * The browser dispatches no click on it, not even to ancestor capture listeners.
-   * A group item is a plain button with the role and the states that its group gives it.
+   * A replaced state gives the role and the ARIA state.
    */
-  private _renderButton(link = false, item?: GroupItem) {
-    // A link and a group item run no command and no form action.
-    const runsAction = !link && item === undefined;
-    const radio = Boolean(item?.radio);
-    const selected = item?.selected ? 'true' : 'false';
-    const groupPressed = radio ? null : selected;
-    const hostPressed = link ? null : this.getAttribute('aria-pressed');
+  private _renderButton(link = false, state?: NativeButtonState) {
+    const runsAction = !link && state === undefined;
+    const pressed = runsAction
+      ? this.getAttribute('aria-pressed')
+      : (state?.pressed ?? null);
 
     return html`
       <button
         command=${ifDefined(runsAction ? this.command : undefined)}
         .commandForElement=${runsAction ? this._commandForElement : null}
         part=${partMap({ base: true, focused: this._focusRingManager.focused })}
-        role=${link ? 'link' : bindIf(radio, 'radio')}
+        role=${link ? 'link' : ifDefined(state?.role)}
         ${ariaBindings(nativeAria(this))}
-        .ariaPressed=${item ? groupPressed : hostPressed}
-        aria-checked=${bindIf(radio, selected)}
-        ?disabled=${this.disabled || Boolean(item?.disabled)}
+        .ariaPressed=${pressed}
+        aria-checked=${ifDefined(state?.checked)}
+        ?disabled=${this.disabled || Boolean(state?.disabled)}
         type=${runsAction ? this.type : 'button'}
         @click=${this._handleClick}
       >
@@ -370,10 +370,10 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   protected abstract _renderContent(): TemplateResult;
 
   protected override render() {
-    const item = this._groupItem;
+    const state = this._nativeState;
 
-    if (this.href == null || item) {
-      return this._renderButton(false, item);
+    if (this.href == null || state) {
+      return this._renderButton(false, state);
     }
 
     return this.disabled ? this._renderButton(true) : this._renderLinkButton();

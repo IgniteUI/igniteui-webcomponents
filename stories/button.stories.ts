@@ -107,8 +107,8 @@ export const Default: Story = {
     <igc-button
       .variant=${orDefault(variant)}
       .type=${orDefault(type)}
-      name=${ifDefined(name || undefined)}
-      value=${ifDefined(value)}
+      .name=${orDefault(name)}
+      .value=${orDefault(value)}
       ?disabled=${disabled}
       href=${ifDefined(href || undefined)}
       .target=${orDefault(target)}

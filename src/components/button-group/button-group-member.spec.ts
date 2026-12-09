@@ -587,6 +587,11 @@ describe('Button group members', () => {
 
     it('passes the a11y audit', async () => {
       await expect(container).to.be.accessible();
+
+      for (const button of [inDisabledGroup, inFieldset]) {
+        await expect(button.parentElement).shadowDom.to.be.accessible();
+        await expect(button).shadowDom.to.be.accessible();
+      }
     });
 
     it('ignores a click in a disabled group', async () => {
@@ -625,6 +630,8 @@ describe('Button group members', () => {
     it('passes the a11y audit', async () => {
       await click(members[1]);
       await expect(group).to.be.accessible();
+      await expect(group).shadowDom.to.be.accessible();
+      await expect(members[1]).shadowDom.to.be.accessible();
     });
 
     it('moves the selection across both kinds', async () => {

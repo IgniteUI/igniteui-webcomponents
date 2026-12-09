@@ -1,17 +1,16 @@
 import { html, LitElement, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import {
   ariaBindings,
   hostAria,
 } from '#internals/controllers/aria-projection.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
-import { addInternalsController } from '#internals/controllers/internals.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
-import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/button-group/themes/button.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -30,7 +29,7 @@ import { styles as shared } from './themes/shared/button/button.common.css.js';
  * @csspart toggle - The native button element.
  * @csspart focused - Added to the toggle part when the button has keyboard focus.
  *
- * @deprecated since 7.6.0. Use the button in a button group instead.
+ * @deprecated since 7.6.0. Use `IgcButtonComponent` in a button group instead.
  */
 @shadowOptions({ delegatesFocus: true })
 export default class IgcToggleButtonComponent extends HostAriaMixin(
@@ -80,7 +79,6 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
 
   constructor() {
     super();
-    addInternalsController(this);
     addThemingController(this, all);
   }
 
@@ -104,10 +102,11 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   }
 
   protected override render(): TemplateResult {
-    const semantics = this._member.semantics;
-    const isRadio = Boolean(semantics?.radio);
-    const disabled = this.disabled || Boolean(semantics?.disabled);
-    const selectedState = this.selected ? 'true' : 'false';
+    // Outside a group, the button is a toggle button with a pressed state.
+    const state = this._member.nativeState;
+    const disabled = this.disabled || Boolean(state?.disabled);
+    const selected = this.selected ? 'true' : 'false';
+    const pressed = state ? state.pressed : selected;
 
     return html`
       <button
@@ -116,11 +115,11 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
           focused: this._focusRingManager.focused,
         })}
         type="button"
-        role=${bindIf(isRadio, 'radio')}
+        role=${ifDefined(state?.role)}
         ?disabled=${disabled}
         ${ariaBindings(hostAria(this))}
-        aria-checked=${bindIf(isRadio, selectedState)}
-        aria-pressed=${bindIf(!isRadio, selectedState)}
+        aria-checked=${ifDefined(state?.checked)}
+        aria-pressed=${ifDefined(pressed)}
         aria-disabled=${disabled}
       >
         <slot></slot>

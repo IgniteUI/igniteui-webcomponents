@@ -30,11 +30,7 @@ defineComponents(IgcButtonGroupComponent);
   new default also sets the value. The `value` attribute also sets the
   default.
 - `selectedItems`: `string[]`. Attribute: `selected-items`. Deprecated: since 7.6.0. Use the `value` property instead.
-  The values of the selected buttons. A button without a value is not in
-  the list.
-
-  When set, selects the buttons with these values. A single selection mode
-  selects only the first matching button. When `value` is also set before
+  The values of the selected buttons, as `value`. When both are set before
   the first render, `value` takes priority.
 - `name`: `string`. Attribute: `name`, reflected.
   The name of the control, submitted with the form data.

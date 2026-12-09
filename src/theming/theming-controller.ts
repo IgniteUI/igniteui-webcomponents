@@ -240,7 +240,7 @@ class ThemingController implements ReactiveController {
 
   /**
    * Adopts `styles` in place of the element styles and the themes of the host,
-   * or the own styles again without an argument. Call it after the host connects.
+   * or the own styles again without an argument.
    */
   public useStyles(styles?: ComponentStyles): void {
     if (styles === this._replacement) {

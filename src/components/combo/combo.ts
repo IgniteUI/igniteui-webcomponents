@@ -18,6 +18,7 @@ import { FormAssociatedRequiredMixin } from '#internals/mixins/forms/associated-
 import {
   formDataOf,
   type FormValueTransformers,
+  readArrayAttribute,
 } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
@@ -752,11 +753,9 @@ export default class IgcComboComponent<
   }
 
   protected override _setDefaultValue(current: string | null): void {
-    try {
-      this.defaultValue = JSON.parse(current || '[]');
-    } catch {
-      // A malformed `value` attribute keeps the previous default.
-    }
+    readArrayAttribute<T>(current, (values) => {
+      this.defaultValue = values;
+    });
   }
 
   protected override get _ownedEditors(): (IgcInputComponent | undefined)[] {

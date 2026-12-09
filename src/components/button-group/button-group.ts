@@ -27,6 +27,7 @@ import { FormAssociatedMixin } from '#internals/mixins/forms/associated.js';
 import {
   formDataOf,
   type FormValueTransformers,
+  readArrayAttribute,
 } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { markUserChange } from '#internals/user-change.js';
@@ -188,8 +189,7 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   public selection: ButtonGroupSelection = 'single';
 
   // No Lit accessors: a framework that writes the same value on each render
-  // must not update the group. An array attribute, as on the combo, because
-  // the `value` attribute is the default of a form reset.
+  // must not update the group.
 
   /* @tsTwoWayProperty(true, "igcChange", "detail", false) */
   /**
@@ -229,11 +229,7 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   }
 
   /**
-   * The values of the selected buttons. A button without a value is not in
-   * the list.
-   *
-   * When set, selects the buttons with these values. A single selection mode
-   * selects only the first matching button. When `value` is also set before
+   * The values of the selected buttons, as `value`. When both are set before
    * the first render, `value` takes priority.
    * @attr selected-items
    * @deprecated since 7.6.0. Use the `value` property instead.
@@ -379,15 +375,11 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   }
 
   /**
-   * Every button is a tab stop in multiple mode. A button that left the group
-   * keeps a stale context, so the group must not hold it out of the tab order.
+   * Every button is a tab stop in multiple mode. A child that the slot does
+   * not take keeps its own tab order.
    */
   private _isTabStop(button: ButtonGroupMember): boolean {
-    return (
-      this._isMultiple ||
-      button === this._tabStop ||
-      !this._buttons.includes(button)
-    );
+    return this._isMultiple || button === this._tabStop || !button.assignedSlot;
   }
 
   /**
@@ -411,33 +403,22 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   }
 
   /**
-   * Reduces a selection made outside the group (children or added buttons) to one button.
-   * The last button wins.
+   * A single selection mode keeps the last of the buttons that were selected
+   * outside the group, such as children or added buttons.
    */
-  private _enforceSingleSelection(): boolean {
+  private _handleSlotChange(): void {
     const selected = this._selectedButtons;
 
     if (!this._isMultiple && selected.length > 1) {
       this._applySelection([lastOf(selected)]);
-      return true;
-    }
-
-    return false;
-  }
-
-  private _handleSlotChange(): void {
-    if (!this._enforceSingleSelection()) {
+    } else {
       this._syncFormValueAndTabStop();
     }
   }
 
   /** Reconciles the group with a button of its own that changed state. */
   private _syncState(button: ButtonGroupMember): void {
-    if (
-      button.selected &&
-      !this._isMultiple &&
-      this._buttons.includes(button)
-    ) {
+    if (button.selected && !this._isMultiple && button.assignedSlot) {
       this._applySelection([button]);
     } else {
       this._syncFormValueAndTabStop();
@@ -514,11 +495,9 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
 
   /** The `value` attribute is a JSON array. */
   protected override _setDefaultValue(current: string | null): void {
-    try {
-      this._formValue.defaultValue = JSON.parse(current || '[]');
-    } catch {
-      // A malformed `value` attribute keeps the previous default.
-    }
+    readArrayAttribute<string>(current, (values) => {
+      this._formValue.defaultValue = values;
+    });
   }
 
   //#endregion

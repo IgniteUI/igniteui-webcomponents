@@ -3,10 +3,7 @@ import { property } from 'lit/decorators.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { requestSubmitAs } from '#internals/utils/dom.js';
 import { all } from '#themes/button/themes/button/themes.js';
-import {
-  addThemingController,
-  type ThemingController,
-} from '#theming/theming-controller.js';
+import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import {
   adoptButton,
@@ -14,7 +11,10 @@ import {
   memberStyles,
 } from '../button-group/membership.js';
 import type { ButtonVariant } from '../types.js';
-import { type GroupItem, IgcButtonBaseComponent } from './button-base.js';
+import {
+  IgcButtonBaseComponent,
+  type NativeButtonState,
+} from './button-base.js';
 import { styles } from './themes/button/button.base.css.js';
 import { styles as shared } from './themes/button/shared/button.common.css.js';
 
@@ -47,13 +47,13 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
     registerComponent(IgcButtonComponent);
   }
 
-  //#region Internal state
+  //#region Internal state and properties
 
-  private readonly _theming: ThemingController;
+  private readonly _theming = addThemingController(this, all);
 
   //#endregion
 
-  //#region Public properties
+  //#region Public attributes and properties
 
   /**
    * The variant of the button which determines its visual appearance.
@@ -92,12 +92,7 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
 
   //#endregion
 
-  //#region Lifecycle
-
-  constructor() {
-    super();
-    this._theming = addThemingController(this, all);
-  }
+  //#region Lit lifecycle methods
 
   public override connectedCallback(): void {
     super.connectedCallback();
@@ -106,18 +101,16 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
   }
 
   protected override willUpdate(): void {
-    // The group is not a property, so no `changedProperties` check applies.
-    // A member takes the look of a group item in place of its variant.
-    this._theming.useStyles(this._groupItem && memberStyles());
+    // No `changedProperties` check: the group is not a property.
+    this._theming.useStyles(memberOf(this)?.group ? memberStyles() : undefined);
   }
 
   //#endregion
 
   //#region Internal API
 
-  protected override get _groupItem(): GroupItem | undefined {
-    const semantics = memberOf(this)?.semantics;
-    return semantics && { ...semantics, selected: this.selected };
+  protected override get _nativeState(): NativeButtonState | undefined {
+    return memberOf(this)?.nativeState;
   }
 
   protected override _submit(): void {
@@ -132,8 +125,6 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
 
   //#endregion
 
-  //#region Render
-
   protected _renderContent() {
     return html`
       <slot name="prefix"></slot>
@@ -141,8 +132,6 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
       <slot name="suffix"></slot>
     `;
   }
-
-  //#endregion
 }
 
 declare global {
