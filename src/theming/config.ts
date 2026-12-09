@@ -70,6 +70,7 @@ if (!isServer) {
 
 export function getTheme(): ChangeThemeEventDetail {
   if (!(theme && themeVariant)) {
+    /* c8 ignore next 2 -- SSR only */
     const rootStyles = isServer
       ? undefined
       : // oxlint-disable-next-line no-restricted-globals -- one theme for all windows
@@ -98,6 +99,7 @@ export function getTheme(): ChangeThemeEventDetail {
  */
 export function configureTheme(t: Theme, v: ThemeVariant = 'light'): void {
   if (isOfTypeTheme(t) && isOfTypeThemeVariant(v)) {
+    /* c8 ignore next 3 -- SSR only */
     if (isServer) {
       // On the client, the window listener sets the state.
       setTheme(t, v);

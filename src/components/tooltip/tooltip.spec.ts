@@ -9,6 +9,7 @@ import { registerI18n } from 'igniteui-i18n-core';
 import { TooltipResourceStringsBG } from 'igniteui-i18n-resources';
 import { nothing } from 'lit';
 import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
+import { escapeKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
@@ -20,6 +21,7 @@ import {
   simulateBlur,
   simulateClick,
   simulateFocus,
+  simulateKeyboard,
   simulatePointerEnter,
   simulatePointerLeave,
   simulateScroll,
@@ -343,6 +345,22 @@ describe('Tooltip', () => {
       tooltip.placement = 'left-start';
       await elementUpdated(tooltip);
       expect(popover.arrowOffset).to.equal(-8);
+    });
+
+    it('should place the tooltip at the bottom when the placement attribute is removed', async () => {
+      const popover = tooltip.renderRoot.querySelector('igc-popover')!;
+      tooltip.withArrow = true;
+      tooltip.setAttribute('placement', 'top-start');
+      await elementUpdated(tooltip);
+
+      expect(popover.placement).to.equal('top-start');
+
+      tooltip.removeAttribute('placement');
+      await elementUpdated(tooltip);
+
+      expect(tooltip.placement).to.be.null;
+      expect(popover.placement).to.equal('bottom');
+      expect(popover.arrowOffset).to.equal(0);
     });
 
     it('should provide content via the `message` property', async () => {
@@ -924,6 +942,21 @@ describe('Tooltip', () => {
           expect(eventSpy).not.called;
           expect(rect.top).to.be.closeTo(256, 1);
           expect(rect.left + rect.width / 2).to.be.closeTo(300, 1);
+        });
+
+        it('keeps the rectangle for a call with the same rectangle', async () => {
+          const popover = tooltip.renderRoot.querySelector('igc-popover')!;
+
+          await tooltip.showAt({ x: 200, y: 150, width: 80, height: 40 });
+          await positioned();
+          const rect = popover.anchorRect;
+
+          expect(
+            await tooltip.showAt({ x: 200, y: 150, width: 80, height: 40 })
+          ).to.be.false;
+          await positioned();
+
+          expect(popover.anchorRect).to.equal(rect);
         });
 
         it('describes no element while it shows at a point', async () => {
@@ -2254,6 +2287,25 @@ describe('Tooltip', () => {
           composed: true,
         })
       );
+      await clock.tickAsync(DEFAULT_HIDE_DELAY);
+      await hideComplete(tooltip);
+
+      expect(tooltip.open).to.be.false;
+    });
+
+    it('pressing Escape hides a tooltip that upgrades open in the page', async () => {
+      const container = await fixture<HTMLElement>(html`<div></div>`);
+
+      // The parser upgrades it in the page, so `open` applies while connected.
+      container.innerHTML =
+        '<button id="upgrade-anchor">Anchor</button>' +
+        '<igc-tooltip anchor="upgrade-anchor" open>Tip</igc-tooltip>';
+      const tooltip = container.querySelector(IgcTooltipComponent.tagName)!;
+      await showComplete(tooltip);
+
+      expect(tooltip.open).to.be.true;
+
+      simulateKeyboard(document.documentElement, escapeKey);
       await clock.tickAsync(DEFAULT_HIDE_DELAY);
       await hideComplete(tooltip);
 

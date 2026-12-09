@@ -75,6 +75,22 @@ describe('Highlight', () => {
       expect(own(view.CSS.highlights)).to.be.empty;
       expect(own(CSS.highlights)).to.have.length(2);
     });
+
+    it('registers nothing in a document without a window, and searches again back in a window', async () => {
+      highlight = await fixture(createHighlightWithInitialMatch());
+      const home = highlight.parentElement!;
+      const inert = document.implementation.createHTMLDocument('');
+
+      inert.body.append(highlight);
+
+      try {
+        expect(highlight.size).to.equal(0);
+      } finally {
+        home.append(highlight);
+      }
+
+      expect(highlight.size).to.equal(1);
+    });
   });
 
   describe('Initial render', () => {

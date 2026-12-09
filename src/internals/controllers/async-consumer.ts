@@ -20,10 +20,10 @@ const waiting = new WeakMap<Document, Set<Retry>>();
 /**
  * A late provider announces itself, so the unanswered consumers ask again.
  * One listener per document: Chromium scans all listeners on each add and
- * remove.
+ * remove. `createWaiting` adds it only together with the set of its document.
  */
 function retryWaiting(event: Event): void {
-  for (const retry of waiting.get(event.currentTarget as Document) ?? []) {
+  for (const retry of waiting.get(event.currentTarget as Document)!) {
     retry(event as ProviderEvent);
   }
 }

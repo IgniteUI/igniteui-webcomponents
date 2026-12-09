@@ -180,5 +180,10 @@ export function getItems<T extends HTMLElement>(
   root: ParentNode,
   tagName: string
 ): T[] {
-  return isServer ? [] : Array.from(root.querySelectorAll<T>(tagName));
+  /* c8 ignore next 3 -- SSR only */
+  if (isServer) {
+    return [];
+  }
+
+  return Array.from(root.querySelectorAll<T>(tagName));
 }

@@ -302,12 +302,9 @@ export abstract class IgcBaseAlertLikeComponent extends LitElement {
     }
   }
 
+  /** Runs only with an anchor: the observer observes nothing without one. */
   private _applyAnchor(): void {
-    const container = this._anchor;
-    if (!container) {
-      return;
-    }
-
+    const container = this._anchor!;
     const names = containerAnchors.get(container);
     const value = container.style.getPropertyValue('anchor-name');
 

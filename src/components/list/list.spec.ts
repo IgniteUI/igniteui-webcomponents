@@ -909,6 +909,22 @@ describe('List', () => {
         expect(tabIndexes()).to.eql(['0', '-1']);
       });
 
+      it('takes an unknown navigation as none', async () => {
+        await create(html`
+          <igc-list navigation="listbox">
+            <igc-list-item>A</igc-list-item>
+            <igc-list-item>B</igc-list-item>
+          </igc-list>
+        `);
+
+        list.setAttribute('navigation', 'unknown');
+        await settle();
+
+        expect(aria(list, 'role')).to.equal('list');
+        expect(aria(items[0], 'role')).to.equal('listitem');
+        expect(tabIndexes()).to.eql([null, null]);
+      });
+
       it('undoes everything that it set when it turns off', async () => {
         await create(html`
           <igc-list navigation="listbox">
@@ -1214,6 +1230,27 @@ describe('List', () => {
         await press('ArrowRight');
         await press('Shift+Tab');
         expect(isFocused(before)).to.be.true;
+      });
+
+      it('passes over an SVG element in a row', async () => {
+        await create(html`
+          <igc-list navigation="grid">
+            <igc-list-item>
+              <svg slot="start" width="16" height="16" aria-hidden="true">
+                <circle cx="8" cy="8" r="8"></circle>
+              </svg>
+              <span slot="title">Kate</span>
+              <button slot="end">Call</button>
+            </igc-list-item>
+          </igc-list>
+        `);
+        const button = list.querySelector('button')!;
+
+        expect(button.getAttribute('tabindex')).to.equal('-1');
+
+        items[0].focus();
+        await press('ArrowRight');
+        expect(isFocused(button)).to.be.true;
       });
 
       it('takes out a control that arrives later, once it renders', async () => {

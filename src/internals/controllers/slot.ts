@@ -137,6 +137,7 @@ class SlotController<T> implements ReactiveController {
    * render root, or during the hydration, reports no slot and raises no error.
    */
   private _getSlot(slotName?: T): HTMLSlotElement | null {
+    /* c8 ignore next -- SSR only */
     if (isServer) return null;
 
     if (this._hydrating) {

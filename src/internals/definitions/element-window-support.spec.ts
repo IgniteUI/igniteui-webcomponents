@@ -123,4 +123,22 @@ describe('Element window support', () => {
     );
     expect(element.disconnects).to.equal(2);
   });
+
+  it('wraps the callbacks of a class once', () => {
+    const prototype = ElementWindowTestElement.prototype as unknown as Record<
+      string,
+      unknown
+    >;
+    const names = [
+      'adoptedCallback',
+      'connectedCallback',
+      'createRenderRoot',
+      'disconnectedCallback',
+    ];
+    const callbacks = names.map((name) => prototype[name]);
+
+    supportElementWindows(ElementWindowTestElement);
+
+    expect(names.map((name) => prototype[name])).to.eql(callbacks);
+  });
 });

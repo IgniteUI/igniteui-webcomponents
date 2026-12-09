@@ -118,6 +118,12 @@ describe('File Input component', () => {
       expect(element.files?.item(1)?.name).to.equal('image.png');
     });
 
+    it('returns an empty file list before the first render', () => {
+      const unrendered = document.createElement(IgcFileInputComponent.tagName);
+
+      expect(unrendered.files.length).to.equal(0);
+    });
+
     it('should show placeholder text when no file is selected', async () => {
       await createFixture(html`<igc-file-input></igc-file-input>`);
 

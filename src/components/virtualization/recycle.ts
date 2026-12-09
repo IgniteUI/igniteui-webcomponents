@@ -121,6 +121,7 @@ class RecycleDirective extends Directive {
    */
   private _poolRoot?: RootPart;
 
+  /* c8 ignore start -- SSR only: `update()` renders in the browser */
   public render<T>(
     items: readonly T[],
     _keyFn: KeyFn<T>,
@@ -128,6 +129,7 @@ class RecycleDirective extends Directive {
   ): unknown[] {
     return items.map(template);
   }
+  /* c8 ignore stop */
 
   public override update<T>(
     containerPart: ChildPart,

@@ -577,6 +577,17 @@ describe('Combo', () => {
         expect(combo.isUpdatePending).to.be.true;
       });
 
+      it('keeps the filtering options when they are set to undefined', async () => {
+        const options = combo.filteringOptions;
+        await elementUpdated(combo);
+
+        // A framework wrapper can write `undefined` for an unset property.
+        combo.filteringOptions = undefined as unknown as typeof options;
+
+        expect(combo.filteringOptions).to.equal(options);
+        expect(combo.isUpdatePending).to.be.false;
+      });
+
       it('applies filtering options that changed in place', async () => {
         await elementUpdated(combo);
 
@@ -1674,6 +1685,26 @@ describe('Combo', () => {
         expect(combo.value.length).to.equal(0);
       });
 
+      it('clears the typed text with Escape when the combo is closed with no selection', async () => {
+        combo.singleSelect = true;
+        await elementUpdated(combo);
+
+        dom.input.value = 'Sof';
+        await filterCombo('Sof');
+        await combo.hide();
+
+        expect(combo.value).to.be.empty;
+        expect(dom.input.value).to.equal('Sof');
+
+        const eventSpy = spy(combo, 'emitEvent');
+        simulateKeyboard(dom.input, escapeKey);
+        await elementUpdated(combo);
+
+        expect(dom.input.value).to.equal('');
+        expect(combo.value).to.be.empty;
+        expect(eventSpy).not.calledWith('igcChange');
+      });
+
       it('should support a single selection variant', async () => {
         combo.singleSelect = true;
         await elementUpdated(combo);
@@ -2357,6 +2388,18 @@ describe('Combo', () => {
       await combo.hide();
 
       expectFocus(buttonAfter, false);
+    });
+
+    it('leaves Tab and Shift+Tab to the browser while the list is closed', async () => {
+      await combo.hide();
+      dom.input.focus();
+
+      await tab();
+      expectFocus(buttonAfter, false);
+
+      dom.input.focus();
+      await shiftTab();
+      expectFocus(buttonBefore, false);
     });
 
     it('closes the list and moves the focus back with Shift+Tab from the search input', async function () {

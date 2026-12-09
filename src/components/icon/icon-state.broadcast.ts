@@ -36,6 +36,7 @@ export class IconsStateBroadcast {
     this._iconsCollection = iconsCollection;
     this._iconReferences = iconReferences;
 
+    /* c8 ignore next 3 -- SSR only */
     if (isServer) {
       return;
     }

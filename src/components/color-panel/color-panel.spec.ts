@@ -27,9 +27,14 @@ import {
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  parseServerRendered,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import {
   axeHiddenLabelOptions,
   emittedEvents,
   expectCloseTo,
+  isFocused,
   openPopout,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
@@ -644,6 +649,19 @@ describe('Color panel', () => {
       ]);
     });
 
+    it('picks nothing in a window without an EyeDropper', async () => {
+      panel = await fixture<IgcColorPanelComponent>(
+        html`<igc-color-panel value="#ff0000"></igc-color-panel>`
+      );
+      // After the render, which shows the button. `afterEach` restores it.
+      Reflect.deleteProperty(globalThis, 'EyeDropper');
+
+      simulateClick(query<HTMLElement>(panel, '[part="eye-dropper"]'));
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(panel.value).to.equal('#ff0000');
+    });
+
     it('opens the eye dropper of a popout that holds the panel', async () => {
       panel = await fixture<IgcColorPanelComponent>(
         html`<igc-color-panel></igc-color-panel>`
@@ -1225,6 +1243,14 @@ describe('Color panel', () => {
       expect(eventSpy).not.called;
     });
 
+    it('picks nothing for a click on a group label', () => {
+      const eventSpy = spy(panel, 'emitEvent');
+      simulateClick(group.querySelector('[slot="label"]')!);
+
+      expect(panel.value).to.equal('#ff0000');
+      expect(eventSpy).not.called;
+    });
+
     it('follows swatch children that the app adds and removes', async () => {
       const swatch = document.createElement('igc-color-swatch');
       swatch.color = '#ff0000';
@@ -1317,6 +1343,15 @@ describe('Color panel', () => {
     it('moves to the nearest swatch of a shorter next row', () => {
       pressOn(swatches[7], arrowDown);
       expect(getDeepActiveElement()).to.equal(swatches[9]);
+    });
+
+    it('moves no focus with the row keys while no swatch has it', () => {
+      const list = getSwatchList(panel);
+
+      simulateKeyboard(list, arrowDown);
+      simulateKeyboard(list, arrowUp);
+
+      expect(swatches.some(isFocused)).to.be.false;
     });
 
     it('moves the focus to the first and last swatch', () => {
@@ -1492,6 +1527,20 @@ describe('Color panel', () => {
     it('is accessible', async () => {
       await expect(panel).shadowDom.to.be.accessible(axeHiddenLabelOptions);
       await expect(panel).lightDom.to.be.accessible(axeHiddenLabelOptions);
+    });
+
+    it('shows the readout only after the hydration', async () => {
+      const host = parseServerRendered('igc-color-panel', '');
+      const reads: ReturnType<typeof readout>[] = [];
+
+      host.value = '#767676';
+      host.contrastAgainst = '#ffffff';
+      host.addController({ hostUpdated: () => reads.push(readout(host)) });
+      await waitForHydration(host);
+
+      // The server parses no colors, so the first render has no readout.
+      expect(reads[0]).to.be.null;
+      expect(reads.at(-1)?.ratio).to.equal('Contrast 4.54:1');
     });
 
     it('hides the readout without a color to compare with', async () => {

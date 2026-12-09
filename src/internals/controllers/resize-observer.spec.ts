@@ -54,4 +54,24 @@ describe('Resize observer controller', () => {
 
     expect(host.observers.at(-1)).to.be.instanceOf(ResizeObserver);
   });
+
+  it('observes nothing in a document without a window, and again after a move back', async () => {
+    const host = await fixture<ObservedHost>(
+      staticHtml`<${tag} style="display: block; width: 10px"></${tag}>`
+    );
+    const home = host.parentElement!;
+    const doc = document.implementation.createHTMLDocument();
+    const count = host.observers.length;
+
+    doc.body.append(host);
+    host.style.width = '20px';
+    await nextFrame();
+    await nextFrame();
+    expect(host.observers).to.have.length(count);
+
+    home.append(host);
+    await nextFrame();
+    await nextFrame();
+    expect(host.observers).to.have.length.above(count);
+  });
 });

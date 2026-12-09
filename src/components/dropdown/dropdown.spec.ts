@@ -235,6 +235,16 @@ describe('Dropdown', () => {
       expect(eventSpy.thirdCall).calledWith('igcClosed');
     });
 
+    it('closes on Tab while it is open without an anchor', async () => {
+      await openDropdown();
+      expect(dropDown.open).to.be.true;
+
+      simulateKeyboard(dropDown, tabKey);
+      await elementUpdated(dropDown);
+
+      expect(dropDown.open).to.be.false;
+    });
+
     it('outside click behavior is enforced', async () => {
       const btn = getButton();
 

@@ -57,6 +57,7 @@ This directory hosts two public components: [`igc-stepper`](#igc-stepper) and [`
 |       6 | 2026-10-28 | `active` applies at once, so the last one set wins; navigation from an inaccessible active step; enabling a step of a fully disabled stepper; a step that an `igcActiveStepChanging` handler activates stays |
 |       7 | 2026-11-25 | The first render shows the slotted content |
 |       8 | 2026-11-27 | The stepper knows its steps before the first render and after a hydration; test scenarios mirror the `Step updates`, `Step animations` and `First render and hydration` blocks |
+|       9 | 2026-12-08 | Test scenarios for `next` and `prev` without an active step, and an invalid step outside a stepper |
 
 ## Overview
 
@@ -344,8 +345,8 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 ### Navigation API tests
 
 13. `navigateTo` activates by index, and ignores an index that matches no step or a disabled step.
-14. `next` and `prev` move to the neighbouring enabled steps, also from a disabled active step. From an active step
-    that linear mode locks, `prev` moves back.
+14. `next` and `prev` move to the neighbouring enabled steps, also from a disabled active step, and do nothing
+    without an active step. From an active step that linear mode locks, `prev` moves back.
 15. `reset` returns the stepper to its first step.
 
 ### Dynamic steps
@@ -391,7 +392,8 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 ### Context binding
 
 31. The steps receive their configuration - orientation, step type, title position and linear mode - from the
-    stepper through context, including for steps added later.
+    stepper through context, including for steps added later. An invalid step outside a stepper does not show as
+    invalid.
 
 ### First render and hydration
 

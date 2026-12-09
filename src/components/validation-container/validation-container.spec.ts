@@ -204,6 +204,21 @@ describe('Validation container', () => {
       expect(container.slot).to.equal('anchor');
       expect(container.part.contains('custom-part')).to.be.true;
     });
+
+    it('follows only the invalid state of a new target', async () => {
+      const container = await createContainer();
+      const other = await fixture<IgcInputComponent>(
+        html`<igc-input required></igc-input>`
+      );
+
+      container.target = other;
+
+      input.reportValidity();
+      expect(container.invalid).to.be.false;
+
+      other.reportValidity();
+      expect(container.invalid).to.be.true;
+    });
   });
 
   describe('Pointer press', () => {

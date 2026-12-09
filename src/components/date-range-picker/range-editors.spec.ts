@@ -94,6 +94,19 @@ describe('Range picker editors', () => {
             .empty;
         });
 
+        it('reads no range from a root without editors', () => {
+          const empty = rangeEditors(
+            document.createElement('div'),
+            layout.useTwoInputs
+          );
+          const none = layout.useTwoInputs ? { start: null, end: null } : null;
+
+          expect(empty.typed()).to.eql(none);
+          expect(empty.typedDate(editors[0])).to.be.null;
+          expect(empty.edit({ start, end })).to.eql(none);
+          expect(empty.committed()).to.eql(none);
+        });
+
         it('gives the range of the editors', () => {
           expect(subject().committed()).to.eql({ start, end });
           expect(subject().typed()).to.eql({ start, end });

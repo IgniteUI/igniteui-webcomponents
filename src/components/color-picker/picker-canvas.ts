@@ -94,10 +94,11 @@ function stepOffset(
 /** The bottom band of the area, in percent, where the gamut edge label sits. */
 const LABEL_BAND = 10;
 
-/** The SVG points of a gamut edge, and the offset of its label from the right. */
-function drawEdge(edge: GamutEdgePoint[]): EdgeDrawing | undefined {
-  if (!edge.length) return undefined;
-
+/**
+ * The SVG points of a gamut edge, and the offset of its label from the right.
+ * An edge is never empty.
+ */
+function drawEdge(edge: GamutEdgePoint[]): EdgeDrawing {
   // The label goes left of the line in the band. An edge that ends at the
   // right side, as at pure blue, has no point there: its last point is lowest.
   const anchor = Math.min(
@@ -312,7 +313,7 @@ export default class IgcPickerCanvasComponent extends EventEmitterMixin<IgcPicke
     event.preventDefault();
     event.stopPropagation();
 
-    const geometry = this._dragGeometry ?? this._measure();
+    const geometry = this._dragGeometry!;
     const { rect, marker } = geometry;
 
     this._commitPosition(

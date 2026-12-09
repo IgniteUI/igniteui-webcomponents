@@ -1,4 +1,5 @@
 import { elementUpdated, expect, fixture } from '@open-wc/testing';
+import { ValidationResourceStringsEN } from 'igniteui-i18n-core';
 import { html } from 'lit';
 import { spy } from 'sinon';
 import { internalsOf } from '#internals/controllers/internals.js';
@@ -1380,6 +1381,14 @@ describe('Masked input', () => {
 
       spec.setProperties({ mask: '00' });
       expect(spec.element.validity.badInput).to.be.false;
+    });
+
+    it('reports the mask validation message for an incomplete value', () => {
+      spec.setProperties({ mask: '00-00', value: '12' });
+
+      expect(spec.element.validationMessage).to.equal(
+        ValidationResourceStringsEN.mask_validation_error
+      );
     });
 
     it('submits nothing after the user empties a formatted value', async () => {

@@ -445,11 +445,21 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
   }
 
   protected _handleInput(): void {
-    this._commitValue(this._input?.value ?? '', 'igcInput');
+    this._commitValue(this._inputValue(), 'igcInput');
   }
 
   protected _handleChange(): void {
-    this._commitValue(this._input?.value ?? '', 'igcChange');
+    this._commitValue(this._inputValue(), 'igcChange');
+  }
+
+  /** The value of the native text area. */
+  private _inputValue(): string {
+    /* c8 ignore next 3 -- subclass only: a call before the first render */
+    if (!this._input) {
+      return '';
+    }
+
+    return this._input.value;
   }
 
   //#endregion

@@ -1199,6 +1199,37 @@ describe('Tabs component', () => {
       await settle();
     });
 
+    it('counts the padding and the border of content-box headers', async () => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        'igc-tab::part(tab-header) { box-sizing: content-box; padding-inline: 40px; }'
+      );
+
+      await withDocumentSheets([sheet], async () => {
+        // Three headers of 90px content and 170px border box.
+        const tabs = await fixture<IgcTabsComponent>(html`
+          <igc-tabs style="width: 400px">
+            <igc-tab label="One">1</igc-tab>
+            <igc-tab label="Two">2</igc-tab>
+            <igc-tab label="Three">3</igc-tab>
+          </igc-tabs>
+        `);
+        const endButton = () =>
+          tabs.renderRoot.querySelector('[part~="end-scroll-button"]');
+
+        await waitUntil(
+          () => endButton() !== null,
+          'The headers do not overflow the strip'
+        );
+
+        tabs.style.width = '600px';
+        await waitUntil(
+          () => endButton() === null,
+          'The headers overflow the strip'
+        );
+      });
+    });
+
     it('does not measure the strip for changes inside a panel', async () => {
       const layout = spy(element['_domHelpers'], 'updateLayout');
       const content = document.createElement('div');
@@ -1595,6 +1626,27 @@ describe('Tabs component', () => {
       expect(target, 'No tab is out of view to begin with').to.not.be.undefined;
 
       endScrollButton().click();
+
+      await waitUntil(
+        () => isInView(container, target),
+        'The next out of view tab was not scrolled into view'
+      );
+    });
+
+    it('scrolls with a tab that has not rendered yet', async () => {
+      element.style.width = '400px';
+      await elementUpdated(element);
+
+      const { container } = getTabsDOM(element);
+      const target = tabHeaders().find(
+        (header) => !isInView(container, header)
+      )!;
+      const tab = document.createElement(IgcTabComponent.tagName);
+      tab.label = 'New';
+
+      // The new tab has no header until its first render.
+      element.append(tab);
+      simulateClick(endScrollButton());
 
       await waitUntil(
         () => isInView(container, target),
@@ -3063,6 +3115,23 @@ describe('Tabs component', () => {
           <igc-tabs
             header-position="start"
             style="max-height: 300px; padding: 16px; border: 2px solid"
+          >
+            <igc-tab label="Inbox"><div style="height: 600px"></div></igc-tab>
+          </igc-tabs>
+        `);
+        await withHeightLimit(tabs, '264px');
+
+        expect(tabs.getBoundingClientRect().height).to.equal(300);
+        expect(
+          getTabsDOM(tabs).container.getBoundingClientRect().height
+        ).to.equal(264);
+      });
+
+      it('takes the max-height of content-box tabs as the height of the content', async () => {
+        const tabs = await fixture<IgcTabsComponent>(html`
+          <igc-tabs
+            header-position="start"
+            style="box-sizing: content-box; max-height: 264px; padding: 16px; border: 2px solid"
           >
             <igc-tab label="Inbox"><div style="height: 600px"></div></igc-tab>
           </igc-tabs>

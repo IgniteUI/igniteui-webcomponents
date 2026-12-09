@@ -25,7 +25,11 @@ import type { ModuleRange } from './model/cutout.js';
 import IgcQrCodeComponent from './qr-code.js';
 import { rasterizeSvg } from './renderer/export.js';
 import { renderDataModules } from './renderer/helpers.js';
-import type { QrDotStyle, QrErrorCorrectionLevel } from './types.js';
+import type {
+  QrDotStyle,
+  QrErrorCorrectionLevel,
+  QrLogoShape,
+} from './types.js';
 
 /** A black logo twice as wide as it is high. */
 const WIDE_LOGO = `data:image/svg+xml,${encodeURIComponent(
@@ -618,6 +622,19 @@ describe('IgcQrCodeComponent', () => {
       expect(path()).to.not.equal(square);
 
       el.dotStyle = 'square';
+      await elementUpdated(el);
+      expect(path()).to.equal(square);
+    });
+
+    it('draws an unknown dot style as square', async () => {
+      const el = await fixture<IgcQrCodeComponent>(
+        html`<igc-qr-code value="Path"></igc-qr-code>`
+      );
+      const path = () =>
+        el.renderRoot.querySelector('[part="dots"]')!.getAttribute('d');
+      const square = path();
+
+      el.dotStyle = 'unknown' as QrDotStyle;
       await elementUpdated(el);
       expect(path()).to.equal(square);
     });
@@ -1547,6 +1564,21 @@ describe('IgcQrCodeComponent', () => {
 
         expect(el.renderRoot.querySelector('image')).to.be.null;
       });
+
+      it('renders no image and no cutout when logoMargin is wider than the logo box', async () => {
+        const el = await fixture<IgcQrCodeComponent>(
+          html`<igc-qr-code
+            value="test"
+            logo-margin="1000"
+            logo-src=${VALID_LOGO}
+          ></igc-qr-code>`
+        );
+        await elementUpdated(el);
+
+        expect(getSvg(el)).to.exist;
+        expect(el.renderRoot.querySelector('image')).to.be.null;
+        expect(el.renderRoot.querySelector('mask')).to.be.null;
+      });
     });
 
     describe('Module cutout', () => {
@@ -1641,6 +1673,45 @@ describe('IgcQrCodeComponent', () => {
         ).to.be.above(0);
         // The cutout stays clear of the format information in row and column 8.
         expect(cut.x).to.be.at.least((el.margin + 9) * moduleSize - EPSILON);
+      });
+
+      it('cuts and clips a logo of an unknown shape as a square', async () => {
+        const el = await fixture<IgcQrCodeComponent>(
+          html`<igc-qr-code
+            value="https://example.com"
+            logo-size="1"
+            logo-src=${VALID_LOGO}
+          ></igc-qr-code>`
+        );
+        const cut = () =>
+          readBox(el.renderRoot.querySelector('mask rect + rect')!);
+        const square = cut();
+
+        el.logoShape = 'unknown' as QrLogoShape;
+        await elementUpdated(el);
+
+        expect(el.renderRoot.querySelectorAll('mask rect')).to.have.length(2);
+        expect(cut()).to.eql(square);
+        expect(el.renderRoot.querySelector('clipPath')).to.be.null;
+      });
+
+      it('warns once for a value that fits no version, also with a logo', async () => {
+        const warn = stub(console, 'warn');
+
+        try {
+          const el = await fixture<IgcQrCodeComponent>(
+            html`<igc-qr-code
+              value=${'a'.repeat(3000)}
+              logo-src=${VALID_LOGO}
+            ></igc-qr-code>`
+          );
+          await elementUpdated(el);
+
+          expect(getSvg(el)).to.be.null;
+          expect(warn).calledOnce;
+        } finally {
+          warn.restore();
+        }
       });
 
       it('keeps one cut rectangle and no clip for a square logo', async () => {
@@ -2125,6 +2196,28 @@ describe('IgcQrCodeComponent', () => {
 
         const svg = await parseSvg(await el.toBlob());
         expect(fetchStub.calledOnce).to.be.true;
+        expect(svg.querySelector('image')).to.be.null;
+        expect(svg.querySelector('[mask]')).to.be.null;
+      });
+
+      it('drops the logo when the fetched logo cannot be read', async () => {
+        stub(window, 'FileReader').value(
+          class extends EventTarget {
+            public readonly error = new DOMException('', 'NotReadableError');
+
+            public readAsDataURL(): void {
+              queueMicrotask(() => this.dispatchEvent(new Event('error')));
+            }
+          }
+        );
+        const el = await fixture<IgcQrCodeComponent>(
+          html`<igc-qr-code
+            value="https://example.com"
+            logo-src=${createLogoUrl()}
+          ></igc-qr-code>`
+        );
+
+        const svg = await parseSvg(await el.toBlob());
         expect(svg.querySelector('image')).to.be.null;
         expect(svg.querySelector('[mask]')).to.be.null;
       });

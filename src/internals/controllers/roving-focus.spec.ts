@@ -189,6 +189,45 @@ describe('Roving focus controller', () => {
     expect(instance.activated).to.be.empty;
   });
 
+  it('should move from the item with the focus without a `current` option', async () => {
+    const focusTag = defineCE(
+      class extends LitElement {
+        constructor() {
+          super();
+
+          addRovingFocusController<HTMLElement>(this, {
+            items: () => Array.from(this.querySelectorAll('button')),
+            focusItem: (item) => item.focus(),
+          });
+        }
+
+        protected override render() {
+          return html`<slot></slot>`;
+        }
+      }
+    );
+    // A shadow root has no active element while the focus is elsewhere.
+    const container = await fixture<HTMLElement>(html`<div></div>`);
+    const root = container.attachShadow({ mode: 'open' });
+    const host = document.createElement(focusTag) as LitElement;
+    const [first, second] = ['First', 'Second'].map((text) => {
+      const button = document.createElement('button');
+      button.textContent = text;
+      return button;
+    });
+
+    host.append(first, second);
+    root.append(host);
+    await host.updateComplete;
+
+    simulateKeyboard(host, 'ArrowRight');
+    expect(root.activeElement).to.be.null;
+
+    first.focus();
+    simulateKeyboard(first, 'ArrowRight');
+    expect(root.activeElement).to.equal(second);
+  });
+
   it('should wrap in from the list edges without a current item when configured', async () => {
     const tagName = unsafeStatic(wrappingTag);
     const wrapping: RovingTestElement = await fixture(

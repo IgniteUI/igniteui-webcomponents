@@ -276,6 +276,12 @@ describe('DateRangeMaskParser', () => {
         position: DateRangePosition.Start,
       });
     });
+
+    it('targets no part when the format has no date parts', () => {
+      const parser = new DateRangeMaskParser({ format: '--' });
+
+      expect(parser.defaultPart()).to.be.undefined;
+    });
   });
 
   describe('Range part spinning', () => {
