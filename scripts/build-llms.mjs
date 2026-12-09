@@ -196,7 +196,12 @@ function renderPage(element) {
       'Events',
       events.map((event) =>
         listItem(
-          `${code(event.name)}${event.type ? `: ${code(event.type.text)}` : ''}`,
+          [
+            `${code(event.name)}${event.type ? `: ${code(event.type.text)}` : ''}`,
+            deprecation(event),
+          ]
+            .filter(Boolean)
+            .join(' '),
           event.description
         )
       )

@@ -277,6 +277,32 @@ function stripUndefinedDefaultsPlugin() {
 }
 
 /**
+ * The analyzer reads `@deprecated` for members, not for `@fires`. An event
+ * description that ends with "Deprecated since <version>. <advice>" moves that
+ * text to the `deprecated` field of the event, as for a member.
+ */
+function deprecatedEventsPlugin() {
+  const pattern = /\s*Deprecated (since \d+\.\d+\.\d+\..*)$/s;
+
+  return {
+    name: 'IGC - DEPRECATED EVENTS',
+
+    moduleLinkPhase({ moduleDoc }) {
+      for (const declaration of moduleDoc.declarations ?? []) {
+        for (const event of declaration.events ?? []) {
+          const match = event.description?.match(pattern);
+
+          if (match) {
+            event.deprecated = match[1];
+            event.description = event.description.slice(0, match.index);
+          }
+        }
+      }
+    },
+  };
+}
+
+/**
  * The type parser resolves a type through the TypeScript checker, and
  * `parseObjectTypes: 'none'` gates only the outermost type. It therefore still expands
  * an object it reaches through a union, an array element or a property. It also
@@ -480,6 +506,7 @@ export default {
     }),
     pruneParsedTypesPlugin(),
     stripUndefinedDefaultsPlugin(),
+    deprecatedEventsPlugin(),
     resolveMemberTypesPlugin(),
   ],
 };

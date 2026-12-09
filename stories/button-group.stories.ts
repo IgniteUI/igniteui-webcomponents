@@ -88,21 +88,34 @@ export const Default: Story = {
         'disabled',
         'alignment',
         'selection',
+        'name',
+        'value',
+        'defaultValue',
       ] satisfies (keyof IgcButtonGroupComponent)[],
     },
     docs: {
       description: {
         story:
-          'The view switcher of a calendar. Use the controls panel to change the selection mode, the alignment and the disabled state. In `single`, a click on the selected button deselects it. In `single-required`, the selection stays. Both single modes expose a `radiogroup`: the group is one tab stop, and the arrow keys move the focus and the selection. In `multiple`, the group exposes a `group` of toggle buttons with `aria-pressed`, each button is a tab stop, and the arrow keys do nothing.',
+          'The view switcher of a calendar. Use the controls panel to change the selection mode, the alignment, the value and the disabled state. In `single`, a click on the selected button deselects it. In `single-required`, the selection stays. Both single modes expose a `radiogroup`: the group is one tab stop, and the arrow keys move the focus and the selection. In `multiple`, the group exposes a `group` of toggle buttons with `aria-pressed`, each button is a tab stop, and the arrow keys do nothing.',
       },
     },
   },
-  render: ({ selection, disabled, alignment }) => html`
+  render: ({
+    selection,
+    disabled,
+    alignment,
+    name,
+    value,
+    defaultValue,
+  }) => html`
     <igc-button-group
       aria-label="Calendar view"
       .selection=${selection}
       .disabled=${orDefault(disabled)}
       .alignment=${orDefault(alignment)}
+      .name=${orDefault(name)}
+      .value=${orDefault(value)}
+      .defaultValue=${orDefault(defaultValue)}
     >
       <igc-toggle-button value="day">Day</igc-toggle-button>
       <igc-toggle-button value="week" selected>Week</igc-toggle-button>
@@ -117,7 +130,7 @@ export const TextEditor: Story = {
     docs: {
       description: {
         story:
-          'The toolbar of a text editor with three groups. The text style group uses `multiple`, because bold, italic and underline combine. The alignment group uses `single-required`, because text always has an alignment. The list group uses `single`, so a click on the selected list type turns the list off. The buttons show only an icon, so each has an `aria-label`, and each group has an `aria-label` too. The handlers of `igcSelect` and `igcDeselect` read `selectedItems` and apply the result to the preview.',
+          'The toolbar of a text editor with three groups. The text style group uses `multiple`, because bold, italic and underline combine. The alignment group uses `single-required`, because text always has an alignment. The list group uses `single`, so a click on the selected list type turns the list off. The buttons show only an icon, so each has an `aria-label`, and each group has an `aria-label` too. The `igcChange` handler of each group reads the new value from the event and applies it to the preview.',
       },
     },
   },
@@ -168,9 +181,7 @@ export const TextEditor: Story = {
 
     const sync =
       (key: 'marks' | 'align' | 'list') =>
-      ({ currentTarget }: Event) => {
-        const values = (currentTarget as IgcButtonGroupComponent).selectedItems;
-
+      ({ detail: values }: CustomEvent<string[]>) => {
         if (key === 'marks') {
           state.marks = values;
         } else {
@@ -200,8 +211,7 @@ export const TextEditor: Story = {
           <igc-button-group
             selection="multiple"
             aria-label="Text style"
-            @igcSelect=${sync('marks')}
-            @igcDeselect=${sync('marks')}
+            @igcChange=${sync('marks')}
           >
             ${toggles([
               ['bold', 'Bold', 'bold'],
@@ -213,7 +223,7 @@ export const TextEditor: Story = {
           <igc-button-group
             selection="single-required"
             aria-label="Alignment"
-            @igcSelect=${sync('align')}
+            @igcChange=${sync('align')}
           >
             ${toggles(
               [
@@ -229,8 +239,7 @@ export const TextEditor: Story = {
           <igc-button-group
             selection="single"
             aria-label="List"
-            @igcSelect=${sync('list')}
-            @igcDeselect=${sync('list')}
+            @igcChange=${sync('list')}
           >
             ${toggles([
               ['bulleted', 'Bulleted list', 'list-bulleted'],
@@ -289,9 +298,7 @@ export const ToolPalette: Story = {
   render: () => {
     const pick = ({ currentTarget }: Event) => {
       const palette = currentTarget as IgcButtonGroupComponent;
-      const tool = tools.find(
-        ({ value }) => value === palette.selectedItems[0]
-      )!;
+      const tool = tools.find(({ value }) => value === palette.value[0])!;
       const canvas = palette.nextElementSibling as HTMLElement;
 
       canvas.dataset.tool = tool.value;
@@ -339,7 +346,7 @@ export const ToolPalette: Story = {
           alignment="vertical"
           selection="single-required"
           aria-label="Tools"
-          @igcSelect=${pick}
+          @igcChange=${pick}
         >
           ${tools.map(
             ({ value, label, icon }, index) => html`
@@ -399,7 +406,7 @@ export const SearchFilters: Story = {
     docs: {
       description: {
         story:
-          'The filters of a hotel search. The amenities use `multiple`, and a hotel must have all selected amenities. The rating uses `single`, so a click on the selected rating clears it. The presets set `selectedItems`, which replaces the selection, and an empty array clears it. A change through `selectedItems` emits no event, so the preset handlers update the results themselves. Each group takes its accessible name from the visible label through `aria-labelledby`.',
+          'The filters of a hotel search. The amenities use `multiple`, and a hotel must have all selected amenities. The rating uses `single`, so a click on the selected rating clears it. The presets set `value`, which replaces the selection, and an empty array clears it. A change through `value` emits no event, so the preset handlers update the results themselves. Each group takes its accessible name from the visible label through `aria-labelledby`.',
       },
     },
   },
@@ -413,8 +420,8 @@ export const SearchFilters: Story = {
 
       const [amenityGroup, ratingGroup] =
         root.querySelectorAll('igc-button-group');
-      const wanted = amenityGroup.selectedItems;
-      const minimum = Number(ratingGroup.selectedItems[0] ?? 0);
+      const wanted = amenityGroup.value;
+      const minimum = Number(ratingGroup.value[0] ?? 0);
       const results = hotels.filter(
         (hotel) =>
           hotel.rating >= minimum &&
@@ -440,8 +447,8 @@ export const SearchFilters: Story = {
       const [amenityGroup, ratingGroup] =
         root!.querySelectorAll('igc-button-group');
 
-      amenityGroup.selectedItems = amenityValues;
-      ratingGroup.selectedItems = ratingValues;
+      amenityGroup.value = amenityValues;
+      ratingGroup.value = ratingValues;
       update();
     };
 
@@ -458,8 +465,7 @@ export const SearchFilters: Story = {
           <igc-button-group
             selection="multiple"
             aria-labelledby="bg-amenities"
-            @igcSelect=${update}
-            @igcDeselect=${update}
+            @igcChange=${update}
           >
             ${amenities.map(
               ({ value, label }) => html`
@@ -473,8 +479,7 @@ export const SearchFilters: Story = {
           <igc-button-group
             selection="single"
             aria-labelledby="bg-rating"
-            @igcSelect=${update}
-            @igcDeselect=${update}
+            @igcChange=${update}
           >
             <igc-toggle-button value="3.5">3.5 and up</igc-toggle-button>
             <igc-toggle-button value="4">4 and up</igc-toggle-button>
@@ -506,7 +511,7 @@ export const NotificationSettings: Story = {
     docs: {
       description: {
         story:
-          'The notification settings of an account. The switch disables both groups through `disabled` on the group. "Instant" is disabled on its own, because it needs the Pro plan, so it stays disabled when the switch turns the groups on again. The button group is not a form control, so `FormData` does not hold its selection: the submit handler reads `selectedItems` of each group.',
+          'The notification settings of an account. The switch disables both groups through `disabled` on the group. "Instant" is disabled on its own, because it needs the Pro plan, so it stays disabled when the switch turns the groups on again. Each group has a `name`, so the form data holds one entry for each selected value, and a disabled group sends none.',
       },
     },
   },
@@ -524,11 +529,11 @@ export const NotificationSettings: Story = {
       event.preventDefault();
 
       const form = event.target as HTMLFormElement;
-      const [frequency, topics] = form.querySelectorAll('igc-button-group');
+      const formData = new FormData(form);
       const data = {
-        ...Object.fromEntries(new FormData(form)),
-        frequency: frequency.selectedItems[0],
-        topics: topics.selectedItems,
+        email: formData.get('email'),
+        frequency: formData.get('frequency'),
+        topics: formData.getAll('topics'),
       };
 
       form.querySelector('output')!.value = JSON.stringify(data, null, 2);
@@ -550,6 +555,7 @@ export const NotificationSettings: Story = {
         <div class="bg-field">
           <span class="bg-label" id="bg-frequency">Frequency</span>
           <igc-button-group
+            name="frequency"
             selection="single-required"
             aria-labelledby="bg-frequency"
           >
@@ -565,7 +571,11 @@ export const NotificationSettings: Story = {
         </div>
         <div class="bg-field">
           <span class="bg-label" id="bg-topics">Topics</span>
-          <igc-button-group selection="multiple" aria-labelledby="bg-topics">
+          <igc-button-group
+            name="topics"
+            selection="multiple"
+            aria-labelledby="bg-topics"
+          >
             <igc-toggle-button value="mentions" selected>
               Mentions
             </igc-toggle-button>

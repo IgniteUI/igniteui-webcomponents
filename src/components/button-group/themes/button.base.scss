@@ -58,8 +58,7 @@
     pointer-events: none;
 }
 
-:host-context(:disabled),
-:host-context([disabled]) {
+:host(:state(ig-group-disabled)) {
     cursor: default;
     pointer-events: none;
 }

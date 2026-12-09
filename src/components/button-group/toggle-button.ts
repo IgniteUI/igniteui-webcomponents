@@ -16,6 +16,7 @@ import {
 } from '#internals/controllers/aria-projection.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
+import { addInternalsController } from '#internals/controllers/internals.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
@@ -53,6 +54,7 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   }
 
   private readonly _focusRingManager = addKeyboardFocusRing(this);
+  private readonly _internals = addInternalsController(this);
   private readonly _context = addAsyncContextConsumer(this, buttonGroupContext);
 
   private get _group(): ButtonGroupContext['instance'] | undefined {
@@ -111,10 +113,22 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
     claimTabIndex(this, group.isTabStop(this) ? null : '-1', this);
   }
 
+  protected override update(changedProperties: PropertyValues<this>): void {
+    // The group, or a disabled fieldset around it, disables the button. The
+    // state comes from the context, not from a property, so no
+    // `changedProperties` check applies; `setState` skips a write with no change.
+    this._internals.setState(
+      'ig-group-disabled',
+      Boolean(this._group?.disabled)
+    );
+    super.update(changedProperties);
+  }
+
   protected override updated(changedProperties: PropertyValues<this>): void {
     if (
       changedProperties.has('selected') ||
-      changedProperties.has('disabled')
+      changedProperties.has('disabled') ||
+      changedProperties.has('value')
     ) {
       this._context.value?.syncState(this);
     }

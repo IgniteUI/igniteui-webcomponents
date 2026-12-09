@@ -79,9 +79,9 @@ const registry = new WeakMap<Element, ElementInternalsController>();
 class ElementInternalsController implements ReactiveController {
   private readonly _host: ReactiveControllerHost & LitElement;
   private readonly _internals: ElementInternals;
-  private readonly _aria?: () => ARIAState;
+  private _aria?: () => ARIAState;
   /** Mirrored ARIA properties and the last written value; only with a `reflect*` option. */
-  private readonly _reflected?: Map<ReflectableARIA, string | null>;
+  private _reflected?: Map<ReflectableARIA, string | null>;
 
   /**
    * The ARIA values this controller last wrote. Each write reaches the
@@ -145,25 +145,31 @@ class ElementInternalsController implements ReactiveController {
   ) {
     this._host = host;
     this._internals = this._host.attachInternals();
-    this._aria = config?.aria;
+    this.configure(config);
 
-    if (config?.reflectRole || config?.reflectLabel) {
-      this._reflected = new Map();
+    registry.set(host, this);
+    host.addController(this);
+  }
 
-      if (config.reflectRole) {
-        this._reflected.set('role', null);
-      }
-      if (config.reflectLabel) {
-        this._reflected.set('ariaLabel', null);
-      }
+  /**
+   * Applies the options of a later {@link addInternalsController} call on the
+   * host. A new `aria` callback replaces the old one.
+   */
+  public configure(config?: ElementInternalsConfig): void {
+    if (config?.aria) {
+      this._aria = config.aria;
+    }
+
+    if (config?.reflectRole) {
+      (this._reflected ??= new Map()).set('role', null);
+    }
+    if (config?.reflectLabel) {
+      (this._reflected ??= new Map()).set('ariaLabel', null);
     }
 
     if (config?.initialARIA) {
       this.setARIA(config.initialARIA);
     }
-
-    registry.set(host, this);
-    host.addController(this);
   }
 
   /** @internal */
@@ -305,11 +311,22 @@ class ElementInternalsController implements ReactiveController {
   }
 }
 
-/** Creates an {@link ElementInternalsController} and adds it to a Lit host. */
+/**
+ * Creates an {@link ElementInternalsController} and adds it to a Lit host.
+ * `attachInternals()` runs once, so a host that has a controller gets that
+ * controller back with `config` applied.
+ */
 export function addInternalsController(
   host: ReactiveControllerHost & LitElement,
   config?: ElementInternalsConfig
 ): ElementInternalsController {
+  const controller = registry.get(host);
+
+  if (controller) {
+    controller.configure(config);
+    return controller;
+  }
+
   return new ElementInternalsController(host, config);
 }
 

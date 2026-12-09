@@ -4,6 +4,7 @@ import {
   convertToDateRange,
   getDateFormValue,
 } from '../../date/converters.js';
+import { isEmpty } from '../../utils/arrays.js';
 import { asNumber } from '../../utils/math.js';
 import { equal } from '../../utils/objects.js';
 import type { FormValueType, IgcFormControl } from './types.js';
@@ -24,6 +25,24 @@ export type FormValueConfig<T> = {
   initialValue: T;
   transformers?: Partial<FormValueTransformers<T>>;
 };
+
+/** One form entry for each item under `name`; `null` without items or name. */
+export function formDataOf(
+  name: string | null | undefined,
+  items: readonly unknown[]
+): FormData | null {
+  if (isEmpty(items) || !name) {
+    return null;
+  }
+
+  const data = new FormData();
+
+  for (const item of items) {
+    data.append(name, String(item));
+  }
+
+  return data;
+}
 
 export const FormValueDefaultTransformers: FormValueTransformers<string> = {
   setValue: (value) => value || '',

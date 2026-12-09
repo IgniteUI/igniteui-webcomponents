@@ -739,10 +739,11 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     }
   }
 
-  private _handleViewSelect(event: CustomEvent<string>): void {
+  private _handleViewChange(event: CustomEvent<string[]>): void {
     stopPropagation(event);
 
-    this.activeView = event.detail as ColorPanelView;
+    // The switcher requires a selection, so it holds one view.
+    this.activeView = event.detail[0] as ColorPanelView;
     this._picker.value?.setActiveView(this.activeView);
   }
 
@@ -1305,7 +1306,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       <igc-button-group
         part="view-switcher"
         selection="single-required"
-        @igcSelect=${this._handleViewSelect}
+        @igcChange=${this._handleViewChange}
+        @igcSelect=${stopPropagation}
         @igcDeselect=${stopPropagation}
       >
         ${VIEWS.map(

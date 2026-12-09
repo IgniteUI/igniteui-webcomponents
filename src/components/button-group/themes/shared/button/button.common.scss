@@ -141,8 +141,7 @@ $theme: $material;
     @include disabled();
 }
 
-:host-context([disabled]),
-:host-context(:disabled) {
+:host(:state(ig-group-disabled)) {
     @include disabled();
 }
 

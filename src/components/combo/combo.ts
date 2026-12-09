@@ -15,7 +15,10 @@ import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { FormAssociatedRequiredMixin } from '#internals/mixins/forms/associated-required.js';
-import type { FormValueTransformers } from '#internals/mixins/forms/form-transformers.js';
+import {
+  formDataOf,
+  type FormValueTransformers,
+} from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
@@ -225,17 +228,7 @@ export default class IgcComboComponent<
         return null;
       }
 
-      if (singleSelect) {
-        return String(firstOf(value));
-      }
-
-      const formData = new FormData();
-
-      for (const item of value) {
-        formData.append(name, String(item));
-      }
-
-      return formData;
+      return singleSelect ? String(firstOf(value)) : formDataOf(name, value);
     },
   };
 

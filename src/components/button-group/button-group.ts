@@ -22,8 +22,20 @@ import {
 } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
+import { FormAssociatedMixin } from '#internals/mixins/forms/associated.js';
+import {
+  formDataOf,
+  type FormValueTransformers,
+} from '#internals/mixins/forms/form-transformers.js';
+import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { markUserChange } from '#internals/user-change.js';
-import { asArray, firstOf, isEmpty, lastOf } from '#internals/utils/arrays.js';
+import {
+  asArray,
+  firstOf,
+  isEmpty,
+  lastOf,
+  sameItems,
+} from '#internals/utils/arrays.js';
 import { getElementFromPath } from '#internals/utils/events.js';
 import { isDefined } from '#internals/utils/types.js';
 import { all } from '#themes/button-group/themes/group.js';
@@ -37,8 +49,25 @@ import IgcToggleButtonComponent from './toggle-button.js';
 const Slots = setSlots();
 
 export interface IgcButtonGroupComponentEventMap {
+  igcChange: CustomEvent<string[]>;
+  /** @deprecated since 7.6.0. Use the `igcChange` event instead. */
   igcSelect: CustomEvent<string | undefined>;
+  /** @deprecated since 7.6.0. Use the `igcChange` event instead. */
   igcDeselect: CustomEvent<string | undefined>;
+}
+
+/** The form gets one entry for each value, under the name of the group. */
+const transformers: Partial<FormValueTransformers<string[]>> = {
+  setValue: asArray,
+  setDefaultValue: asArray,
+  reads: ['name'],
+  isSameValue: sameItems,
+  setFormValue: (values, host) => formDataOf(host.name, values),
+};
+
+/** The values of `buttons`. A button without a value has none. */
+function valuesOf(buttons: IgcToggleButtonComponent[]): string[] {
+  return buttons.map((button) => button.value).filter(isDefined);
 }
 
 /* blazorAdditionalDependency: IgcToggleButtonComponent */
@@ -49,13 +78,14 @@ export interface IgcButtonGroupComponentEventMap {
  *
  * @slot - Renders the toggle buttons of the group.
  *
- * @fires igcSelect - Emitted when a button is selected through user interaction.
- * @fires igcDeselect - Emitted when a button is deselected through user interaction.
+ * @fires igcChange - Emitted when the user changes the selection. The detail is the new value.
+ * @fires igcSelect - Emitted when a button is selected through user interaction. Deprecated since 7.6.0. Use the `igcChange` event instead.
+ * @fires igcDeselect - Emitted when a button is deselected through user interaction. Deprecated since 7.6.0. Use the `igcChange` event instead.
  *
  * @csspart group - The button group container.
  */
-export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButtonGroupComponentEventMap>(
-  LitElement
+export default class IgcButtonGroupComponent extends FormAssociatedMixin(
+  EventEmitterMixin<IgcButtonGroupComponentEventMap>(LitElement)
 ) {
   public static readonly tagName = 'igc-button-group';
   public static override styles = [componentBase, styles, shared];
@@ -67,11 +97,16 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
 
   //#region Internal state & properties
 
+  protected override readonly _formValue = createFormValueState<string[]>(
+    this,
+    { initialValue: [], transformers }
+  );
+
   /**
-   * The values set through `selectedItems` before the buttons exist.
-   * Read one time on the first render. Then the buttons own the state.
+   * Whether `value` was set. Before the first render, it takes priority over
+   * `selectedItems`.
    */
-  private _selectedItems = new Set<string>();
+  private _valueWasSet = false;
 
   private readonly _provider: ContextProviderController<
     typeof buttonGroupContext,
@@ -100,6 +135,10 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
     return this._buttons.filter((button) => button.selected);
   }
 
+  private get _selectedValues(): string[] {
+    return valuesOf(this._selectedButtons);
+  }
+
   private get _enabledButtons(): IgcToggleButtonComponent[] {
     return this._buttons.filter((button) => !button.disabled);
   }
@@ -107,15 +146,6 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
   //#endregion
 
   //#region Public properties
-
-  /**
-   * Whether all buttons in the group are disabled.
-   *
-   * @attr disabled
-   * @default false
-   */
-  @property({ type: Boolean, reflect: true })
-  public disabled = false;
 
   /**
    * The orientation of the buttons in the group.
@@ -135,25 +165,66 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
   @property({ reflect: false })
   public selection: ButtonGroupSelection = 'single';
 
+  // No Lit accessors: a framework that writes the same value on each render
+  // must not update the group. An array attribute, as on the combo, because
+  // the `value` attribute is the default of a form reset.
+
+  /* @tsTwoWayProperty(true, "igcChange", "detail", false) */
+  /**
+   * The values of the selected buttons. A button without a value is not in
+   * the list. The form gets one entry for each value under the name of the
+   * group.
+   *
+   * When set, selects the buttons with these values. A single selection mode
+   * selects only the first matching button.
+   * @attr value
+   * @default []
+   */
+  @property({ type: Array, noAccessor: true })
+  public set value(values: string[]) {
+    this._valueWasSet = true;
+    this._setValue(values);
+  }
+
+  public get value(): string[] {
+    return this.hasUpdated ? this._selectedValues : this._formValue.value;
+  }
+
+  /* blazorCSSuppress */
+  /**
+   * The default value of the group. A form reset restores the value to it.
+   * The value of the first render is the default until a new one is set.
+   * While the value is unchanged since the start or the last form reset, a
+   * new default also sets the value. The `value` attribute also sets the
+   * default.
+   */
+  public override set defaultValue(value: string[]) {
+    super.defaultValue = value;
+  }
+
+  public override get defaultValue(): string[] {
+    return this._formValue.defaultValue;
+  }
+
   /**
    * The values of the selected buttons. A button without a value is not in
    * the list.
    *
    * When set, selects the buttons with these values. A single selection mode
-   * selects only the first matching button.
-   * @attr
+   * selects only the first matching button. When `value` is also set before
+   * the first render, `value` takes priority.
+   * @attr selected-items
+   * @deprecated since 7.6.0. Use the `value` property instead.
    */
-  @property({ attribute: 'selected-items', type: Array, reflect: false })
+  @property({ attribute: 'selected-items', type: Array, noAccessor: true })
   public get selectedItems(): string[] {
-    // A button without a value reports none.
-    return this._selectedButtons
-      .map((button) => button.value)
-      .filter(isDefined);
+    return this.value;
   }
 
   public set selectedItems(values: string[]) {
-    this._selectedItems = new Set(asArray(values));
-    this._selectFromValues(this._selectedItems);
+    if (this.hasUpdated || !this._valueWasSet) {
+      this._setValue(values);
+    }
   }
 
   //#endregion
@@ -164,6 +235,7 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
     super();
     addThemingController(this, all);
 
+    // The form mixin made the controller; this call adds the role.
     addInternalsController(this, {
       initialARIA: { role: 'radiogroup' },
       reflectRole: true,
@@ -209,14 +281,17 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
   }
 
   protected override firstUpdated(): void {
-    if (isEmpty(this._selectedButtons)) {
-      this._selectFromValues(this._selectedItems);
-    } else {
-      // A child selection takes priority over the `selectedItems` values.
-      this._enforceSingleSelection();
-    }
+    this._writeFrom('default', () => {
+      if (isEmpty(this._selectedButtons)) {
+        this._selectFromValues(this._formValue.value);
+      } else {
+        // A child selection takes priority over the group value.
+        this._handleSlotChange();
+      }
+    });
 
-    this._updateTabStop();
+    // A form reset restores the value of the first render.
+    this._formValue.defaultValue = [...this._formValue.value];
   }
 
   //#endregion
@@ -229,6 +304,31 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
 
     for (const button of this._buttons) {
       button.selected = selection.has(button);
+    }
+
+    // `next` is in document order, as the selected buttons are.
+    this._syncFormValueAndTabStop(valuesOf(next));
+  }
+
+  /** Selects the buttons with `values`, or keeps them for the first render. */
+  private _setValue(values: string[]): void {
+    if (this.hasUpdated) {
+      this._selectFromValues(asArray(values));
+    } else {
+      this._formValue.setValueAndFormState(values);
+    }
+  }
+
+  /**
+   * Submits a changed value and moves the tab stop with the selection. Before
+   * the first render no button is slotted, so the value set for it stays.
+   */
+  private _syncFormValueAndTabStop(values = this._selectedValues): void {
+    if (
+      this.hasUpdated &&
+      !this._formValue.isSameValue(values, this._formValue.value)
+    ) {
+      this._formValue.setValueAndFormState(values);
     }
 
     this._updateTabStop();
@@ -268,14 +368,15 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
     button.focus();
 
     if (!button.selected) {
-      this._handleSingleSelection(button);
-      this._updateTabStop();
+      this._commitUserChange(() => this._handleSingleSelection(button));
     }
   }
 
   /** Selects the buttons matching `values`, honoring the selection mode. */
-  private _selectFromValues(values: Set<string>): void {
-    const matches = this._buttons.filter((button) => values.has(button.value));
+  private _selectFromValues(values: string[]): void {
+    const matches = this._buttons.filter((button) =>
+      values.includes(button.value)
+    );
     this._applySelection(this._isMultiple ? matches : matches.slice(0, 1));
   }
 
@@ -283,17 +384,21 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
    * Reduces a selection made outside the group (children or added buttons) to one button.
    * The last button wins.
    */
-  private _enforceSingleSelection(): void {
+  private _enforceSingleSelection(): boolean {
     const selected = this._selectedButtons;
 
     if (!this._isMultiple && selected.length > 1) {
       this._applySelection([lastOf(selected)]);
+      return true;
     }
+
+    return false;
   }
 
   private _handleSlotChange(): void {
-    this._enforceSingleSelection();
-    this._updateTabStop();
+    if (!this._enforceSingleSelection()) {
+      this._syncFormValueAndTabStop();
+    }
   }
 
   /** Reconciles the group with a button of its own that changed state. */
@@ -303,11 +408,20 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
       !this._isMultiple &&
       this._buttons.includes(button)
     ) {
-      // `_applySelection` resolves the tab stop on its own.
       this._applySelection([button]);
     } else {
-      this._updateTabStop();
+      this._syncFormValueAndTabStop();
     }
+  }
+
+  /** Applies a user change, then reports a new value with `igcChange`. */
+  private _commitUserChange(change: () => void): void {
+    this._writeFrom('user', () => {
+      change();
+      this._syncFormValueAndTabStop();
+    });
+    // A copy, so a handler cannot change the stored value.
+    this._reportChange([...this._formValue.value]);
   }
 
   //#endregion
@@ -325,13 +439,11 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
       return;
     }
 
-    this._isMultiple
-      ? this._setSelected(button, !button.selected)
-      : this._handleSingleSelection(button);
-
-    // Resolve after the interaction: a single selection passes through an
-    // intermediate state with the wrong tab stop.
-    this._updateTabStop();
+    this._commitUserChange(() =>
+      this._isMultiple
+        ? this._setSelected(button, !button.selected)
+        : this._handleSingleSelection(button)
+    );
   }
 
   private _handleSingleSelection(button: IgcToggleButtonComponent): void {
@@ -352,7 +464,7 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
     this._setSelected(button, true);
   }
 
-  /** Applies a user selection and emits the matching event. */
+  /** Applies a user selection and emits the deprecated per-button event. */
   private _setSelected(
     button: IgcToggleButtonComponent,
     selected: boolean
@@ -362,6 +474,24 @@ export default class IgcButtonGroupComponent extends EventEmitterMixin<IgcButton
     this.emitEvent(selected ? 'igcSelect' : 'igcDeselect', {
       detail: button.value,
     });
+  }
+
+  //#endregion
+
+  //#region Form integration
+
+  /** Focuses the tab stop, as a label click does for a native control. */
+  protected override _handleLabelActivation(): void {
+    this._tabStop?.focus();
+  }
+
+  /** The `value` attribute is a JSON array. */
+  protected override _setDefaultValue(current: string | null): void {
+    try {
+      this._formValue.defaultValue = JSON.parse(current || '[]');
+    } catch {
+      // A malformed `value` attribute keeps the previous default.
+    }
   }
 
   //#endregion
