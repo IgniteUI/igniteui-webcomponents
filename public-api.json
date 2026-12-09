@@ -440,9 +440,11 @@
         "disabled": "boolean",
         "download": "string | undefined",
         "href": "string | undefined",
+        "name": "string | undefined",
         "rel": "string | undefined",
         "target": "'_blank' | '_parent' | '_self' | '_top' | undefined",
         "type": "'button' | 'reset' | 'submit'",
+        "value": "string | undefined",
         "variant": "ButtonVariant ('contained' | 'fab' | 'flat' | 'outlined')"
       },
       "properties": {
@@ -453,11 +455,13 @@
         "download": "string | undefined",
         "form": "readonly HTMLFormElement | null",
         "href": "string | undefined",
+        "name": "string | undefined",
         "rel": "string | undefined",
         "static formAssociated": "readonly boolean",
         "static tagName": "readonly string",
         "target": "'_blank' | '_parent' | '_self' | '_top' | undefined",
         "type": "'button' | 'reset' | 'submit'",
+        "value": "string | undefined",
         "variant": "ButtonVariant ('contained' | 'fab' | 'flat' | 'outlined')"
       },
       "methods": {

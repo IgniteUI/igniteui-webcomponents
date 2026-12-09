@@ -21,6 +21,10 @@ defineComponents(IgcButtonComponent);
   - `outlined` – transparent background with a visible border.
   - `flat` – no background or border; lowest visual emphasis.
   - `fab` – floating action button shape; typically used for primary actions.
+- `name`: `string | undefined`. Attribute: `name`.
+  The name sent with `value` when the button submits its form.
+- `value`: `string | undefined`. Attribute: `value`.
+  The value sent under `name` when the button submits its form.
 - `type`: `'button' | 'reset' | 'submit'`. Default: `'button'`. Attribute: `type`, reflected.
   The type of the button, which determines its behavior and semantics.
   - `'button'` – no default action; useful for custom JavaScript handlers.

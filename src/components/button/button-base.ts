@@ -243,7 +243,7 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
 
       switch (this.type) {
         case 'submit':
-          this.form?.requestSubmit();
+          this._submit();
           break;
         case 'reset':
           this.form?.reset();
@@ -255,6 +255,14 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   protected formDisabledCallback(state: boolean): void {
     this._disabled = state;
     this.requestUpdate();
+  }
+
+  //#endregion
+
+  //#region Internal API
+
+  protected _submit(): void {
+    this.form?.requestSubmit();
   }
 
   //#endregion

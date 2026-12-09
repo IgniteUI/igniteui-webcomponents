@@ -7,7 +7,9 @@ import {
 } from '@open-wc/testing';
 
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { captureSubmit } from '#internals/testing/form-testbed.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { defineComponents, IgcIconButtonComponent } from '../../index.js';
 
 describe('IconButton component', () => {
@@ -206,6 +208,21 @@ describe('IconButton component', () => {
           ],
         }
       );
+    });
+
+    it('submits its form without the icon name', async () => {
+      const form = document.createElement('form');
+      el.replaceWith(form);
+      form.append(el);
+      el.type = 'submit';
+      el.name = 'biking';
+      await elementUpdated(el);
+
+      const submit = captureSubmit(form, () =>
+        simulateClick(el.renderRoot.querySelector('[part~="base"]')!)
+      );
+      expect(submit?.submitter).to.be.null;
+      expect(submit?.data.has('biking')).to.be.false;
     });
   });
 

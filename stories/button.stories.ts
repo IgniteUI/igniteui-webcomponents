@@ -77,6 +77,8 @@ export const Default: Story = {
       include: [
         'variant',
         'type',
+        'name',
+        'value',
         'href',
         'download',
         'target',
@@ -87,14 +89,26 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'A button with a label. Use the controls panel to change the variant, the type and the disabled state. Set `href` to render the button as a link, and then `target`, `rel` and `download` apply.',
+          'A button with a label. Use the controls panel to change the variant, the type and the disabled state. A submit button sends `name` and `value` with the form data of its form. Set `href` to render the button as a link, and then `target`, `rel` and `download` apply.',
       },
     },
   },
-  render: ({ variant, type, disabled, href, target, rel, download }) => html`
+  render: ({
+    variant,
+    type,
+    name,
+    value,
+    disabled,
+    href,
+    target,
+    rel,
+    download,
+  }) => html`
     <igc-button
       .variant=${orDefault(variant)}
       .type=${orDefault(type)}
+      name=${ifDefined(name || undefined)}
+      value=${ifDefined(value)}
       ?disabled=${disabled}
       href=${ifDefined(href || undefined)}
       .target=${orDefault(target)}

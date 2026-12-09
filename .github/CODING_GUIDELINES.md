@@ -702,7 +702,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | Module                        | Provides                                                                                         |
   | ----------------------------- | ------------------------------------------------------------------------------------------------ |
   | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                   |
-  | `form-testbed.spec.js`        | `createFormAssociatedTestBed` and the shared label and ARIA projection suites                    |
+  | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites   |
   | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                 |
   | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                        |
   | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration` |

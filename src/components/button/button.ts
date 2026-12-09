@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { registerComponent } from '#internals/definitions/register.js';
+import { requestSubmitAs } from '#internals/utils/dom.js';
 import { all } from '#themes/button/themes/button/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -34,6 +35,8 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
     registerComponent(IgcButtonComponent);
   }
 
+  //#region Public properties
+
   /**
    * The variant of the button which determines its visual appearance.
    * - `contained` – filled background; highest visual emphasis (default).
@@ -46,10 +49,46 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
   @property({ reflect: true })
   public variant: ButtonVariant = 'contained';
 
+  /**
+   * The name sent with `value` when the button submits its form.
+   * @attr name
+   */
+  @property()
+  public name?: string;
+
+  /**
+   * The value sent under `name` when the button submits its form.
+   * @attr value
+   */
+  @property()
+  public value?: string;
+
+  //#endregion
+
+  //#region Lifecycle
+
   constructor() {
     super();
     addThemingController(this, all);
   }
+
+  //#endregion
+
+  //#region Internal API
+
+  protected override _submit(): void {
+    const form = this.form;
+
+    if (form && (this.name != null || this.value != null)) {
+      requestSubmitAs(form, this.name, this.value);
+    } else {
+      super._submit();
+    }
+  }
+
+  //#endregion
+
+  //#region Render
 
   protected _renderContent() {
     return html`
@@ -58,6 +97,8 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
       <slot name="suffix"></slot>
     `;
   }
+
+  //#endregion
 }
 
 declare global {

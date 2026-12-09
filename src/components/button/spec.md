@@ -58,6 +58,7 @@
 |      11 | 2026-11-11 | The form action runs after the click listeners, so a listener can cancel it; the button is the default button for <kbd>Enter</kbd> in a field |
 |      12 | 2026-11-12 | A `commandfor` set or changed while the button is detached resolves once it is attached |
 |      13 | 2026-11-27 | Test scenarios mirror the `Naming` and `Icon button tests` blocks                    |
+|      14 | 2026-12-09 | `igc-button` gets `name` and `value`, which the form data gets when the button submits the form |
 
 ## Overview
 
@@ -170,6 +171,18 @@ form action to the next task.
 </form>
 ```
 
+`igc-button` has `name` and `value`, as a native button does. When the button submits its form, the form data gets the
+`name` with the `value`, and the `submitter` of the `submit` event has the same `name` and `value`. A submit by
+another button, by <kbd>Enter</kbd> through another default button, or by `requestSubmit()` from code does not send
+them. In a `method="dialog"` form, the value becomes the `returnValue` of the dialog.
+
+```html
+<form>
+  <igc-button type="submit" name="action" value="save">Save</igc-button>
+  <igc-button type="submit" name="action" value="publish">Publish</igc-button>
+</form>
+```
+
 #### Invoker commands
 
 `command` and `commandfor` make the button an invoker: `commandfor` is the id of the target, and `command` is what
@@ -232,6 +245,8 @@ Shared by `igc-button` and `igc-icon-button`:
 | Property  | Attribute | Reflected | Type                                              | Default     | Description                     |
 | --------- | --------- | --------- | ------------------------------------------------- | ----------- | ------------------------------- |
 | `variant` | `variant` | yes       | `"contained" \| "outlined" \| "flat" \| "fab"`    | `contained` | The visual variant of the button. |
+| `name`    | `name`    | no        | `string \| undefined`                             | Not set     | The name sent with `value` when the button submits its form. |
+| `value`   | `value`   | no        | `string \| undefined`                             | Not set     | The value sent under `name` when the button submits its form. |
 
 `igc-icon-button` adds:
 
@@ -319,44 +334,50 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 15. It follows the disabled state of an ancestor. <kbd>Enter</kbd> in a field clicks it as the default button, also in
     a form with two text fields. While disabled, it stops the <kbd>Enter</kbd> submission. With `href`, it is not the
     default button.
+16. `name` and `value` are not reflected. A submit by the button, also through <kbd>Enter</kbd> and through the `form`
+    attribute, sends them, also an empty value, and the `submitter` has them. A submit by another button or from code
+    does not send them, and neither does a disabled button, a reset button or a link. The form has the same children after the
+    submit, also when validation blocks it. Without a name and a value, the `submitter` is `null`. In a
+    `method="dialog"` form, the value becomes the `returnValue` of the dialog.
 
 ### Icon button tests
 
-16. The component renders a native button, and an anchor when `href` is set.
-17. It is created with its default values.
-18. The `name`, `collection`, `mirrored`, `href`, `rel`, `target`, `download` and `disabled` properties are
+17. The component renders a native button, and an anchor when `href` is set.
+18. It is created with its default values.
+19. The `name`, `collection`, `mirrored`, `href`, `rel`, `target`, `download` and `disabled` properties are
     applied, and a change of the host `aria-label` reaches the link.
-19. Every anchor-specific property is applied to the wrapped base element.
-20. A disabled link renders a disabled `<button>` with `role="link"`, cannot take focus, and passes the
+20. Every anchor-specific property is applied to the wrapped base element.
+21. A disabled link renders a disabled `<button>` with `role="link"`, cannot take focus, and passes the
     accessibility audit.
-21. The host `aria-expanded` and `aria-haspopup` reach the native button, and the icon button passes the
+22. The host `aria-expanded` and `aria-haspopup` reach the native button, and the icon button passes the
     accessibility audit.
+23. A submit by the icon button does not send the icon name as form data, and the `submitter` is `null`.
 
 ### Host ARIA
 
-22. The shared suite (`runHostAriaTests`) runs for the button and for the icon button as a link. The host
+24. The shared suite (`runHostAriaTests`) runs for the button and for the icon button as a link. The host
     `aria-label`, also after a change and a removal, and `aria-labelledby` name the native element, and
     `aria-describedby` describes it. With a host `aria-label`, the element passes the accessibility audit.
 
 ### Naming
 
-23. The host `aria-labelledby` wins over a `<label>`, and the `<label>` names the native button again after its
+25. The host `aria-labelledby` wins over a `<label>`, and the `<label>` names the native button again after its
     removal. A `<label for>` names the native button, and a host `aria-label` wins over it.
-24. A `<label>` that is added after the render names the button on focus, and an `igc-tooltip` that anchors to the
+26. A `<label>` that is added after the render names the button on focus, and an `igc-tooltip` that anchors to the
     button describes it.
-25. A link and a disabled link keep the host `aria-label` and `aria-describedby`. An empty `aria-label` is not
+27. A link and a disabled link keep the host `aria-label` and `aria-describedby`. An empty `aria-label` is not
     forwarded.
-26. The host `aria-pressed` reaches the native button, also after a change and a removal, and passes the
+28. The host `aria-pressed` reaches the native button, also after a change and a removal, and passes the
     accessibility audit. A link and a disabled link do not get it.
-27. The host `aria-expanded`, `aria-haspopup` and `aria-controls` reach the native button, also after a change, a
+29. The host `aria-expanded`, `aria-haspopup` and `aria-controls` reach the native button, also after a change, a
     removal and each set of `ariaControlsElements`, and pass the accessibility audit. A link and a disabled link
     keep them. An empty value and an `aria-controls` that references no element are not forwarded.
 
 ### Hidden ancestor
 
-28. The button and a slotted icon hide at the same time as a hidden ancestor in each theme, at rest and after a focus or
+30. The button and a slotted icon hide at the same time as a hidden ancestor in each theme, at rest and after a focus or
     a hover: no element transitions `visibility` or sets it to `visible`.
-29. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+31. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
     that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
@@ -373,6 +394,11 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 ## Assumptions and limitations
 
 - `type` and the form behavior are ignored while the component renders as an anchor.
+- A custom element cannot be the `submitter` of a form. While `igc-button` has a `name` or a `value`, a hidden native
+  submit button with the same `name` and `value` is in the form for the duration of the submit, and it is the
+  `submitter` of the `submit` event. It leaves the form before the submit returns. Without a `name` and a `value`, the `submitter` is `null`.
+- The icon button has no form name and value: its `name` is the name of the icon. An icon-only button that sends a
+  value is an `igc-button` with an `igc-icon` in it.
 - The components emit no custom events; the native events of the rendered element are what an application listens
   for.
 - The icon of `igc-icon-button` must exist in the registry. Its default slot takes other content, such as text.

@@ -2,12 +2,17 @@ import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
-import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spec.js';
+import {
+  captureSubmit,
+  createFormAssociatedTestBed,
+} from '#internals/testing/form-testbed.spec.js';
 import { isFocused } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
 import { preventDefault } from '#internals/utils/events.js';
+import IgcDialogComponent from '../dialog/dialog.js';
 import IgcInputComponent from '../input/input.js';
 import IgcTooltipComponent from '../tooltip/tooltip.js';
 import IgcButtonComponent from './button.js';
@@ -23,7 +28,12 @@ const Types: Array<IgcButtonComponent['type']> = ['button', 'reset', 'submit'];
 describe('Button tests', () => {
   let button: IgcButtonComponent;
   before(() =>
-    defineComponents(IgcButtonComponent, IgcInputComponent, IgcTooltipComponent)
+    defineComponents(
+      IgcButtonComponent,
+      IgcDialogComponent,
+      IgcInputComponent,
+      IgcTooltipComponent
+    )
   );
 
   describe('Button component', () => {
@@ -39,7 +49,12 @@ describe('Button tests', () => {
     });
 
     it('is initialized with sensible default values', async () => {
-      expect([button.disabled, button.variant]).to.eql([false, 'contained']);
+      expect([
+        button.disabled,
+        button.variant,
+        button.name,
+        button.value,
+      ]).to.eql([false, 'contained', undefined, undefined]);
       expect(button).shadowDom.to.equal(
         `<button type="${button.type}"></button>`,
         ignored_DOM_parts
@@ -686,6 +701,147 @@ describe('Button tests', () => {
       spec.setAncestorDisabledState(false);
       expect(spec.element.disabled).to.be.false;
       expect(button.disabled).to.be.false;
+    });
+
+    /** Clicks the native button of `target`, as a user does. */
+    const clickBase = (target: IgcButtonComponent): void =>
+      simulateClick(target.renderRoot.querySelector('[part~="base"]')!);
+
+    it('sets name and value without reflecting them', async () => {
+      button.name = 'action';
+      button.value = 'save';
+      await elementUpdated(button);
+
+      expect(button.hasAttribute('name')).to.be.false;
+      expect(button.hasAttribute('value')).to.be.false;
+
+      button.setAttribute('name', 'intent');
+      button.setAttribute('value', 'publish');
+      expect([button.name, button.value]).to.eql(['intent', 'publish']);
+    });
+
+    it('is not the submitter without a name and a value', () => {
+      const submit = captureSubmit(spec.form, () => clickBase(button));
+
+      expect(submit).to.exist;
+      expect(submit?.submitter).to.be.null;
+    });
+
+    it('sets the return value of a dialog with its value', async () => {
+      const dialog = await fixture<IgcDialogComponent>(html`
+        <igc-dialog>
+          <form method="dialog">
+            <igc-button type="submit" value="Done">Submit</igc-button>
+          </form>
+        </igc-dialog>
+      `);
+      await dialog.show();
+
+      clickBase(dialog.querySelector(IgcButtonComponent.tagName)!);
+      expect(dialog.returnValue).to.equal('Done');
+    });
+
+    describe('Name and value', () => {
+      beforeEach(async () => {
+        button.name = 'action';
+        button.value = 'save';
+        await elementUpdated(button);
+      });
+
+      it('sends them when it submits the form', () => {
+        const submit = captureSubmit(spec.form, () => clickBase(button));
+
+        expect(submit?.submitter?.name).to.equal('action');
+        expect(submit?.submitter?.value).to.equal('save');
+        expect(submit?.data.getAll('action')).to.eql(['save']);
+        expect(submit?.data.get('username')).to.equal('John Doe');
+      });
+
+      it('sends an empty value', async () => {
+        button.value = '';
+        await elementUpdated(button);
+
+        const submit = captureSubmit(spec.form, () => clickBase(button));
+        expect(submit?.data.getAll('action')).to.eql(['']);
+      });
+
+      it('does not send them when it does not submit the form', async () => {
+        const other = document.createElement(IgcButtonComponent.tagName);
+        other.type = 'submit';
+        spec.form.append(other);
+        await elementUpdated(other);
+
+        const byOther = captureSubmit(spec.form, () => clickBase(other));
+        expect(byOther?.submitter).to.be.null;
+        expect(byOther?.data.has('action')).to.be.false;
+
+        const byCode = captureSubmit(spec.form, () =>
+          spec.form.requestSubmit()
+        );
+        expect(byCode?.data.has('action')).to.be.false;
+      });
+
+      it('sends them when Enter submits the form', () => {
+        // With two text fields, only a default button submits on Enter.
+        spec.form.append(document.createElement('input'));
+
+        const submit = captureSubmit(spec.form, () =>
+          spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
+        );
+        expect(submit?.data.get('action')).to.equal('save');
+      });
+
+      it('leaves the form as it was after the submit', async () => {
+        const count = spec.form.childElementCount;
+
+        expect(captureSubmit(spec.form, () => clickBase(button))).to.exist;
+        expect(spec.form.childElementCount).to.equal(count);
+
+        // Validation blocks the submit.
+        await spec.setProperties({ required: true, value: '' }, true);
+
+        expect(captureSubmit(spec.form, () => clickBase(button))).to.be
+          .undefined;
+        expect(spec.form.childElementCount).to.equal(count);
+      });
+
+      it('sends them to the form of its form attribute', () => {
+        const remote = document.createElement('form');
+        remote.id = 'remote-form';
+        spec.form.after(remote);
+
+        // Not a declared attribute, so set it outside the template.
+        button.setAttribute('form', remote.id);
+        expect(button.form).to.equal(remote);
+
+        const submit = captureSubmit(remote, () => clickBase(button));
+        expect(submit?.data.get('action')).to.equal('save');
+        expect(remote.childElementCount).to.equal(0);
+      });
+
+      it('sends nothing while disabled, as a reset button or as a link', async () => {
+        const submitBy = () =>
+          captureSubmit(spec.form, () => clickBase(button));
+
+        button.disabled = true;
+        await elementUpdated(button);
+        expect(submitBy()).to.be.undefined;
+
+        button.disabled = false;
+        button.type = 'reset';
+        await elementUpdated(button);
+        expect(submitBy()).to.be.undefined;
+
+        button.type = 'submit';
+        button.href = '#';
+        await elementUpdated(button);
+        try {
+          expect(submitBy()).to.be.undefined;
+        } finally {
+          // The click follows the link to the empty fragment.
+          history.replaceState(null, '', location.href.split('#')[0]);
+        }
+      });
     });
   });
 
