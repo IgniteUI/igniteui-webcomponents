@@ -1,12 +1,11 @@
 @use 'functions' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
-@use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
 
 /// Emits the scrollbar tokens of `$schema` on `$scope` and applies them.
 /// A host takes only the two colors. `.ig-scrollbar` takes all the tokens, as in Angular.
 /// `scrollbar-width` does not inherit, so an inner element that scrolls sets it.
 @mixin scrollbar($schema, $scope: ':host') {
-    $theme: scrollbar-theme($schema);
+    $theme: scrollbar-schema-theme($schema);
 
     @if $scope == ':host' {
         $theme: host-scrollbar-theme($schema);
