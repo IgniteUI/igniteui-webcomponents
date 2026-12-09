@@ -37,6 +37,15 @@ function nativeAria(host: Element): ARIABindings {
     : aria;
 }
 
+/** The state that a button group gives its member. */
+export type GroupItem = {
+  /** Whether the button is a radio, as in a single selection mode. */
+  radio: boolean;
+  selected: boolean;
+  /** Whether the group is disabled. */
+  disabled: boolean;
+};
+
 export interface IgcButtonEventMap {
   // For analyzer meta only:
   /* skipWCPrefix */
@@ -140,9 +149,11 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
    * Whether the button is disabled. A disabled button ignores user interaction.
    *
    * @attr disabled
+   * @reflect
    * @default false
    */
-  @property({ type: Boolean, reflect: true })
+  // The setter reflects. With `reflect`, Lit also reflected a disabled fieldset on the first update.
+  @property({ type: Boolean })
   public set disabled(value: boolean) {
     this._disabled = value;
     this.toggleAttribute('disabled', Boolean(this._disabled));
@@ -232,7 +243,9 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
 
   /** A click listener that disables the button stops the form action. */
   protected _handleClick(event: MouseEvent): void {
-    if (!this.form || this.type === 'button') {
+    const type = this._formType;
+
+    if (!this.form || type === 'button') {
       return;
     }
 
@@ -241,7 +254,7 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
         return;
       }
 
-      switch (this.type) {
+      switch (type) {
         case 'submit':
           this._submit();
           break;
@@ -260,6 +273,24 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   //#endregion
 
   //#region Internal API
+
+  /** The state of the button in a button group, or `undefined` outside one. */
+  protected get _groupItem(): GroupItem | undefined {
+    return undefined;
+  }
+
+  /** The type that the form action follows. A group item has no form action. */
+  private get _formType(): this['type'] {
+    return this._groupItem ? 'button' : this.type;
+  }
+
+  /**
+   * Whether the button is the default button of its form, which a press of
+   * <kbd>Enter</kbd> in a field clicks. A link has no form action.
+   */
+  protected get _isSubmitButton(): boolean {
+    return this._formType === 'submit' && this.href == null;
+  }
 
   protected _submit(): void {
     this.form?.requestSubmit();
@@ -293,18 +324,27 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   /**
    * A disabled link renders a disabled native button with the link role, because an anchor has no disabled state.
    * The browser dispatches no click on it, not even to ancestor capture listeners.
+   * A group item is a plain button with the role and the states that its group gives it.
    */
-  private _renderButton(link = false) {
+  private _renderButton(link = false, item?: GroupItem) {
+    // A link and a group item run no command and no form action.
+    const runsAction = !link && item === undefined;
+    const radio = Boolean(item?.radio);
+    const selected = item?.selected ? 'true' : 'false';
+    const groupPressed = radio ? null : selected;
+    const hostPressed = link ? null : this.getAttribute('aria-pressed');
+
     return html`
       <button
-        command=${ifDefined(link ? undefined : this.command)}
-        .commandForElement=${link ? null : this._commandForElement}
+        command=${ifDefined(runsAction ? this.command : undefined)}
+        .commandForElement=${runsAction ? this._commandForElement : null}
         part=${partMap({ base: true, focused: this._focusRingManager.focused })}
-        role=${bindIf(link, 'link')}
+        role=${link ? 'link' : bindIf(radio, 'radio')}
         ${ariaBindings(nativeAria(this))}
-        .ariaPressed=${link ? null : this.getAttribute('aria-pressed')}
-        ?disabled=${this.disabled}
-        type=${ifDefined(link ? 'button' : this.type)}
+        .ariaPressed=${item ? groupPressed : hostPressed}
+        aria-checked=${bindIf(radio, selected)}
+        ?disabled=${this.disabled || Boolean(item?.disabled)}
+        type=${runsAction ? this.type : 'button'}
         @click=${this._handleClick}
       >
         ${this._renderContent()}
@@ -330,8 +370,10 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   protected abstract _renderContent(): TemplateResult;
 
   protected override render() {
-    if (this.href == null) {
-      return this._renderButton();
+    const item = this._groupItem;
+
+    if (this.href == null || item) {
+      return this._renderButton(false, item);
     }
 
     return this.disabled ? this._renderButton(true) : this._renderLinkButton();

@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers, its animations, its clipboard writes and the color panel eye dropper there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
 - #### Button
   - `name` and `value`, as on a native button. When the button submits its form, the form data gets the `name` with the `value`, and the `submitter` of the `submit` event has both. In a `method="dialog"` form, the value becomes the `returnValue` of the dialog. A button without `name` and `value` submits as before, with no `submitter`. The icon button does not get them, because its `name` is the name of the icon.
+  - `selected`, the selected state of the button in a button group. Outside a group, it changes neither the ARIA nor the look of the button.
 - #### Button group
   - The button group is a form control. Under its `name`, the form gets one entry for each selected value. `value` gets and sets the values of the selected buttons, and its attribute is a JSON array. A form reset restores the value of the first render, or a `defaultValue` that is set later. A disabled group sends nothing. A `<label for>` names the group, and a click on the label focuses the tab stop. `setCustomValidity()` makes the group invalid.
   - `igcChange` comes once for each user change of the value, after the change, with the new value. A switch in a single selection mode is one change. A click on a button without a value changes no value, so it emits no `igcChange`.
+  - `igc-button` is the button of the group. In a group, it has the look of a toggle button, and its `value` and `selected` make the selection. It ignores `variant`, `type`, `href`, the invoker command and its own `name`, and it is not the default button of its form. A button that leaves the group gets its own look and behavior back. A group can hold `igc-button` and `igc-toggle-button` elements together. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` too.
 - #### Checkbox
   - The `indeterminate` part is added to the `control` and `indicator` parts while the checkbox is indeterminate.
 - #### Color panel
@@ -139,6 +141,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Button group
   - `selectedItems` and the `selected-items` attribute. Use the `value` property instead.
   - `igcSelect` and `igcDeselect`. Use the `igcChange` event instead.
+  - `igc-toggle-button`. Use `igc-button` in the group instead. The next major version removes it.
 
 ### Removed
 - #### Themes
@@ -153,8 +156,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
   - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Button
+  - A button whose first render is in a disabled `<fieldset>` is enabled again with the fieldset. Before, it got the `disabled` attribute and stayed disabled. This also applies to the icon button.
 - #### Button group
   - The toggle buttons of a disabled group, or of a group in a disabled `<fieldset>`, look and act disabled in Firefox and Safari too. A click in a disabled fieldset no longer selects a button. [#2658](https://github.com/IgniteUI/igniteui-webcomponents/issues/2658)
+  - A toggle button takes the role, the disabled state and the tab order of a group only while it is a child of the group. Before, a toggle button deeper in the group, or one that left the group, kept them, but the group did not select it.
 - #### Calendar, Carousel, Navigation drawer
   - The components follow `dir="rtl"` on any ancestor, such as `<html>`, and a nested `dir="ltr"` or `dir="auto"`. The calendar mirrors its navigation buttons, the carousel mirrors its navigation buttons and keeps its indicators centered, and a `start` or `end` navigation drawer slides out past its own edge. Before, the carousel and the navigation drawer followed `dir` only on the element, or on `<body>` through a theme, and the calendar followed `dir` on an ancestor only in Chromium. A carousel or navigation drawer with `dir="rtl"` inside a `<body dir="rtl">` with a theme flipped twice and showed LTR. The carousel and the navigation drawer follow `dir`, not `--ig-dir`. Before, `--ig-dir: -1` without `dir` mirrored only parts of them, and a closed `start` drawer slid into view. [#2605](https://github.com/IgniteUI/igniteui-webcomponents/issues/2605)
 - #### Themes

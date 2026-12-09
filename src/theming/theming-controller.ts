@@ -1,5 +1,6 @@
 import { ContextEvent } from '@lit/context';
 import type {
+  CSSResultOrNative,
   ReactiveController,
   ReactiveControllerHost,
   ReactiveElement,
@@ -11,6 +12,7 @@ import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import { _globalThemeListeners, getTheme } from './config.js';
 import { type ThemeContext, themeContext } from './context.js';
 import type {
+  ComponentStyles,
   ComponentThemes,
   Theme,
   ThemeVariant,
@@ -20,15 +22,16 @@ import type {
 type ThemeProviderSource = 'uninitialized' | 'context' | 'global';
 
 type ElementClass = typeof ReactiveElement;
+type ElementStyles = readonly CSSResultOrNative[];
 
 /**
- * The sheets that the instances of an element class adopt, keyed by the theme
- * map, the class and `variant:theme`. The instances share them, so a theme
- * resolves once per class.
+ * The sheets that hosts adopt, keyed by the theme map, the element styles and
+ * `variant:theme`. Lit makes the element styles once per class, so the hosts of
+ * a class share them, and a theme resolves once per class.
  */
 const resolvedSheets = new WeakMap<
   ComponentThemes,
-  WeakMap<ElementClass, Map<string, ReadonlySet<CSSStyleSheet>>>
+  WeakMap<ElementStyles, Map<string, ReadonlySet<CSSStyleSheet>>>
 >();
 
 /** Set by the first theme provider. Until then, nothing can answer a request. */
@@ -72,28 +75,29 @@ function adoptsFirst(
   return true;
 }
 
-/** Returns the element styles of `ctor`, then the scrollbar, shared and theme styles. */
+/** Returns the element styles, then the scrollbar, shared and theme styles. */
 function resolveSheets(
-  ctor: ElementClass,
+  elementStyles: ElementStyles,
   themes: ComponentThemes,
   theme: Theme,
   variant: ThemeVariant
 ): ReadonlySet<CSSStyleSheet> {
-  const perClass = getOrInsertComputed(
+  const perStyles = getOrInsertComputed(
     resolvedSheets,
     themes,
     () => new WeakMap()
   );
-  const perTheme = getOrInsertComputed(perClass, ctor, () => new Map());
+  const perTheme = getOrInsertComputed(
+    perStyles,
+    elementStyles,
+    () => new Map()
+  );
 
   return getOrInsertComputed(perTheme, `${variant}:${theme}`, () => {
     const { shared, [theme]: themed } = themes[variant];
 
     return new Set(
-      [
-        ...ctor.elementStyles,
-        ...[scrollbars[variant][theme], shared, themed].flat(),
-      ]
+      [...elementStyles, ...[scrollbars[variant][theme], shared, themed].flat()]
         .filter((style) => style !== undefined)
         .map((style) => toSheet(style)!)
     );
@@ -133,6 +137,9 @@ class ThemingController implements ReactiveController {
 
   /** The element and theme sheets that this controller adopted last. */
   private _sheets = NO_SHEETS;
+
+  /** The styles that the host uses in place of its own, if any. */
+  private _replacement?: ComponentStyles;
 
   /** Ends the subscription to the theme provider that answered last. */
   private _unsubscribe?: () => void;
@@ -229,6 +236,26 @@ class ThemingController implements ReactiveController {
 
   //#endregion
 
+  //#region Style replacement
+
+  /**
+   * Adopts `styles` in place of the element styles and the themes of the host,
+   * or the own styles again without an argument. Call it after the host connects.
+   */
+  public useStyles(styles?: ComponentStyles): void {
+    if (styles === this._replacement) {
+      return;
+    }
+
+    this._replacement = styles;
+
+    if (this._sheets !== NO_SHEETS) {
+      this._adoptStyles();
+    }
+  }
+
+  //#endregion
+
   //#region Internal methods
 
   private _applyContextTheme({ theme, variant }: ThemeContext): void {
@@ -270,8 +297,9 @@ class ThemingController implements ReactiveController {
   private _adoptStyles(): void {
     const root = this._host.shadowRoot!;
     const resolved = resolveSheets(
-      this._host.constructor as ElementClass,
-      this._themes,
+      this._replacement?.styles ??
+        (this._host.constructor as ElementClass).elementStyles,
+      this._replacement?.themes ?? this._themes,
       this._theme,
       this._variant
     );

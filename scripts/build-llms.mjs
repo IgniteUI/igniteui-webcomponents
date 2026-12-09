@@ -182,6 +182,7 @@ function renderPage(element) {
 
   return [
     `# ${element.tagName}`,
+    deprecation(element),
     element.description?.trim() ?? '',
     [
       '```ts',
@@ -295,7 +296,12 @@ export async function buildLlmsFiles(manifest, destination) {
     ...section(
       'Components',
       elements.map((element) => {
-        const summary = firstSentence(element.description);
+        const summary = [
+          deprecation(element),
+          firstSentence(element.description),
+        ]
+          .filter(Boolean)
+          .join(' ');
         return `- [${element.tagName}](${pagePath(element.tagName)})${summary ? `: ${summary}` : ''}`;
       })
     ),

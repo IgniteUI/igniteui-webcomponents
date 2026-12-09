@@ -1,5 +1,7 @@
 # igc-toggle-button
 
+Deprecated: since 7.6.0. Use the button in a button group instead.
+
 The toggle button wraps a native button element and exposes additional `value` and `selected` properties.
 Use it in a button group to make a toolbar or a set of options.
 

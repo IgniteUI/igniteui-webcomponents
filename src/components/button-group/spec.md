@@ -18,6 +18,7 @@
       - [Form integration](#form-integration)
       - [Change events](#change-events)
       - [Disabled state](#disabled-state)
+      - [Members](#members)
       - [The toggle button](#the-toggle-button)
     - [Localization](#localization)
     - [Keyboard interactions](#keyboard-interactions)
@@ -51,6 +52,16 @@
     - [Labels](#labels)
     - [Disabled styles](#disabled-styles)
     - [Validity](#validity)
+    - [Member registration](#member-registration)
+    - [Membership](#membership)
+    - [Member selection](#member-selection)
+    - [Member ARIA](#member-aria)
+    - [Member keyboard navigation](#member-keyboard-navigation)
+    - [Member type and href](#member-type-and-href)
+    - [Member look](#member-look)
+    - [Member disabled state](#member-disabled-state)
+    - [Mixed groups](#mixed-groups)
+    - [Member motion](#member-motion)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -72,20 +83,22 @@
 |       8 | 2026-11-20 | Only a selection by the user animates a toggle button, also the button that a single selection deselects; a change from code and the first render show at once; no transitions with reduced motion; while a change shows at once, the transitions that the app sets on parts and slotted elements stop too |
 |       9 | 2026-11-27 | Test scenarios mirror the `With three buttons`, `Keyboard navigation` and `Toggle button tests` blocks |
 |      10 | 2026-12-09 | The group is a form control with `name`, `value` and `defaultValue`, a form reset restores the value of the first render, and `igcChange` reports a user change. `selectedItems`, `igcSelect` and `igcDeselect` are deprecated. A disabled group or fieldset disables its buttons in every browser |
+|      11 | 2026-12-09 | `igc-button` is the member of the group, with the look of a toggle button. `igc-toggle-button` is deprecated. The group defines `igc-button`, and a group can hold both kinds of member |
 
 ## Overview
 
-The `igc-button-group` groups a series of `igc-toggle-button` elements and adds layout, selection and keyboard
+The `igc-button-group` groups a series of `igc-button` elements and adds layout, selection and keyboard
 navigation across them, which is what makes a toolbar or a segmented control out of them. The group is a form
 control: under its `name`, the form gets one entry for each selected value.
 
-An `igc-toggle-button` wraps a native button and adds a `value` and a `selected` property.
+In the group, an `igc-button` is an item: its `value` and its `selected` property make the selection, and it has
+the look of the group. The deprecated `igc-toggle-button` is a member too, until the next major version.
 
 ```html
 <igc-button-group selection="single-required">
-  <igc-toggle-button value="left">Left</igc-toggle-button>
-  <igc-toggle-button value="center">Center</igc-toggle-button>
-  <igc-toggle-button value="right">Right</igc-toggle-button>
+  <igc-button value="left">Left</igc-button>
+  <igc-button value="center">Center</igc-button>
+  <igc-button value="right">Right</igc-button>
 </igc-button-group>
 ```
 
@@ -100,6 +113,7 @@ An `igc-toggle-button` wraps a native button and adds a `value` and a `selected`
 - **Keyboard navigation** with a roving tab index that follows the selection.
 - **A group-wide disabled state** that leaves the own state of each button intact.
 - **Runtime changes**: buttons added, removed or moved are reconciled into the selection and the tab order.
+- **`igc-button` members** with the look of the group, which ignore the variant and the form action of the button.
 
 ### Acceptance criteria
 
@@ -111,6 +125,8 @@ An `igc-toggle-button` wraps a native button and adds a `value` and a `selected`
 - In the single modes only the last selected button must survive the first render.
 - In single-required mode the selected button must not be deselectable through the UI.
 - Changing the selection mode at runtime must clear the selection.
+- An `igc-button` member must look and act as a toggle button, and get its own look and behavior back when it
+  leaves the group.
 - The elements must be integrated and themeable with the theming mechanism of the library.
 - The elements must follow the WAI-ARIA guidelines and be operable with a pointer and with the keyboard.
 
@@ -147,7 +163,7 @@ As a developer, I expect to be able to:
 The buttons are rendered as one connected surface, styled by the active theme, with distinct selected, focused and
 disabled states.
 
-**Motion.** Only a selection that the user makes animates a toggle button. In single selection, the button that the
+**Motion.** Only a selection that the user makes animates a button of the group. In single selection, the button that the
 group deselects for it animates too. A change from code shows at once. This applies to `selected`, `disabled` and
 `value`, and to the first render. The transitions turn back on in the first frame with no change from code, and
 a change from code while the transitions of a user change run joins them. With `prefers-reduced-motion: reduce`, nothing
@@ -159,8 +175,8 @@ animates.
 
 ```html
 <igc-button-group>
-  <igc-toggle-button value="1">First</igc-toggle-button>
-  <igc-toggle-button value="2">Second</igc-toggle-button>
+  <igc-button value="1">First</igc-button>
+  <igc-button value="2">Second</igc-button>
 </igc-button-group>
 ```
 
@@ -184,7 +200,7 @@ are marked selected, only the last one survives.
 
 Buttons added at runtime are folded into the selection and the tab order. The selection moves correctly between
 buttons that have no `value` and between buttons sharing the same one, buttons with an empty value still appear in
-`value`, and a toggle button that is not a direct child of the group is ignored.
+`value`, and a button that is not a direct child of the group is ignored.
 
 #### Form integration
 
@@ -195,8 +211,8 @@ attribute is a JSON array.
 ```html
 <form>
   <igc-button-group name="align" value='["left"]'>
-    <igc-toggle-button value="left">Left</igc-toggle-button>
-    <igc-toggle-button value="center">Center</igc-toggle-button>
+    <igc-button value="left">Left</igc-button>
+    <igc-button value="center">Center</igc-button>
   </igc-button-group>
 </form>
 ```
@@ -216,14 +232,33 @@ without a value changes no value, so it emits no `igcChange`. The deprecated `ig
 #### Disabled state
 
 `disabled` on the group disables every button, including those added while it is disabled, and restores the own
-disabled state of each button when it is lifted. A disabled `<fieldset>` around the group disables it too. A toggle
-button that its group disables has the `ig-group-disabled` custom state.
+disabled state of each button when it is lifted. A disabled `<fieldset>` around the group disables it too. A button
+that its group disables has the `ig-group-disabled` custom state.
+
+#### Members
+
+The direct `igc-button` and `igc-toggle-button` children of the group are its members, and a group can hold both
+kinds. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` and `igc-toggle-button`.
+
+An `igc-button` member has the look of a toggle button in each theme, with the `item-*` tokens of the group, and
+ignores `variant`. It renders a native `<button>` with no form action. Thus it ignores `type`, `href`, `command`,
+`commandfor` and its own `name`, and it is not the default button of its form. `selected` is its selected state. Its
+projected content and its `prefix` and `suffix` slots render in the look of a group item. A button that leaves the
+group gets its own look and behavior back. See the [button specification](../button/spec.md#in-a-button-group).
+
+```html
+<igc-button-group selection="multiple">
+  <igc-button value="bold"><igc-icon slot="prefix" name="bold"></igc-icon>Bold</igc-button>
+  <igc-button value="italic"><igc-icon slot="prefix" name="italic"></igc-icon>Italic</igc-button>
+</igc-button-group>
+```
 
 #### The toggle button
 
-`igc-toggle-button` exposes `value`, `selected` and `disabled`, plus `focus()`, `blur()` and `click()`. A `focus()`
-call before the first render applies after the render. It renders projected content, and takes its vertical sizing
-from the group or from a CSS variable set on it.
+`igc-toggle-button` is deprecated since 7.6.0. Use `igc-button` in the group instead. It works as a member until the
+next major version. It exposes `value`, `selected` and `disabled`, plus `focus()`, `blur()` and `click()`. A
+`focus()` call before the first render applies after the render. It renders projected content, and takes its
+vertical sizing from the group or from a CSS variable set on it.
 
 ### Localization
 
@@ -265,7 +300,9 @@ Disabled buttons are skipped, and the direction of the arrow keys follows the wr
 | `validationMessage` | None        | no        | `string`                                             | Not set      | The validation message of the control. It is empty when the control is valid. Read-only. |
 | `willValidate`  | None            | no        | `boolean`                                            | Not set      | Whether the control is a candidate for constraint validation. Read-only. |
 
-`igc-toggle-button`
+`igc-button` adds `selected` for the group. See the [button specification](../button/spec.md#properties-and-attributes).
+
+`igc-toggle-button` (deprecated since 7.6.0)
 
 | Property   | Attribute  | Reflected | Type      | Default | Description                        |
 | ---------- | ---------- | --------- | --------- | ------- | ---------------------------------- |
@@ -283,7 +320,7 @@ Disabled buttons are skipped, and the direction of the arrow keys follows the wr
 | `reportValidity`    | `(): boolean`               | Checks validity. As for a native control, an invalid control emits `invalid` and takes the focus. It shows its own validation messages, not the message of the browser. Returns `true` when the control is valid. |
 | `setCustomValidity` | `(message: string): void`   | Sets a custom validation message. The control is invalid while the message is not empty. An empty string removes the custom error. |
 
-`igc-toggle-button`
+`igc-toggle-button` (deprecated since 7.6.0)
 
 | Method  | Signature                        | Description                        |
 | ------- | -------------------------------- | ---------------------------------- |
@@ -305,7 +342,7 @@ Emitted by `igc-button-group`, for user interaction only.
 
 | Component           | Name    | Description                        |
 | ------------------- | ------- | ---------------------------------- |
-| `igc-button-group`  | default | The toggle buttons of the group.    |
+| `igc-button-group`  | default | The buttons of the group.           |
 | `igc-toggle-button` | default | The content of the button.          |
 
 ### CSS Shadow parts
@@ -323,6 +360,7 @@ Emitted by `igc-button-group`, for user interaction only.
 | `Button Group`  | `button-group.spec.ts`  |
 | `Toggle Button` | `toggle-button.spec.ts` |
 | `Button group form` | `button-group-form.spec.ts` |
+| `Button group members` | `button-group-member.spec.ts` |
 
 ### With three buttons
 
@@ -404,7 +442,8 @@ The groups follow the nested `describe` blocks of `Keyboard navigation`.
 32. The button passes the accessibility audit, renders correctly and is initialized with its default state.
 33. The rendered attributes are correct, and `value`, `selected`, `disabled` and `aria-label` are applied. A change
     of `aria-label` reaches the native button.
-34. `focus()`, `blur()` and `click()` behave as expected.
+34. `focus()`, `blur()` and `click()` behave as expected. A toggle button takes the semantics of its parent group
+    only, not of a group further up.
 
 ### Host ARIA
 
@@ -471,18 +510,79 @@ Generated by `runValueStateMotionTests` in the Material theme.
 
 49. `setCustomValidity()` makes the group invalid and stops the submit, and an empty message makes it valid again.
 
+### Member registration
+
+50. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` and `igc-toggle-button`.
+
+### Membership
+
+51. A button that moves into a group, or that code adds to it, is a member. A button deeper in the group is not.
+
+### Member selection
+
+52. The members follow each selection mode. In each mode, `igcChange` comes once for each change, and `value`
+    selects the members. A selected member sets the value on the first render, and a member selected from code is
+    reconciled.
+
+### Member ARIA
+
+53. The group passes the accessibility audit in each mode. A member is a radio with `aria-checked` in the single
+    modes, and has `aria-pressed` in the multiple mode. Its host `aria-pressed` is ignored in each mode, and its host
+    `aria-label` names it.
+
+### Member keyboard navigation
+
+54. Each single mode has one tab stop, which follows the selection, and the multiple mode makes each member a tab
+    stop. In each single mode, the arrow keys move the focus and the selection, with `igcChange`. `click()` selects.
+
+### Member type and href
+
+55. In a group, a `submit` or `reset` member neither submits nor resets its form, is not the default button for
+    <kbd>Enter</kbd>, and a member with `href` renders a button. After it leaves the group, it submits and links
+    again.
+
+### Member look
+
+56. In the Material theme, members look as toggle buttons at rest, selected and disabled. Content in the `prefix` and
+    `suffix` slots renders in order, and a slotted icon has the look of an icon in a toggle button. A member ignores
+    its `variant`, and gets the look of its variant back after it leaves the group.
+
+### Member disabled state
+
+57. The members of a disabled group and of a group in a disabled fieldset look as a disabled member, have the
+    `ig-group-disabled` state and a disabled native button, and get no `disabled` attribute. In the fieldset,
+    `disabled` reads `true`. The groups pass the accessibility audit. A click in a disabled group selects nothing,
+    and the members are enabled again with the fieldset.
+
+### Mixed groups
+
+58. In a group with both kinds of member, the selection, the tab stop and the focus move across both kinds, and the
+    group passes the accessibility audit.
+
+### Member motion
+
+Generated by `runValueStateMotionTests` in the Material theme, with `igc-button` members.
+
+59. A click on a member starts transitions, a change from code and a first render in the changed state start none,
+    and with reduced motion a click starts none.
+
 ### Not covered by the suite
 
 - The vertical sizing of a button through a CSS variable is not covered.
-- CI runs only Chromium. Run the `Disabled styles` block in Firefox and WebKit too, because they do not support
-  `:host-context()`, which the toggle button used before.
+- CI runs only Chromium. Run the `Disabled styles` and `Member disabled state` blocks in Firefox and WebKit too,
+  because they do not support `:host-context()`, which the toggle button used before.
+- The suite compares the member look with the toggle button look in Material light only. The other themes, the dark
+  variants, hover, focus and active were compared once with a computed-style probe.
 
 ## Assumptions and limitations
 
 - While a change from code shows at once, the control turns off every transition in its shadow tree and on its
   slotted elements with `!important`. A transition that the app sets with `::part()` or on slotted content does not
   run in those frames either. The transitions turn on again in the first frame with no change from code.
-- Only direct `igc-toggle-button` children are members of the group.
+- Only direct `igc-button` and `igc-toggle-button` children are members of the group.
+- A member `igc-button` is a form control of its own, so in a disabled fieldset its `disabled` reads `true`, and a
+  selected member has the look of a selected disabled button. A selected toggle button there has the look of an
+  unselected disabled one. In a disabled group, both kinds keep `disabled` as `false` and look the same.
 - Changing the selection from code emits no events; only user interaction does.
 - Changing the selection mode at runtime clears the selection rather than migrating it.
 - In single-required mode a selection, once made, cannot be cleared through the UI.
@@ -490,7 +590,7 @@ Generated by `runValueStateMotionTests` in the Material theme.
 - The selection is driven through `value` or through the buttons.
 - The `value` attribute is a JSON array.
 - The group has no `required`. A failed submit does not move the focus into an invalid group.
-- Only the group, and a disabled fieldset around it, disable a toggle button. Another disabled ancestor does not.
+- Only the group, and a disabled fieldset around it, disable a member. Another disabled ancestor does not.
 - A click on a button without a value emits no `igcChange`, because the value does not change.
 - The browser does not restore the selection on back navigation.
 
@@ -505,6 +605,8 @@ Generated by `runValueStateMotionTests` in the Material theme.
 - `aria-orientation` mirrors the alignment of the group.
 - Each button exposes its selected and disabled state, and is named by its projected content or by its
   `aria-label`. The host `aria-label` is forwarded to the native button, also after a change.
+- The group gives an `igc-button` member its semantics: `role="radio"` with `aria-checked` in the single selection
+  modes, and `aria-pressed` in the multiple mode. The host `aria-pressed` of a member is ignored.
 - The toggle button forwards the host `aria-labelledby` and `aria-describedby` to its native button.
 
 ### Keyboard support

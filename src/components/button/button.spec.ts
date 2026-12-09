@@ -111,6 +111,32 @@ describe('Button tests', () => {
         </button>`
       );
     });
+
+    it('reflects selected property', async () => {
+      expect(button.selected).to.be.false;
+
+      button.selected = true;
+      await elementUpdated(button);
+
+      expect(button).to.have.attribute('selected');
+    });
+
+    it('changes neither the ARIA nor the look for selected outside a group', async () => {
+      const native = button.renderRoot.querySelector('[part~="base"]')!;
+      const look = () => {
+        const { color, backgroundColor, borderColor } =
+          getComputedStyle(native);
+        return { color, backgroundColor, borderColor };
+      };
+      const before = look();
+
+      button.selected = true;
+      await elementUpdated(button);
+
+      expect(native.hasAttribute('aria-pressed')).to.be.false;
+      expect(native.hasAttribute('aria-checked')).to.be.false;
+      expect(look()).to.eql(before);
+    });
   });
 
   describe('Link button', () => {
@@ -703,6 +729,26 @@ describe('Button tests', () => {
       expect(button.disabled).to.be.false;
     });
 
+    it('is enabled with a fieldset that was disabled on its first render', async () => {
+      const fieldset = await fixture<HTMLFieldSetElement>(html`
+        <fieldset disabled>
+          <igc-button>Save</igc-button>
+        </fieldset>
+      `);
+      const inFieldset = fieldset.querySelector(IgcButtonComponent.tagName)!;
+      await elementUpdated(inFieldset);
+
+      expect(inFieldset.disabled).to.be.true;
+      expect(inFieldset.hasAttribute('disabled')).to.be.false;
+
+      fieldset.disabled = false;
+      await elementUpdated(inFieldset);
+
+      expect(inFieldset.disabled).to.be.false;
+      expect(inFieldset.renderRoot.querySelector('button')!.disabled).to.be
+        .false;
+    });
+
     /** Clicks the native button of `target`, as a user does. */
     const clickBase = (target: IgcButtonComponent): void =>
       simulateClick(target.renderRoot.querySelector('[part~="base"]')!);
@@ -1062,4 +1108,34 @@ describe('Button tests', () => {
   `);
 
   runFocusBeforeRenderTests(html`<igc-button>Label</igc-button>`);
+
+  describe('Button group', () => {
+    it('is a standalone button until the group module loads, then joins the group', async () => {
+      // This file does not load the group module before this spec.
+      const container = await fixture<HTMLElement>(html`
+        <div>
+          <igc-button-group>
+            <igc-button value="a">A</igc-button>
+          </igc-button-group>
+        </div>
+      `);
+      const inGroup = container.querySelector(IgcButtonComponent.tagName)!;
+      const role = () =>
+        inGroup.renderRoot
+          .querySelector('[part~="base"]')!
+          .getAttribute('role');
+      await elementUpdated(inGroup);
+
+      expect(role()).to.be.null;
+
+      const { default: IgcButtonGroupComponent } =
+        await import('../button-group/button-group.js');
+      defineComponents(IgcButtonGroupComponent);
+      const group = container.querySelector(IgcButtonGroupComponent.tagName)!;
+      await elementUpdated(group);
+      await elementUpdated(inGroup);
+
+      expect(role()).to.equal('radio');
+    });
+  });
 });

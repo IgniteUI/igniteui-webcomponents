@@ -117,10 +117,10 @@ export const Default: Story = {
       .value=${orDefault(value)}
       .defaultValue=${orDefault(defaultValue)}
     >
-      <igc-toggle-button value="day">Day</igc-toggle-button>
-      <igc-toggle-button value="week" selected>Week</igc-toggle-button>
-      <igc-toggle-button value="month">Month</igc-toggle-button>
-      <igc-toggle-button value="year">Year</igc-toggle-button>
+      <igc-button value="day">Day</igc-button>
+      <igc-button value="week" selected>Week</igc-button>
+      <igc-button value="month">Month</igc-button>
+      <igc-button value="year">Year</igc-button>
     </igc-button-group>
   `,
 };
@@ -142,19 +142,19 @@ export const TextEditor: Story = {
     ];
     const state = { marks: [] as string[], align: 'left', list: '' };
 
-    const toggles = (
+    const buttons = (
       items: [value: string, label: string, icon: string][],
       selected?: string
     ) =>
       items.map(
         ([value, label, icon]) => html`
-          <igc-toggle-button
+          <igc-button
             value=${value}
             aria-label=${label}
             ?selected=${value === selected}
           >
             <igc-icon name=${icon}></igc-icon>
-          </igc-toggle-button>
+          </igc-button>
         `
       );
 
@@ -213,7 +213,7 @@ export const TextEditor: Story = {
             aria-label="Text style"
             @igcChange=${sync('marks')}
           >
-            ${toggles([
+            ${buttons([
               ['bold', 'Bold', 'bold'],
               ['italic', 'Italic', 'italic'],
               ['underline', 'Underline', 'underline'],
@@ -225,7 +225,7 @@ export const TextEditor: Story = {
             aria-label="Alignment"
             @igcChange=${sync('align')}
           >
-            ${toggles(
+            ${buttons(
               [
                 ['left', 'Align left', 'align-left'],
                 ['center', 'Align center', 'align-center'],
@@ -241,7 +241,7 @@ export const TextEditor: Story = {
             aria-label="List"
             @igcChange=${sync('list')}
           >
-            ${toggles([
+            ${buttons([
               ['bulleted', 'Bulleted list', 'list-bulleted'],
               ['numbered', 'Numbered list', 'list-numbered'],
             ])}
@@ -350,13 +350,13 @@ export const ToolPalette: Story = {
         >
           ${tools.map(
             ({ value, label, icon }, index) => html`
-              <igc-toggle-button
+              <igc-button
                 value=${value}
                 aria-label=${label}
                 ?selected=${index === 0}
               >
                 <igc-icon name=${icon}></igc-icon>
-              </igc-toggle-button>
+              </igc-button>
             `
           )}
         </igc-button-group>
@@ -469,7 +469,7 @@ export const SearchFilters: Story = {
           >
             ${amenities.map(
               ({ value, label }) => html`
-                <igc-toggle-button value=${value}>${label}</igc-toggle-button>
+                <igc-button value=${value}>${label}</igc-button>
               `
             )}
           </igc-button-group>
@@ -481,9 +481,9 @@ export const SearchFilters: Story = {
             aria-labelledby="bg-rating"
             @igcChange=${update}
           >
-            <igc-toggle-button value="3.5">3.5 and up</igc-toggle-button>
-            <igc-toggle-button value="4">4 and up</igc-toggle-button>
-            <igc-toggle-button value="4.5">4.5 and up</igc-toggle-button>
+            <igc-button value="3.5">3.5 and up</igc-button>
+            <igc-button value="4">4 and up</igc-button>
+            <igc-button value="4.5">4.5 and up</igc-button>
           </igc-button-group>
         </div>
         <div class="bg-row">
@@ -559,13 +559,9 @@ export const NotificationSettings: Story = {
             selection="single-required"
             aria-labelledby="bg-frequency"
           >
-            <igc-toggle-button value="instant" disabled
-              >Instant</igc-toggle-button
-            >
-            <igc-toggle-button value="daily" selected>
-              Daily digest
-            </igc-toggle-button>
-            <igc-toggle-button value="weekly">Weekly digest</igc-toggle-button>
+            <igc-button value="instant" disabled>Instant</igc-button>
+            <igc-button value="daily" selected>Daily digest</igc-button>
+            <igc-button value="weekly">Weekly digest</igc-button>
           </igc-button-group>
           <small class="muted">Instant emails need the Pro plan.</small>
         </div>
@@ -576,13 +572,9 @@ export const NotificationSettings: Story = {
             selection="multiple"
             aria-labelledby="bg-topics"
           >
-            <igc-toggle-button value="mentions" selected>
-              Mentions
-            </igc-toggle-button>
-            <igc-toggle-button value="comments" selected>
-              Comments
-            </igc-toggle-button>
-            <igc-toggle-button value="releases">Releases</igc-toggle-button>
+            <igc-button value="mentions" selected>Mentions</igc-button>
+            <igc-button value="comments" selected>Comments</igc-button>
+            <igc-button value="releases">Releases</igc-button>
           </igc-button-group>
         </div>
         <div>
@@ -592,4 +584,38 @@ export const NotificationSettings: Story = {
       </form>
     `;
   },
+};
+
+export const ToggleButtons: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`igc-toggle-button` is deprecated since 7.6.0. Use `igc-button` in the group instead. Until the next major version, the group still takes toggle buttons, and one group can hold both kinds. This story keeps a group of toggle buttons next to a group of `igc-button` elements, so the two looks can be compared.',
+      },
+    },
+  },
+  render: () => html`
+    ${styles}
+    <div class="bg-stack">
+      <div class="bg-field">
+        <span class="bg-label" id="bg-toggles"
+          >Toggle buttons (deprecated)</span
+        >
+        <igc-button-group aria-labelledby="bg-toggles">
+          <igc-toggle-button value="day">Day</igc-toggle-button>
+          <igc-toggle-button value="week" selected>Week</igc-toggle-button>
+          <igc-toggle-button value="month">Month</igc-toggle-button>
+        </igc-button-group>
+      </div>
+      <div class="bg-field">
+        <span class="bg-label" id="bg-buttons">Buttons</span>
+        <igc-button-group aria-labelledby="bg-buttons">
+          <igc-button value="day">Day</igc-button>
+          <igc-button value="week" selected>Week</igc-button>
+          <igc-button value="month">Month</igc-button>
+        </igc-button-group>
+      </div>
+    </div>
+  `,
 };

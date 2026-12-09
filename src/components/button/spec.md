@@ -14,6 +14,7 @@
       - [Basic initialization](#basic-initialization)
       - [Rendering as an anchor](#rendering-as-an-anchor)
       - [Form integration](#form-integration)
+      - [In a button group](#in-a-button-group)
       - [Invoker commands](#invoker-commands)
       - [The icon button](#the-icon-button)
     - [Localization](#localization)
@@ -34,6 +35,7 @@
     - [Host ARIA](#host-aria)
     - [Naming](#naming)
     - [Hidden ancestor](#hidden-ancestor)
+    - [Button group](#button-group)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -59,6 +61,7 @@
 |      12 | 2026-11-12 | A `commandfor` set or changed while the button is detached resolves once it is attached |
 |      13 | 2026-11-27 | Test scenarios mirror the `Naming` and `Icon button tests` blocks                    |
 |      14 | 2026-12-09 | `igc-button` gets `name` and `value`, which the form data gets when the button submits the form |
+|      15 | 2026-12-09 | `igc-button` gets `selected` and is an item of a button group; a button whose first render is in a disabled fieldset is enabled again with the fieldset |
 
 ## Overview
 
@@ -83,6 +86,7 @@ Commands API.
 - **Invoker commands**: `command` and `commandfor` operate a popover, a native dialog or a component of the
   library without a line of script.
 - **Prefix and suffix slots** on the regular button for icons and other decoration.
+- **Button group items**: in an `igc-button-group`, `igc-button` is an item that the group selects.
 - **A disabled state** that is both visual and behavioral.
 
 ### Acceptance criteria
@@ -156,7 +160,8 @@ again. This also applies to a link in a disabled fieldset.
 
 The button is a form-associated custom element. `form` resolves the form it belongs to, through the closest
 ancestor `<form>` or the `form` attribute, and a `submit` or `reset` type performs that action. The button follows
-the disabled state of an ancestor fieldset. `click()` simulates a click, including the form action.
+the disabled state of an ancestor fieldset, also when the fieldset is disabled at the first render of the button.
+`click()` simulates a click, including the form action.
 
 As for a native button, the form action runs after the `click` listeners, and not when one of them cancels the click
 or disables the button. A `submit` button without `href` counts as a submit button of the form: when it is the first
@@ -182,6 +187,26 @@ them. In a `method="dialog"` form, the value becomes the `returnValue` of the di
   <igc-button type="submit" name="action" value="publish">Publish</igc-button>
 </form>
 ```
+
+#### In a button group
+
+An `igc-button` that is a child of an `igc-button-group` is an item of the group. The
+[button group](../button-group/spec.md) selects it, and its `value` goes into the value of the group while it is
+selected. `selected` is the selected state of the item. Outside a group, `selected` changes neither the ARIA nor the
+look of the button.
+
+```html
+<igc-button-group name="align" selection="single-required">
+  <igc-button value="left" selected>Left</igc-button>
+  <igc-button value="center">Center</igc-button>
+  <igc-button value="right">Right</igc-button>
+</igc-button-group>
+```
+
+In a group, the button has the look of a group item and ignores `variant`. It renders a native `<button>` with no
+form action. Thus it ignores `type`, `href`, `command`, `commandfor` and its own `name`. It is not the default button
+of its form. The group gives it a role and its disabled state (see [Accessibility](#accessibility)). The own
+`disabled` of the button does not change. When the button leaves the group, its look and its behavior come back.
 
 #### Invoker commands
 
@@ -246,7 +271,8 @@ Shared by `igc-button` and `igc-icon-button`:
 | --------- | --------- | --------- | ------------------------------------------------- | ----------- | ------------------------------- |
 | `variant` | `variant` | yes       | `"contained" \| "outlined" \| "flat" \| "fab"`    | `contained` | The visual variant of the button. |
 | `name`    | `name`    | no        | `string \| undefined`                             | Not set     | The name sent with `value` when the button submits its form. |
-| `value`   | `value`   | no        | `string \| undefined`                             | Not set     | The value sent under `name` when the button submits its form. |
+| `value`   | `value`   | no        | `string \| undefined`                             | Not set     | The value sent under `name` when the button submits its form. In a button group, the group value holds it while the button is selected. |
+| `selected` | `selected` | yes      | `boolean`                                         | `false`     | Whether the button is selected. It has an effect only in a button group. |
 
 `igc-icon-button` adds:
 
@@ -302,39 +328,40 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 2. The `disabled`, `variant` and `type` properties are reflected, and a change of the host `aria-label` reaches the
    native button.
 3. The shadow DOM structure is correct.
+4. `selected` is reflected. Outside a button group, it changes neither the ARIA nor the look of the button.
 
 ### Link button
 
-4. A button with an `href` is initialized with its default values and passes the accessibility audit.
-5. The `disabled` and `variant` properties are reflected, and so are the link properties.
-6. The shadow DOM structure of the anchor is correct.
-7. The anchor keeps the native link role.
-8. A disabled link, also in a disabled fieldset, renders a disabled `<button>` with `role="link"`, cannot take
+5. A button with an `href` is initialized with its default values and passes the accessibility audit.
+6. The `disabled` and `variant` properties are reflected, and so are the link properties.
+7. The shadow DOM structure of the anchor is correct.
+8. The anchor keeps the native link role.
+9. A disabled link, also in a disabled fieldset, renders a disabled `<button>` with `role="link"`, cannot take
    focus, dispatches no click, also to ancestor capture listeners, and passes the accessibility audit. It renders
    the anchor again when it is enabled again.
 
 ### Events tests
 
-9. The focus states are correct across the light and the shadow DOM.
+10. The focus states are correct across the light and the shadow DOM.
 
 ### Invoker Commands API
 
-10. The `command` attribute is reflected onto the native button and follows a change of the property.
-11. `commandForElement` resolves from a string id and accepts an element reference, and `commandfor` resolves a
+11. The `command` attribute is reflected onto the native button and follows a change of the property.
+12. `commandForElement` resolves from a string id and accepts an element reference, and `commandfor` resolves a
     target appended after the first render. A `commandfor` set before the button is attached, or changed while it
     is detached, resolves once it is attached.
-12. A native popover is shown, hidden and toggled on repeated clicks.
-13. A native dialog is opened as modal and closed.
+13. A native popover is shown, hidden and toggled on repeated clicks.
+14. A native dialog is opened as modal and closed.
 
 ### Form integration tests
 
-14. The button is form associated, and submits and resets the form it belongs to. The submit comes after the `click`
+15. The button is form associated, and submits and resets the form it belongs to. The submit comes after the `click`
     listeners on the host. A listener that cancels the click stops the submit and the reset, and a listener that
     disables the button stops the submit.
-15. It follows the disabled state of an ancestor. <kbd>Enter</kbd> in a field clicks it as the default button, also in
-    a form with two text fields. While disabled, it stops the <kbd>Enter</kbd> submission. With `href`, it is not the
-    default button.
-16. `name` and `value` are not reflected. A submit by the button, also through <kbd>Enter</kbd> and through the `form`
+16. It follows the disabled state of an ancestor, also of a fieldset that is disabled at its first render, which
+    enables it again. <kbd>Enter</kbd> in a field clicks it as the default button, also in a form with two text
+    fields. While disabled, it stops the <kbd>Enter</kbd> submission. With `href`, it is not the default button.
+17. `name` and `value` are not reflected. A submit by the button, also through <kbd>Enter</kbd> and through the `form`
     attribute, sends them, also an empty value, and the `submitter` has them. A submit by another button or from code
     does not send them, and neither does a disabled button, a reset button or a link. The form has the same children after the
     submit, also when validation blocks it. Without a name and a value, the `submitter` is `null`. In a
@@ -342,50 +369,57 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 
 ### Icon button tests
 
-17. The component renders a native button, and an anchor when `href` is set.
-18. It is created with its default values.
-19. The `name`, `collection`, `mirrored`, `href`, `rel`, `target`, `download` and `disabled` properties are
+18. The component renders a native button, and an anchor when `href` is set.
+19. It is created with its default values.
+20. The `name`, `collection`, `mirrored`, `href`, `rel`, `target`, `download` and `disabled` properties are
     applied, and a change of the host `aria-label` reaches the link.
-20. Every anchor-specific property is applied to the wrapped base element.
-21. A disabled link renders a disabled `<button>` with `role="link"`, cannot take focus, and passes the
+21. Every anchor-specific property is applied to the wrapped base element.
+22. A disabled link renders a disabled `<button>` with `role="link"`, cannot take focus, and passes the
     accessibility audit.
-22. The host `aria-expanded` and `aria-haspopup` reach the native button, and the icon button passes the
+23. The host `aria-expanded` and `aria-haspopup` reach the native button, and the icon button passes the
     accessibility audit.
-23. A submit by the icon button does not send the icon name as form data, and the `submitter` is `null`.
+24. A submit by the icon button does not send the icon name as form data, and the `submitter` is `null`.
 
 ### Host ARIA
 
-24. The shared suite (`runHostAriaTests`) runs for the button and for the icon button as a link. The host
+25. The shared suite (`runHostAriaTests`) runs for the button and for the icon button as a link. The host
     `aria-label`, also after a change and a removal, and `aria-labelledby` name the native element, and
     `aria-describedby` describes it. With a host `aria-label`, the element passes the accessibility audit.
 
 ### Naming
 
-25. The host `aria-labelledby` wins over a `<label>`, and the `<label>` names the native button again after its
+26. The host `aria-labelledby` wins over a `<label>`, and the `<label>` names the native button again after its
     removal. A `<label for>` names the native button, and a host `aria-label` wins over it.
-26. A `<label>` that is added after the render names the button on focus, and an `igc-tooltip` that anchors to the
+27. A `<label>` that is added after the render names the button on focus, and an `igc-tooltip` that anchors to the
     button describes it.
-27. A link and a disabled link keep the host `aria-label` and `aria-describedby`. An empty `aria-label` is not
+28. A link and a disabled link keep the host `aria-label` and `aria-describedby`. An empty `aria-label` is not
     forwarded.
-28. The host `aria-pressed` reaches the native button, also after a change and a removal, and passes the
+29. The host `aria-pressed` reaches the native button, also after a change and a removal, and passes the
     accessibility audit. A link and a disabled link do not get it.
-29. The host `aria-expanded`, `aria-haspopup` and `aria-controls` reach the native button, also after a change, a
+30. The host `aria-expanded`, `aria-haspopup` and `aria-controls` reach the native button, also after a change, a
     removal and each set of `ariaControlsElements`, and pass the accessibility audit. A link and a disabled link
     keep them. An empty value and an `aria-controls` that references no element are not forwarded.
 
 ### Hidden ancestor
 
-30. The button and a slotted icon hide at the same time as a hidden ancestor in each theme, at rest and after a focus or
+31. The button and a slotted icon hide at the same time as a hidden ancestor in each theme, at rest and after a focus or
     a hover: no element transitions `visibility` or sets it to `visible`.
-31. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+32. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
     that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
     `disabled` set does not cancel an earlier call on another element. The suite runs for the button and the icon
     button.
 
+### Button group
+
+33. A button in an `igc-button-group` element is a standalone button while the group is not defined. It joins the
+    group when the group module loads later.
+
 ### Not covered by the suite
 
+- The button as an item of a button group is covered by `button-group-member.spec.ts` (see the
+  [button group specification](../button-group/spec.md)).
 - The `prefix` and `suffix` slots of the regular button are not covered.
 - The `fab` variant is not asserted separately from the other variants.
 - Custom `--`-prefixed commands on components of the library are covered by the suites of those components rather
@@ -394,6 +428,9 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 ## Assumptions and limitations
 
 - `type` and the form behavior are ignored while the component renders as an anchor.
+- `selected` has an effect only in a button group. A standalone toggle button uses the host `aria-pressed`.
+- Only a child of an `igc-button-group` is an item of the group. A button deeper in the group, or one in a slot of
+  another element in the group, is a standalone button.
 - A custom element cannot be the `submitter` of a form. While `igc-button` has a `name` or a `value`, a hidden native
   submit button with the same `name` and `value` is in the form for the duration of the submit, and it is the
   `submitter` of the `submit` event. It leaves the form before the submit returns. Without a `name` and a `value`, the `submitter` is `null`.
@@ -421,6 +458,9 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
   button names it, but a host `aria-label` wins, as for a native button.
 - A host `aria-pressed` reaches the native button, so a button can be a toggle button, such as the like action of
   a chat message. The link role does not allow `aria-pressed`, so a link and a disabled link do not get it.
+- In a button group, the group gives the native button its semantics: `role="radio"` with `aria-checked` in the
+  single selection modes, and `aria-pressed` in the multiple mode. The host `aria-pressed` is ignored. A disabled
+  group, or a group in a disabled fieldset, disables the native button.
 - A host `aria-expanded`, `aria-haspopup` and `aria-controls` reach the native element, also as a link and a
   disabled link, so a button that opens a menu, a panel or a drawer exposes its state. `aria-controls` goes by
   element reference.

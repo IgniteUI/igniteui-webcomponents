@@ -1,0 +1,5 @@
+// The native button of a group item: the `toggle` part of `igc-toggle-button`,
+// or the `base` part of an `igc-button` in a group. `:is()` and `:where()` keep
+// the specificity of one part selector.
+$item-part: ":is([part~='toggle'], [part~='base'])";
+$item-focused-part: "#{$item-part}:where([part~='focused'])";

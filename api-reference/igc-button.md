@@ -7,6 +7,10 @@ The button has several visual variants. It renders as an anchor (`<a>`)
 element when the `href` attribute is set. It is form-associated and can
 act as a native `submit` or `reset` control.
 
+In a button group, the button is an item of the group: it takes the look
+of the group, ignores `variant`, `type` and `href`, and a click changes the
+selection of the group.
+
 ```ts
 import { defineComponents, IgcButtonComponent } from 'igniteui-webcomponents';
 
@@ -24,7 +28,10 @@ defineComponents(IgcButtonComponent);
 - `name`: `string | undefined`. Attribute: `name`.
   The name sent with `value` when the button submits its form.
 - `value`: `string | undefined`. Attribute: `value`.
-  The value sent under `name` when the button submits its form.
+  The value sent under `name` when the button submits its form. In a button
+  group, the group value holds it while the button is selected.
+- `selected`: `boolean`. Default: `false`. Attribute: `selected`, reflected.
+  Whether the button is selected. It has an effect only in a button group.
 - `type`: `'button' | 'reset' | 'submit'`. Default: `'button'`. Attribute: `type`, reflected.
   The type of the button, which determines its behavior and semantics.
   - `'button'` – no default action; useful for custom JavaScript handlers.

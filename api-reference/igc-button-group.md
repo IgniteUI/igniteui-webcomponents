@@ -1,6 +1,8 @@
 # igc-button-group
 
-Groups a series of toggle buttons together, exposing features such as layout and selection.
+Groups a series of buttons together, exposing features such as layout and selection.
+The deprecated toggle button also works in the group until the next major
+version.
 
 ```ts
 import { defineComponents, IgcButtonGroupComponent } from 'igniteui-webcomponents';
@@ -76,7 +78,7 @@ defineComponents(IgcButtonGroupComponent);
 
 ## Slots
 
-- default: Renders the toggle buttons of the group.
+- default: Renders the buttons of the group.
 
 ## CSS parts
 
