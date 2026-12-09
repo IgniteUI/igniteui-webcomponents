@@ -6,12 +6,14 @@ With the Ignite UI Theming MCP server, AI assistants can generate production-rea
 
 ## VS Code
 
-Create or edit `.vscode/mcp.json` in your project:
+Create or edit `.mcp.json` in the workspace root. VS Code reads this file, and so do Claude Code and GitHub Copilot. The older `.vscode/mcp.json` (with a `servers` key) is deprecated, so do not create it.
+
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "igniteui-theming": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "igniteui-theming", "igniteui-theming-mcp"]
     }

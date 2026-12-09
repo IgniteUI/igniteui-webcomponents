@@ -17,7 +17,7 @@ Check whether the current working directory contains a valid Web Components + Ig
 - Note the package layout: `igniteui-webcomponents` (MIT). The commercial packages are `igniteui-webcomponents-grids` (trial) / `@infragistics/igniteui-webcomponents-grids` (licensed), `igniteui-webcomponents-charts` (trial) / `@infragistics/igniteui-webcomponents-charts` (licensed), `igniteui-webcomponents-core` (trial) / `@infragistics/igniteui-webcomponents-core` (licensed), `igniteui-dockmanager` (trial) / `@infragistics/igniteui-dockmanager` (licensed).
 - Note the host setup: plain Lit/vanilla app, or a framework wrapper (React/Angular/Vue). If the app uses a wrapper, follow [`igniteui-wc-integrate-with-framework`](../../igniteui-wc-integrate-with-framework/SKILL.md) for registration and event binding, not the raw `defineComponents` pattern.
 - Note whether **Sass** is configured (a `.scss` entry file, `sass` in `devDependencies`, or a bundler Sass plugin). This decides the Phase 3 output format: CSS or Sass.
-- **Check the MCP configuration for all four required server entries**: a Figma entry (`figma` or `figma-desktop`), `igniteui-cli`, `igniteui-theming`, and `playwright`. Look in the config file that your client reads (`.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json`, …). If `igniteui-cli` or `igniteui-theming` is missing, run `npx -y igniteui-cli ai-config` yourself from the project root. Use `ig ai-config` when `igniteui-cli` is installed globally. The command configures both servers and copies the Agent Skills. It keeps the existing entries.
+- **Check the MCP configuration for all four required server entries**: a Figma entry (`figma` or `figma-desktop`), `igniteui-cli`, `igniteui-theming`, and `playwright`. Look in the config file that your client reads (`.mcp.json`, `.cursor/mcp.json`, …). If `igniteui-cli` or `igniteui-theming` is missing, run `npx -y igniteui-cli ai-config` yourself from the project root. Use `ig ai-config` when `igniteui-cli` is installed globally. The command configures both servers and copies the Agent Skills. It keeps the existing entries.
 
   Add a missing Figma entry and `playwright` from [mcp-setup.md](mcp-setup.md). Projects scaffolded with `npx igniteui-cli new` already have `igniteui-cli` **and** `igniteui-theming` configured. Usually, they do not have Figma and Playwright. The tools of newly configured servers appear only after a reload. Ask the user to reload, then stop.
 - Tell the user: "Found an existing Ignite UI Web Components project. Proceeding with the Figma workflow."
@@ -47,10 +47,10 @@ If the user confirms scaffolding:
 3. Create the project:
 
    ```bash
-   npx -y igniteui-cli new <project-name> --framework=webcomponents --type=igc-ts --template=<empty|side-nav|side-nav-mini> --assistants=<generic|vscode|cursor|gemini|junie> --agents=<generic|claude|copilot|cursor|…>
+   npx -y igniteui-cli new <project-name> --framework=webcomponents --type=igc-ts --template=<empty|side-nav|side-nav-mini> --assistants=<generic|cursor|gemini|junie> --agents=<generic|claude|copilot|cursor|…>
    ```
 
-   `--assistants` selects the MCP config file: `generic` → `.mcp.json` (the default; Claude Code, GitHub Copilot, and others), `vscode` → `.vscode/mcp.json`, `cursor` → `.cursor/mcp.json`, `gemini` → `.gemini/settings.json`, `junie` → `.junie/mcp/mcp.json`. `--agents` selects where the CLI copies the Agent Skills (`generic` → `.agents/skills`, `claude` → `.claude/skills`, `copilot` → `.github/skills`, …). Pass both flags. Without them, the CLI asks interactively.
+   `--assistants` selects the MCP config file: `generic` → `.mcp.json` (the default; VS Code, Claude Code, GitHub Copilot, and others; `vscode` is still accepted as an alias for `generic`), `cursor` → `.cursor/mcp.json`, `gemini` → `.gemini/settings.json`, `junie` → `.junie/mcp/mcp.json`. `--agents` selects where the CLI copies the Agent Skills (`generic` → `.agents/skills`, `claude` → `.claude/skills`, `copilot` → `.github/skills`, …). Pass both flags. Without them, the CLI asks interactively.
 
    This command creates a standard Vite workspace. It also:
    - Installs and configures `igniteui-webcomponents` and `lit`, with a starter theme. The theme is a `<link>` in `index.html` to `themes/light/bootstrap.css` or `themes/light/material.css`, and the template decides which file. Phase 3a treats it as "no theme"
