@@ -7,6 +7,7 @@ import {
 } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import { spy } from 'sinon';
+import { frameFixture } from '../testing/helpers.spec.js';
 import {
   simulateComposingKeys,
   simulateKeyboard,
@@ -116,6 +117,37 @@ describe('Key bindings controller', () => {
       expect(instance.event).to.be.undefined;
     });
 
+    it('should skip the elements of a skip list in place of the default list', async () => {
+      const listTag = unsafeStatic(
+        defineCE(
+          class extends LitElement {
+            public origins: string[] = [];
+
+            constructor() {
+              super();
+              addKeybindings(this, { skip: ['button'] }).set('k', (event) =>
+                this.origins.push(
+                  (event.composedPath()[0] as Element).localName
+                )
+              );
+            }
+
+            protected override render() {
+              return html`<input /><button></button>`;
+            }
+          }
+        )
+      );
+      const host = await fixture<LitElement & { origins: string[] }>(
+        html`<${listTag}></${listTag}>`
+      );
+
+      simulateKeyboard(host.renderRoot.querySelector('button')!, 'k');
+      simulateKeyboard(host.renderRoot.querySelector('input')!, 'k');
+
+      expect(host.origins).to.eql(['input']);
+    });
+
     it('skips a key that an IME handles, and does not cancel it', () => {
       expect(simulateComposingKeys(instance, 'k', 'd')).to.be.false;
       expect(instance.event).to.be.undefined;
@@ -218,6 +250,23 @@ describe('Key bindings controller', () => {
 
       dispatch(multiInstance, 'keydown', 'z');
       expect(multiInstance.callCount).to.equal(0);
+    });
+
+    it('should clear pressed keys on the blur of its element window', async () => {
+      const home = multiInstance.parentElement!;
+      const view = (await frameFixture()).contentWindow!;
+
+      view.document.body.append(multiInstance);
+
+      try {
+        dispatch(multiInstance, 'keydown', 'x');
+        view.dispatchEvent(new FocusEvent('blur'));
+
+        dispatch(multiInstance, 'keydown', 'z');
+        expect(multiInstance.callCount).to.equal(0);
+      } finally {
+        home.append(multiInstance);
+      }
     });
 
     it('should clear pressed keys on window blur', () => {

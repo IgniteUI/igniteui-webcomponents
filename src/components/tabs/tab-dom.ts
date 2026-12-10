@@ -1,7 +1,13 @@
 import { createRef } from 'lit/directives/ref.js';
 import type { StyleInfo } from 'lit/directives/style-map.js';
 import { finishCSSTransitions } from '#animations/css-transitions.js';
-import { isLTR, replaceStyles, setStyles } from '#internals/utils/dom.js';
+import { requestFrame } from '#internals/timing.js';
+import {
+  isHTMLElement,
+  isLTR,
+  replaceStyles,
+  setStyles,
+} from '#internals/utils/dom.js';
 import { linkOpensElsewhere } from '#internals/utils/events.js';
 import { asNumber } from '#internals/utils/math.js';
 import { equal } from '#internals/utils/objects.js';
@@ -32,7 +38,7 @@ function getPageOffset(element: HTMLElement, vertical: boolean): number {
 
   for (
     let parent = element.offsetParent;
-    parent instanceof HTMLElement;
+    isHTMLElement(parent);
     parent = parent.offsetParent
   ) {
     offset += vertical
@@ -221,8 +227,8 @@ export class TabsHelpers {
    * takes it in any unit that does not depend on the parent.
    */
   private _getMaxHeight(): number {
-    const probe = this.maxHeightProbeRef.value;
-    const max = probe ? this._getSize(probe) : 0;
+    // The probe renders with the container, which `updateLayout` found.
+    const max = this._getSize(this.maxHeightProbeRef.value!);
 
     if (!max || max >= NO_MAX_HEIGHT - EDGE_TOLERANCE) {
       return 0;
@@ -267,12 +273,8 @@ export class TabsHelpers {
 
   /** Scrolls the closest header that is past the `direction` edge into view. */
   public scrollTabs(direction: 'start' | 'end'): void {
-    const container = this.containerRef.value;
-
-    if (!container) {
-      return;
-    }
-
+    // The scroll buttons render in the container.
+    const container = this.containerRef.value!;
     const bounds = this._getVisibleBounds(container);
     const edge = (direction === 'end') === this._endIsMax ? 'max' : 'min';
     const offsets = this._host.tabs.map((tab) => {
@@ -374,7 +376,7 @@ export class TabsHelpers {
     }
 
     if (this.firstRender) {
-      requestAnimationFrame(() => {
+      requestFrame(this._host, () => {
         this.firstRender = false;
       });
     }

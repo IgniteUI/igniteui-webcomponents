@@ -181,7 +181,7 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   protected _input!: IgcInputComponent;
 
   @query('#dropdown')
-  protected _list!: HTMLDivElement | null;
+  protected _list!: HTMLDivElement;
 
   @query('[part="base"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
@@ -301,7 +301,7 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
         role: 'combobox',
         hasPopup: 'listbox',
         expanded: `${this.open}`,
-        controls: this._list ? [this._list] : null,
+        controls: [this._list],
       }),
     });
 

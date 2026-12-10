@@ -10,6 +10,7 @@ import {
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import { bindIf } from '#internals/utils/lit.js';
 import {
   asNumber,
@@ -24,7 +25,6 @@ import { encodeQR, isValidVersion } from './model/encode.js';
 import type { QRCodeMatrixResult } from './model/matrix.js';
 import { generateQRCodeMatrix } from './model/matrix.js';
 import {
-  canCopySvg,
   createSvgSnapshot,
   downloadFile,
   ensureExtension,
@@ -594,10 +594,11 @@ export default class IgcQrCodeComponent extends HostAriaMixin(LitElement) {
         : await rasterizeSvg(svgBlob, dimension, format);
 
     const name = ensureExtension(fileName?.trim() || 'qr-code', format);
+    // oxlint-disable-next-line no-restricted-globals -- a returned value keeps the library realm, as events do
     const file = new File([blob], name, { type: MIME_TYPES[format] });
 
     if (download) {
-      downloadFile(file);
+      downloadFile(file, this);
     }
 
     return file;
@@ -631,13 +632,16 @@ export default class IgcQrCodeComponent extends HostAriaMixin(LitElement) {
       throw new Error('Cannot copy an igc-qr-code without a value.');
     }
 
-    // An insecure context has no `navigator.clipboard`.
-    const clipboard = navigator.clipboard;
-    if (!clipboard) {
+    // There is no clipboard outside a secure context or without a window.
+    const view = windowOf(this);
+    if (!view?.navigator.clipboard) {
       throw new Error('The Clipboard API is not available.');
     }
 
-    const copied = format === 'svg' && canCopySvg() ? 'svg' : 'png';
+    const copied =
+      format === 'svg' && view.ClipboardItem.supports(MIME_TYPES.svg)
+        ? 'svg'
+        : 'png';
 
     // The write starts before the first `await`, while the user action is active,
     // so the images go in as promises.
@@ -650,8 +654,8 @@ export default class IgcQrCodeComponent extends HostAriaMixin(LitElement) {
     svg.catch(() => {});
     png.catch(() => {});
 
-    await clipboard.write([
-      new ClipboardItem(
+    await view.navigator.clipboard.write([
+      new view.ClipboardItem(
         copied === 'svg'
           ? { [MIME_TYPES.svg]: svg, [MIME_TYPES.png]: png }
           : { [MIME_TYPES.png]: png }

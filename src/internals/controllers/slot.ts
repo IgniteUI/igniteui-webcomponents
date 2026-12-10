@@ -5,7 +5,12 @@ import {
   type ReactiveControllerHost,
 } from 'lit';
 import { isEmpty } from '../utils/arrays.js';
-import { isAssignedTo, normalizedTextContent } from '../utils/dom.js';
+import {
+  isAssignedTo,
+  isElement,
+  isHTMLElement,
+  normalizedTextContent,
+} from '../utils/dom.js';
 
 type InferSlotNames<T> = T extends readonly (infer U)[] ? U : never;
 
@@ -62,16 +67,13 @@ function slotNameOf(slot: unknown): string {
 }
 
 /**
- * Whether `node` is an HTML slot in a shadow tree. The checks do not use
- * `instanceof`, so they also accept a slot adopted from an iframe. An SVG or
- * MathML element named `slot` is not a slot.
+ * Whether `node` is an HTML slot in a shadow tree, also from another window.
+ * An SVG or MathML element named `slot` is not a slot.
  */
 function isShadowSlot(node: Node): node is HTMLSlotElement {
   // Only the root of a shadow tree is different from the composed root.
   return (
-    node.nodeType === Node.ELEMENT_NODE &&
-    (node as Element).localName === 'slot' &&
-    (node as Element).namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+    isHTMLElement(node, 'slot') &&
     node.getRootNode() !== node.getRootNode({ composed: true })
   );
 }
@@ -135,6 +137,7 @@ class SlotController<T> implements ReactiveController {
    * render root, or during the hydration, reports no slot and raises no error.
    */
   private _getSlot(slotName?: T): HTMLSlotElement | null {
+    /* c8 ignore next -- SSR only */
     if (isServer) return null;
 
     if (this._hydrating) {
@@ -210,9 +213,8 @@ class SlotController<T> implements ReactiveController {
     slot: T,
     options?: SlotQueryOptions
   ): U[] {
-    // An element adopted from an iframe fails `isElement`, as `instanceof Node`.
     const elements = this.getAssignedNodes(slot, options?.flatten).filter(
-      (node) => node.nodeType === Node.ELEMENT_NODE
+      isElement
     ) as U[];
 
     return options?.selector

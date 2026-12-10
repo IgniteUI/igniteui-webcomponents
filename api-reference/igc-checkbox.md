@@ -83,6 +83,7 @@ defineComponents(IgcCheckboxComponent);
 - `label`: The checkbox label.
 - `indicator`: The checkbox indicator icon.
 - `checked`: Added to the base, control, label and indicator parts when the checkbox is checked.
+- `indeterminate`: Added to the control and indicator parts when the checkbox is indeterminate.
 - `focused`: Added to the base part when the checkbox has keyboard focus.
 
 ## CSS custom properties

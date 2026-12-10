@@ -65,6 +65,9 @@ function optionsChanged(
   );
 }
 
+/** A message to add: every sender of the library sets its text. */
+type NewChatMessage = Partial<IgcChatMessage> & Pick<IgcChatMessage, 'text'>;
+
 /** Internal state manager for `<igc-chat>`. */
 export class ChatState {
   //#region Internal properties and state
@@ -199,6 +202,7 @@ export class ChatState {
   /** @internal */
   public showActionsTooltip(target: Element, message: string): void {
     if (!this._actionsTooltip) {
+      // oxlint-disable-next-line no-restricted-globals -- the library document creates library elements
       this._actionsTooltip = document.createElement(
         IgcTooltipComponent.tagName
       );
@@ -213,6 +217,7 @@ export class ChatState {
   /** @internal */
   public showActionToast(content: string): void {
     if (!this._actionToast) {
+      // oxlint-disable-next-line no-restricted-globals -- the library document creates library elements
       this._actionToast = document.createElement(IgcToastComponent.tagName);
       this._actionToast.displayTime = 3000;
       this._host.renderRoot.appendChild(this._actionToast);
@@ -223,10 +228,10 @@ export class ChatState {
 
   //#endregion
 
-  protected _createMessage(message: Partial<IgcChatMessage>): IgcChatMessage {
+  protected _createMessage(message: NewChatMessage): IgcChatMessage {
     return {
       id: message.id ?? nanoid(),
-      text: message.text ?? '',
+      text: message.text,
       sender: message.sender ?? this.currentUserId,
       timestamp: message.timestamp ?? Date.now().toString(),
       attachments: message.attachments || [],
@@ -240,7 +245,7 @@ export class ChatState {
    * On success, adds the message and clears the input.
    * @internal
    */
-  public addMessageWithEvent(message: Partial<IgcChatMessage>): void {
+  public addMessageWithEvent(message: NewChatMessage): void {
     const newMessage = this._createMessage(message);
 
     if (

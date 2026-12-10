@@ -314,12 +314,13 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
     }
   }
 
+  // The native input sends the events, so it exists.
   private _handleInput(): void {
-    this._commitValue(this._input?.value ?? '', 'igcInput');
+    this._commitValue(this._input!.value, 'igcInput');
   }
 
   private _handleChange(): void {
-    this._commitValue(this._input?.value ?? '', 'igcChange');
+    this._commitValue(this._input!.value, 'igcChange');
   }
 
   protected _renderInput() {

@@ -100,7 +100,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
     `;
   }
 
-  /* c8 ignore next 8 */
+  /* c8 ignore next 8 -- Blazor only */
   @blazorInclude()
   protected async registerIcon(
     name: string,
@@ -110,7 +110,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
     await registerIcon_impl(name, url, collection);
   }
 
-  /* c8 ignore next 8 */
+  /* c8 ignore next 8 -- Blazor only */
   @blazorInclude()
   protected registerIconFromText(
     name: string,

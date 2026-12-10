@@ -32,7 +32,7 @@ $error-color-hover: var-get($theme, 'error-color-hover');
     }
 }
 
-[part='control checked']::after {
+[part~='control']:where([part~='checked'])::after {
     border-color: $fill-color;
     background: $fill-color;
 }
@@ -53,34 +53,34 @@ $error-color-hover: var-get($theme, 'error-color-hover');
     }
 }
 
-[part='indicator checked'] {
+[part~='indicator']:where([part~='checked']) {
     @include with-motion() {
         transition-duration: .15s;
     }
 }
 
 :host(:hover) {
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::after {
             border-color: var-get($theme, 'empty-color-hover');
         }
     }
 
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         border-color: var-get($theme, 'fill-color-hover');
     }
 }
 
 :host(:focus-visible),
-[part='base focused'] {
+[part~='base']:where([part~='focused']:not([part~='checked'])) {
     [part~='control'] {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color');
     }
 }
 
 :host(:focus-visible),
-[part='base checked focused'] {
-    [part='control checked'] {
+[part~='base']:where([part~='checked'][part~='focused']) {
+    [part~='control']:where([part~='checked']) {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color-focused');
     }
 }
@@ -115,7 +115,7 @@ $error-color-hover: var-get($theme, 'error-color-hover');
 }
 
 :host([indeterminate]:focus-visible),
-:host([indeterminate]) [part='base focused'] {
+:host([indeterminate]) [part~='base']:where([part~='focused']:not([part~='checked'])) {
     [part~='control'] {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color-focused');
     }
@@ -133,7 +133,7 @@ $error-color-hover: var-get($theme, 'error-color-hover');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         border-color: $error-color;
         background: $error-color;
 
@@ -142,11 +142,10 @@ $error-color-hover: var-get($theme, 'error-color-hover');
         }
     }
 
-    [part='base focused'],
+    [part~='base']:where([part~='focused']:not([part~='checked'])),
     &:focus-visible,
-    [part='base checked focused'] {
-        [part~='control'],
-        [part='control checked'] {
+    [part~='base']:where([part~='checked'][part~='focused']) {
+        [part~='control'] {
             box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color-error');
         }
     }
@@ -162,7 +161,7 @@ $error-color-hover: var-get($theme, 'error-color-hover');
         }
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']:not([part~='checked'])) {
         [part~='control'] {
             box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color-error');
         }
@@ -177,14 +176,13 @@ $error-color-hover: var-get($theme, 'error-color-hover');
         color: var-get($theme, 'label-color-hover');
     }
 
-    [part~='control'],
-    [part='control checked'] {
+    [part~='control'] {
         &::after {
             border-color: $error-color-hover;
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: $error-color-hover;
         }
@@ -208,7 +206,7 @@ $error-color-hover: var-get($theme, 'error-color-hover');
         }
     }
 
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         border-color: transparent;
     }
 

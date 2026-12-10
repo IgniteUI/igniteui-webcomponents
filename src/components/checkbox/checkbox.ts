@@ -33,6 +33,7 @@ const nextId = createIdGenerator('checkbox');
  * @csspart label - The checkbox label.
  * @csspart indicator - The checkbox indicator icon.
  * @csspart checked - Added to the base, control, label and indicator parts when the checkbox is checked.
+ * @csspart indeterminate - Added to the control and indicator parts when the checkbox is indeterminate.
  * @csspart focused - Added to the base part when the checkbox has keyboard focus.
  *
  * @cssproperty --ig-helper-min-lines - The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`.
@@ -89,7 +90,7 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
   }
 
   protected override render() {
-    const checked = this.checked;
+    const { checked, indeterminate } = this;
 
     return html`
       ${renderToggleShell(this, {
@@ -101,11 +102,11 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
           checked,
           focused: this._focusRingManager.focused,
         },
-        controlParts: { control: true, checked },
+        controlParts: { control: true, checked, indeterminate },
         labelParts: { label: true, checked },
         renderControl: () => html`
           <span
-            part=${partMap({ indicator: true, checked })}
+            part=${partMap({ indicator: true, checked, indeterminate })}
             aria-hidden="true"
           >
             ${
@@ -116,7 +117,7 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
           </span>
         `,
         hideLabel: this._hideLabel,
-        indeterminate: this.indeterminate,
+        indeterminate,
         description: helperText(this, this._slots),
         onClick: this._handleClick,
         onEnterKey: this._handleEnterKey,

@@ -7,6 +7,7 @@ import {
 } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import { type SinonSpy, spy } from 'sinon';
+import { frameFixture } from '../testing/helpers.spec.js';
 import {
   simulateClick,
   simulatePointerDown,
@@ -119,5 +120,25 @@ describe('Root click controller', () => {
     clickOn(outside);
 
     expect(host.hide.called).to.be.false;
+  });
+
+  it('closes on an outside click in the document of its element window only', async () => {
+    const host = await createHost();
+    const container = host.parentElement!;
+    const home = container.parentElement!;
+    const doc = (await frameFixture()).contentDocument!;
+
+    doc.body.append(container);
+
+    try {
+      // A click in this page does not reach the document of the iframe.
+      clickOn(document.body);
+      expect(host.hide.called).to.be.false;
+
+      clickOn(outside);
+      expect(host.hide.calledOnce).to.be.true;
+    } finally {
+      home.append(container);
+    }
   });
 });

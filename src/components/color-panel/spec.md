@@ -69,6 +69,8 @@
 |      10 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, and the hex, RGB and HSL formats give its sRGB copy |
 |      11 | 2026-12-02 | `contrastRatio` and `valueAs()`; a commit of the color text emits `igcInput`; a named panel is a `group` |
 |      12 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color |
+|      13 | 2026-12-08 | The copy and the eye dropper use the clipboard and the EyeDropper of the window that holds the panel, so they work in a popout |
+|      14 | 2026-12-08 | Test scenarios for a window without an EyeDropper, a click on a group label, the row keys without a focused swatch and the readout after a hydration |
 
 ## Overview
 
@@ -355,7 +357,8 @@ hue slider still names its hue, which is the hue of the canvas.
 
 #### Copy
 
-The copy button writes the value to the clipboard. After a copy, the button shows a check icon and the name "Copied"
+The copy button writes the value to the clipboard of the window that holds the panel, so a copy works also in a
+popout. After a copy, the button shows a check icon and the name "Copied"
 for one second. After a failure, it shows an error icon and the name "Copy failed". A copy without the clipboard API,
 as outside a secure context, fails. Only the latest copy shows its result, and a copy that ends after the panel leaves
 the page shows nothing. The panel has no live region, so a screen reader can miss the new name.
@@ -597,7 +600,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 
 ### Eye dropper
 
-15. A pick emits `igcInput` and `igcChange`.
+15. A pick emits `igcInput` and `igcChange`. In a popout, the panel opens the eye dropper of the popout, and a window
+    without an `EyeDropper` picks nothing.
 
 ### Marker
 
@@ -616,7 +620,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 20. After a copy, the copy button shows the success icon and "Copied" for one second. After a failed copy, and without a
     clipboard, it shows the error icon and "Copy failed".
 21. A second copy restarts the timer, and only the result of the latest copy shows.
-22. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again.
+22. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again. In a popout, the copy
+    writes to the clipboard of the popout.
 
 ### Swatches
 
@@ -630,7 +635,7 @@ covers the panel in the popup through the picker. The groups below mirror the `d
     `swatches` property has the `selected` part. The no-color swatch is selected while the value is empty.
 27. A `var()` swatch resolves from its context, and again when the panel shows.
 28. A pick of a child swatch emits `igcInput` and `igcChange`, and a pick of the no-color swatch clears the value. A
-    pick of a swatch with an invalid color does nothing.
+    pick of a swatch with an invalid color and a click on a group label do nothing.
 29. The list follows the swatch children that the app adds and removes.
 
 ### Swatch keyboard
@@ -639,7 +644,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
     swatch.
 31. The arrow keys move the focus in reading order, and swap left and right in a right-to-left layout. <kbd>Arrow
     Up</kbd> and <kbd>Arrow Down</kbd> move the focus to the previous and next row, also to the nearest swatch of a
-    shorter row. <kbd>Home</kbd> and <kbd>End</kbd> move the focus to the first and last swatch.
+    shorter row. <kbd>Home</kbd> and <kbd>End</kbd> move the focus to the first and last swatch. Without a focused
+    swatch, <kbd>Arrow Up</kbd> and <kbd>Arrow Down</kbd> move no focus.
 32. <kbd>Enter</kbd> and <kbd>Space</kbd> pick the focused swatch as one change. The arrow keys do not pick.
 
 ### Views
@@ -654,7 +660,7 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 ### Contrast
 
 37. The panel passes the accessibility audit with the contrast readout. Without `contrast-against`, the readout is
-    hidden.
+    hidden. A server-rendered panel shows the readout only after the hydration.
 38. The readout shows the ratio and the AA and AAA levels for normal text. The `contrast-against` attribute sets it, and
     the readout follows the color that the user picks.
 39. The value goes over the color with its alpha, and the color over white with its alpha.

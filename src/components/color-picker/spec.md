@@ -154,6 +154,8 @@
 |      34 | 2026-12-02 | The display-p3 area: in the `oklch` format, the area is saturation by value in display-p3 with the gamut edge of sRGB; the value keeps a color outside sRGB, the hex, RGB and HSL formats give its sRGB copy, and a write of that copy keeps the color |
 |      35 | 2026-12-02 | `contrastRatio` and `valueAs()`; a commit of the color text emits `igcInput`, in the popup and in the text field of the input mode |
 |      36 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color; near black, display-p3 gives no less chroma than sRGB |
+|      37 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
+|      38 | 2026-12-08 | Test scenarios for `contrastRatio` before the first render, real focus moves, keys and inputs from outside the text field, an invalid anchor input, the canvas color readers and the chroma past white |
 
 ## Overview
 
@@ -819,8 +821,9 @@ display-p3 area.
 ### API
 
 12. `toggle()` opens and closes the picker.
-13. `contrastRatio` gives the ratio of the value, also before the render passes `contrast-against` to the popup, and
-    `null` without a value or a background color. A `var()` resolves from the closed popup again on each read.
+13. `contrastRatio` gives the ratio of the value, also before the first render and before the render passes
+    `contrast-against` to the closed or open popup, and `null` without a value or a background color, also after the
+    `contrast-against` attribute is removed. A `var()` resolves from the closed popup again on each read.
 14. `valueAs()` gives the value in another format: the color in the `oklch` format and its sRGB copy in the others, and
     an empty string for an empty value.
 
@@ -848,8 +851,9 @@ display-p3 area.
 ### igcChange
 
 24. `igcChange` is emitted when focus leaves the component and the user changed the value.
-25. A value set from code while focus is inside, an unchanged value, a focus move inside the component or to slotted
-    content, and a change of the format alone emit nothing.
+25. A value set from code while focus is inside, an unchanged value, a real focus move inside the component or a move
+    to slotted content, and a change of the format alone emit nothing. After a move inside, the change emits when the
+    focus leaves.
 26. A color change together with a format change emits the value in the new format. A color that returns to the reported
     one in another format emits nothing.
 
@@ -858,7 +862,8 @@ display-p3 area.
 27. The hue slider and the alpha slider update the color. An alpha slider move that keeps the alpha emits no `igcInput`.
 28. The alpha input updates the alpha and shows it as a percentage. The caret stays in front of the `%` suffix,
     non-digits are stripped, the value is clamped to 100, and an emptied input reverts on commit. The arrow keys step
-    the alpha, leave the caret in place, stop it at the `%`, and hold at the bounds without a new event.
+    the alpha, leave the caret in place, stop it at the `%`, and hold at the bounds without a new event. A Right or End
+    key and an `input` event that do not come from the text field change nothing.
 29. While `showAlpha` is off, an arrow key on the hue slider is not cancelled.
 30. The hue and alpha sliders follow a color change from elsewhere.
 31. A canvas pick sets the HSV saturation and value and keeps the hue. The canvas marker takes the selected color and
@@ -880,7 +885,7 @@ display-p3 area.
 
 36. The copy action writes the value to the clipboard.
 37. Without the `EyeDropper` API, the eye dropper button is disabled. With it, the button picks a color, and a pick that
-    ends after the picker is disabled changes nothing and emits no `igcInput`.
+    ends after the picker is disabled or leaves the page changes nothing and emits no `igcInput`.
 38. In the confirm mode, a pick goes into the draft, and a pick that ends after the popup closes changes nothing.
 
 ### Open and close
@@ -920,8 +925,9 @@ display-p3 area.
     empty, the input hints the notation of the active format, and its label stays floated while the picker is open.
 54. The prefix swatch is a keyboard operable button that opens the picker. It carries the open state (the text input
     does not) and reflects `disabled`.
-55. The anchor input commits a color, returns to the empty state when cleared, and takes the `required` and invalid
-    state of the picker. A commit emits `igcInput`, and `igcChange` follows when the focus leaves.
+55. The anchor input commits a color, reverts an invalid one with no event, returns to the empty state when cleared,
+    and takes the `required` and invalid state of the picker. A commit emits `igcInput`, and `igcChange` follows when
+    the focus leaves.
 56. The clear icon shows in the suffix only while a color is set, is a button named "Clear color", and does not render
     in the default mode. The picker fills its container, so the clear icon does not change the width of the text field.
 57. A click on the clear icon clears the value with `igcInput`, `igcChange` follows when the focus leaves, and the focus
@@ -1144,7 +1150,9 @@ Generated by `runExternalLabelAssociationTests` in input mode, with the native i
      `color-mix()` in OKLCH.
 123. Through the computed style of a reader, as in Firefox, a color outside sRGB reads as through the canvas, and a
      computed `rgb(r, g, b)` is opaque. A color in the legacy syntax stays with the canvas, the reader reads only a
-     legacy serialization again, and a color that depends on its context never reaches it.
+     legacy serialization again, and a color that depends on its context never reaches it. A canvas without wide
+     colors keeps its color, and so does a canvas that takes a color that the style rejects. Without a reader, the
+     canvas color stays where a document of its own computes no style, as in Chromium.
 124. The colors that depend on their context, such as `currentcolor`, `var()`, `light-dark()`, the system colors and a
      `color-mix()` or relative color of `currentcolor`, are invalid.
 125. Hex colors parse with 6, 3 and 8 digits and without a hash. rgb and rgba (with spaces and a zero alpha), the named
@@ -1261,12 +1269,12 @@ group covers the readout of the draft.
 
 ### OKLCH gamut
 
-157. Most rows have one in-gamut chroma range from gray to the gamut edge. The black-to-blue edge is a spike in a range
-     of its own, and black and white have only a gray. Near black, there is one range, and display-p3 has no less chroma
-     than sRGB.
-158. A chroma in the gamut stays, and a chroma beyond it is cut back to the nearest range below. Every 8-bit primary and
-     secondary color keeps its chroma, and so does a dark blue on the black-to-blue spike, also far below an 8-bit step.
-     A chroma that rounds to 0 at 5 decimals is a gray. Display-p3 has more chroma than sRGB and keeps its pure colors.
+157. Most rows have one in-gamut chroma range from gray to the gamut edge, also at a hue where a channel has no cubic
+     term. The black-to-blue edge is a spike in a range of its own, and black and white have only a gray. Near black,
+     there is one range, and display-p3 has no less chroma than sRGB. Past white, there is no range.
+158. A chroma in the gamut stays, and a chroma beyond it is cut back to the nearest range below, or to 0 past white.
+     Every 8-bit primary and secondary color keeps its chroma, and so does a dark blue on the black-to-blue spike, also
+     far below an 8-bit step. A chroma that rounds to 0 at 5 decimals is a gray. Display-p3 has more chroma than sRGB and keeps its pure colors.
 
 ### OKLCH cusps
 

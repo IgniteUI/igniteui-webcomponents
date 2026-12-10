@@ -798,6 +798,42 @@ describe('Localization', () => {
         expect(child.locale).to.equal('de');
       });
 
+      it('follows a new lang of an ancestor above an element that is not a host', async () => {
+        const root = await fixture<Localized>(html`
+          <${tag} locale="de">
+            <div id="region">
+              <section><${tag} id="child"></${tag}></section>
+            </div>
+          </${tag}>
+        `);
+        const region = root.querySelector('#region')!;
+        const child = get(root, '#child');
+
+        region.setAttribute('lang', 'bg');
+        await langApplied(child);
+
+        expect(child.locale).to.equal('bg');
+        expect(textOf(child)).to.equal(BG);
+      });
+
+      it('forgets a removed lang that no host read', async () => {
+        const root = await fixture<Localized>(html`
+          <${tag} locale="de"><div id="region"></div></${tag}>
+        `);
+        const region = root.querySelector('#region')!;
+
+        region.setAttribute('lang', 'bg');
+        await Promise.resolve();
+        region.removeAttribute('lang');
+        await Promise.resolve();
+
+        const child = document.createElement(tagName) as Localized;
+        region.append(child);
+        await elementUpdated(child);
+
+        expect(child.locale).to.equal('de');
+      });
+
       it('follows a change of its own lang', async () => {
         const root = await fixture<Localized>(html`
           <${tag} locale="de"><${tag} id="child"></${tag}></${tag}>

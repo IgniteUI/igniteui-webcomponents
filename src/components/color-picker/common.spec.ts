@@ -20,6 +20,31 @@ function serializingContext(serialized: string) {
   } as unknown as OffscreenCanvasRenderingContext2D;
 }
 
+/**
+ * A context that keeps its fill for a color that `accepts` rejects, and
+ * serializes every other color as `serialized`.
+ */
+function partialContext(
+  serialized: string,
+  accepts: (color: string) => boolean
+) {
+  const baselines = new Set(['#000', '#fff']);
+  let fill = '#000';
+
+  return {
+    get fillStyle() {
+      return fill;
+    },
+    set fillStyle(color: string) {
+      if (baselines.has(color)) {
+        fill = color;
+      } else if (accepts(color)) {
+        fill = serialized;
+      }
+    },
+  } as unknown as OffscreenCanvasRenderingContext2D;
+}
+
 /** Display-p3 red in sRGB channels (0-255), outside 0-255. */
 const P3_RED = [278.73, -57.82, -38.28];
 
@@ -181,6 +206,42 @@ describe('parseColor', () => {
 
       expectCloseTo(parsed.value, [306, 0, 0], 1e-9);
       expect(reader.style.color).to.equal('');
+    });
+
+    it('leaves a color to a canvas that has no wide colors', () => {
+      const legacy = partialContext(
+        '#ff0000',
+        (color) => !color.startsWith('color(')
+      );
+
+      expect(tryParseColor('hwb(0 0% 0%)', legacy, reader)).to.deep.equal({
+        value: [255, 0, 0],
+        alpha: 1,
+      });
+      expect(reader.style.color).to.equal('');
+    });
+
+    it('keeps the canvas color for a color that the computed style rejects', () => {
+      // The canvas takes more than the style here.
+      expect(tryParseColor('oklch(none)', clipping(), reader)).to.deep.equal({
+        value: [255, 0, 0],
+        alpha: 1,
+      });
+    });
+
+    it('keeps the canvas color without a reader where a document of its own computes no style', function () {
+      const doc = document.implementation.createHTMLDocument('');
+      const probe = doc.body.appendChild(doc.createElement('div'));
+      probe.style.color = 'red';
+
+      // Firefox and WebKit compute a style in a document without a window.
+      if (getComputedStyle(probe).color) {
+        this.skip();
+      }
+
+      expect(
+        tryParseColor('color(display-p3 1 0 0)', clipping())
+      ).to.deep.equal({ value: [255, 0, 0], alpha: 1 });
     });
   });
 

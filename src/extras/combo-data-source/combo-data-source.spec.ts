@@ -8,7 +8,10 @@ import {
 } from '@open-wc/testing';
 import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { suppressResizeObserverLoopError } from '#internals/testing/helpers.spec.js';
+import {
+  frameFixture,
+  suppressResizeObserverLoopError,
+} from '#internals/testing/helpers.spec.js';
 import {
   simulateClick,
   simulateInput,
@@ -285,6 +288,56 @@ describe('Combo data source binding', () => {
     await open();
 
     expect(requests).to.be.empty;
+  });
+
+  it('runs a search that is pending in a window that goes away', async () => {
+    const home = combo.parentElement!;
+    const iframe = await frameFixture();
+
+    bind({ debounce: 20 });
+    iframe.contentDocument!.body.append(combo);
+    await open();
+    simulateInput(searchNative, { value: 'ber' });
+    // The window loses the focus, as on a click in the opener. The blur clears
+    // the search there, and the move home does not search again.
+    searchNative.blur();
+    expect(combo.loading).to.be.true;
+
+    home.append(combo);
+    iframe.remove();
+    await waitUntil(() => requests.length === 2, 'the search does not load');
+
+    expect(requests[1].request).to.eql({
+      searchText: '',
+      caseSensitive: false,
+      startIndex: 0,
+      count: 10,
+    });
+  });
+
+  it('keeps a pending search when the app moves the combo home in the pagehide of its window', async () => {
+    const home = combo.parentElement!;
+    const iframe = await frameFixture();
+    const view = iframe.contentWindow!;
+
+    bind({ debounce: 20 });
+    view.document.body.append(combo);
+    await open();
+    requests[0].answer();
+    await flush();
+    simulateInput(searchNative, { value: 'ber' });
+    // Without the focus, the move does not clear the search and start it again.
+    searchNative.blur();
+    view.addEventListener('pagehide', () => home.append(combo));
+    iframe.remove();
+    await waitUntil(() => requests.length === 2, 'the search does not load');
+
+    expect(requests[1].request).to.eql({
+      searchText: '',
+      caseSensitive: false,
+      startIndex: 0,
+      count: 10,
+    });
   });
 
   describe('Search', () => {
@@ -780,6 +833,19 @@ describe('Combo data source binding', () => {
 
       expect(combo.value).to.have.members(['OSL', 'AMS']);
       expect(input.value).to.include('Oslo');
+    });
+
+    it('ignores a resolve that answers after dispose', async () => {
+      combo.value = ['OSL'];
+      bind();
+      await waitUntil(() => answers.length);
+
+      binding.dispose();
+      answers[0]();
+      await flush();
+
+      expect(combo.value).to.eql(['OSL']);
+      expect(combo.selection).to.be.empty;
     });
 
     it('selects the answers of two resolves in flight', async () => {

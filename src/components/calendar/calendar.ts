@@ -387,12 +387,9 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   private _handleActiveDateChange(event: CustomEvent<Date>): void {
     event.stopPropagation();
 
+    // Only the days views of the template bind this listener.
     const view = event.target as IgcDaysViewComponent;
     const index = Array.from(this._daysViews).indexOf(view);
-
-    if (index < 0) {
-      return;
-    }
 
     // Read before the state changes, because the view dates derive from it.
     const renderedMonth = this._getActiveDates()[index];
@@ -682,19 +679,26 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
     return html`
       <div part="navigation">
         <div part="picker-dates">
-          ${
-            this._isDayView
-              ? this._renderDayViewNavigation(activeDate, viewIndex)
-              : this._isMonthView
-                ? this._renderYearButtonNavigation(activeDate, viewIndex)
-                : this._isYearView
-                  ? this._renderYearRangeNavigation(activeDate)
-                  : nothing
-          }
+          ${this._renderViewNavigation(activeDate, viewIndex)}
         </div>
         ${showButtons ? this._renderNavigationButtons() : nothing}
       </div>
     `;
+  }
+
+  private _renderViewNavigation(date: CalendarDay, viewIndex: number) {
+    /* c8 ignore next 3 -- subclass only: an unknown view */
+    if (!(this._isDayView || this._isMonthView || this._isYearView)) {
+      return nothing;
+    }
+
+    if (this._isDayView) {
+      return this._renderDayViewNavigation(date, viewIndex);
+    }
+
+    return this._isMonthView
+      ? this._renderYearButtonNavigation(date, viewIndex)
+      : this._renderYearRangeNavigation(date);
   }
 
   protected _renderHeader() {

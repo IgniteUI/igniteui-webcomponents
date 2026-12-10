@@ -260,6 +260,17 @@ describe('Calendar Rendering', () => {
       expect(views.years).not.to.be.null;
     });
 
+    it('renders no view for an unknown active view', async () => {
+      const { views } = getCalendarDOM(calendar);
+
+      calendar.setAttribute('active-view', 'decades');
+      await elementUpdated(calendar);
+
+      expect(views.days).to.be.null;
+      expect(views.months).to.be.null;
+      expect(views.years).to.be.null;
+    });
+
     it('should render header container based on selection', async () => {
       const { header } = getCalendarDOM(calendar);
 

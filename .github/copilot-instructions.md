@@ -24,6 +24,9 @@ is a summary.
 - Use native platform features. Do not add heavy third-party dependencies.
 - Before you write a helper or lifecycle code, look for one in `src/internals`: controllers,
   directives, mixins, `utils/`.
+- Use the element window, not the library window: `windowOf(node)`, `node.ownerDocument`, the
+  timers of `#internals/timing.js`, and type checks without `instanceof`. The lint rules reject
+  the library window globals. See "Element window" in the coding guidelines.
 
 ## Components
 

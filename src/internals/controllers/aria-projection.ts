@@ -377,6 +377,7 @@ class AriaBindingsDirective extends Directive {
     }
   }
 
+  /* c8 ignore next 3 -- never runs: Lit calls update() of an element directive, and SSR skips it */
   public override render(_: ARIABindings): unknown {
     return noChange;
   }

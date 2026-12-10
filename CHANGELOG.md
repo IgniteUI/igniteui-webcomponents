@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- #### All components
+  - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers, its animations, its clipboard writes and the color panel eye dropper there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
+- #### Checkbox
+  - The `indeterminate` part is added to the `control` and `indicator` parts while the checkbox is indeterminate.
 - #### Color panel
   - New `igc-color-panel` component: the surface of the color picker, alone in the page, for theme editors and sidebars. It has `value`, `format`, `show-alpha`, `hide-formats` and `swatches`. It emits `igcInput` while the user changes the color and `igcChange` when the change ends, as a native range input does. It is not a form control. The color picker shows a panel in its popup, and its parts and behavior do not change.
   - New `igc-color-swatch` and `igc-color-swatch-group` components: swatches as light DOM children of a color panel or a color picker, in groups with a label. A swatch has `color` and `label`. A swatch without a color is the no-color swatch, and a pick of it clears the value. A swatch resolves `var()`, and a pick writes the resolved color.
@@ -126,6 +130,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the host, and of the parts of the navigation drawer that scroll. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
   - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100, both at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
 
+- #### Tile manager
+  - The tile transition rules come with the tile manager, first in the adopted style sheets of the document. A rule in a `<link>` or `<style>` element needs a more specific selector to override them, for example `:root::view-transition-group(*.igc-tile-resize)`. An adopted sheet of the application overrides them with the same specificity. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
 ### Removed
 - #### Themes
   - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
@@ -133,6 +139,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 - #### All components
+  - A component moved into the document of another window, such as an iframe, keeps its styles. Before, it lost them and threw `NotAllowedError`.
   - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
 - #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
@@ -152,6 +159,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Carousel
   - The first render shows the active slide and its indicator, or the label when there are more slides than `maximumIndicatorsCount`. A navigation button at an end that `disableLoop` stops is disabled from the first render too. Before, the carousel showed these states only after the next update.
   - After the hydration of a server render, the carousel uses the projected indicators. Before, when the carousel loaded after the page, it added its default indicators and the projected indicators stayed inactive.
+- #### Chat
+  - In Safari, a new `messages` array without the previous last message scrolls the list to the bottom, as when an app switches conversations. Before, a list away from the top moved to the top.
 - #### Checkbox, Radio, Switch
   - A change of `value` no longer makes a checked control dirty, so a later `defaultChecked` still sets the checked state, as for a native checkbox or radio.
 - #### Color picker, Combo, Date picker, Date range picker, Dropdown
@@ -164,7 +173,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In input mode, the text input no longer shows the invalid styles when the focus moves from it to the color button. The text input shows the invalid state of the picker, together with its validation message.
 - #### Color picker, Combo, Date picker, Date range picker, Select
   - Disabling an open component closes it, also when a disabled fieldset disables it. A disabled component does not open: `show()` and `toggle()` resolve to `false`, and the `open` attribute does not apply. In dialog mode, disabling the date range picker discards a range that you did not confirm with Done, as Cancel does. Before, the popup stayed open next to the disabled control, and a click in the color picker or the select changed the value. [#2601](https://github.com/IgniteUI/igniteui-webcomponents/issues/2601)
+  - In Safari, a click on an external `<label>` moves the focus into the input of the component. Before, the focus stopped on the element around the input, and the input itself did not have the focus.
 - #### Combo
+  - In Firefox, the checkbox of the select-all option and of a group header of `groupSelection` gets the `indeterminate` part, as the indicator does. Before, only the indicator got it.
   - A closed list has no active option. Before, when code closed the list and opened it again, the old option was still active. When an app canceled `igcOpening` while the user typed, Arrow Down opened the list on the second match.
   - In single selection, the input no longer shows the invalid styles when the focus moves from it to slotted content of the combo. The input shows the invalid state of the combo, together with its validation message.
   - In multiple selection, a change of `name` moves the submitted values to the new name at once. Before, the form submitted them under the old name.
@@ -202,6 +213,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+- #### Dropdown, Tooltip
+  - In Firefox, a new anchor while the popup is open, such as a `show(target)` of the dropdown or a new `anchor` of the tooltip, moves the popup to it. Before, the popup stayed at the old anchor.
 - #### File input
   - A form reset always clears the selection and submits no files, also after code writes `defaultValue`. Before, the form submitted a file list written to `defaultValue` while the control showed no files, and a string one character per entry.
   - The selected files are submitted under the current `name`. Before, a change of `name` kept them under the old name, and a `name` set after the selection submitted no files.
@@ -210,6 +223,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Form controls
   - A change of the `value` or `checked` attribute keeps the control pristine, so a later `defaultValue` or `defaultChecked` still sets the value, as for a native control.
   - A change of `name` updates the `name` attribute at once, as for a native control, so the form data takes the new name. Before, a control that submits a string kept the old name until the next render. Such controls include the input, the select and a single selection combo. A `null` or `undefined` name also removes the attribute at once.
+- #### Tile manager
+  - The tile transitions are styled also with a theme compiled from Sass. The tile manager adds their rules to the document instead of the theme style sheets. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
+  - In `hover` resize mode, a resize in Firefox no longer cancels when the pointer leaves the tile.
 - #### Input, Textarea
   - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
 - #### List
@@ -229,6 +245,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### QR code
   - A logo no longer makes a short value unreadable. The component selects a larger version, so that the logo hides no more codewords than the error correction recovers. When you set `version`, the logo gets smaller.
   - A code with `square-style="circle"` no longer fails to scan at some sizes, about 1 time in 10. For this fix, a `square` corner dot in a `circle` corner square draws as a circle.
+  - `toBlob()` and `toImage()` drop a logo that they fetch but cannot read, as they drop a logo that they cannot fetch. Before, the export failed with an error.
   - A value that leaves fewer than 4 bits of a version for the terminator at the end of the data gets that version. The terminator gets shorter or goes, as ISO/IEC 18004 allows. Before, such a value got the next version, for example 41 digits at level `L` got version 2, not 1. On a pinned `version`, and for 7089 digits at level `L`, the code rendered nothing. A value that the code writes as bytes only, such as lowercase text, keeps its version.
 - #### Radio
   - The validity of a group changes at once when a radio joins or leaves the group, and on a form reset. A radio joins or leaves by `name`, by form owner or by a DOM change. A removed radio has the validity of a group of its own, as a native radio does. Before, the other radios kept the old validity. A group stayed invalid after its required radio left. After a form reset, the validity was correct only after the next render.
@@ -249,8 +266,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Splitter
   - On a bar too short for the drag handle, the two expanders and the 48px gaps between them, the drag handle keeps 25% of the bar length and the gaps get narrower. Before, the gaps stayed 48px, so the handle shrank and the expanders touched the ends of the bar. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
   - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - A collapse during a drag, from `toggle()`, `startCollapsed`, `endCollapsed` or the keyboard, cancels the drag, as a `pointercancel` does. Before, the drag kept resizing the collapsed panes and replaced a size that the app set while a pane was collapsed.
 - #### Stepper
   - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
+- #### Virtual scroll
+  - In Firefox, a list whose total size passes the largest size that the browser supports, about 17.9 million pixels, scrolls and shows its items. Before, the list could not scroll, so only its first items showed.
 
 ## [7.5.0] - 2026-11-16
 ### Added

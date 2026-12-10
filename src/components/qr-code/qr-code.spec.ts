@@ -7,20 +7,29 @@ import {
   waitUntil,
 } from '@open-wc/testing';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { restore, type SinonStub, stub } from 'sinon';
+import { restore, type SinonStub, spy, stub } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { expectCloseTo } from '#internals/testing/helpers.spec.js';
+import {
+  expectCloseTo,
+  frameFixture,
+  openPopout,
+} from '#internals/testing/helpers.spec.js';
 import {
   prepareQrDecoder,
   readQr,
 } from '#internals/testing/qr-decoder.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import { asNumber, clamp } from '#internals/utils/math.js';
 import { configureTheme } from '#theming/config.js';
 import type { ModuleRange } from './model/cutout.js';
 import IgcQrCodeComponent from './qr-code.js';
 import { rasterizeSvg } from './renderer/export.js';
 import { renderDataModules } from './renderer/helpers.js';
-import type { QrDotStyle, QrErrorCorrectionLevel } from './types.js';
+import type {
+  QrDotStyle,
+  QrErrorCorrectionLevel,
+  QrLogoShape,
+} from './types.js';
 
 /** A black logo twice as wide as it is high. */
 const WIDE_LOGO = `data:image/svg+xml,${encodeURIComponent(
@@ -613,6 +622,19 @@ describe('IgcQrCodeComponent', () => {
       expect(path()).to.not.equal(square);
 
       el.dotStyle = 'square';
+      await elementUpdated(el);
+      expect(path()).to.equal(square);
+    });
+
+    it('draws an unknown dot style as square', async () => {
+      const el = await fixture<IgcQrCodeComponent>(
+        html`<igc-qr-code value="Path"></igc-qr-code>`
+      );
+      const path = () =>
+        el.renderRoot.querySelector('[part="dots"]')!.getAttribute('d');
+      const square = path();
+
+      el.dotStyle = 'unknown' as QrDotStyle;
       await elementUpdated(el);
       expect(path()).to.equal(square);
     });
@@ -1542,6 +1564,21 @@ describe('IgcQrCodeComponent', () => {
 
         expect(el.renderRoot.querySelector('image')).to.be.null;
       });
+
+      it('renders no image and no cutout when logoMargin is wider than the logo box', async () => {
+        const el = await fixture<IgcQrCodeComponent>(
+          html`<igc-qr-code
+            value="test"
+            logo-margin="1000"
+            logo-src=${VALID_LOGO}
+          ></igc-qr-code>`
+        );
+        await elementUpdated(el);
+
+        expect(getSvg(el)).to.exist;
+        expect(el.renderRoot.querySelector('image')).to.be.null;
+        expect(el.renderRoot.querySelector('mask')).to.be.null;
+      });
     });
 
     describe('Module cutout', () => {
@@ -1636,6 +1673,45 @@ describe('IgcQrCodeComponent', () => {
         ).to.be.above(0);
         // The cutout stays clear of the format information in row and column 8.
         expect(cut.x).to.be.at.least((el.margin + 9) * moduleSize - EPSILON);
+      });
+
+      it('cuts and clips a logo of an unknown shape as a square', async () => {
+        const el = await fixture<IgcQrCodeComponent>(
+          html`<igc-qr-code
+            value="https://example.com"
+            logo-size="1"
+            logo-src=${VALID_LOGO}
+          ></igc-qr-code>`
+        );
+        const cut = () =>
+          readBox(el.renderRoot.querySelector('mask rect + rect')!);
+        const square = cut();
+
+        el.logoShape = 'unknown' as QrLogoShape;
+        await elementUpdated(el);
+
+        expect(el.renderRoot.querySelectorAll('mask rect')).to.have.length(2);
+        expect(cut()).to.eql(square);
+        expect(el.renderRoot.querySelector('clipPath')).to.be.null;
+      });
+
+      it('warns once for a value that fits no version, also with a logo', async () => {
+        const warn = stub(console, 'warn');
+
+        try {
+          const el = await fixture<IgcQrCodeComponent>(
+            html`<igc-qr-code
+              value=${'a'.repeat(3000)}
+              logo-src=${VALID_LOGO}
+            ></igc-qr-code>`
+          );
+          await elementUpdated(el);
+
+          expect(getSvg(el)).to.be.null;
+          expect(warn).calledOnce;
+        } finally {
+          warn.restore();
+        }
       });
 
       it('keeps one cut rectangle and no clip for a square logo', async () => {
@@ -2124,6 +2200,28 @@ describe('IgcQrCodeComponent', () => {
         expect(svg.querySelector('[mask]')).to.be.null;
       });
 
+      it('drops the logo when the fetched logo cannot be read', async () => {
+        stub(window, 'FileReader').value(
+          class extends EventTarget {
+            public readonly error = new DOMException('', 'NotReadableError');
+
+            public readAsDataURL(): void {
+              queueMicrotask(() => this.dispatchEvent(new Event('error')));
+            }
+          }
+        );
+        const el = await fixture<IgcQrCodeComponent>(
+          html`<igc-qr-code
+            value="https://example.com"
+            logo-src=${createLogoUrl()}
+          ></igc-qr-code>`
+        );
+
+        const svg = await parseSvg(await el.toBlob());
+        expect(svg.querySelector('image')).to.be.null;
+        expect(svg.querySelector('[mask]')).to.be.null;
+      });
+
       it('drops the logo when the fetched logo is not an image', async () => {
         stub(window, 'fetch').resolves(
           new Response('not an image', {
@@ -2259,6 +2357,23 @@ describe('IgcQrCodeComponent', () => {
         expect(anchor.href).to.match(/^blob:/);
       });
 
+      it('revokes the download URL also when the window of the code closes first', async () => {
+        const iframe = await frameFixture();
+        const view = iframe.contentWindow as ElementWindow;
+        const click = stub(view.HTMLAnchorElement.prototype, 'click');
+        const revoke = spy(URL, 'revokeObjectURL');
+
+        view.document.body.append(el);
+        await el.toImage({ download: true });
+        const url = (click.thisValues[0] as HTMLAnchorElement).href;
+
+        // A timer of the closed window would never run.
+        iframe.remove();
+        await aTimeout(0);
+
+        expect(revoke.calledWith(url)).to.be.true;
+      });
+
       it('does not trigger a download by default', async () => {
         const click = stub(HTMLAnchorElement.prototype, 'click');
 
@@ -2312,9 +2427,9 @@ describe('IgcQrCodeComponent', () => {
         await Promise.all(item.types.map((type) => item.getType(type)));
       }
 
-      function getWrittenItem(): ClipboardItem {
-        expect(write.calledOnce).to.be.true;
-        const [items] = write.firstCall.args as [ClipboardItem[]];
+      function getWrittenItem(writeStub = write): ClipboardItem {
+        expect(writeStub.calledOnce).to.be.true;
+        const [items] = writeStub.firstCall.args as [ClipboardItem[]];
         expect(items).to.have.length(1);
         return items[0];
       }
@@ -2441,6 +2556,24 @@ describe('IgcQrCodeComponent', () => {
 
         await expectRejection(el.copyToClipboard(), Error);
         expect(write.called).to.be.false;
+      });
+
+      it('writes to the clipboard of a popout that holds the code', async () => {
+        const popout = openPopout();
+        const popoutWrite = stub(popout.navigator.clipboard, 'write').callsFake(
+          readItem
+        );
+
+        try {
+          popout.document.body.append(el);
+          await el.copyToClipboard();
+
+          expect(getWrittenItem(popoutWrite)).to.be.instanceOf(
+            popout.ClipboardItem
+          );
+        } finally {
+          popout.close();
+        }
       });
     });
 

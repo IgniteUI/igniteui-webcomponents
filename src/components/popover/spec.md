@@ -57,6 +57,8 @@
 |       3 | 2026-10-30 | `anchorRect` anchors the content to a viewport rectangle |
 |       4 | 2026-10-30 | `zoom` in the fallback; the arrow stays inside the content    |
 |       5 | 2026-11-27 | Test scenarios mirror the `Popover` block and its groups; `Fallback positioning strategy` block |
+|       6 | 2026-12-08 | A new anchor while the content shows binds in Firefox too; the Firefox limits of the native strategy |
+|       7 | 2026-12-08 | The `close` scroll strategy listens in the document of the popover, also in an iframe |
 
 ## Overview
 
@@ -383,7 +385,8 @@ The group is skipped in a browser without native CSS anchor positioning.
 
 35. `hide` hides the content while the anchor is fully out of view, and shows it again afterwards.
 36. `scroll` keeps the content visible and anchored.
-37. `close` emits `igcPopoverScrollClose` on each scroll, without changing `open` itself.
+37. `close` emits `igcPopoverScrollClose` on each scroll, without changing `open` itself. In the document of an
+    iframe, it emits on a scroll there and not on a scroll of this page.
 38. `close` still emits after the anchor changes while the content shows.
 
 #### Fallback positioning strategy
@@ -408,6 +411,11 @@ The group is skipped in a browser without native CSS anchor positioning.
   side fits again. This is the "last successful position option" of CSS anchor positioning. The next open starts
   from `placement`, if a rendering update finds the content hidden before it. A new anchor while the content shows
   can keep the flip of the previous anchor. The fallback evaluates the placement again at each update.
+- Firefox keeps the previous anchor when the show follows the hide without a style update, so the native strategy
+  flushes the styles between them when the anchor changes while the content shows.
+- Firefox bugs that the native strategy does not work around: content whose layout parent has another direction
+  than the body is placed at the wrong inline position (Firefox bug 2019601), and the content does not hide while
+  the anchor is fully clipped. The RTL placement and the anchor visibility scenarios fail in Firefox.
 - With an aligned placement (`-start`, `-end`) and a point, the point is at the edge of the content. Both strategies
   keep the arrow inside the content there, up to half its width from the point. `arrowOffset` moves an arrow at an
   edge away from the corner, and the arrow stays inside the content.

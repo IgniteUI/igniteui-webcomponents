@@ -1,4 +1,5 @@
 import { isServer } from 'lit';
+import { addSafeEventListeners } from '#internals/utils/events.js';
 
 import type {
   BroadcastIconsChangeMessage,
@@ -35,12 +36,13 @@ export class IconsStateBroadcast {
     this._iconsCollection = iconsCollection;
     this._iconReferences = iconReferences;
 
+    /* c8 ignore next 3 -- SSR only */
     if (isServer) {
       return;
     }
 
-    globalThis.addEventListener('pageshow', this);
-    globalThis.addEventListener('pagehide', this);
+    // The registry lives in the library window, so the cache of its page counts.
+    addSafeEventListeners(globalThis, ['pageshow', 'pagehide'], this);
 
     this._create();
   }

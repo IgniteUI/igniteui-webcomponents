@@ -68,7 +68,7 @@ function removeAnchorName(container: HTMLElement, name: string): void {
 export abstract class IgcBaseAlertLikeComponent extends LitElement {
   protected readonly _player = addAnimationController(this);
 
-  private readonly _autoHideTimer = createTimer(() => this.hide());
+  private readonly _autoHideTimer = createTimer(() => this.hide(), 0, this);
   private readonly _anchorName = `--igc-alert-${nanoid(10)}`;
 
   // A new `style` attribute, such as from a template binding, drops the anchor.
@@ -302,12 +302,9 @@ export abstract class IgcBaseAlertLikeComponent extends LitElement {
     }
   }
 
+  /** Runs only with an anchor: the observer observes nothing without one. */
   private _applyAnchor(): void {
-    const container = this._anchor;
-    if (!container) {
-      return;
-    }
-
+    const container = this._anchor!;
     const names = containerAnchors.get(container);
     const value = container.style.getPropertyValue('anchor-name');
 

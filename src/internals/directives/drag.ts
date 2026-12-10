@@ -122,11 +122,11 @@ class DraggableDirective extends PointerOperationDirective<
 
   // #region Internal API
 
-  protected override _getTriggerElement(): HTMLElement | null {
+  protected override _getTriggerElement(): HTMLElement {
     return this._resolveTarget();
   }
 
-  protected override _getTouchElement(): HTMLElement | null {
+  protected override _getTouchElement(): HTMLElement {
     return this._options.trigger?.() ?? this._resolveTarget();
   }
 
@@ -192,7 +192,7 @@ class DraggableDirective extends PointerOperationDirective<
     // transition, the transition layer can take the hit test, so it decides.
     const stays =
       previous !== null &&
-      !getActiveViewTransition() &&
+      !getActiveViewTransition(operation.target.ownerDocument) &&
       matchTarget(previous) &&
       isPointInsideElement(previous, clientX, clientY);
 

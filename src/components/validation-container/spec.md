@@ -45,6 +45,7 @@
 | ------: | ---------- | --------------------- |
 |       1 | 2026-09-21 | Initial specification |
 |       2 | 2026-10-22 | Pointer presses, reserved message lines |
+|       3 | 2026-12-08 | Test scenario for a change of `target` |
 
 ## Overview
 
@@ -422,26 +423,27 @@ The groups below mirror the `describe` blocks of the suite.
 6. Projects a `helper-text` slot by default.
 7. Does not project a `helper-text` slot when `hasHelperText` is `false`.
 8. Applies the `id`, `slot` and `part` values from the configuration to the rendered element.
+9. Follows only the invalid state of a new `target`.
 
 ### Pointer press
 
 The cases press a button below the host with a real pointer (`sendMouse`), with a rendered frame between down and up.
 
-9. The click reaches the button when the host shows a two-line message on blur, and the message shows after the
+10. The click reaches the button when the host shows a two-line message on blur, and the message shows after the
    release.
-10. The click reaches the button when the host hides a two-line message on blur.
-11. A control that is created in a press has no empty message line before the release.
+11. The click reaches the button when the host hides a two-line message on blur.
+12. A control that is created in a press has no empty message line before the release.
 
 ### Reserved message lines
 
-12. No space is reserved by default.
-13. With one and two reserved lines, the container is as tall as with a one-line and a two-line message, in each of
+13. No space is reserved by default.
+14. With one and two reserved lines, the container is as tall as with a one-line and a two-line message, in each of
     the four themes.
-14. Values other than `1`, `2` and `3`, such as `0.0`, `0px`, `-1`, `calc(1)` and `4`, reserve no space.
-15. A one-line helper text stays at the top of two reserved lines in a checkbox.
-16. In a radio group, only the last radio reserves lines.
-17. A message that replaces the helper text keeps the height.
-18. The form controls inside the combo, select, date picker, date range picker (both modes), color picker, chat and
+15. Values other than `1`, `2` and `3`, such as `0.0`, `0px`, `-1`, `calc(1)` and `4`, reserve no space.
+16. A one-line helper text stays at the top of two reserved lines in a checkbox.
+17. In a radio group, only the last radio reserves lines.
+18. A message that replaces the helper text keeps the height.
+19. The form controls inside the combo, select, date picker, date range picker (both modes), color picker, chat and
     tree item reserve no space.
 
 The press tracking has its own suite in [`pointer-press.spec.ts`](../../internals/pointer-press.spec.ts). It covers

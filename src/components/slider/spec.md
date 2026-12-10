@@ -66,6 +66,7 @@
 |      13 | 2026-11-25 | The `defaultValue` row has the JSDoc wording |
 |      14 | 2026-11-27 | Test scenarios mirror the `Default value` block; TOC lists every scenario heading |
 |      15 | 2026-12-02 | `lower` follows `lowerBound` as `upper` follows `upperBound`; `null` unsets a thumb value; a meeting thumb or a value that is not a number keeps a thumb unset |
+|      16 | 2026-12-08 | Escape hides the label also in the window of an iframe |
 
 ## Overview
 
@@ -428,7 +429,7 @@ thumb and the tick labels.
     the label of a thumb under the pointer (real mouse input). A disabled range slider hides the label of its focused
     thumb, and Escape hides the label without cancelling the key. Escape also hides a hovered label while the focus
     is elsewhere, past a parent that stops the key. The page listens for Escape only while a label shows, and a
-    removed slider hides its label.
+    removed slider hides its label. In the document of an iframe, Escape there hides the label.
 41. The label shows in the top layer, past a parent that clips its overflow and above a modal dialog that holds
     the slider. It stays centered above its thumb after a move, with the native and the fallback position
     strategies, in LTR and RTL. It hides while its thumb is scrolled out of view, with both position strategies.

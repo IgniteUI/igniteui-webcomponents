@@ -44,6 +44,21 @@ describe('OKLCH gamut', () => {
     }
   });
 
+  it('gives the same edge at a hue where a channel has no cubic term', () => {
+    // At this hue the cube of the chroma cancels out of the green channel.
+    const hue = 29.22292628545093;
+    const [[, end]] = gamutRuns(50, hue);
+
+    expect(end).to.be.closeTo(gamutRuns(50, hue + 1e-6)[0][1], 1e-8);
+    expect(end).to.be.closeTo(gamutRuns(50, hue - 1e-6)[0][1], 1e-8);
+    expect(gamutRuns(0, hue)).to.eql([[0, 0]]);
+  });
+
+  it('gives no range and no chroma past white', () => {
+    expect(gamutRuns(110, 30)).to.be.empty;
+    expect(gamutChroma([110, 0.1, 30])).to.equal(0);
+  });
+
   it('gives one range near black, with no less chroma in display-p3', () => {
     const color: OKLCH = [4.526005449904435e-8, 2.600710675120354e-9, 0];
     const [lightness, , hue] = color;

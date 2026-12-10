@@ -237,6 +237,18 @@ describe('Chat Markdown renderer', () => {
       }
     });
 
+    it('renders a link that marked cannot encode as its text for a custom sanitizer', async () => {
+      const custom = await setupMarkdownRenderer({
+        noHighlighter: true,
+        sanitizer: (html) => html,
+      });
+      // `encodeURI` throws for a lone surrogate.
+      const result = await parse(custom, '[**Docs**](\uD800)');
+
+      expect(result.querySelector('a')).to.be.null;
+      expect(result.querySelector('strong')?.textContent).to.equal('Docs');
+    });
+
     it('renders code blocks as plain code', async () => {
       expectPlainCode(await parse(renderer, codeBlock));
     });
@@ -447,6 +459,39 @@ describe('Chat Markdown renderer', () => {
       } finally {
         warn.restore();
       }
+    });
+
+    it('leaves the Markdown around a code block to marked', async () => {
+      const result = await parse(renderer, `# Title\n\n${codeBlock}`);
+
+      expect(result.querySelector('h1')?.textContent).to.equal('Title');
+      expect(result.querySelector('pre.shiki')?.textContent).to.equal(code);
+    });
+
+    it('highlights a code block without a language as text', async () => {
+      const result = await parse(renderer, '```\nplain\n```');
+
+      expect(result.querySelector('pre.shiki')?.textContent).to.equal('plain');
+    });
+
+    it('highlights a code block that has only its opening fence', async () => {
+      const result = await parse(renderer, '```typescript');
+
+      expect(result.querySelector('pre.shiki')).to.exist;
+    });
+
+    it('highlights more finished code blocks than it keeps', async () => {
+      const fresh = await setupMarkdownRenderer();
+      const blocks = Array.from(
+        { length: 40 },
+        (_, i) => `\`\`\`typescript\nconst value${i} = ${i};\n\`\`\``
+      );
+      const result = await parse(fresh, blocks.join('\n\n'));
+
+      expect(result.querySelectorAll('pre.shiki')).lengthOf(40);
+      expect(result.querySelectorAll('pre.shiki')[39].textContent).to.equal(
+        'const value39 = 39;'
+      );
     });
 
     it('highlights a small code block while it streams', async () => {

@@ -64,6 +64,7 @@ This directory hosts four public components: [`igc-dropdown`](#igc-dropdown),
 |       8 | 2026-11-18 | <kbd>Enter</kbd> without an active item closes the list; the shared popup rules suite |
 |       9 | 2026-11-23 | The `open` description of the shared base names the disabled state of form controls; the dropdown has none |
 |      10 | 2026-11-27 | Test scenarios mirror the `Detached anchor` and `Regressions` blocks |
+|      11 | 2026-12-08 | The Tab cases that close the dropdown skip in Firefox |
 
 ## Overview
 
@@ -423,6 +424,9 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 35. Without focusable content, Shift+Tab is not bound.
 36. A control inside an item is not a Tab stop, and a held <kbd>Tab</kbd> from the content moves through it. With a
     target that wraps a focusable element, Shift+Tab and <kbd>Escape</kbd> from the content focus that element.
+
+The cases of 31 and 36 where Tab or Shift+Tab closes the dropdown need a Lit update before the default action.
+Firefox skips these cases: under Playwright it runs the microtasks of a key listener only after the default action.
 
 ### Listbox popup rules
 

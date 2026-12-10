@@ -32,7 +32,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::after {
         background: var-get($theme, 'fill-color');
         box-shadow: inset 0 0 0 rem(1px) var-get($theme, 'fill-color');
@@ -54,7 +54,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         }
     }
 
-    [part='indicator checked'] {
+    [part~='indicator']:where([part~='checked']) {
         stroke: var-get($theme, 'tick-color');
     }
 }
@@ -80,7 +80,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         z-index: 1;
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: transparent;
         }
@@ -101,7 +101,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         box-shadow: inset 0 0 0 rem(1px) $checked-hover-color;
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: transparent;
         }
@@ -115,7 +115,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: $invalid-color;
         }
@@ -129,7 +129,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: $invalid-hover-color;
         }
@@ -141,7 +141,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         stroke: $invalid-color;
     }
 
-    [part='indicator checked'] {
+    [part~='indicator']:where([part~='checked']) {
         stroke: var-get($theme, 'tick-color');
     }
 
@@ -151,7 +151,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: $invalid-hover-color;
         }
@@ -200,7 +200,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
 }
 
 :host(:not([disabled], :state(ig-invalid))[indeterminate]:hover) {
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         background: transparent;
     }
 }
@@ -230,7 +230,7 @@ $disabled-fill-color: var-get($theme, 'disabled-fill-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             box-shadow: none;
         }

@@ -2188,6 +2188,24 @@ describe('Date picker', () => {
         formatString(BG.disabled_date_validation_error!, date.format(value))
       );
     });
+
+    it('formats the maximum date as the picker displays it', async () => {
+      const max = new Date(2026, 9, 1);
+      const date = new Intl.DateTimeFormat('bg', { dateStyle: 'long' });
+
+      picker = await fixture<IgcDatePickerComponent>(
+        html`<igc-date-picker
+          locale="bg"
+          display-format="long"
+          .max=${max}
+          .value=${new Date(2026, 9, 10)}
+        ></igc-date-picker>`
+      );
+
+      expect(picker.validationMessage).to.equal(
+        formatString(BG.max_validation_error!, date.format(max))
+      );
+    });
   });
 
   describe('Value state motion', () => {

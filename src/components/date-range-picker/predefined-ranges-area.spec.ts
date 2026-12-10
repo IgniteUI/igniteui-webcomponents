@@ -509,6 +509,14 @@ describe('Predefined Area', () => {
         expect(select(chip).key).to.equal('Sprint');
       });
 
+      it('selects an empty range for a custom range without dates', async () => {
+        component.usePredefinedRanges = false;
+        component.customRanges = [{ label: 'Open' }];
+        await elementUpdated(component);
+
+        expect(select(getChips()[0]).detail).to.eql({ start: null, end: null });
+      });
+
       it('checks each kind of constraint against the whole range', async () => {
         component.usePredefinedRanges = false;
         component.customRanges = [

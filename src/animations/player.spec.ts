@@ -9,7 +9,8 @@ import { css, LitElement } from 'lit';
 import { createRef } from 'lit/directives/ref.js';
 import sinon from 'sinon';
 
-import { allowMotion } from '#internals/testing/helpers.spec.js';
+import { allowMotion, frameFixture } from '#internals/testing/helpers.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import { EaseOut } from './easings.js';
 import { addAnimationController, getPrefersReducedMotion } from './player.js';
 import { type AnimationReferenceMetadata, animation } from './types.js';
@@ -80,6 +81,14 @@ describe('Animations Player', () => {
     abort.abort();
 
     expect((await playing).type).to.equal('cancel');
+  });
+
+  it('should cancel the animation at once for a signal that is already aborted', async () => {
+    const abort = new AbortController();
+    abort.abort();
+
+    expect((await el.player.play(fade, abort.signal)).type).to.equal('cancel');
+    expect(el.getAnimations()).to.be.empty;
   });
 
   it('should resolve `playExclusive` `false` when its signal aborts', async () => {
@@ -171,6 +180,18 @@ describe('Animations Player', () => {
         'finish'
       );
       expect(animate.firstCall.args[1]).to.eql({ duration: 0 });
+    });
+
+    it('reads reduced motion in the element window of a node', async () => {
+      const view = (await frameFixture()).contentWindow as ElementWindow;
+      const reduce = { matches: true } as MediaQueryList;
+      sinon.stub(view, 'matchMedia').returns(reduce);
+      sinon
+        .stub(window, 'matchMedia')
+        .returns({ matches: false } as MediaQueryList);
+
+      expect(getPrefersReducedMotion(view.document.body)).to.be.true;
+      expect(getPrefersReducedMotion(document.body)).to.be.false;
     });
 
     it('reports no reduced motion without `matchMedia`', () => {

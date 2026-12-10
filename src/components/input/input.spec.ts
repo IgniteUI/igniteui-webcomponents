@@ -292,6 +292,15 @@ describe('Input component', () => {
       expect(element.value).to.equal('the slow brown fox');
     });
 
+    it('setRangeText() throws as the native input for a type without a text selection', async () => {
+      await createFixture(html`<igc-input type="email" value="a"></igc-input>`);
+
+      expect(() => element.setRangeText('b'))
+        .to.throw(DOMException)
+        .with.property('name', 'InvalidStateError');
+      expect(element.value).to.equal('a');
+    });
+
     it('setRangeText() replaces the selection without a range', async () => {
       await createFixture(
         html`<igc-input value="the quick brown fox"></igc-input>`
@@ -1322,6 +1331,56 @@ describe('Input component', () => {
 
       expect(element.validationMessage).to.equal(
         ValidationResourceStringsBG.email_validation_error
+      );
+    });
+
+    it('reports a URL type mismatch in the current locale', async () => {
+      setCurrentI18n('bg');
+      await createFixture(html`<igc-input type="url" value="a"></igc-input>`);
+
+      expect(element.validationMessage).to.equal(
+        ValidationResourceStringsBG.url_validation_error
+      );
+    });
+
+    it('formats the maximum length in the current locale', async () => {
+      setCurrentI18n('bg');
+      await createFixture(
+        html`<igc-input maxlength="2" value="abc"></igc-input>`
+      );
+
+      expect(element.validationMessage).to.equal(
+        formatString(
+          ValidationResourceStringsBG.max_length_validation_error!,
+          2
+        )
+      );
+    });
+
+    it('reports the pattern, maximum and step messages in the current locale', async () => {
+      setCurrentI18n('bg');
+      await createFixture(
+        html`<igc-input pattern="[a-z]+" value="1"></igc-input>`
+      );
+
+      expect(element.validationMessage).to.equal(
+        ValidationResourceStringsBG.pattern_validation_error
+      );
+
+      await createFixture(
+        html`<igc-input type="number" max="5" value="10"></igc-input>`
+      );
+
+      expect(element.validationMessage).to.equal(
+        formatString(ValidationResourceStringsBG.max_validation_error!, 5)
+      );
+
+      await createFixture(
+        html`<igc-input type="number" step="2" value="3"></igc-input>`
+      );
+
+      expect(element.validationMessage).to.equal(
+        ValidationResourceStringsBG.step_validation_error
       );
     });
 

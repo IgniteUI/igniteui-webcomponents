@@ -254,7 +254,7 @@ export class FloatingPositionStrategy extends PopoverPositionStrategy {
       position: strategy,
       left: '0',
       top: '0',
-      transform: `translate(${roundByDPR(x) / zoom}px,${roundByDPR(y) / zoom}px)`,
+      transform: `translate(${roundByDPR(x, container) / zoom}px,${roundByDPR(y, container) / zoom}px)`,
       visibility: middlewareData.hide?.referenceHidden ? 'hidden' : '',
     });
 

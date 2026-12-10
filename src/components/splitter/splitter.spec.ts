@@ -8,7 +8,7 @@ import {
 import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { registerI18n } from 'igniteui-i18n-core';
 import { SplitterResourceStringsBG } from 'igniteui-i18n-resources';
-import { spy } from 'sinon';
+import { spy, stub } from 'sinon';
 import {
   arrowDown,
   arrowLeft,
@@ -656,6 +656,21 @@ describe('Splitter', () => {
       } finally {
         configureTheme('bootstrap');
       }
+    });
+
+    it('should take an orientation that changes while it is disconnected', async () => {
+      const parent = splitter.parentElement!;
+
+      splitter.remove();
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+
+      parent.append(splitter);
+      await elementUpdated(splitter);
+
+      const bar = getSplitterPart(splitter, BAR_PART);
+      expect(bar.getAttribute('aria-orientation')).to.equal('vertical');
+      expect(bar.getAnimations()).to.be.empty;
     });
 
     it('should report the restored sizes as changed properties', async () => {
@@ -2209,6 +2224,31 @@ describe('Splitter', () => {
       expect(sizes.endSize).to.be.closeTo(expectedEndMax, 2);
     };
 
+    it('does not move a pane whose minimum is above its maximum', async () => {
+      const splitter = await fixture<IgcSplitterComponent>(
+        createTwoPanesWithSizesAndConstraints({
+          startSize: '200px',
+          startMinSize: '300px',
+          startMaxSize: '100px',
+        })
+      );
+      await elementUpdated(splitter);
+
+      // The minimum wins over the maximum in CSS.
+      const previousSizes = getPanesSizes(splitter, 'width');
+      expect(previousSizes.startSize).to.equal(300);
+
+      const bar = getSplitterPart(splitter, BAR_PART);
+      bar.focus();
+
+      for (const key of [arrowRight, arrowLeft]) {
+        simulateKeyboard(bar, key);
+        await elementUpdated(splitter);
+
+        expect(getPanesSizes(splitter, 'width')).to.deep.equal(previousSizes);
+      }
+    });
+
     const testConflictingConstraintsInPx = async (
       orientation: SplitterOrientation
     ) => {
@@ -3519,6 +3559,44 @@ describe('Splitter', () => {
       expect(eventSpy.calledWith('igcLayoutChanged')).to.be.true;
     });
 
+    it('should cancel a drag when a pane collapses', async () => {
+      const previousSizes = getPanesSizes(splitter, 'width');
+      const eventSpy = spy(splitter, 'emitEvent');
+      const bar = getSplitterPart(splitter, BAR_PART);
+      const pointer = { clientX: 0, clientY: 0, pointerId: 1 };
+      // Firefox throws on the capture of a synthetic pointer.
+      stub(bar, 'setPointerCapture');
+
+      simulatePointerDown(bar, pointer);
+      simulatePointerMove(bar, pointer, { x: 50, y: 0 });
+      await elementUpdated(splitter);
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+
+      const ends = getResizeDetails(eventSpy, 'igcResizeEnd');
+      expect(ends).to.have.lengthOf(1);
+      expect(ends[0].delta).to.equal(0);
+
+      // The pointer no longer drives the panes.
+      eventSpy.resetHistory();
+      splitter.endSize = '100px';
+      simulatePointerMove(bar, pointer, { x: 100, y: 0 });
+      simulatePointerUp(bar, { ...pointer, clientX: 100 });
+      await elementUpdated(splitter);
+
+      expect(eventSpy.calledWith('igcResizing')).to.be.false;
+      expect(eventSpy.calledWith('igcResizeEnd')).to.be.false;
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+
+      expect(splitter.endSize).to.equal('100px');
+      expect(getPanesSizes(splitter, 'width').startSize).to.equal(
+        previousSizes.startSize + previousSizes.endSize - 100
+      );
+    });
+
     it('should finalize a drag exactly once when pointer capture is lost after pointerup', async () => {
       const eventSpy = spy(splitter, 'emitEvent');
 
@@ -3589,6 +3667,22 @@ describe('Splitter', () => {
 
       expect(eventSpy.calledWith('igcResizeStart')).to.be.false;
       expect(eventSpy.calledWith('igcResizing')).to.be.false;
+      expect(getPanesSizes(splitter, 'width')).to.deep.equal(previousSizes);
+    });
+
+    it('should ignore a pointer move and up without a drag', async () => {
+      const previousSizes = getPanesSizes(splitter, 'width');
+      const eventSpy = spy(splitter, 'emitEvent');
+      const bar = getSplitterPart(splitter, BAR_PART);
+      const { left, top } = bar.getBoundingClientRect();
+      // The pointer ID of an event from no pointing device.
+      const origin = { clientX: left, clientY: top, pointerId: -1 };
+
+      simulatePointerMove(bar, origin, { x: 50, y: 0 });
+      simulatePointerUp(bar, { ...origin, clientX: left + 50 });
+      await elementUpdated(splitter);
+
+      expect(eventSpy).not.called;
       expect(getPanesSizes(splitter, 'width')).to.deep.equal(previousSizes);
     });
 

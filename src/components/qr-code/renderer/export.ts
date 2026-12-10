@@ -1,4 +1,6 @@
+import { startTimeout } from '#internals/timing.js';
 import { setOrRemoveAttribute } from '#internals/utils/dom.js';
+import { documentOf } from '#internals/utils/element-window.js';
 import type { QrCodeExportFormat } from '../types.js';
 import { snapToPixels } from './snap.js';
 
@@ -56,7 +58,10 @@ async function fetchImageAsDataUrl(url: string): Promise<string | null> {
   try {
     const response = await fetch(url);
     const blob = response.ok ? await response.blob() : null;
-    return blob?.type.startsWith('image/') ? readBlobAsDataUrl(blob) : null;
+    // Await, so that a read error also gives `null`.
+    return blob?.type.startsWith('image/')
+      ? await readBlobAsDataUrl(blob)
+      : null;
   } catch {
     return null;
   }
@@ -188,6 +193,7 @@ export async function rasterizeSvg(
 
   try {
     const image = await loadImage(url);
+    // oxlint-disable-next-line no-restricted-globals -- a detached canvas only draws
     const canvas = document.createElement('canvas');
     canvas.width = dimension;
     canvas.height = dimension;
@@ -218,19 +224,15 @@ export async function rasterizeSvg(
   }
 }
 
-/** Whether the clipboard takes SVG images. */
-export function canCopySvg(): boolean {
-  return ClipboardItem.supports(MIME_TYPES.svg);
-}
-
-/** Triggers the browser download dialog for the given file. */
-export function downloadFile(file: File): void {
+/** Triggers the browser download dialog for the given file, in the element window of `node`. */
+export function downloadFile(file: File, node: Node): void {
   const url = URL.createObjectURL(file);
-  const anchor = document.createElement('a');
+  const anchor = documentOf(node).createElement('a');
   anchor.href = url;
   anchor.download = file.name;
   anchor.click();
 
-  // Revoke after the current task so the navigation has captured the URL.
-  setTimeout(() => URL.revokeObjectURL(url));
+  // Revoke after this task, so the navigation has the URL. Use a timer of the
+  // library window, which made the URL: the element window can close first.
+  startTimeout(undefined, () => URL.revokeObjectURL(url));
 }

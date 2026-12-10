@@ -8,6 +8,7 @@ import {
 import { spy } from 'sinon';
 
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { frameFixture } from '#internals/testing/helpers.spec.js';
 import { simulateScroll } from '#internals/testing/simulate.spec.js';
 import { getCenterPoint, isPopoverOpen } from '#internals/utils/dom.js';
 import IgcPopoverComponent, { type PopoverPlacement } from './popover.js';
@@ -739,6 +740,21 @@ function definePositioningSuites(mode: PositionMode) {
       expect(arrow.part.contains('top')).to.be.true;
     });
 
+    it('drops a pending arrow update when it closes', async () => {
+      popover.placement = 'top';
+      await elementUpdated(popover);
+
+      // The native strategy moves the arrow in the next frame, the fallback
+      // before the update completes. A close keeps the arrow as it is.
+      const moved = arrow.part.contains('top');
+
+      popover.open = false;
+      await waitForPaint(popover);
+
+      expect(isFloaterOpen(popover)).to.be.false;
+      expect(arrow.part.contains('top')).to.equal(moved);
+    });
+
     it('`arrow-offset` is reflected', async () => {
       const initial = Number.parseFloat(arrow.style.left);
 
@@ -1083,6 +1099,43 @@ function definePositioningSuites(mode: PositionMode) {
       expect(isFloaterOpen(popover)).to.be.true;
     });
 
+    it('shows at the last rectangle that is set while it is disconnected', async () => {
+      const root = await fixture<HTMLElement>(html`
+        <div>
+          <button id="btn" type="button">Anchor</button>
+          <igc-popover open anchor="btn" placement="bottom">
+            <div style="width: 40px; height: 20px">M</div>
+            <div
+              id="arrow"
+              style="position: absolute; width: 10px; height: 10px"
+            ></div>
+          </igc-popover>
+        </div>
+      `);
+      const popover = queryPopover(root);
+      popover.arrow = popover.querySelector<HTMLElement>('#arrow');
+      await waitForPaint(popover);
+
+      popover.remove();
+      popover.anchorRect = { x: 100, y: 100, width: 0, height: 0 };
+      await waitForPaint(popover);
+
+      // A move of the rectangle, with no proxy anchor and a closed container.
+      popover.anchorRect = { x: 200, y: 150, width: 0, height: 0 };
+      await waitForPaint(popover);
+
+      expect(getRectAnchor(popover)).to.be.null;
+      expect(isFloaterOpen(popover)).to.be.false;
+
+      root.append(popover);
+      await waitForPaint(popover);
+
+      const rect = floaterRect(popover);
+      expect(isFloaterOpen(popover)).to.be.true;
+      expect(rect.top).to.be.closeTo(150, 1);
+      expect(rect.left + rect.width / 2).to.be.closeTo(200, 1);
+    });
+
     it('does not reuse the proxy anchor for an IDREF that does not resolve', async () => {
       const popover = await fixture<IgcPopoverComponent>(html`
         <igc-popover
@@ -1407,6 +1460,28 @@ describe('Popover', () => {
       });
 
       await waitForPaint(popover);
+    });
+
+    it('`close` listens for scrolls in the document of its element window', async () => {
+      const home = scroller.parentElement!;
+      const doc = (await frameFixture('width: 400px; height: 400px'))
+        .contentDocument!;
+
+      popover.scrollStrategy = 'close';
+      await elementUpdated(popover);
+      doc.body.append(scroller);
+      await waitForPaint(popover);
+
+      try {
+        // A scroll in this page does not move the popover in the iframe.
+        await simulateScroll(document.documentElement, { top: 0 });
+        expect(closeRequests).to.equal(0);
+
+        await simulateScroll(scroller, { top: 200 });
+        expect(closeRequests).to.be.greaterThan(0);
+      } finally {
+        home.append(scroller);
+      }
     });
 
     it('`hide` (default) and `scroll` emit nothing on ancestor scroll', async () => {

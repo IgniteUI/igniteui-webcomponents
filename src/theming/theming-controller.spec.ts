@@ -9,9 +9,10 @@ import {
 } from '@open-wc/testing';
 import { type CSSResult, css, LitElement, html as litHtml } from 'lit';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { sheetText } from '#internals/testing/helpers.spec.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import IgcThemeProviderComponent from '../components/theme-provider/theme-provider.js';
-import { configureTheme } from './config.js';
+import { configureTheme, getTheme } from './config.js';
 import {
   addThemingController,
   type ThemingController,
@@ -91,6 +92,44 @@ type ThemedTestComponentElement = LitElement & {
 type ThemedTestComponentNoCallbackElement = LitElement & {
   themingController: ThemingController;
 };
+
+// Runs first: the theme context starts with the first provider of the page.
+describe('Theming Controller before the first theme provider', () => {
+  it('sends the context request of a component that connected before the provider', async () => {
+    expect(customElements.get(IgcThemeProviderComponent.tagName)).to.be
+      .undefined;
+
+    const tag = defineCE(
+      class extends LitElement {
+        public themingController = addThemingController(this, mockThemes);
+      }
+    );
+    const container = await fixture<HTMLDivElement>(html`
+      <div>
+        <igc-theme-provider theme="material" variant="dark">
+          <${unsafeStatic(tag)}></${unsafeStatic(tag)}>
+        </igc-theme-provider>
+      </div>
+    `);
+    const el = container.querySelector(
+      tag
+    ) as ThemedTestComponentNoCallbackElement;
+    const { theme, themeVariant } = getTheme();
+
+    expect([el.themingController.theme, el.themingController.variant]).to.eql([
+      theme,
+      themeVariant,
+    ]);
+
+    defineComponents(IgcThemeProviderComponent);
+    await elementUpdated(el);
+
+    expect([el.themingController.theme, el.themingController.variant]).to.eql([
+      'material',
+      'dark',
+    ]);
+  });
+});
 
 describe('Theming Controller', () => {
   let themedTag: string;
@@ -537,6 +576,59 @@ describe('Theming Controller', () => {
         foreign,
       ]);
     });
+    it('adopts copies of its style sheets in the document of another window', async () => {
+      configureTheme('bootstrap', 'light');
+
+      const tag = unsafeStatic(themedTag);
+      const el = await fixture<ThemedTestComponentElement>(
+        html`<${tag}></${tag}>`
+      );
+      const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+      const sheets = Array.from(el.shadowRoot!.adoptedStyleSheets);
+
+      iframe.contentDocument!.body.append(el);
+
+      try {
+        const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
+
+        expect(moved.map(sheetText)).to.deep.equal(sheets.map(sheetText));
+        expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
+
+        iframe.remove();
+        setTimeout(() => configureTheme('material', 'dark'));
+        await oneEvent(window, CHANGE_THEME_EVENT);
+        expect(Array.from(el.shadowRoot!.adoptedStyleSheets)).to.deep.equal(
+          moved
+        );
+      } finally {
+        // A test element gets no release on pagehide, so it would stay
+        // connected and listening to the theme.
+        el.remove();
+      }
+    });
+
+    it('adopts its style sheets of this document again when it moves back', async () => {
+      configureTheme('bootstrap', 'light');
+
+      const tag = unsafeStatic(themedTag);
+      const el = await fixture<ThemedTestComponentElement>(
+        html`<${tag}></${tag}>`
+      );
+      const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+      const root = el.shadowRoot!;
+      const parent = el.parentElement!;
+      const sheets = Array.from(root.adoptedStyleSheets);
+
+      // The browser drops the sheets of another document on a move.
+      root.adoptedStyleSheets.push(new CSSStyleSheet());
+      iframe.contentDocument!.body.append(el);
+      parent.append(el);
+
+      expect(Array.from(root.adoptedStyleSheets)).to.have.ordered.members(
+        sheets
+      );
+    });
+
     it('adopts a constructed style sheet of the element styles as is', async () => {
       configureTheme('bootstrap', 'light');
 

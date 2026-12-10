@@ -286,6 +286,15 @@ describe('Form associated mixin tests', () => {
     expect(instance.validationMessage).to.equal('This field is required');
   });
 
+  it('reports the plain text message of a failing validator', async () => {
+    await createFixture();
+    instance.alwaysFailingValidator = true;
+    instance.value = 'abc';
+
+    expect(hasValidityFlags(instance, 'badInput')).to.be.true;
+    expect(instance.validationMessage).to.equal('Always failing');
+  });
+
   it('setCustomValidity() + other constraints', async () => {
     await createFixture();
 
@@ -475,6 +484,30 @@ describe('Form associated mixin validation messages', () => {
 
     expect(element.validationMessage).to.equal(
       formatString(EN.min_length_validation_error!, 3)
+    );
+  });
+
+  it('formats a value that is not a number as text', async () => {
+    const tag = unsafeStatic(
+      defineCE(
+        class extends ControlElement {
+          protected override get __validators(): Validator<this>[] {
+            return [
+              {
+                key: 'badInput',
+                message: (_, localize) =>
+                  localize('min_validation_error', 'today'),
+                isValid: () => false,
+              },
+            ];
+          }
+        }
+      )
+    );
+    const element = await fixture<Control>(html`<${tag}></${tag}>`);
+
+    expect(element.validationMessage).to.equal(
+      formatString(EN.min_validation_error!, 'today')
     );
   });
 

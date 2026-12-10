@@ -75,6 +75,7 @@
 |      10 | 2026-11-12 | A detached list updates without adopting the stylesheet, and adopts it once attached       |
 |      11 | 2026-11-13 | `scrollToIndex` on a hidden or detached list scrolls when the list shows                  |
 |      12 | 2026-11-27 | Test scenarios mirror the engine and recycle blocks one heading each; `Additional behavior` |
+|      13 | 2026-12-08 | The probed browser maximum gives up one float32 step, so a list past the maximum of Firefox scrolls |
 
 ## Overview
 
@@ -262,7 +263,9 @@ scroll.addEventListener('igcDataRequest', async ({ detail }) => {
 
 When the virtual size of the content passes the maximum scroll coordinate of the browser, the component maps the
 virtual positions onto the DOM scroll positions through a ratio: the virtual scroll range over the DOM one. So the
-end of the DOM scroll range shows the last item.
+end of the DOM scroll range shows the last item. The maximum comes from a layout rect, which Firefox keeps as a
+float32 and can round up past its real limit. A size past the limit collapses to 0 there, so the component takes
+the maximum one float32 step lower (2 px at the current limits).
 
 The items render at their real size, and the viewport shows the virtual pixels from the scroll position times the
 ratio. So the content wrapper moves by the ratio for each DOM pixel of scroll, and the component moves it on each
@@ -425,7 +428,8 @@ scope, the component adopts its stylesheet again on its next update.
     the requested edge, also while the last item is in the over-scan, the largest scroll offset shows the last item
     without over-scan, and the items move by
     the ratio for each scroll step, also across item boundaries. Positions are checked to 2 px, the precision of
-    the browser at such offsets.
+    the browser at such offsets. The tracked item stays rendered for a ratio up to 3.5, that is for a browser
+    maximum of about 14.3 million px or more.
 
 ### RTL tests
 
@@ -492,7 +496,7 @@ scope, the component adopts its stylesheet again on its next update.
     virtual one, the end of the list at the largest DOM offset, the content offset that puts the virtual position of
     the viewport at its leading edge, a rendered window sized by the viewport rather than by the ratio, the alignment
     slack converted into DOM space, `nearest` resolved in DOM space, and a document probed only once, including from
-    an already scrolled document.
+    an already scrolled document. A probed size from 2^23 px up is taken one float32 step lower.
 
 ### Recycle directive - Keyed rendering
 

@@ -110,9 +110,9 @@ function getCutout(
     let left = Math.floor(x);
     let right = Math.ceil(x + width) - 1;
 
+    // Every shape covers the column of the center in each row of the box.
     while (left <= right && !overlaps(left)) left++;
     while (right > left && !overlaps(right)) right--;
-    if (left > right) continue;
 
     const last = ranges.at(-1);
     if (

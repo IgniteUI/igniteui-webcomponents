@@ -1,6 +1,6 @@
 import { isServer } from 'lit';
+import { documentOf, onceForDocument, windowOf } from './element-window.js';
 import { asNumber, clamp, numberInRangeInclusive } from './math.js';
-import { isDefined } from './types.js';
 
 /**
  * Returns whether an element has a Left-to-Right directionality. SSR cannot
@@ -18,29 +18,7 @@ const PIXEL_LENGTH = /^\d*\.?\d+px$/;
 /** A percentage, such as the `5%` of `calc(5% + 10px)`. */
 const PERCENTAGE = /(-?\d*\.?\d+(?:e[+-]?\d+)?)%/gi;
 
-let lengthPropertyUsable: boolean | undefined;
-
-function canResolveLengths(): boolean {
-  if (lengthPropertyUsable === undefined) {
-    lengthPropertyUsable = !isServer;
-
-    if (lengthPropertyUsable) {
-      try {
-        CSS.registerProperty({
-          name: LENGTH_PROPERTY,
-          syntax: '<length>',
-          inherits: false,
-          initialValue: '0px',
-        });
-      } catch {
-        // The descriptor is constant, so a rejection means another bundle
-        // instance already registered it. The property stays usable.
-      }
-    }
-  }
-
-  return lengthPropertyUsable;
-}
+const REGISTER_LENGTH = Symbol('register length');
 
 /**
  * Resolves a CSS length to pixels in the context of `element`. A percentage
@@ -49,17 +27,35 @@ function canResolveLengths(): boolean {
  * @remarks
  * Registration makes the property compute to an absolute length, so the
  * browser converts font, viewport and container relative units. Returns 0
- * for percentages without a `basis`, for invalid lengths, during SSR and in
- * a browser without registered custom properties.
+ * for percentages without a `basis`, for invalid lengths, during SSR, for an
+ * element in a document without a window and in a browser without registered
+ * custom properties.
  */
 export function resolveCssLength(
   element: HTMLElement,
   value: string,
   basis?: number
 ): number {
-  if (!canResolveLengths()) {
+  const view = windowOf(element);
+
+  if (!view) {
     return 0;
   }
+
+  // A registration applies only to its document, also in another window.
+  onceForDocument(view.document, REGISTER_LENGTH, (each) => {
+    try {
+      each.CSS.registerProperty({
+        name: LENGTH_PROPERTY,
+        syntax: '<length>',
+        inherits: false,
+        initialValue: '0px',
+      });
+    } catch {
+      // The descriptor is constant, so a rejection means another bundle
+      // instance already registered it. The property stays usable.
+    }
+  });
 
   const length =
     basis === undefined
@@ -97,7 +93,8 @@ export function* iterNodes<T extends Node>(
   root: Node,
   options?: IterNodesOptions
 ): Generator<T> {
-  if (!isDefined(globalThis.document)) {
+  /* c8 ignore next 3 -- SSR only */
+  if (isServer) {
     return;
   }
 
@@ -105,7 +102,7 @@ export function* iterNodes<T extends Node>(
     ? NodeFilter[options.show]
     : NodeFilter.SHOW_ALL;
 
-  const treeWalker = document.createTreeWalker(root, whatToShow);
+  const treeWalker = documentOf(root).createTreeWalker(root, whatToShow);
 
   while (treeWalker.nextNode()) {
     yield treeWalker.currentNode as T;
@@ -129,7 +126,7 @@ export function* iterAncestors(
 
     current =
       (flat && (current as Element).assignedSlot) ||
-      (current instanceof ShadowRoot ? current.host : current.parentNode);
+      (isShadowRoot(current) ? current.host : current.parentNode);
   }
 }
 
@@ -159,8 +156,46 @@ export function getElementByIdFromRoot(root: HTMLElement, id: string) {
   return getRoot(root)?.getElementById(id) ?? null;
 }
 
+/*
+ * The type checks read `nodeType` and `localName`, not `instanceof`: a node
+ * that another window created fails `instanceof` against the constructors of
+ * the library window. They also need no global `Node`, which SSR lacks.
+ */
+
+const ELEMENT_NODE = 1;
+const DOCUMENT_NODE = 9;
+const DOCUMENT_FRAGMENT_NODE = 11;
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+function nodeTypeOf(value: unknown): number | undefined {
+  return (value as Node | null | undefined)?.nodeType;
+}
+
 export function isElement(node: unknown): node is Element {
-  return node instanceof Node && node.nodeType === Node.ELEMENT_NODE;
+  return nodeTypeOf(node) === ELEMENT_NODE;
+}
+
+/** The native tags that {@link isHTMLElement} checks by name. */
+type NativeTag = 'area' | 'input' | 'select' | 'slot' | 'textarea';
+
+/** Whether `node` is an HTML element, of the tag `localName` when given. */
+export function isHTMLElement(node: unknown): node is HTMLElement;
+export function isHTMLElement<K extends NativeTag>(
+  node: unknown,
+  localName: K
+): node is HTMLElementTagNameMap[K];
+export function isHTMLElement(node: unknown, localName?: string): boolean {
+  return (
+    isElement(node) &&
+    (localName === undefined || node.localName === localName) &&
+    node.namespaceURI === HTML_NAMESPACE
+  );
+}
+
+export function isShadowRoot(node: unknown): node is ShadowRoot {
+  return (
+    nodeTypeOf(node) === DOCUMENT_FRAGMENT_NODE && 'host' in (node as Node)
+  );
 }
 
 /**
@@ -175,7 +210,7 @@ export function isAssignedTo(node: Node, slotName: string): boolean {
 }
 
 export function isDocument(node: unknown): node is Document {
-  return node instanceof Node && node.nodeType === Node.DOCUMENT_NODE;
+  return nodeTypeOf(node) === DOCUMENT_NODE;
 }
 
 /** Returns the center x/y coordinate of a given element. */
@@ -245,11 +280,12 @@ export function getScaleFactor(element: HTMLElement): { x: number; y: number } {
 }
 
 /**
- * Rounds a CSS pixel value to the closest device-pixel boundary, to prevent
- * blurry rendering.
+ * Rounds a CSS pixel value to the closest device-pixel boundary of the window
+ * of `node`, to prevent blurry rendering.
  */
-export function roundByDPR(value: number): number {
-  const dpr = globalThis.devicePixelRatio || 1;
+export function roundByDPR(value: number, node?: Node): number {
+  // Each window can be on a screen of its own.
+  const dpr = windowOf(node)?.devicePixelRatio || 1;
   return Math.round(value * dpr) / dpr;
 }
 
@@ -467,9 +503,10 @@ export const FOCUSABLE_SELECTOR = [
  * the document when the focus is outside `root`.
  */
 export function getDeepActiveElement(
-  root: Document | ShadowRoot | null = document
+  root: Document | ShadowRoot | null = documentOf()
 ): HTMLElement | null {
-  let element = root?.activeElement ?? document.activeElement;
+  let element =
+    root?.activeElement ?? documentOf(root ?? undefined).activeElement;
 
   while (element?.shadowRoot?.activeElement) {
     element = element.shadowRoot.activeElement;
@@ -502,7 +539,7 @@ function isHiddenOrDisabled(element: Element): boolean {
  */
 export function isRadioGroupStop(element: HTMLElement): boolean {
   if (
-    !(element instanceof HTMLInputElement) ||
+    !isHTMLElement(element, 'input') ||
     element.type !== 'radio' ||
     !element.name ||
     element.checked
@@ -564,7 +601,7 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
 
   // A host that delegates the focus is not a stop of its own.
   if (
-    root instanceof HTMLElement &&
+    isHTMLElement(root) &&
     !root.shadowRoot?.delegatesFocus &&
     isFocusable(root)
   ) {
@@ -573,7 +610,7 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
 
   const children =
     root.shadowRoot?.children ??
-    (root instanceof HTMLSlotElement
+    (isHTMLElement(root, 'slot')
       ? root.assignedElements({ flatten: true })
       : root.children);
 
@@ -586,7 +623,7 @@ export function* getFocusableElements(root: Element): Generator<HTMLElement> {
 export function isInShadowTreeOf(element: Element, host: Element): boolean {
   let root = element.getRootNode();
 
-  while (root instanceof ShadowRoot) {
+  while (isShadowRoot(root)) {
     if (root.host === host) {
       return true;
     }
@@ -737,7 +774,7 @@ export function hasStickyAncestor(element: Element): boolean {
  */
 export function getVisibleAncestor(startNode: Node): HTMLElement | null {
   for (const ancestor of iterAncestors(startNode.parentNode)) {
-    if (ancestor instanceof HTMLElement && ancestor.checkVisibility()) {
+    if (isHTMLElement(ancestor) && ancestor.checkVisibility()) {
       return ancestor;
     }
   }

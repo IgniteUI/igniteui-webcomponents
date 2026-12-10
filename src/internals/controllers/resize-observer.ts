@@ -3,6 +3,7 @@ import {
   type ReactiveController,
   type ReactiveControllerHost,
 } from 'lit';
+import { windowOf } from '../utils/element-window.js';
 
 type ResizeObserverControllerCallback = (
   ...args: Parameters<ResizeObserverCallback>
@@ -28,8 +29,14 @@ export interface ResizeObserverControllerConfig {
 class ResizeObserverController implements ReactiveController {
   private readonly _host: ReactiveControllerHost & Element;
   private readonly _targets = new Set<Element>();
-  private readonly _observer!: ResizeObserver;
   private readonly _config: ResizeObserverControllerConfig;
+  /**
+   * The observer of the element window. An observer of another window can
+   * miss its callbacks, as it runs in the rendering of its own window.
+   */
+  private _observer?: ResizeObserver;
+  /** The document of `_observer`. */
+  private _document?: Document;
 
   constructor(
     host: ReactiveControllerHost & Element,
@@ -47,10 +54,6 @@ class ResizeObserverController implements ReactiveController {
       return;
     }
 
-    this._observer = new ResizeObserver((entries) =>
-      this._config.callback.call(this._host, entries, this._observer)
-    );
-
     host.addController(this);
   }
 
@@ -60,7 +63,7 @@ class ResizeObserverController implements ReactiveController {
 
   public observe(target: Element): void {
     this._targets.add(target);
-    this._observer.observe(target, this._config.options);
+    this._observer?.observe(target, this._config.options);
     this._requestUpdate();
   }
 
@@ -72,13 +75,26 @@ class ResizeObserverController implements ReactiveController {
 
   public unobserve(target: Element): void {
     this._targets.delete(target);
-    this._observer.unobserve(target);
+    this._observer?.unobserve(target);
   }
 
   /** @internal */
   public hostConnected(): void {
+    const doc = this._host.ownerDocument;
+
+    if (doc !== this._document) {
+      const view = windowOf(this._host);
+
+      this._document = doc;
+      this._observer = view
+        ? new view.ResizeObserver((entries, observer) =>
+            this._config.callback.call(this._host, entries, observer)
+          )
+        : undefined;
+    }
+
     for (const target of this._targets) {
-      this._observer.observe(target, this._config.options);
+      this._observer?.observe(target, this._config.options);
     }
 
     if (this._targets.size > 0) {
@@ -88,7 +104,7 @@ class ResizeObserverController implements ReactiveController {
 
   /** @internal */
   public hostDisconnected(): void {
-    this._observer.disconnect();
+    this._observer?.disconnect();
   }
 }
 

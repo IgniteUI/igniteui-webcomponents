@@ -29,6 +29,7 @@ function makeCanvasContext() {
     try {
       context = new OffscreenCanvas(0, 0).getContext('2d');
       return context;
+      /* c8 ignore next 2 -- SSR only: no OffscreenCanvas */
     } catch {}
     return null;
   };
@@ -98,9 +99,9 @@ export function opaqueColor(color: ColorModel): string {
  * The color of a committed color text. An empty text gives an empty color. An
  * invalid text gives `null`: the input shows the current color again.
  */
-export function parseTypedColor(text: string | undefined): ColorModel | null {
-  const color = ColorModel.parse(text ?? '');
-  return color.isEmpty && text?.trim() ? null : color;
+export function parseTypedColor(text: string): ColorModel | null {
+  const color = ColorModel.parse(text);
+  return color.isEmpty && text.trim() ? null : color;
 }
 
 /**

@@ -192,7 +192,8 @@ export default class IgcMessageAttachmentsComponent extends LitElement {
     return html`
       <div part="attachments-container">
         ${repeat(
-          message.attachments ?? [],
+          // A chat message renders this element only for its attachments.
+          message.attachments!,
           (attachment) => attachment.id,
           (attachment) => trimmedHtml`
             <div part="${partMap(attachmentParts)}">

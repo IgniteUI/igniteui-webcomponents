@@ -507,11 +507,8 @@ export default class IgcSplitterComponent extends I18nMixin(
       changed.has('orientation') &&
       (previous === 'horizontal') !== this._isHorizontal
     ) {
-      // A drag measured on the old axis. Cancel it, as `pointercancel` does.
-      if (this._isDragging) {
-        this._resizeEnd(0);
-        this._endDrag();
-      }
+      // A drag measured on the old axis.
+      this._cancelDrag();
       this._restoreAuthoredSizes();
     }
   }
@@ -653,6 +650,14 @@ export default class IgcSplitterComponent extends I18nMixin(
     return (e[client] - start) * this._rtlSign;
   }
 
+  /** Cancels a running drag, as `pointercancel` does: the panes revert. */
+  private _cancelDrag(): void {
+    if (this._isDragging) {
+      this._resizeEnd(0);
+      this._endDrag();
+    }
+  }
+
   private _endDrag(): void {
     const { dragPointerId } = this._resizeState;
 
@@ -666,6 +671,9 @@ export default class IgcSplitterComponent extends I18nMixin(
 
   private _applyCollapse(target: PanePosition | null): void {
     const previous = this._collapsedPane;
+
+    // First, so that the save below gets the sizes from before a drag.
+    this._cancelDrag();
 
     if (previous === null && target !== null) {
       this._savePaneSizes();
@@ -758,7 +766,8 @@ export default class IgcSplitterComponent extends I18nMixin(
       return (asNumber(value) / 100) * this._getContainerSize();
     }
 
-    return this._base ? resolveCssLength(this._base, value) : 0;
+    // Called after the first render, which creates the base.
+    return resolveCssLength(this._base, value);
   }
 
   private _getStartPaneSizePercent(): number {
@@ -820,11 +829,10 @@ export default class IgcSplitterComponent extends I18nMixin(
   }
 
   // While collapsed, both sizes render as 'auto', so report the saved sizes.
+  // Only a user collapse reports while collapsed, right after it saves them.
   private _reportedSize(pane: PanePosition): string {
     const state = this._panes[pane];
-    return (
-      (this._collapsedPane !== null ? state.savedSize : state.size) ?? 'auto'
-    );
+    return this._collapsedPane !== null ? state.savedSize! : state.size;
   }
 
   private _emitLayoutChanged(): void {

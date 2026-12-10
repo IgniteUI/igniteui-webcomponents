@@ -3,6 +3,7 @@ import type { Ref } from 'lit/directives/ref.js';
 import { createAbortHandle } from '../abort-handler.js';
 import { asArray, isEmpty, partition } from '../utils/arrays.js';
 import { isElement } from '../utils/dom.js';
+import { windowOf } from '../utils/element-window.js';
 import { addSafeEventListeners } from '../utils/events.js';
 import { isFunction, isString } from '../utils/types.js';
 import { enterKey, isComposingKey, spaceBar } from './keys.js';
@@ -152,23 +153,30 @@ class KeyBindingController implements ReactiveController {
   //#region Private properties and state
 
   /**
-   * Controllers with pressed keys. No keyup arrives after the window blurs, so
-   * one shared `blur` listener releases them while any key is down.
+   * Controllers with pressed keys. No keyup arrives after a window blurs, so a
+   * `blur` listener on each of their element windows releases them while any
+   * key is down.
    */
   private static readonly _holding = new Set<KeyBindingController>();
+
+  /** Removes the `blur` listeners of the holders. */
+  private static readonly _blurListeners = createAbortHandle();
 
   private static readonly _releaseAll = (): void => {
     for (const holder of KeyBindingController._holding) {
       holder._pressedKeys.clear();
     }
     KeyBindingController._holding.clear();
-    globalThis.removeEventListener('blur', KeyBindingController._releaseAll);
+    KeyBindingController._blurListeners.abort();
   };
 
   private static _hold(controller: KeyBindingController): void {
-    if (isEmpty(KeyBindingController._holding)) {
-      globalThis.addEventListener('blur', KeyBindingController._releaseAll);
-    }
+    // A second add of the same listener to a window does nothing.
+    windowOf(controller._host)?.addEventListener(
+      'blur',
+      KeyBindingController._releaseAll,
+      { signal: KeyBindingController._blurListeners.signal }
+    );
     KeyBindingController._holding.add(controller);
   }
 
@@ -177,7 +185,7 @@ class KeyBindingController implements ReactiveController {
       KeyBindingController._holding.delete(controller) &&
       isEmpty(KeyBindingController._holding)
     ) {
-      globalThis.removeEventListener('blur', KeyBindingController._releaseAll);
+      KeyBindingController._blurListeners.abort();
     }
   }
 

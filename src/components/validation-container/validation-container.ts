@@ -198,7 +198,11 @@ export default class IgcValidationContainerComponent extends LitElement {
   constructor() {
     super();
     addThemingController(this, all);
-    trackPointerPress();
+  }
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    trackPointerPress(this);
   }
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {

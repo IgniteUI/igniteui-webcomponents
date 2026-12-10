@@ -14,6 +14,7 @@ import {
   roundByDPR,
   setStyles,
 } from '../utils/dom.js';
+import { windowOf } from '../utils/element-window.js';
 import { preventDefault } from '../utils/events.js';
 import { getOrInsertComputed } from '../utils/objects.js';
 import { resolveValue } from '../utils/types.js';
@@ -115,7 +116,8 @@ export abstract class PointerOperationDirective<
   private readonly _ghostAttribute: string;
 
   protected _options = {} as TOptions;
-  protected _host?: HTMLElement;
+  /** The element with the directive, from the first update. */
+  protected _host!: HTMLElement;
   protected _operation: TState | null = null;
 
   /** The element with the trigger listeners. */
@@ -158,12 +160,12 @@ export abstract class PointerOperationDirective<
   protected abstract _createState(): TCallbackState;
 
   /** The element whose `pointerdown` starts an operation. */
-  protected _getTriggerElement(): HTMLElement | null {
-    return this._host ?? null;
+  protected _getTriggerElement(): HTMLElement {
+    return this._host;
   }
 
   /** The element where a touch can start an operation. */
-  protected _getTouchElement(): HTMLElement | null {
+  protected _getTouchElement(): HTMLElement {
     return this._getTriggerElement();
   }
 
@@ -218,8 +220,8 @@ export abstract class PointerOperationDirective<
     const touchElement = this._enabled ? this._getTouchElement() : null;
 
     if (
-      !element ||
-      (element === this._triggerElement && touchElement === this._touchElement)
+      element === this._triggerElement &&
+      touchElement === this._touchElement
     ) {
       return;
     }
@@ -266,8 +268,8 @@ export abstract class PointerOperationDirective<
     return started;
   }
 
-  protected _resolveTarget(): HTMLElement | null {
-    return resolveValue(this._options.target) ?? this._host ?? null;
+  protected _resolveTarget(): HTMLElement {
+    return resolveValue(this._options.target) ?? this._host;
   }
 
   /**
@@ -278,9 +280,12 @@ export abstract class PointerOperationDirective<
    * goes into its shadow root.
    */
   protected _createGhost(target: HTMLElement, initial: DOMRect): HTMLElement {
-    const layer = getTopLayerAncestor(target) ?? document.body;
+    // The ghost goes into the document of the target, which also gets the
+    // pointer events, so they share the coordinates in any element window.
+    const doc = target.ownerDocument;
+    const layer = getTopLayerAncestor(target) ?? doc.body;
     const ghost =
-      this._options.ghostFactory?.(initial) ?? document.createElement('div');
+      this._options.ghostFactory?.(initial) ?? doc.createElement('div');
 
     setStyles(ghost, {
       position: 'fixed',
@@ -317,7 +322,10 @@ export abstract class PointerOperationDirective<
     const scale =
       scaleX === 1 && scaleY === 1 ? '' : ` scale(${1 / scaleX},${1 / scaleY})`;
 
-    this._translation = { x: roundByDPR(x), y: roundByDPR(y) };
+    this._translation = {
+      x: roundByDPR(x, element),
+      y: roundByDPR(y, element),
+    };
     element.style.transform = `translate3d(${this._translation.x / scaleX}px,${this._translation.y / scaleY}px,0)${scale}`;
   }
 
@@ -369,9 +377,12 @@ export abstract class PointerOperationDirective<
     );
     element.addEventListener('pointercancel', own(this._cancel), { signal });
     element.addEventListener('contextmenu', preventDefault, { signal });
-    globalThis.addEventListener('keydown', this._handleKeydown, { signal });
 
     const doc = target.ownerDocument;
+    // The key events go to the element window.
+    windowOf(target)?.addEventListener('keydown', this._handleKeydown, {
+      signal,
+    });
     const restoreTarget = guardStyles(target, {
       ...NO_SELECTION,
       'touch-action': 'none',
@@ -437,6 +448,7 @@ export abstract class PointerOperationDirective<
     return noChange;
   }
 
+  /* c8 ignore next 3 -- never runs: Lit calls update() of an element directive, and SSR skips it */
   public render(_options?: TOptions) {
     return noChange;
   }

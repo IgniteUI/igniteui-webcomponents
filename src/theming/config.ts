@@ -64,14 +64,17 @@ function relayThemeChange({
 }
 
 if (!isServer) {
+  // oxlint-disable-next-line no-restricted-properties -- one theme for all windows, set in the library window
   globalThis.addEventListener(CHANGE_THEME_EVENT, relayThemeChange);
 }
 
 export function getTheme(): ChangeThemeEventDetail {
   if (!(theme && themeVariant)) {
+    /* c8 ignore next 2 -- SSR only */
     const rootStyles = isServer
       ? undefined
-      : getComputedStyle(document.documentElement);
+      : // oxlint-disable-next-line no-restricted-globals -- one theme for all windows
+        getComputedStyle(document.documentElement);
     const foundTheme = rootStyles?.getPropertyValue('--ig-theme').trim();
     const foundVariant = rootStyles
       ?.getPropertyValue('--ig-theme-variant')
@@ -96,6 +99,7 @@ export function getTheme(): ChangeThemeEventDetail {
  */
 export function configureTheme(t: Theme, v: ThemeVariant = 'light'): void {
   if (isOfTypeTheme(t) && isOfTypeThemeVariant(v)) {
+    /* c8 ignore next 3 -- SSR only */
     if (isServer) {
       // On the client, the window listener sets the state.
       setTheme(t, v);

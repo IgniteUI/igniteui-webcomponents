@@ -1,4 +1,5 @@
 import {
+  css,
   html,
   isServer,
   LitElement,
@@ -12,7 +13,9 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { addResizeObserverController } from '#internals/controllers/resize-observer.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
+import { requestFrame, startTimeout } from '#internals/timing.js';
 import { getRoot, isLTR } from '#internals/utils/dom.js';
+import { adoptStylesOnce } from '#internals/utils/element-window.js';
 import { addSafeEventListener } from '#internals/utils/events.js';
 import { asNumber, clamp } from '#internals/utils/math.js';
 import { VirtualScrollEngine } from './engine.js';
@@ -57,12 +60,77 @@ const LAYOUT_FRAME_TIMEOUT_MS = 100;
  * does not have it, and `_scrollAndWaitForEnd` falls back to a scroll-idle
  * timer there.
  */
+// oxlint-disable-next-line no-restricted-globals -- a feature test, the same in every window
 const SUPPORTS_SCROLL_END = !isServer && 'onscrollend' in window;
 
 const EMPTY_RANGE: VisibleRange = Object.freeze({
   startIndex: 0,
   endIndex: -1,
 });
+
+/** The light DOM styles of a scroller, which its root adopts. */
+const lightStyles = css`
+  :where(igc-virtual-scroll) {
+    display: block;
+    position: relative;
+    overflow: auto;
+    height: 18.75rem;
+  }
+
+  :where(igc-virtual-scroll[orientation='vertical']) {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  :where(igc-virtual-scroll[orientation='horizontal']) {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  :where(igc-virtual-scroll) [part~='virtualization-track'] {
+    position: relative;
+    overflow: clip;
+    width: 100%;
+    min-height: 100%;
+  }
+
+  :where(igc-virtual-scroll) [part~='virtualization-content'] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    will-change: transform;
+    contain: layout style paint;
+  }
+
+  :where(igc-virtual-scroll[orientation='horizontal'])
+    [part~='virtualization-track'] {
+    height: 100%;
+    width: auto;
+    min-height: unset;
+  }
+
+  :where(igc-virtual-scroll[orientation='horizontal'])
+    [part~='virtualization-content'] {
+    display: flex;
+    flex-direction: row;
+    height: 100%;
+    width: auto;
+  }
+
+  :where(igc-virtual-scroll[orientation='horizontal'])
+    [part~='virtualization-content']
+    > [data-vs-index] {
+    flex-shrink: 0;
+    height: 100%;
+  }
+
+  :where(igc-virtual-scroll[orientation='horizontal']):dir(rtl)
+    [part~='virtualization-content'] {
+    left: auto;
+    right: 0;
+  }
+`;
 
 /**
  * A virtual scroll component for large lists. Only the items visible in the
@@ -90,73 +158,6 @@ export default class IgcVirtualScrollComponent<
   /* blazorSuppress */
   public static register(): void {
     registerComponent(IgcVirtualScrollComponent);
-  }
-
-  private static _styleSheet: CSSStyleSheet | null = null;
-
-  private static _getStyleSheet(): CSSStyleSheet {
-    if (!IgcVirtualScrollComponent._styleSheet) {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(`
-        :where(igc-virtual-scroll) {
-          display: block;
-          position: relative;
-          overflow: auto;
-          height: 18.75rem;
-        }
-
-        :where(igc-virtual-scroll[orientation='vertical']) {
-          overflow-y: auto;
-          overflow-x: hidden;
-        }
-
-        :where(igc-virtual-scroll[orientation='horizontal']) {
-          overflow-x: auto;
-          overflow-y: hidden;
-        }
-
-        :where(igc-virtual-scroll) [part="virtualization-track"] {
-          position: relative;
-          overflow: clip;
-          width: 100%;
-          min-height: 100%;
-        }
-
-        :where(igc-virtual-scroll) [part="virtualization-content"] {
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          will-change: transform;
-          contain: layout style paint;
-        }
-
-        :where(igc-virtual-scroll[orientation='horizontal']) [part="virtualization-track"] {
-          height: 100%;
-          width: auto;
-          min-height: unset;
-        }
-
-        :where(igc-virtual-scroll[orientation='horizontal']) [part="virtualization-content"] {
-          display: flex;
-          flex-direction: row;
-          height: 100%;
-          width: auto;
-        }
-
-        :where(igc-virtual-scroll[orientation='horizontal']) [part="virtualization-content"] > [data-vs-index] {
-          flex-shrink: 0;
-          height: 100%;
-        }
-
-        :where(igc-virtual-scroll[orientation='horizontal']):dir(rtl) [part="virtualization-content"] {
-          left: auto;
-          right: 0;
-        }
-      `);
-      IgcVirtualScrollComponent._styleSheet = sheet;
-    }
-    return IgcVirtualScrollComponent._styleSheet;
   }
 
   //#region Internal state
@@ -297,20 +298,11 @@ export default class IgcVirtualScrollComponent<
   //#endregion
 
   private _adoptStyles(): void {
-    /* c8 ignore next 3 */
-    if (isServer) {
-      return;
-    }
-
     const root = getRoot(this);
-    // A detached scroller adopts the sheet in `connectedCallback`.
-    if (!root) {
-      return;
-    }
 
-    const sheet = IgcVirtualScrollComponent._getStyleSheet();
-    if (!root.adoptedStyleSheets.includes(sheet)) {
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    // A detached scroller adopts the sheet in `connectedCallback`.
+    if (root) {
+      adoptStylesOnce(root, lightStyles);
     }
   }
 
@@ -523,9 +515,7 @@ export default class IgcVirtualScrollComponent<
     }
 
     return this._withDeadline(SCROLL_END_TIMEOUT_MS, (signal) => {
-      const settled = SUPPORTS_SCROLL_END
-        ? this._waitForScrollEnd(signal)
-        : this._waitForScrollIdle(signal);
+      const settled = this._waitForScrollSettle(signal);
 
       // Applied only after the listener is attached, so an instant scroll
       // cannot settle before something watches for it.
@@ -550,7 +540,13 @@ export default class IgcVirtualScrollComponent<
     ]).finally(() => controller.abort());
   }
 
-  private _waitForScrollEnd(signal: AbortSignal): Promise<void> {
+  /** Waits for `scrollend`, or for a scroll pause where it is missing. */
+  private _waitForScrollSettle(signal: AbortSignal): Promise<void> {
+    /* c8 ignore next 3 -- WebKit before 26.2 has no scrollend */
+    if (!SUPPORTS_SCROLL_END) {
+      return this._waitForScrollIdle(signal);
+    }
+
     return new Promise((resolve) => {
       this.addEventListener('scrollend', () => resolve(), {
         once: true,
@@ -564,27 +560,29 @@ export default class IgcVirtualScrollComponent<
    * closest replacement for `scrollend`. The first timer starts immediately, so
    * a scroll that does not move also settles.
    */
+  /* c8 ignore start -- WebKit before 26.2 has no scrollend */
   private _waitForScrollIdle(signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
-      let id = setTimeout(resolve, SCROLL_IDLE_MS);
+      let cancel = startTimeout(this, resolve, SCROLL_IDLE_MS);
 
       this.addEventListener(
         'scroll',
         () => {
-          clearTimeout(id);
-          id = setTimeout(resolve, SCROLL_IDLE_MS);
+          cancel();
+          cancel = startTimeout(this, resolve, SCROLL_IDLE_MS);
         },
         { passive: true, signal }
       );
 
-      signal.addEventListener('abort', () => clearTimeout(id), { once: true });
+      signal.addEventListener('abort', () => cancel(), { once: true });
     });
   }
+  /* c8 ignore stop */
 
   private _timeout(ms: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
-      const id = setTimeout(resolve, ms);
-      signal.addEventListener('abort', () => clearTimeout(id), { once: true });
+      const cancel = startTimeout(this, resolve, ms);
+      signal.addEventListener('abort', cancel, { once: true });
     });
   }
 
@@ -680,8 +678,8 @@ export default class IgcVirtualScrollComponent<
 
   private _handleItemResize(entries: ResizeObserverEntry[]): void {
     for (const entry of entries) {
-      const index = this._observedItemIndexes.get(entry.target) ?? -1;
-      if (index < 0) continue;
+      // Each observed wrapper has an index from its `data-vs-index`.
+      const index = this._observedItemIndexes.get(entry.target)!;
 
       const [{ blockSize, inlineSize }] = entry.borderBoxSize;
       const measured = this._isVertical ? blockSize : inlineSize;
@@ -809,12 +807,10 @@ export default class IgcVirtualScrollComponent<
       LAYOUT_FRAME_TIMEOUT_MS,
       (signal) =>
         new Promise((resolve) => {
-          const id = requestAnimationFrame(() =>
+          const cancel = requestFrame(this, () =>
             resolve(this._timeout(0, signal))
           );
-          signal.addEventListener('abort', () => cancelAnimationFrame(id), {
-            once: true,
-          });
+          signal.addEventListener('abort', cancel, { once: true });
         })
     );
   }
@@ -896,7 +892,7 @@ export default class IgcVirtualScrollComponent<
     this._pendingScroll = null;
 
     if (!this.checkVisibility()) {
-      requestAnimationFrame(() => this._applyPendingScroll());
+      requestFrame(this, () => this._applyPendingScroll());
 
       return new Promise((resolve) => {
         this._pendingScroll = { index, options, resolve };

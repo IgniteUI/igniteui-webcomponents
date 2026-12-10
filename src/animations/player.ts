@@ -1,12 +1,15 @@
 import type { Ref } from 'lit/directives/ref.js';
 import { isElement } from '#internals/utils/dom.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import type { AnimationReferenceMetadata } from './types.js';
 
 const LISTENER_OPTIONS = { once: true } as const;
 
-export function getPrefersReducedMotion(): boolean {
+/** Whether the user asks for reduced motion in the window of `node`. */
+export function getPrefersReducedMotion(node?: Node): boolean {
   return (
-    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    windowOf(node)?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
+    false
   );
 }
 
@@ -72,7 +75,9 @@ class AnimationController {
     signal?: AbortSignal
   ): Promise<AnimationPlaybackEvent> {
     const { steps, options } = animation;
-    const duration = getPrefersReducedMotion() ? 0 : (options?.duration ?? 0);
+    const duration = getPrefersReducedMotion(this._target)
+      ? 0
+      : (options?.duration ?? 0);
 
     if (!(
       Number.isFinite(duration) && Number.isFinite(options?.iterations ?? 1)
