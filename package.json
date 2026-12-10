@@ -42,6 +42,7 @@
     "check-scripts": "tsc -p scripts/tsconfig.json",
     "check-stories": "tsc -p scripts/tsconfig.stories.json",
     "check-aliases": "node scripts/check-import-aliases.mjs",
+    "check-css-prefix": "node scripts/check-css-prefix.mjs",
     "check-registration": "node scripts/check-registration.mjs",
     "check-public-api": "cem analyze --config cem.config.mjs --quiet && node scripts/public-api.mjs && node scripts/api-reference.mjs",
     "check-spec-scenarios": "node scripts/check-spec-scenarios.mjs",

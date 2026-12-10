@@ -1,9 +1,12 @@
+@use 'igniteui-theming/sass/themes/config';
 @use 'igniteui-theming/sass/themes/global-theme' as ig;
 @use 'igniteui-theming/sass/typography/mixins' as type;
 
 /// The global part of a theme: `typography()` and `theme()` from igniteui-theming,
 /// which also styles the `.ig-scrollbar` class, and the RTL direction.
 @mixin global-theme($palette, $schema, $typeface, $type-scale) {
+    // Read the --ig- tokens only, not the --igx- ones.
+    @include config.configure-variable-prefix('ig');
     @include type.typography($font-family: $typeface, $type-scale: $type-scale, $allow-exclusion: true);
     @include ig.theme($palette: $palette, $schema: $schema);
 
