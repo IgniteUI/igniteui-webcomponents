@@ -345,6 +345,16 @@ describe('Button tests', () => {
       expect(isFocused(button)).to.be.false;
       expect(isFocused(nativeButton)).to.be.false;
     });
+
+    it('should focus the button right after it is enabled', async () => {
+      button.disabled = true;
+      await elementUpdated(button);
+
+      button.disabled = false;
+      button.focus();
+
+      expect(isFocused(nativeButton)).to.be.true;
+    });
   });
 
   describe('Invoker Commands API', () => {

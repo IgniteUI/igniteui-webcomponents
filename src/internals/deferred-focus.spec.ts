@@ -58,6 +58,43 @@ const lateTargetTagName = defineCE(
   }
 );
 
+/** Disables its input while `locked`, as a component does for `disabled`. */
+class LockableTest extends DeferredFocusTest {
+  public static override properties = {
+    locked: { type: Boolean },
+    skip: { type: Boolean },
+  };
+
+  declare public locked: boolean;
+  declare public skip: boolean;
+
+  /** The updates that request one more update from `updated()`. */
+  public extraUpdates = 0;
+
+  constructor() {
+    super();
+    this.locked = false;
+    this.skip = false;
+  }
+
+  protected override shouldUpdate(): boolean {
+    return !this.skip;
+  }
+
+  protected override updated(): void {
+    if (this.extraUpdates > 0) {
+      this.extraUpdates--;
+      this.requestUpdate();
+    }
+  }
+
+  protected override render() {
+    return html`<input ?disabled=${this.locked} />`;
+  }
+}
+
+const lockableTag = unsafeStatic(defineCE(LockableTest));
+
 const twoInputsTag = unsafeStatic(
   defineCE(
     class extends LitElement {
@@ -392,6 +429,97 @@ describe('Deferred focus', () => {
     await Promise.all([elementUpdated(first), elementUpdated(second)]);
 
     expect(first.matches(':focus-within')).to.be.true;
+  });
+
+  describe('After the first render', () => {
+    let element: LockableTest;
+
+    beforeEach(async () => {
+      element = await fixture<LockableTest>(
+        staticHtml`<${lockableTag} locked></${lockableTag}>`
+      );
+    });
+
+    // `performUpdate()` is protected.
+    function spyOnUpdates() {
+      return spy(
+        element as unknown as { performUpdate(): void },
+        'performUpdate'
+      );
+    }
+
+    it('takes the focus in the same call after a change that enables the control', () => {
+      const options = { preventScroll: true };
+      const focusSpy = spy(element, 'focus');
+
+      element.locked = false;
+      element.focus(options);
+
+      expect(element.matches(':focus-within')).to.be.true;
+      expect(element.isUpdatePending).to.be.false;
+      expect(focusSpy.secondCall).calledWithExactly(options);
+    });
+
+    it('does not run a pending update when the focus moves', () => {
+      element.locked = false;
+      element.focus();
+      element.blur();
+      element.requestUpdate();
+
+      element.focus();
+
+      expect(element.matches(':focus-within')).to.be.true;
+      expect(element.isUpdatePending).to.be.true;
+    });
+
+    it('does not repeat the call without a pending update', () => {
+      const updates = spyOnUpdates();
+      const focusSpy = spy(element, 'focus');
+
+      element.focus();
+
+      expect(element.matches(':focus-within')).to.be.false;
+      expect(updates).not.called;
+      expect(focusSpy).calledOnce;
+    });
+
+    it('does not run a pending update of a disabled or disconnected host', () => {
+      element.disabled = true;
+      element.locked = false;
+      element.focus();
+
+      expect(element.isUpdatePending).to.be.true;
+
+      element.disabled = false;
+      element.remove();
+      element.focus();
+
+      expect(element.isUpdatePending).to.be.true;
+    });
+
+    it('repeats the call once for a host that skips the update', () => {
+      const focusSpy = spy(element, 'focus');
+
+      element.skip = true;
+      element.locked = false;
+      element.focus();
+
+      expect(element.matches(':focus-within')).to.be.false;
+      expect(focusSpy).calledTwice;
+    });
+
+    it('runs one update for a host that requests another one in `updated()`', () => {
+      const updates = spyOnUpdates();
+
+      // The control stays disabled, so each repeated call fails again.
+      element.extraUpdates = 1;
+      element.requestUpdate();
+      element.focus();
+
+      expect(element.matches(':focus-within')).to.be.false;
+      expect(updates).calledOnce;
+      expect(element.isUpdatePending).to.be.true;
+    });
   });
 
   runFocusBeforeRenderTests(staticHtml`<${tag}></${tag}>`);

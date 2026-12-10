@@ -7,6 +7,7 @@ import {
 } from '#internals/controllers/aria-projection.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
@@ -14,7 +15,7 @@ import { I18nMixin } from '#internals/mixins/i18n.js';
 import { createTimer } from '#internals/timing.js';
 import { windowOf } from '#internals/utils/element-window.js';
 import { addSafeEventListeners } from '#internals/utils/events.js';
-import { bindIf } from '#internals/utils/lit.js';
+import { bindIf, flushUpdate } from '#internals/utils/lit.js';
 import { all } from '#themes/copy-to-clipboard/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -227,16 +228,9 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
     this._internals.setState('ig-error', status === 'error');
   }
 
-  /** Applies a pending render now. */
-  private _flushUpdate(): void {
-    if (this.isConnected && this.isUpdatePending) {
-      this.performUpdate();
-    }
-  }
-
   private _getContentToCopy(): string | null {
     // Before the first render, the content is not slotted.
-    this._flushUpdate();
+    flushUpdate(this);
 
     // Without a layout box, `innerText` is empty or includes hidden text and icons.
     if (!this.checkVisibility({ visibilityProperty: true })) {
@@ -306,17 +300,16 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
   /* alternateName: focusComponent */
   /** Sets focus on the copy button. With `disable-interaction`, the component does not take the focus. */
   public override focus(options?: FocusOptions): void {
-    // A pending render can still hide the button.
-    this._flushUpdate();
-
     if (!this.disableInteraction) {
       this._button?.focus(options);
+      deferFocus(this, options);
     }
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the copy button. */
   public override blur(): void {
+    cancelDeferredFocus(this);
     this._button?.blur();
   }
 

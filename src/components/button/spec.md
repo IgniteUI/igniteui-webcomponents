@@ -60,6 +60,7 @@
 |      12 | 2026-11-12 | A `commandfor` set or changed while the button is detached resolves once it is attached |
 |      13 | 2026-11-27 | Test scenarios mirror the `Naming` and `Icon button tests` blocks                    |
 |      14 | 2026-12-10 | In forced colors mode, a keyboard focused button, link or icon button shows a 2px outline in the system highlight color |
+|      15 | 2026-12-10 | `focus()` right after `disabled` is turned off, in the same task, focuses the button                                    |
 
 ## Overview
 
@@ -306,7 +307,8 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 
 ### Events tests
 
-9. The focus states are correct across the light and the shadow DOM.
+9. The focus states are correct across the light and the shadow DOM. `focus()` right after `disabled` is turned off,
+   in the same task, focuses the native button.
 
 ### Invoker Commands API
 

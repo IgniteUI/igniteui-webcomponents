@@ -152,6 +152,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
   - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Button, Carousel, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Icon button, Input, Mask input, Radio, Range slider, Rating, Select, Slider, Switch, Textarea, Toggle button
+  - `focus()` right after a change that enables the component, such as `disabled = false`, in the same task, moves the focus, as for a native control. Before, the focus did not move, because the inner control stayed disabled until the next render.
 - #### Button, Icon button, Toggle button
   - In forced colors mode, such as Windows High Contrast, a button with keyboard focus shows a 2px outline in the system highlight color. Before, forced colors removed the background and the shadow of the focus look, so the focused button showed no focus indicator.
 - #### Calendar, Carousel, Navigation drawer
