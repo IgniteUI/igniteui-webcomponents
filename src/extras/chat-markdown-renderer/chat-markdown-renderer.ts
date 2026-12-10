@@ -105,6 +105,14 @@ export interface MarkdownRendererOptions {
    * the default replacements of the GitHub themes.
    */
   colorReplacements?: Record<string, string>;
+
+  /**
+   * If true, each code block gets a copy button, from `igc-copy-to-clipboard`.
+   * A code block whose closing fence has not arrived yet, as in a message that
+   * streams, gets it when the fence arrives.
+   * @default false
+   */
+  copyButton?: boolean;
 }
 
 /**
@@ -143,7 +151,14 @@ function opensInNewTab(href: string): boolean {
   );
 }
 
-let linkParser: HTMLTemplateElement | undefined;
+let htmlParser: HTMLTemplateElement | undefined;
+
+// An inert template only parses, in the library document.
+function parseHtml(html: string): DocumentFragment {
+  htmlParser ??= documentOf().createElement('template');
+  htmlParser.innerHTML = html;
+  return htmlParser.content;
+}
 
 // Marked keeps character references in the href, such as `&#104;ttps:` for `https:`,
 // and the browser follows the decoded value.
@@ -153,10 +168,49 @@ function renderedHref(html: string, fallback: string): string {
     return fallback;
   }
 
-  // An inert template only parses, in the library document.
-  linkParser ??= documentOf().createElement('template');
-  linkParser.innerHTML = html;
-  return linkParser.content.firstElementChild?.getAttribute('href') ?? fallback;
+  return parseHtml(html).firstElementChild?.getAttribute('href') ?? fallback;
+}
+
+// A dynamic import keeps the component out of bundles that do not use the option.
+async function loadCopyButton(): Promise<string> {
+  const { default: component } =
+    await import('../../components/copy-to-clipboard/copy-to-clipboard.js');
+  component.register();
+  return component.tagName;
+}
+
+// Wraps each preformatted block, but not one inside another, in a copy button.
+// The sanitizer has run, so it cannot remove the wrapper.
+function addCopyButtons(
+  html: string,
+  tagName: string,
+  skipLast: boolean
+): string {
+  /* c8 ignore next 3 -- SSR only */
+  if (isServer) {
+    return html;
+  }
+
+  const content = parseHtml(html);
+  const blocks = [...content.querySelectorAll('pre:not(pre pre)')];
+
+  // An open code block is the last block of the text.
+  if (skipLast) {
+    blocks.pop();
+  }
+
+  if (!blocks.length) {
+    return html;
+  }
+
+  for (const block of blocks) {
+    const button = block.ownerDocument.createElement(tagName);
+    button.setAttribute('format', 'preserve');
+    block.replaceWith(button);
+    button.append(block);
+  }
+
+  return htmlParser!.innerHTML;
 }
 
 // Only link elements: the named controls of a form can replace its methods.
@@ -370,10 +424,30 @@ export async function setupMarkdownRenderer(
     await addHighlighter(markdown, options);
   }
 
+  const copyButton = options?.copyButton ? await loadCopyButton() : undefined;
+  let hasOpenBlock = false;
+
+  if (copyButton) {
+    markdown.use({
+      // Marked runs this before the highlighter, which is added earlier and
+      // turns the code token into HTML.
+      walkTokens(token) {
+        if (token.type === 'code' && isOpen(token as Tokens.Code)) {
+          hasOpenBlock = true;
+        }
+      },
+    });
+  }
+
   return {
     async parse(text: string): Promise<string> {
-      const result = await markdown.parse(text);
-      return sanitizer(String(result));
+      hasOpenBlock = false;
+      // Marked parses synchronously, so `walkTokens` has run after the call.
+      const parsed = markdown.parse(text);
+      const skipLast = hasOpenBlock;
+      const html = sanitizer(String(await parsed));
+
+      return copyButton ? addCopyButtons(html, copyButton, skipLast) : html;
     },
     get marked(): Marked<string, string> {
       return markdown;

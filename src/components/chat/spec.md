@@ -76,6 +76,7 @@
 |      16 | 2026-12-08 | The copy action writes to the clipboard of the window that holds the chat, so it works in a popout |
 |      17 | 2026-12-08 | Test scenarios for an async renderer, a canceled `igcAttachmentRemoved`, a drop without data transfer and a copy without a clipboard |
 |      18 | 2026-12-10 | Only like and dislike change the `reactions` of a message. Copy, Regenerate and a custom action button keep them |
+|      19 | 2026-12-10 | A copy button of the Markdown renderer sits on the corner of a highlighted code block                            |
 
 ## Overview
 
@@ -297,6 +298,10 @@ igc-chat::part(message-container) {
 
 Comments have a fixed color. With `colorReplacements`, the tokens use that map instead. Other shiki themes use their
 own colors.
+
+With `copyButton`, the renderer wraps each code block in `igc-copy-to-clipboard`. The wrapper of a highlighted block
+has the maximum width of the block, so the copy button sits on its corner. See
+[Copy button](../../extras/chat-markdown-renderer/README.md#copy-button).
 
 #### Links in messages
 
