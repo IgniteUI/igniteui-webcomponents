@@ -50,7 +50,7 @@ If the user confirms scaffolding:
    npx -y igniteui-cli new <project-name> --framework=webcomponents --type=igc-ts --template=<empty|side-nav|side-nav-mini> --assistants=<generic|cursor|gemini|junie> --agents=<generic|claude|copilot|cursor|…>
    ```
 
-   `--assistants` selects the MCP config file: `generic` → `.mcp.json` (the default; VS Code, Claude Code, GitHub Copilot, and others; `vscode` is still accepted as an alias for `generic`), `cursor` → `.cursor/mcp.json`, `gemini` → `.gemini/settings.json`, `junie` → `.junie/mcp/mcp.json`. `--agents` selects where the CLI copies the Agent Skills (`generic` → `.agents/skills`, `claude` → `.claude/skills`, `copilot` → `.github/skills`, …). Pass both flags. Without them, the CLI asks interactively.
+   `--assistants` selects the MCP config file: `generic` → `.mcp.json` (the default; VS Code, Claude Code, GitHub Copilot, and others), `cursor` → `.cursor/mcp.json`, `gemini` → `.gemini/settings.json`, `junie` → `.junie/mcp/mcp.json`. `--agents` selects where the CLI copies the Agent Skills (`generic` → `.agents/skills`, `claude` → `.claude/skills`, `copilot` → `.github/skills`, …). Pass both flags. Without them, the CLI asks interactively.
 
    This command creates a standard Vite workspace. It also:
    - Installs and configures `igniteui-webcomponents` and `lit`, with a starter theme. The theme is a `<link>` in `index.html` to `themes/light/bootstrap.css` or `themes/light/material.css`, and the template decides which file. Phase 3a treats it as "no theme"
