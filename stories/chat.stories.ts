@@ -19,11 +19,15 @@ import type {
   IgcChatDraftMessage,
   IgcChatMessage,
   IgcChatMessageAttachment,
-  IgcChatMessageReaction,
   IgcChatOptions,
   IgcDropdownItemComponent,
 } from 'igniteui-webcomponents';
 import { createMarkdownRenderer } from 'igniteui-webcomponents/extras';
+import {
+  type ChatAssistant,
+  type ChatAssistantBinding,
+  bindChatAssistant,
+} from 'igniteui-webcomponents/extras/chat-assistant';
 import { registerMaterialIcons } from './story-icons.js';
 import { delay, plural, renderInto, storyStyles } from './story.js';
 
@@ -160,11 +164,10 @@ function createMessage(
  */
 function refreshMessages(
   chat: IgcChatComponent,
-  changed: (message: IgcChatMessage) => boolean,
-  changes?: Partial<IgcChatMessage>
+  changed: (message: IgcChatMessage) => boolean
 ): void {
   chat.messages = chat.messages.map((message) =>
-    changed(message) ? { ...message, ...changes } : message
+    changed(message) ? { ...message } : message
   );
 }
 
@@ -419,136 +422,85 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'The assistant of a documentation site. The `messageContent` renderer converts the answers from Markdown with `createMarkdownRenderer()` from `igniteui-webcomponents/extras`, which also highlights the code. An answer streams in chunks: for each chunk, the story gives the chat a new message object, because the chat renders a message again only for a new object. While an answer streams, `isTyping` keeps the typing indicator and hides the actions of the last message, and the `sendButton` renderer shows a stop button. A question that you send while an answer streams cancels `igcMessageCreated`, so the question stays in the input. Regenerate sends `igcMessageReact` with the `regenerate` reaction, and the story streams the other answer into the same message. After each answer, `suggestions` shows related questions. New chat clears `messages`, so the `empty-state` slot and the first questions show, and `focusInput()` moves the focus to the input.',
+          'The assistant of a documentation site, bound with `bindChatAssistant()` from `igniteui-webcomponents/extras/chat-assistant`. Its `respond` function picks an answer and streams it three words at a time, as a model API does. The binding writes each chunk into the reply, and keeps the typing indicator, which also hides the actions of the reply, until the answer ends. Its `stopButton` renderer shows a stop button in place of the send button. A question that you send while an answer streams stays in the input. Regenerate asks `respond` again with `regenerate: true`, and the other answer streams into the same message. The `messageContent` renderer converts the answers from Markdown with `createMarkdownRenderer()` from `igniteui-webcomponents/extras`, which also highlights the code. After each answer, `onReply` shows related questions as `suggestions`. New chat clears `messages`, which stops an answer that streams, so the `empty-state` slot and the first questions show, and `focusInput()` moves the focus to the input.',
       },
     },
   },
   render: () => {
     const chat = createRef<IgcChatComponent>();
-    /** The answer that streams now. */
-    let streaming: { stopped: boolean } | undefined;
-    /** The index of the answer that each message shows, for Regenerate. */
+    let binding: ChatAssistantBinding | undefined;
+    /** The index of the answer that each question shows, for Regenerate. */
     const answerIndex = new Map<string, number>();
-
-    const renderers: ChatRenderers = {
-      messageContent: ({ message }) =>
-        message.sender === 'assistant' ? markdownOf(message) : message.text,
-    };
-
-    const streamingRenderers: ChatRenderers = {
-      ...renderers,
-      sendButton: () => html`
-        <igc-icon-button
-          variant="contained"
-          name="stop"
-          aria-label="Stop the answer"
-          @click=${() => {
-            if (streaming) {
-              streaming.stopped = true;
-            }
-          }}
-        ></igc-icon-button>
-      `,
-    };
+    /** For the follow-up questions in `onReply`. */
+    let topic: Topic | undefined;
 
     const options: IgcChatOptions = {
       currentUserId: 'you',
       headerText: 'Docs assistant',
       inputPlaceholder: 'Ask about the components',
       disableInputAttachments: true,
-      renderers,
+      renderers: {
+        messageContent: ({ message }) =>
+          message.sender === 'assistant' ? markdownOf(message) : message.text,
+      },
     };
 
-    async function answer(question: string, id: string, index: number) {
-      const host = chat.value!;
-      const lower = question.toLowerCase();
-      const topic = topics.find(({ keywords }) =>
-        keywords.some((keyword) => lower.includes(keyword))
-      );
+    /** Streams `text` three words at a time. */
+    async function* streamWords(text: string): AsyncGenerator<string> {
       // Each chunk ends after a whitespace character, so the line breaks stay.
-      const chunks = (topic?.answers[index % 2] ?? fallbackAnswer).split(
-        /(?<=\s)/
-      );
-      const run = { stopped: false };
+      const words = text.split(/(?<=\s)/);
 
-      streaming = run;
-      answerIndex.set(id, index);
-      host.options = {
-        ...host.options,
-        isTyping: true,
-        suggestions: [],
-        renderers: streamingRenderers,
-      };
-
-      await delay(600);
-
-      // Regenerate streams into the message that it answers again.
-      if (
-        streaming === run &&
-        !run.stopped &&
-        !host.messages.some((message) => message.id === id)
-      ) {
-        appendMessage(host, createMessage('assistant', '', { id }));
-      }
-
-      // New chat ends the stream too.
-      for (let count = 3; streaming === run && !run.stopped; count += 3) {
-        refreshMessages(host, (message) => message.id === id, {
-          text: chunks.slice(0, count).join(''),
-          reactions: [],
-        });
-
-        if (count >= chunks.length) {
-          break;
-        }
+      for (let index = 0; index < words.length; index += 3) {
+        yield words.slice(index, index + 3).join('');
         await delay(40);
-      }
-
-      if (streaming === run) {
-        streaming = undefined;
-        host.options = {
-          ...host.options,
-          isTyping: false,
-          suggestions: run.stopped ? [] : (topic?.followUps ?? firstQuestions),
-          renderers,
-        };
       }
     }
 
-    const ask = (event: CustomEvent<IgcChatMessage>) => {
-      // One answer at a time. A cancelled question stays in the input.
-      if (streaming) {
-        event.preventDefault();
-        return;
-      }
+    const assistant: ChatAssistant = {
+      async respond({ history, regenerate }) {
+        const question = history.findLast(({ role }) => role === 'user');
+        const id = question?.message.id ?? '';
+        const index = regenerate ? (answerIndex.get(id) ?? 0) + 1 : 0;
+        const lower = question?.content.toLowerCase() ?? '';
 
-      answer(event.detail.text, crypto.randomUUID(), 0);
+        answerIndex.set(id, index);
+        topic = topics.find(({ keywords }) =>
+          keywords.some((keyword) => lower.includes(keyword))
+        );
+        chat.value!.options = { ...chat.value!.options, suggestions: [] };
+
+        // The time that a model takes before its first word.
+        await delay(600);
+        return streamWords(topic?.answers[index % 2] ?? fallbackAnswer);
+      },
     };
 
-    const regenerate = ({
-      detail: { message, reaction },
-    }: CustomEvent<IgcChatMessageReaction>) => {
-      if (reaction !== 'regenerate' || streaming) {
-        return;
-      }
-
-      const { messages } = chat.value!;
-      const question = messages
-        .slice(
-          0,
-          messages.findIndex(({ id }) => id === message.id)
-        )
-        .findLast(({ sender }) => sender === 'you');
-
-      answer(
-        question?.text ?? '',
-        message.id,
-        (answerIndex.get(message.id) ?? 0) + 1
-      );
+    /** Binds the chat, and disposes the binding when the chat goes. */
+    const bindAssistant = (element?: Element) => {
+      binding?.dispose();
+      binding = element
+        ? bindChatAssistant(element as IgcChatComponent, assistant, {
+            stopButton: ({ stop }) => html`
+              <igc-icon-button
+                variant="contained"
+                name="stop"
+                aria-label="Stop the answer"
+                @click=${stop}
+              ></igc-icon-button>
+            `,
+            onReply: (_reply, { stopped }) => {
+              chat.value!.options = {
+                ...chat.value!.options,
+                suggestions: stopped
+                  ? []
+                  : (topic?.followUps ?? firstQuestions),
+              };
+            },
+          })
+        : undefined;
     };
 
     const startOver = () => {
-      streaming = undefined;
       chat.value!.messages = [];
       chat.value!.options = { ...options, suggestions: firstQuestions };
       chat.value!.focusInput();
@@ -571,6 +523,7 @@ export const Default: Story = {
       </style>
       <igc-chat
         ${ref(chat)}
+        ${ref(bindAssistant)}
         class="chat-page"
         .messages=${[
           createMessage('you', 'How do I validate an email field in a form?', {
@@ -581,8 +534,6 @@ export const Default: Story = {
           }),
         ]}
         .options=${{ ...options, suggestions: validationTopic.followUps }}
-        @igcMessageCreated=${ask}
-        @igcMessageReact=${regenerate}
       >
         <igc-icon-button
           slot="actions"

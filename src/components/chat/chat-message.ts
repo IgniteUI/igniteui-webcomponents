@@ -148,18 +148,21 @@ export default class IgcChatMessageComponent extends HydrationMixin(
 
     let reaction = button.name;
 
+    // Only like and dislike are reactions that the message keeps.
     switch (reaction) {
       case LIKE_INACTIVE:
       case LIKE_ACTIVE:
         reaction = this.message.reactions?.includes(LIKE_ACTIVE)
           ? LIKE_INACTIVE
           : LIKE_ACTIVE;
+        this.message.reactions = [reaction];
         break;
       case DISLIKE_INACTIVE:
       case DISLIKE_ACTIVE:
         reaction = this.message.reactions?.includes(DISLIKE_ACTIVE)
           ? DISLIKE_INACTIVE
           : DISLIKE_ACTIVE;
+        this.message.reactions = [reaction];
         break;
       case COPY_CONTENT:
         this._handleCopy();
@@ -170,7 +173,6 @@ export default class IgcChatMessageComponent extends HydrationMixin(
         reaction = '';
     }
 
-    this.message.reactions = reaction ? [reaction] : [];
     this._state.emitEvent('igcMessageReact', {
       detail: { message: this.message, reaction },
     });

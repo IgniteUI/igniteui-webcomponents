@@ -8,6 +8,7 @@
     ".": "./src/index.js",
     "./types": "./src/types.js",
     "./extras": "./src/extras/index.js",
+    "./extras/chat-assistant": "./src/extras/chat-assistant/chat-assistant.js",
     "./extras/combo-data-source": "./src/extras/combo-data-source/combo-data-source.js",
     "./extras/qr-payloads": "./src/extras/qr-payloads/qr-payloads.js"
   },
