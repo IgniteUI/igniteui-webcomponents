@@ -8,22 +8,29 @@ export type CopyStatus = 'copy' | 'success' | 'error';
 /** The result of a copy action. */
 export type CopyResult = Exclude<CopyStatus, 'copy'>;
 
-/** How long a copy button shows a copy result, in milliseconds. */
-const RESULT_DELAY = 1000;
+/** The icon of a copy button in each status. */
+export const COPY_STATUS_ICONS = {
+  copy: 'copy_content',
+  success: 'copy_success',
+  error: 'error',
+} as const satisfies Record<CopyStatus, string>;
 
-/** The empty gap before each announcement, so that an equal result is announced again. */
-const ANNOUNCE_DELAY = 100;
+/** How long a copy result shows before the copy button resets, in milliseconds. */
+export const RESET_DELAY = 1000;
 
-interface CopyResultOptions {
+/** The gap before each announcement, so that an equal result is announced again. */
+export const ANNOUNCE_DELAY = 100;
+
+interface CopyStatusOptions {
   /** Called on each status change, before the host updates. */
   onStatusChange?: (status: CopyStatus) => void;
 }
 
-type CopyResultHost = ReactiveControllerHost & HTMLElement;
+type CopyStatusHost = ReactiveControllerHost & HTMLElement;
 
-/** Shows the copy result of a copy button. See {@link addCopyResult}. */
-class CopyResultController implements ReactiveController {
-  private readonly _host: CopyResultHost;
+/** Shows the copy status of a copy button. See {@link addCopyStatus}. */
+class CopyStatusController implements ReactiveController {
+  private readonly _host: CopyStatusHost;
   private readonly _onStatusChange?: (status: CopyStatus) => void;
 
   private readonly _resetTimer: Timer;
@@ -34,28 +41,24 @@ class CopyResultController implements ReactiveController {
   private _status: CopyStatus = 'copy';
   private _announced = false;
 
-  /** `copy` while idle, else the copy result that shows. */
   public get status(): CopyStatus {
     return this._status;
   }
 
-  /**
-   * The copy result for the live region, or `undefined` while idle and during
-   * the gap before the announcement.
-   */
+  /** The copy result for the live region, after the gap. */
   public get announcement(): CopyResult | undefined {
     return this._announced && this._status !== 'copy'
       ? this._status
       : undefined;
   }
 
-  constructor(host: CopyResultHost, options?: CopyResultOptions) {
+  constructor(host: CopyStatusHost, options?: CopyStatusOptions) {
     this._host = host;
     this._onStatusChange = options?.onStatusChange;
 
     this._resetTimer = createTimer(
       () => this._setStatus('copy'),
-      RESULT_DELAY,
+      RESET_DELAY,
       host
     );
 
@@ -72,10 +75,9 @@ class CopyResultController implements ReactiveController {
   }
 
   /**
-   * Writes `text` to the clipboard and resolves with the copy result. `null`
-   * fails without a write. The result shows when the copy action is the
-   * latest one and the host is connected as it ends. Browsers accept a write
-   * only during a user action, so call it with no `await` before it.
+   * Writes `text`, or fails without a write for `null`. The result shows if the
+   * copy action is the latest one and ends while the host is connected. Call it
+   * during the user action, with no `await` before it.
    */
   public async copy(text: string | null): Promise<CopyResult> {
     const copyId = ++this._copyId;
@@ -97,7 +99,10 @@ class CopyResultController implements ReactiveController {
   public hostDisconnected(): void {
     this._resetTimer.stop();
     this._announceTimer.stop();
-    this._setStatus('copy');
+
+    if (this._status !== 'copy') {
+      this._setStatus('copy');
+    }
   }
 
   private _setStatus(status: CopyStatus): void {
@@ -108,15 +113,12 @@ class CopyResultController implements ReactiveController {
   }
 }
 
-export type { CopyResultController };
+export type { CopyStatusController };
 
-/**
- * Adds a controller that shows the copy result of the latest copy action of
- * `host` for one second, and announces it after a short gap.
- */
-export function addCopyResult(
-  host: CopyResultHost,
-  options?: CopyResultOptions
-): CopyResultController {
-  return new CopyResultController(host, options);
+/** Shows the latest copy result of `host` for one second and announces it. */
+export function addCopyStatus(
+  host: CopyStatusHost,
+  options?: CopyStatusOptions
+): CopyStatusController {
+  return new CopyStatusController(host, options);
 }

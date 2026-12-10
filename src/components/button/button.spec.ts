@@ -4,8 +4,8 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spec.js';
 import {
+  expectForcedColorsFocusOutline,
   isFocused,
-  readForcedColorsFocusOutline,
 } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
@@ -921,11 +921,7 @@ describe('Button tests', () => {
         html`<igc-button href="/">Click</igc-button>`,
       ]) {
         button = await fixture<IgcButtonComponent>(template);
-        const { outline, offset, highlight } =
-          await readForcedColorsFocusOutline(button, 'base');
-
-        expect(outline).to.equal(`solid 2px ${highlight}`);
-        expect(offset).to.equal('-1px');
+        await expectForcedColorsFocusOutline(button, 'base');
       }
     });
   });

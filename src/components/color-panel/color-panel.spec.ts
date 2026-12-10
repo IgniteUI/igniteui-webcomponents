@@ -15,6 +15,10 @@ import {
   useFakeTimers,
 } from 'sinon';
 
+import {
+  ANNOUNCE_DELAY,
+  RESET_DELAY,
+} from '#internals/controllers/copy-status.js';
 import { internalsOf } from '#internals/controllers/internals.js';
 import {
   arrowDown,
@@ -841,9 +845,6 @@ describe('Color panel', () => {
 
     const idle: [string, string] = ['copy_content', ''];
 
-    /** The gap before the live region shows the result, in milliseconds. */
-    const ANNOUNCE_DELAY = 100;
-
     async function announced(): Promise<void> {
       await aTimeout(ANNOUNCE_DELAY);
       await elementUpdated(panel);
@@ -885,7 +886,7 @@ describe('Color panel', () => {
         expect(copyResult()).to.eql(['copy_success', 'Copied']);
         expect(buttonName()).to.equal('Copy color value to clipboard');
 
-        await tick(999 - ANNOUNCE_DELAY);
+        await tick(RESET_DELAY - ANNOUNCE_DELAY - 1);
         expect(copyResult()).to.eql(['copy_success', 'Copied']);
 
         await tick(1);
@@ -936,7 +937,7 @@ describe('Color panel', () => {
         await tick(600);
         expect(copyResult()).to.eql(['copy_success', 'Copied']);
 
-        await tick(400);
+        await tick(RESET_DELAY - 600);
         expect(copyResult()).to.eql(idle);
       } finally {
         writeText.restore();

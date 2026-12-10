@@ -122,8 +122,6 @@ export default class IgcChatMessageComponent extends HydrationMixin(
       ? `${text}${separator}${chat_attachments_list_label}:\n${attachmentsText}`
       : text;
 
-    // Without a clipboard, permission or document focus, nothing was copied,
-    // so the confirmation toast does not show.
     if (await writeClipboardText(this, payload)) {
       this._state.showActionToast(chat_message_copied!);
     }

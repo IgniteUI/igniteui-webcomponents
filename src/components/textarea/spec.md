@@ -72,6 +72,7 @@
 |      14 | 2026-11-25 | `name` and `readOnly` update their attributes at once |
 |      15 | 2026-11-25 | The first render shows the slotted content |
 |      16 | 2026-11-27 | Test scenarios name the shared `Host combobox state` suite |
+|      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

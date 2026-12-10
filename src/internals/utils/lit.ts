@@ -13,10 +13,7 @@ export function bindIf<T>(assertion: unknown, value: T): NonNullable<T> {
     : (nothing as NonNullable<T>);
 }
 
-/**
- * Runs the pending update of a connected `host` now, so that the next line
- * sees its rendered state, as for a native element.
- */
+/** Runs a pending update of a connected `host` now. */
 export function flushUpdate(host: ReactiveElement): void {
   if (host.isConnected && host.isUpdatePending) {
     // Protected, but Lit documents a call to it for a synchronous update.

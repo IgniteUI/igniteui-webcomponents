@@ -339,6 +339,19 @@ describe('Copy to clipboard', () => {
       expect(element.shadowRoot!.activeElement).to.equal(copyButton);
     });
 
+    it('should take the focus from the content right after disableInteraction is turned off', async () => {
+      const content = document.createElement('button');
+      element.append(content);
+      element.disableInteraction = true;
+      await elementUpdated(element);
+      content.focus();
+
+      element.disableInteraction = false;
+      element.focus();
+
+      expect(element.shadowRoot!.activeElement).to.equal(copyButton);
+    });
+
     it('should focus the copy button when the host has autofocus', async () => {
       await setup(
         html`<igc-copy-to-clipboard autofocus>Text</igc-copy-to-clipboard>`

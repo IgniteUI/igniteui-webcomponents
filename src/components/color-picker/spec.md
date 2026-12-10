@@ -157,6 +157,7 @@
 |      37 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 |      38 | 2026-12-08 | Test scenarios for `contrastRatio` before the first render, real focus moves, keys and inputs from outside the text field, an invalid anchor input, the canvas color readers and the chroma past white |
 |      39 | 2026-12-10 | A live region announces the copy result; the copy button keeps its name |
+|      40 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

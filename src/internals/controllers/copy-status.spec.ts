@@ -7,12 +7,17 @@ import {
   stub,
   useFakeTimers,
 } from 'sinon';
-import { addCopyResult, type CopyStatus } from './copy-result.js';
+import {
+  ANNOUNCE_DELAY,
+  addCopyStatus,
+  type CopyStatus,
+  RESET_DELAY,
+} from './copy-status.js';
 
 class CopyResultTest extends LitElement {
   public readonly statusChanges: CopyStatus[] = [];
 
-  public readonly result = addCopyResult(this, {
+  public readonly result = addCopyStatus(this, {
     onStatusChange: (status) => this.statusChanges.push(status),
   });
 
@@ -23,7 +28,7 @@ class CopyResultTest extends LitElement {
 
 const tag = unsafeStatic(defineCE(CopyResultTest));
 
-describe('Copy result controller', () => {
+describe('Copy status controller', () => {
   let element: CopyResultTest;
   let writeText: SinonStub;
   let clock: SinonFakeTimers;
@@ -50,10 +55,10 @@ describe('Copy result controller', () => {
     expect(writeText).calledOnceWith('Text');
     expect(await shown()).to.equal('success');
 
-    clock.tick(100);
+    clock.tick(ANNOUNCE_DELAY);
     expect(await shown()).to.equal('success success');
 
-    clock.tick(899);
+    clock.tick(RESET_DELAY - ANNOUNCE_DELAY - 1);
     expect(await shown()).to.equal('success success');
 
     clock.tick(1);
@@ -73,13 +78,13 @@ describe('Copy result controller', () => {
 
   it('announces an equal result again after a new gap', async () => {
     await element.result.copy('Text');
-    clock.tick(100);
+    clock.tick(ANNOUNCE_DELAY);
     expect(await shown()).to.equal('success success');
 
     await element.result.copy('Text');
     expect(await shown()).to.equal('success');
 
-    clock.tick(100);
+    clock.tick(ANNOUNCE_DELAY);
     expect(await shown()).to.equal('success success');
   });
 

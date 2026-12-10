@@ -89,7 +89,7 @@ class LockableTest extends DeferredFocusTest {
   }
 
   protected override render() {
-    return html`<input ?disabled=${this.locked} />`;
+    return html`<input ?disabled=${this.locked} /><slot></slot>`;
   }
 }
 
@@ -458,6 +458,19 @@ describe('Deferred focus', () => {
       expect(element.matches(':focus-within')).to.be.true;
       expect(element.isUpdatePending).to.be.false;
       expect(focusSpy.secondCall).calledWithExactly(options);
+    });
+
+    it('takes the focus from slotted content after a change that enables the control', () => {
+      const slotted = document.createElement('button');
+      element.append(slotted);
+      slotted.focus();
+
+      element.locked = false;
+      element.focus();
+
+      expect(element.shadowRoot!.activeElement).to.equal(
+        element.renderRoot.querySelector('input')
+      );
     });
 
     it('does not run a pending update when the focus moves', () => {

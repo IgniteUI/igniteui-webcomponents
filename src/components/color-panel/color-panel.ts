@@ -18,9 +18,10 @@ import { resolveNaming } from '#internals/controllers/aria-projection.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addContextProvider } from '#internals/controllers/context-provider.js';
 import {
-  addCopyResult,
-  type CopyStatus,
-} from '#internals/controllers/copy-result.js';
+  addCopyStatus,
+  COPY_STATUS_ICONS,
+  type CopyResult,
+} from '#internals/controllers/copy-status.js';
 import {
   addInternalsController,
   internalsOf,
@@ -150,12 +151,11 @@ const colorChanged = (color: ColorModel, previous?: ColorModel): boolean =>
 /** The vertical distance in pixels within which two swatches share a row. */
 const ROW_TOLERANCE = 1;
 
-/** The icon of the copy button and the announcement string of each status. */
-const COPY_STATUSES = {
-  copy: { icon: 'copy_content', message: undefined },
-  success: { icon: 'copy_success', message: 'color_picker_copied' },
-  error: { icon: 'error', message: 'color_picker_copy_failed' },
-} as const satisfies Record<CopyStatus, unknown>;
+/** The announcement string of each copy result. */
+const COPY_ANNOUNCEMENTS = {
+  success: 'color_picker_copied',
+  error: 'color_picker_copy_failed',
+} as const satisfies Record<CopyResult, string>;
 
 /** The controls where Enter applies the draft of a color picker in the confirm mode. */
 const valueControls = `${IgcColorSwatchComponent.tagName}, ${IgcPickerCanvasComponent.tagName}, input[type="range"]`;
@@ -269,7 +269,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   @state({ hasChanged: colorChanged })
   private _contrastColor = ColorModel.empty();
 
-  private readonly _copyResult = addCopyResult(this);
+  private readonly _copyStatus = addCopyStatus(this);
 
   private readonly _panelContext: ColorPanelContext = {
     noColorLabel: () => this.resourceStrings.color_picker_no_color,
@@ -684,8 +684,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       .catch(() => {});
   }
 
-  private async _handleCopy(): Promise<void> {
-    await this._copyResult.copy(this.value);
+  private _handleCopy(): void {
+    this._copyStatus.copy(this.value);
   }
 
   private _handleSwatchClick(event: Event): void {
@@ -1114,19 +1114,20 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   private _renderButtons(): TemplateResult {
     const strings = this.resourceStrings;
-    const { status, announcement } = this._copyResult;
-    const message = announcement && COPY_STATUSES[announcement].message;
+    const { status, announcement } = this._copyStatus;
 
     return html`
       <div part="buttons">
         ${this._renderIconButton(
           'copy',
-          COPY_STATUSES[status].icon,
+          COPY_STATUS_ICONS[status],
           strings.color_picker_copy,
           this._handleCopy
         )}
         <igc-visually-hidden role="status"
-          >${message ? strings[message] : nothing}</igc-visually-hidden
+          >${
+            announcement ? strings[COPY_ANNOUNCEMENTS[announcement]] : nothing
+          }</igc-visually-hidden
         >
         ${this._renderIconButton(
           'eye-dropper',

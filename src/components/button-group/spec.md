@@ -64,6 +64,7 @@
 |       8 | 2026-11-20 | Only a selection by the user animates a toggle button, also the button that a single selection deselects; a change from code and the first render show at once; no transitions with reduced motion; while a change shows at once, the transitions that the app sets on parts and slotted elements stop too |
 |       9 | 2026-11-27 | Test scenarios mirror the `With three buttons`, `Keyboard navigation` and `Toggle button tests` blocks |
 |      10 | 2026-12-10 | In forced colors mode, a keyboard focused toggle button shows a 2px outline in the system highlight color |
+|      11 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

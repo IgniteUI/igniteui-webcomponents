@@ -62,7 +62,8 @@ const html = await renderer.parse('**Hello**');
 With `copyButton: true`, each preformatted block, such as a code block, gets a copy button. The renderer wraps the
 `<pre>` in `igc-copy-to-clipboard` with `format="preserve"` after the sanitizer runs, so a sanitizer does not remove
 it. The renderer loads and defines the component only with the option. Each button has the default name of the
-component, which follows the locale.
+component, which follows the locale. Outside the chat, give `igc-copy-to-clipboard` the `max-width` of your `<pre>`
+styles, so that the button stays on the corner of the block.
 
 ```ts
 const markdown = await createMarkdownRenderer({ copyButton: true });

@@ -39,10 +39,9 @@ export function windowOf(target?: Node | Window): ElementWindow | undefined {
 }
 
 /**
- * Writes `text` to the clipboard of the element window of `node`. Resolves
- * `false` without a clipboard, as outside a secure context, and when the
- * browser refuses the write. Browsers accept a write only during a user
- * action, so call it from the event handler, with no `await` before it.
+ * Writes `text` to the clipboard of the element window of `node`, and resolves
+ * `false` without a clipboard or when the browser refuses. Call it during the
+ * user action, with no `await` before it.
  */
 export async function writeClipboardText(
   node: Node,

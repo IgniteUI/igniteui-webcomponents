@@ -561,7 +561,6 @@ describe('Chat Markdown renderer', () => {
   describe('Copy button', () => {
     const tagName = 'igc-copy-to-clipboard';
 
-    /** The copy buttons of `result`, each with the block it wraps. */
     function copyButtons(result: DocumentFragment): Element[] {
       return [...result.querySelectorAll(tagName)];
     }
@@ -624,15 +623,34 @@ describe('Chat Markdown renderer', () => {
 
         expect(copyButtons(await parse(renderer, open))).to.be.empty;
         expect(
+          copyButtons(await parse(renderer, `- item\n\n  \`\`\`\n  ${code}`))
+        ).to.be.empty;
+        expect(
           copyButtons(await parse(renderer, `${open}\n\`\`\``))
         ).to.have.length(1);
 
         const result = await parse(renderer, `${codeBlock}\n\n${open}`);
-        const [button] = copyButtons(result);
+        const buttons = copyButtons(result);
 
-        expect(copyButtons(result)).to.have.length(1);
+        expect(buttons).to.have.length(1);
         expect(result.querySelectorAll('pre')).to.have.length(2);
-        expect(button.nextElementSibling?.localName).to.equal('pre');
+        expect(buttons[0].nextElementSibling?.localName).to.equal('pre');
+      });
+
+      it('finds the open code block of each text in the async mode of marked', async () => {
+        const custom = await setupMarkdownRenderer({
+          noHighlighter: true,
+          copyButton: true,
+        });
+        custom.marked.use({ async: true });
+
+        const [open, closed] = await Promise.all([
+          parse(custom, ['```typescript', code].join('\n')),
+          parse(custom, codeBlock),
+        ]);
+
+        expect(copyButtons(open)).to.be.empty;
+        expect(copyButtons(closed)).to.have.length(1);
       });
 
       it('keeps the HTML as it is without a preformatted block', async () => {
@@ -667,9 +685,7 @@ describe('Chat Markdown renderer', () => {
           ${await render({ id: '1', text: codeBlock, sender: 'user' })}
         </div>`
       );
-      const button = element.querySelector(tagName) as HTMLElement & {
-        copy(): Promise<{ status: string; text: string }>;
-      };
+      const button = element.querySelector(tagName)!;
       const writeText = stub(navigator.clipboard, 'writeText').resolves();
 
       try {

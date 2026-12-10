@@ -6,9 +6,10 @@ import {
   hostAria,
 } from '#internals/controllers/aria-projection.js';
 import {
-  addCopyResult,
-  type CopyStatus,
-} from '#internals/controllers/copy-result.js';
+  addCopyStatus,
+  COPY_STATUS_ICONS,
+  type CopyResult,
+} from '#internals/controllers/copy-status.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
@@ -28,12 +29,11 @@ import { formatCopiedText } from './format.js';
 import { styles } from './themes/copy-to-clipboard.base.css.js';
 import { styles as shared } from './themes/shared/copy-to-clipboard.common.css.js';
 
-/** The built-in icon and the announcement string of each status. */
-const STATUSES = {
-  copy: { icon: 'copy_content', message: undefined },
-  success: { icon: 'copy_success', message: 'copy_to_clipboard_success' },
-  error: { icon: 'error', message: 'copy_to_clipboard_error' },
-} as const satisfies Record<CopyStatus, unknown>;
+/** The announcement string of each copy result. */
+const ANNOUNCEMENTS = {
+  success: 'copy_to_clipboard_success',
+  error: 'copy_to_clipboard_error',
+} as const satisfies Record<CopyResult, string>;
 
 export interface IgcCopyToClipboardEventArgs {
   /** Whether the text reached the clipboard. */
@@ -119,7 +119,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   private readonly _internals = addInternalsController(this);
 
-  private readonly _copyResult = addCopyResult(this, {
+  private readonly _copyStatus = addCopyStatus(this, {
     onStatusChange: (status) => {
       this._internals.setState('ig-success', status === 'success');
       this._internals.setState('ig-error', status === 'error');
@@ -238,7 +238,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
    */
   public async copy(): Promise<IgcCopyToClipboardEventArgs> {
     const text = this._getContentToCopy();
-    const status = await this._copyResult.copy(text);
+    const status = await this._copyStatus.copy(text);
 
     return { status, text: text ?? '' };
   }
@@ -262,8 +262,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
   //#endregion
 
   protected override render(): TemplateResult {
-    const { status, announcement } = this._copyResult;
-    const message = announcement && STATUSES[announcement].message;
+    const { status, announcement } = this._copyStatus;
 
     return html`
       <slot></slot>
@@ -272,7 +271,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
         part="button"
         name=${bindIf(
           !this._slots.hasAssignedNodes(`${status}-icon`),
-          STATUSES[status].icon
+          COPY_STATUS_ICONS[status]
         )}
         ?hidden=${this.disableInteraction}
         @click=${this._handleCopy}
@@ -285,7 +284,11 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
         <slot name="error-icon" ?hidden=${status !== 'error'}></slot>
       </igc-icon-button>
       <igc-visually-hidden role="status"
-        >${message ? this.resourceStrings[message] : nothing}</igc-visually-hidden
+        >${
+          announcement
+            ? this.resourceStrings[ANNOUNCEMENTS[announcement]]
+            : nothing
+        }</igc-visually-hidden
       >
     `;
   }

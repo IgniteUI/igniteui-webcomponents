@@ -113,11 +113,5 @@
     }
 }
 
-// Forced colors remove the background and shadow focus looks of the themes.
-// The compound selector wins over the `:focus-visible` rule above.
-@media (forced-colors: active) {
-    [part~='toggle'][part~='focused'] {
-        outline: rem(2px) solid Highlight;
-        outline-offset: rem(-1px);
-    }
-}
+// Equal in specificity to the `:focus-visible` reset above, so it comes after it.
+@include forced-colors-focus-outline("[part~='toggle'][part~='focused']");

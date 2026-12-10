@@ -86,6 +86,7 @@
 |      21 | 2026-11-25 | The first render shows the slotted content |
 |      22 | 2026-11-27 | Test scenarios mirror the `Regressions`, `Part names` and `Validity writes` blocks |
 |      23 | 2026-12-08 | Test scenarios mirror the `Validation messages` block, and `setRangeText` throws for a type without a text selection |
+|      24 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 
