@@ -1,0 +1,42 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $material;
+
+[part~='button'] {
+    &::part(icon) {
+        color: inherit;
+    }
+
+    &::part(base):active {
+        color: var-get($theme, 'active-foreground');
+        background: var-get($theme, 'active-background');
+    }
+
+    &::part(focused):active {
+        color: var-get($theme, 'focus-active-foreground');
+        background: var-get($theme, 'focus-active-background');
+    }
+}
+
+@each $status in ('success', 'error') {
+    :host(:state(ig-#{$status})) [part~='button'] {
+        @each $state in ('', 'hover-', 'active-') {
+            --#{$state}background: #{var-get($theme, '#{$status}-background')};
+            --#{$state}foreground: #{var-get($theme, '#{$status}-foreground')};
+        }
+
+        // Keyboard focus keeps its look while a status shows (WCAG 2.4.7).
+        @each $state in ('focus-hover-', 'focus-active-') {
+            --#{$state}background: #{var-get($theme, 'focus-background')};
+            --#{$state}foreground: #{var-get($theme, 'focus-foreground')};
+        }
+    }
+}
+
+@media (forced-colors: active) {
+    [part~='button']::part(focused) {
+        outline: rem(2px) solid Highlight;
+        outline-offset: rem(-1px);
+    }
+}
