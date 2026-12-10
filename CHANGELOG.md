@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 - #### All components
   - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers, its animations, its clipboard writes and the color panel eye dropper there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
+- #### Copy to clipboard
+  - New `igc-copy-to-clipboard` component. It overlays a copy button on its slotted content and writes the rendered text to the clipboard. The button appears on hover or when focus enters the component, and stays visible on devices without hover.
+    - `format` selects the serialization: `plain` (default) collapses whitespace, with one line break between blocks, and `preserve` keeps paragraph breaks and indentation.
+    - `disable-interaction` hides the button. The `--copy` command from the Invoker Commands API still triggers the copy action. Where the browser does not support that API, call `copy()`. It resolves with the status and the text.
+    - The `copy-icon`, `success-icon` and `error-icon` slots replace the default icons. A visually hidden live region announces the result of the copy action.
+    - `igcCopy` gives the `status` (`'success'` or `'error'`) and the `text` of each copy action, from the button or the `--copy` command; the text is there also on failure. A component that is not rendered or not visible copies nothing and gives the `error` status. While the status icon shows, the component matches `:state(ig-success)` or `:state(ig-error)`.
+    - The `aria-label`, `aria-labelledby` and `aria-describedby` of the component name and describe the copy button.
+    - The button name and the announcements come from the `CopyToClipboardResourceStringsEN` resource strings. Set `locale` or `resourceStrings` to change them.
 - #### Checkbox
   - The `indeterminate` part is added to the `control` and `indicator` parts while the checkbox is indeterminate.
 - #### Color panel
