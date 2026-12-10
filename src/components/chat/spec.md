@@ -75,6 +75,7 @@
 |      15 | 2026-12-08 | A new `messages` array without the previous last message scrolls the list to the bottom in WebKit too |
 |      16 | 2026-12-08 | The copy action writes to the clipboard of the window that holds the chat, so it works in a popout |
 |      17 | 2026-12-08 | Test scenarios for an async renderer, a canceled `igcAttachmentRemoved`, a drop without data transfer and a copy without a clipboard |
+|      18 | 2026-12-10 | Only like and dislike change the `reactions` of a message. Copy, Regenerate and a custom action button keep them |
 
 ## Overview
 
@@ -192,7 +193,8 @@ Figma specification:
 
 `messages` is the whole history, as an array of `IgcChatMessage` objects with an `id`, a `text`, a `sender` and
 optionally a `timestamp`, `attachments` and `reactions`. A message whose `sender` equals `options.currentUserId`
-is rendered as an outgoing one.
+is rendered as an outgoing one. A click on like or dislike writes the new state into the `reactions` of the message
+object. The other message actions emit `igcMessageReact` and keep the `reactions`.
 
 `draftMessage` is the message being composed, with its text and its attachments. It can be read to persist an
 unsent message and written to restore one.
@@ -560,7 +562,8 @@ The groups follow the nested `describe` blocks of `Interactions`.
 39. The message actions are named by the resource strings, like and dislike expose `aria-pressed`, and a change of
     `resourceStrings` renames them.
 40. An active dislike toggles back to inactive, `regenerate` emits its reaction, an unknown action button emits an
-    empty reaction, and a click in the actions area outside of a button emits no reaction.
+    empty reaction, both keep the reactions of the message, and a click in the actions area outside of a button
+    emits no reaction.
 41. The copy action copies the message text with its attachments, and only the attachments of a message without
     text. A failed copy shows no toast and leaves no rejection, and a copy without a clipboard does nothing. In a
     popout, the copy writes to the clipboard of the popout.

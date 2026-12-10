@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 - #### All components
   - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers, its animations, its clipboard writes and the color panel eye dropper there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
+- #### Chat
+  - `bindChatAssistant()` from `igniteui-webcomponents/extras/chat-assistant` binds a chat to an assistant, such as a model API. You give it a `respond` function that gets the history of the conversation and returns the reply, as text chunks or as the whole text. The binding streams the reply into the chat and shows the typing indicator. Until the reply ends, a new message stays in the input. Regenerate writes a new answer into the same message. A `stopButton` renderer takes the place of the send button while a reply streams. `readServerSentEvents()` reads a server-sent event stream from `fetch()`, such as the streamed answer of a model API, as text chunks. See "Extras" in the README.
 - #### Checkbox
   - The `indeterminate` part is added to the `control` and `indicator` parts while the checkbox is indeterminate.
 - #### Color panel
@@ -158,6 +160,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - After the hydration of a server render, the carousel uses the projected indicators. Before, when the carousel loaded after the page, it added its default indicators and the projected indicators stayed inactive.
 - #### Chat
   - In Safari, a new `messages` array without the previous last message scrolls the list to the bottom, as when an app switches conversations. Before, a list away from the top moved to the top.
+  - Copy, Regenerate and a custom action button of a message no longer change its `reactions`. Before, they replaced a like or a dislike. Only like and dislike change `reactions` now.
 - #### Checkbox, Radio, Switch
   - A change of `value` no longer makes a checked control dirty, so a later `defaultChecked` still sets the checked state, as for a native checkbox or radio.
 - #### Color picker, Combo, Date picker, Date range picker, Dropdown
