@@ -69,6 +69,7 @@
 |      14 | 2026-11-25 | `name` updates its attribute at once |
 |      15 | 2026-11-25 | The first render shows the slotted label |
 |      16 | 2026-11-27 | Test scenarios mirror the `With a label` and `Regressions` blocks |
+|      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

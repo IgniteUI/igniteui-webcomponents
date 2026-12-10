@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { css, unsafeCSS } from 'lit';
+import { stub } from 'sinon';
 import {
   frameFixture,
   loadBlankPage,
@@ -15,6 +16,7 @@ import {
   sheetsFor,
   toSheet,
   windowOf,
+  writeClipboardText,
 } from './element-window.js';
 
 describe('Element window utilities', () => {
@@ -46,6 +48,42 @@ describe('Element window utilities', () => {
 
       expect(windowOf(element)).to.be.undefined;
       expect(sheetFor(new CSSStyleSheet(), doc)).to.be.undefined;
+    });
+  });
+
+  describe('writeClipboardText', () => {
+    let element: HTMLElement;
+    let clipboard: Clipboard;
+
+    beforeEach(() => {
+      element = doc.createElement('div');
+      doc.body.append(element);
+      clipboard = iframe.contentWindow!.navigator.clipboard;
+    });
+
+    it('writes to the clipboard of the element window', async () => {
+      const writeText = stub(clipboard, 'writeText').resolves();
+
+      expect(await writeClipboardText(element, 'Text')).to.be.true;
+      expect(writeText).calledOnceWith('Text');
+    });
+
+    it('resolves false when the browser refuses the write', async () => {
+      stub(clipboard, 'writeText').rejects(
+        new DOMException('Denied', 'NotAllowedError')
+      );
+
+      expect(await writeClipboardText(element, 'Text')).to.be.false;
+    });
+
+    it('resolves false without a clipboard or a window', async () => {
+      stub(iframe.contentWindow!.navigator, 'clipboard').value(undefined);
+
+      expect(await writeClipboardText(element, 'Text')).to.be.false;
+
+      iframe.remove();
+
+      expect(await writeClipboardText(element, 'Text')).to.be.false;
     });
   });
 

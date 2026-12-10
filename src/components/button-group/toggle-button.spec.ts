@@ -2,6 +2,7 @@ import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { expectForcedColorsFocusOutline } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import IgcToggleButtonComponent from './toggle-button.js';
 
@@ -168,6 +169,13 @@ describe('Toggle Button', () => {
       await elementUpdated(button);
 
       expect(button.selected).to.be.true;
+    });
+  });
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused toggle button in the system highlight color', async () => {
+      button = await createButtonComponent();
+      await expectForcedColorsFocusOutline(button, 'toggle');
     });
   });
 

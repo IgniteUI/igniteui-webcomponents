@@ -59,6 +59,7 @@
 |       4 | 2026-12-07 | Scenario headings mirror the `describe` blocks; duplicates removed; API tables use the JSDoc; focus look during a status |
 |       5 | 2026-12-08 | `error` icon for the error status, as in the color panel                                                                 |
 |       6 | 2026-12-08 | The clipboard and the timers of the window that holds the component                                                      |
+|       7 | 2026-12-10 | `focus()` right after `disable-interaction` is turned off moves the focus to the button, also from the content |
 
 ## Overview
 
@@ -440,7 +441,8 @@ copy button after the render.
 15. `disable-interaction` set while the pointer is over the component hides the button.
 16. A click in the content does not move focus to the button.
 17. `focus()` moves focus to the button and shows it, and `blur()` removes the focus.
-18. `focus()` right after `disable-interaction` is turned off, in the same task, moves focus to the button.
+18. `focus()` right after `disable-interaction` is turned off, in the same task, moves focus to the button, also
+    when the content has the focus.
 19. `autofocus` on the host moves focus to the button.
 20. With `disable-interaction`, `focus()` does not move the focus.
 21. With `disable-interaction`, neither the pointer nor focus shows the button, and it is hidden.

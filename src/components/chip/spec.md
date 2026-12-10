@@ -55,6 +55,7 @@
 |       8 | 2026-11-20 | While a change from code shows at once, all the transitions of the chip stop, also on slotted elements and over the transitions that the app sets on parts, not only those of the base and the indicator |
 |       9 | 2026-11-25 | The first render shows the slotted content |
 |      10 | 2026-11-27 | The `Default` test scenarios are `Defaults and properties`, as their `describe` block |
+|      11 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

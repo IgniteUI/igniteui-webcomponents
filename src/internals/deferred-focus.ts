@@ -1,5 +1,6 @@
 import type { ReactiveElement } from 'lit';
 import { getDeepActiveElement } from './utils/dom.js';
+import { flushUpdate } from './utils/lit.js';
 
 /*
  * Lit renders a component in a microtask after it connects, so a `focus()`
@@ -75,21 +76,56 @@ function getFocusedElement(doc: Document): Element | null {
   return active;
 }
 
+/** The hosts that repeat `focus()` after a flush, so each flushes once. */
+const flushing = new Set<ReactiveElement>();
+
+/** Whether the focus is in the render root of `host`, not in its slotted content. */
+function hasRenderRootFocus(host: ReactiveElement): boolean {
+  const root = host.renderRoot;
+  return root.nodeType === Node.DOCUMENT_FRAGMENT_NODE
+    ? (root as ShadowRoot).activeElement !== null
+    : host.matches(':focus-within');
+}
+
 /**
  * Call it in `focus()`, after the component tries to move the focus. For a
- * connected `host` that has not rendered, is not disabled and has no focus,
- * `host.focus(options)` runs again when the first updates are complete.
+ * connected `host` that is not disabled:
+ * - Before the first render, `host.focus(options)` runs again when the first
+ *   updates are complete, unless `host` has the focus.
+ * - After it, a pending update, such as one after `disabled = false`, runs at
+ *   once and `host.focus(options)` runs again, as for a native control, unless
+ *   the render root has the focus. Do not call `focus()` in the own `updated()`
+ *   or `firstUpdated()` of `host` while an update is pending: the flush nests
+ *   that update in the current one.
  */
 export function deferFocus(
   host: ReactiveElement & { disabled?: boolean },
   options?: FocusOptions
 ): void {
-  if (
-    host.hasUpdated ||
-    !host.isConnected ||
-    host.disabled ||
-    host.matches(':focus-within')
-  ) {
+  if (!host.isConnected || host.disabled) {
+    return;
+  }
+
+  if (host.hasUpdated) {
+    if (
+      !host.isUpdatePending ||
+      flushing.has(host) ||
+      hasRenderRootFocus(host)
+    ) {
+      return;
+    }
+
+    flushing.add(host);
+    try {
+      flushUpdate(host);
+      host.focus(options);
+    } finally {
+      flushing.delete(host);
+    }
+    return;
+  }
+
+  if (host.matches(':focus-within')) {
     return;
   }
 

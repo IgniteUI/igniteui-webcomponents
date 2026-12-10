@@ -65,6 +65,7 @@ type Story = StoryObj<IgcChatComponent>;
 
 const markdown = await createMarkdownRenderer({
   languages: ['typescript', 'html', 'shellscript'],
+  copyButton: true,
 });
 
 const renderedMarkdown = new WeakMap<IgcChatMessage, Promise<unknown>>();
@@ -422,7 +423,7 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'The assistant of a documentation site, bound with `bindChatAssistant()` from `igniteui-webcomponents/extras/chat-assistant`. Its `respond` function picks an answer and streams it three words at a time, as a model API does. The binding writes each chunk into the reply, and keeps the typing indicator, which also hides the actions of the reply, until the answer ends. Its `stopButton` renderer shows a stop button in place of the send button. A question that you send while an answer streams stays in the input. Regenerate asks `respond` again with `regenerate: true`, and the other answer streams into the same message. The `messageContent` renderer converts the answers from Markdown with `createMarkdownRenderer()` from `igniteui-webcomponents/extras`, which also highlights the code. After each answer, `onReply` shows related questions as `suggestions`. New chat clears `messages`, which stops an answer that streams, so the `empty-state` slot and the first questions show, and `focusInput()` moves the focus to the input.',
+          'The assistant of a documentation site, bound with `bindChatAssistant()` from `igniteui-webcomponents/extras/chat-assistant`. Its `respond` function picks an answer and streams it three words at a time, as a model API does. The binding writes each chunk into the reply, and keeps the typing indicator, which also hides the actions of the reply, until the answer ends. Its `stopButton` renderer shows a stop button in place of the send button. A question that you send while an answer streams stays in the input. Regenerate asks `respond` again with `regenerate: true`, and the other answer streams into the same message. The `messageContent` renderer converts the answers from Markdown with `createMarkdownRenderer()` from `igniteui-webcomponents/extras`, which also highlights the code and, with `copyButton`, adds a copy button to each code block once its closing fence arrives. After each answer, `onReply` shows related questions as `suggestions`. New chat clears `messages`, which stops an answer that streams, so the `empty-state` slot and the first questions show, and `focusInput()` moves the focus to the input.',
       },
     },
   },

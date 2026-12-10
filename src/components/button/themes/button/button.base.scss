@@ -49,3 +49,5 @@
 :host([disabled]) {
     pointer-events: none;
 }
+
+@include forced-colors-focus-outline();

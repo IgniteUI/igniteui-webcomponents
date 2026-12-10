@@ -1,20 +1,24 @@
 import { CopyToClipboardResourceStringsEN } from 'igniteui-i18n-core';
 import { html, LitElement, nothing, type TemplateResult } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import {
   ariaBindings,
   hostAria,
 } from '#internals/controllers/aria-projection.js';
+import {
+  addCopyStatus,
+  COPY_STATUS_ICONS,
+  type CopyResult,
+} from '#internals/controllers/copy-status.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
-import { createTimer } from '#internals/timing.js';
-import { windowOf } from '#internals/utils/element-window.js';
 import { addSafeEventListeners } from '#internals/utils/events.js';
-import { bindIf } from '#internals/utils/lit.js';
+import { bindIf, flushUpdate } from '#internals/utils/lit.js';
 import { all } from '#themes/copy-to-clipboard/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -25,14 +29,11 @@ import { formatCopiedText } from './format.js';
 import { styles } from './themes/copy-to-clipboard.base.css.js';
 import { styles as shared } from './themes/shared/copy-to-clipboard.common.css.js';
 
-/** The built-in icon and the announcement string of each status. */
-const STATUSES = {
-  copy: { icon: 'copy_content', message: undefined },
-  success: { icon: 'copy_success', message: 'copy_to_clipboard_success' },
-  error: { icon: 'error', message: 'copy_to_clipboard_error' },
-} as const;
-
-type CopyStatus = keyof typeof STATUSES;
+/** The announcement string of each copy result. */
+const ANNOUNCEMENTS = {
+  success: 'copy_to_clipboard_success',
+  error: 'copy_to_clipboard_error',
+} as const satisfies Record<CopyResult, string>;
 
 export interface IgcCopyToClipboardEventArgs {
   /** Whether the text reached the clipboard. */
@@ -46,12 +47,6 @@ export interface IgcCopyToClipboardComponentEventMap {
 }
 
 const Slots = setSlots('copy-icon', 'success-icon', 'error-icon');
-
-/** How long the success or error icon shows, in milliseconds. */
-const STATUS_RESET_DELAY = 1000;
-
-/** The empty gap before each result, so that an equal result is announced again. */
-const ANNOUNCE_DELAY = 100;
 
 const i18n = {
   defaultEN: CopyToClipboardResourceStringsEN,
@@ -124,29 +119,15 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   private readonly _internals = addInternalsController(this);
 
-  private readonly _announceTimer = createTimer(
-    () => (this._announced = true),
-    ANNOUNCE_DELAY,
-    this
-  );
-
-  private readonly _resetTimer = createTimer(
-    () => this._setStatus('copy'),
-    STATUS_RESET_DELAY,
-    this
-  );
-
-  /** Only the latest copy action shows its result. */
-  private _copyId = 0;
+  private readonly _copyStatus = addCopyStatus(this, {
+    onStatusChange: (status) => {
+      this._internals.setState('ig-success', status === 'success');
+      this._internals.setState('ig-error', status === 'error');
+    },
+  });
 
   @query('igc-icon-button')
   private readonly _button?: IgcIconButtonComponent;
-
-  @state()
-  private _copyStatus: CopyStatus = 'copy';
-
-  @state()
-  private _announced = false;
 
   //#endregion
 
@@ -191,13 +172,6 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
     }
   }
 
-  public override disconnectedCallback(): void {
-    this._resetTimer.stop();
-    this._announceTimer.stop();
-    this._setStatus('copy');
-    super.disconnectedCallback();
-  }
-
   //#endregion
 
   //#region Event handlers
@@ -220,23 +194,9 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
 
   //#region Internal API
 
-  private _setStatus(status: CopyStatus): void {
-    this._copyStatus = status;
-    this._announced = false;
-    this._internals.setState('ig-success', status === 'success');
-    this._internals.setState('ig-error', status === 'error');
-  }
-
-  /** Applies a pending render now. */
-  private _flushUpdate(): void {
-    if (this.isConnected && this.isUpdatePending) {
-      this.performUpdate();
-    }
-  }
-
   private _getContentToCopy(): string | null {
     // Before the first render, the content is not slotted.
-    this._flushUpdate();
+    flushUpdate(this);
 
     // Without a layout box, `innerText` is empty or includes hidden text and icons.
     if (!this.checkVisibility({ visibilityProperty: true })) {
@@ -277,28 +237,8 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
    * `error` status.
    */
   public async copy(): Promise<IgcCopyToClipboardEventArgs> {
-    const copyId = ++this._copyId;
     const text = this._getContentToCopy();
-    let status: IgcCopyToClipboardEventArgs['status'] = 'error';
-
-    // The element window takes the write: Chromium refuses a write from a
-    // window without focus, such as the opener of a popout.
-    const clipboard = windowOf(this)?.navigator.clipboard;
-
-    if (text !== null && clipboard) {
-      try {
-        await clipboard.writeText(text);
-        status = 'success';
-      } catch {
-        // The write was denied.
-      }
-    }
-
-    if (copyId === this._copyId && this.isConnected) {
-      this._setStatus(status);
-      this._announceTimer.start();
-      this._resetTimer.start();
-    }
+    const status = await this._copyStatus.copy(text);
 
     return { status, text: text ?? '' };
   }
@@ -306,25 +246,23 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
   /* alternateName: focusComponent */
   /** Sets focus on the copy button. With `disable-interaction`, the component does not take the focus. */
   public override focus(options?: FocusOptions): void {
-    // A pending render can still hide the button.
-    this._flushUpdate();
-
     if (!this.disableInteraction) {
       this._button?.focus(options);
+      deferFocus(this, options);
     }
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the copy button. */
   public override blur(): void {
+    cancelDeferredFocus(this);
     this._button?.blur();
   }
 
   //#endregion
 
   protected override render(): TemplateResult {
-    const status = this._copyStatus;
-    const message = this._announced ? STATUSES[status].message : undefined;
+    const { status, announcement } = this._copyStatus;
 
     return html`
       <slot></slot>
@@ -333,7 +271,7 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
         part="button"
         name=${bindIf(
           !this._slots.hasAssignedNodes(`${status}-icon`),
-          STATUSES[status].icon
+          COPY_STATUS_ICONS[status]
         )}
         ?hidden=${this.disableInteraction}
         @click=${this._handleCopy}
@@ -346,7 +284,11 @@ export default class IgcCopyToClipboardComponent extends I18nMixin(
         <slot name="error-icon" ?hidden=${status !== 'error'}></slot>
       </igc-icon-button>
       <igc-visually-hidden role="status"
-        >${message ? this.resourceStrings[message] : nothing}</igc-visually-hidden
+        >${
+          announcement
+            ? this.resourceStrings[ANNOUNCEMENTS[announcement]]
+            : nothing
+        }</igc-visually-hidden
       >
     `;
   }
