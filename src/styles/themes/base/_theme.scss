@@ -1,36 +1,16 @@
-@use 'sass:map';
-@use 'igniteui-theming' as *;
+@use 'igniteui-theming/sass/themes/config';
+@use 'igniteui-theming/sass/themes/global-theme' as ig;
+@use 'igniteui-theming/sass/typography/mixins' as type;
 
-@mixin theme($palette, $elevations, $typeface, $type-scale, $variant) {
-    /* Two counters for integer and fractional parts */
-    @property --_progress-integer {
-        syntax: '<number>';
-        initial-value: 0;
-        inherits: true;
-    }
-
-    @property --_progress-fraction {
-        syntax: '<number>';
-        initial-value: 0;
-        inherits: true;
-    }
-
-    :root {
-        @include theme-markers(map.get($palette, '_meta', 'variant'), $variant);
-    }
+/// The global part of a theme: `typography()` and `theme()` from igniteui-theming,
+/// which also styles the `.ig-scrollbar` class, and the RTL direction.
+@mixin global-theme($palette, $schema, $typeface, $type-scale) {
+    // Read the --ig- tokens only, not the --igx- ones.
+    @include config.configure-variable-prefix('ig');
+    @include type.typography($font-family: $typeface, $type-scale: $type-scale, $allow-exclusion: true);
+    @include ig.theme($palette: $palette, $schema: $schema);
 
     body:dir(rtl) {
         --ig-dir: -1;
     }
-
-    @include palette($palette);
-    @include elevations($elevations);
-    @include typography(
-        $font-family: $typeface,
-        $type-scale: $type-scale,
-        $allow-exclusion: true
-    );
-    @include sizing();
-    @include spacing();
 }
-

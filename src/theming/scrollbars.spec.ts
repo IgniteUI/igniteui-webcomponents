@@ -250,7 +250,10 @@ describe('Scrollbars', () => {
     it('sets no theme markers on .ig-scrollbar, which can sit on <html>', () => {
       const rules = Array.from(fluentLight.styleSheet!.cssRules).filter(
         (rule): rule is CSSStyleRule =>
-          rule instanceof CSSStyleRule && rule.selectorText === '.ig-scrollbar'
+          rule instanceof CSSStyleRule &&
+          rule.selectorText
+            .split(',')
+            .some((selector) => selector.trim() === '.ig-scrollbar')
       );
 
       expect(rules).to.have.length(1);
