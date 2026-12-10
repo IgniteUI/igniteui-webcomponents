@@ -33,10 +33,3 @@ $theme: $material;
         }
     }
 }
-
-@media (forced-colors: active) {
-    [part~='button']::part(focused) {
-        outline: rem(2px) solid Highlight;
-        outline-offset: rem(-1px);
-    }
-}

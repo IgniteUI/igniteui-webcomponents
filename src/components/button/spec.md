@@ -34,6 +34,7 @@
     - [Host ARIA](#host-aria)
     - [Naming](#naming)
     - [Hidden ancestor](#hidden-ancestor)
+    - [Forced colors](#forced-colors)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -58,6 +59,7 @@
 |      11 | 2026-11-11 | The form action runs after the click listeners, so a listener can cancel it; the button is the default button for <kbd>Enter</kbd> in a field |
 |      12 | 2026-11-12 | A `commandfor` set or changed while the button is detached resolves once it is attached |
 |      13 | 2026-11-27 | Test scenarios mirror the `Naming` and `Icon button tests` blocks                    |
+|      14 | 2026-12-10 | In forced colors mode, a keyboard focused button, link or icon button shows a 2px outline in the system highlight color |
 
 ## Overview
 
@@ -207,6 +209,10 @@ button is named through its `aria-label`.
 | <kbd>Space</kbd>                    | Activates the button.                                                    |
 
 The behavior is the native one of the rendered `<button>` or `<a>`.
+
+A keyboard focus shows the focus look of the theme. In forced colors mode, such as Windows High Contrast, the
+focused button shows a 2px outline in the system highlight color, because forced colors remove the background and
+shadow focus looks.
 
 ## API
 
@@ -362,6 +368,11 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
     `disabled` set does not cancel an earlier call on another element. The suite runs for the button and the icon
     button.
+
+### Forced colors
+
+30. In forced colors mode, a keyboard focused button, link and icon button show a 2px solid outline in the system
+    highlight color, 1px into the button.
 
 ### Not covered by the suite
 

@@ -112,3 +112,12 @@
         border-end-start-radius: var(--vertical-radius, 0);
     }
 }
+
+// Forced colors remove the background and shadow focus looks of the themes.
+// The compound selector wins over the `:focus-visible` rule above.
+@media (forced-colors: active) {
+    [part~='toggle'][part~='focused'] {
+        outline: rem(2px) solid Highlight;
+        outline-offset: rem(-1px);
+    }
+}

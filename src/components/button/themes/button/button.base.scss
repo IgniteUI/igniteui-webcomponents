@@ -49,3 +49,11 @@
 :host([disabled]) {
     pointer-events: none;
 }
+
+// Forced colors remove the background and shadow focus looks of the themes.
+@media (forced-colors: active) {
+    [part~='focused'] {
+        outline: rem(2px) solid Highlight;
+        outline-offset: rem(-1px);
+    }
+}

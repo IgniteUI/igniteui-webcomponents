@@ -3,7 +3,10 @@ import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  isFocused,
+  readForcedColorsFocusOutline,
+} from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
@@ -898,6 +901,22 @@ describe('Button tests', () => {
       expect(native().getAttribute('aria-expanded')).to.equal('false');
       expect(native().getAttribute('aria-haspopup')).to.equal('dialog');
       expect(native().ariaControlsElements).to.eql([hint]);
+    });
+  });
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused button and link in the system highlight color', async () => {
+      for (const template of [
+        html`<igc-button>Click</igc-button>`,
+        html`<igc-button href="/">Click</igc-button>`,
+      ]) {
+        button = await fixture<IgcButtonComponent>(template);
+        const { outline, offset, highlight } =
+          await readForcedColorsFocusOutline(button, 'base');
+
+        expect(outline).to.equal(`solid 2px ${highlight}`);
+        expect(offset).to.equal('-1px');
+      }
     });
   });
 

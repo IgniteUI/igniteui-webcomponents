@@ -7,6 +7,7 @@ import {
 } from '@open-wc/testing';
 
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { readForcedColorsFocusOutline } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { defineComponents, IgcIconButtonComponent } from '../../index.js';
 
@@ -248,6 +249,19 @@ describe('IconButton component', () => {
   ) => {
     return fixture<IgcIconButtonComponent>(html`${unsafeStatic(template)}`);
   };
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused icon button in the system highlight color', async () => {
+      el = await createIconButtonComponent();
+      const { outline, offset, highlight } = await readForcedColorsFocusOutline(
+        el,
+        'base'
+      );
+
+      expect(outline).to.equal(`solid 2px ${highlight}`);
+      expect(offset).to.equal('-1px');
+    });
+  });
 
   runFocusBeforeRenderTests(
     html`<igc-icon-button aria-label="Label"></igc-icon-button>`

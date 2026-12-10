@@ -189,6 +189,44 @@ export function isFocused(element?: Element): boolean {
 }
 
 /**
+ * Focuses `host` from the keyboard in forced colors mode and reads the outline
+ * of its `part`. Returns the outline as `style width color`, its offset and
+ * the system `Highlight` color, all read before the mode ends.
+ */
+export async function readForcedColorsFocusOutline(
+  host: HTMLElement & {
+    renderRoot: ParentNode;
+    updateComplete: Promise<unknown>;
+  },
+  part: string
+): Promise<{ outline: string; offset: string; highlight: string }> {
+  const probe = document.createElement('div');
+  probe.style.color = 'Highlight';
+  document.body.append(probe);
+
+  try {
+    await emulateMedia({ forcedColors: 'active' });
+    host.focus();
+    // The keyboard focus ring follows a `keyup` on the host.
+    host.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' }));
+    await host.updateComplete;
+
+    const style = getComputedStyle(
+      host.renderRoot.querySelector(`[part~='${part}'][part~='focused']`)!
+    );
+
+    return {
+      outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
+      offset: style.outlineOffset,
+      highlight: getComputedStyle(probe).color,
+    };
+  } finally {
+    probe.remove();
+    await emulateMedia({ forcedColors: 'none' });
+  }
+}
+
+/**
  * Whether the microtasks of a key listener run before the default action of the
  * key. User input runs them first in every browser, but the specs run Firefox
  * through Playwright, which runs them after it. So this is false in Firefox.

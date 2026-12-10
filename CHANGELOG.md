@@ -152,6 +152,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
   - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Button, Icon button, Toggle button
+  - In forced colors mode, such as Windows High Contrast, a button with keyboard focus shows a 2px outline in the system highlight color. Before, forced colors removed the background and the shadow of the focus look, so the focused button showed no focus indicator.
 - #### Calendar, Carousel, Navigation drawer
   - The components follow `dir="rtl"` on any ancestor, such as `<html>`, and a nested `dir="ltr"` or `dir="auto"`. The calendar mirrors its navigation buttons, the carousel mirrors its navigation buttons and keeps its indicators centered, and a `start` or `end` navigation drawer slides out past its own edge. Before, the carousel and the navigation drawer followed `dir` only on the element, or on `<body>` through a theme, and the calendar followed `dir` on an ancestor only in Chromium. A carousel or navigation drawer with `dir="rtl"` inside a `<body dir="rtl">` with a theme flipped twice and showed LTR. The carousel and the navigation drawer follow `dir`, not `--ig-dir`. Before, `--ig-dir: -1` without `dir` mirrored only parts of them, and a closed `start` drawer slid into view. [#2605](https://github.com/IgniteUI/igniteui-webcomponents/issues/2605)
 - #### Themes
