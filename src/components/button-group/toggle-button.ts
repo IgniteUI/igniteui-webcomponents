@@ -14,6 +14,7 @@ import { partMap } from '#internals/part-map.js';
 import { all } from '#themes/button-group/themes/button.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { nativeSemantics } from '../button/native-state.js';
 import { addButtonGroupMember } from './member.js';
 import { styles } from './themes/button.base.css.js';
 import { styles as shared } from './themes/shared/button/button.common.css.js';
@@ -29,7 +30,7 @@ import { styles as shared } from './themes/shared/button/button.common.css.js';
  * @csspart toggle - The native button element.
  * @csspart focused - Added to the toggle part when the button has keyboard focus.
  *
- * @deprecated since 7.6.0. Use `IgcButtonComponent` in a button group instead.
+ * @deprecated since 7.6.0. Use the `IgcButtonComponent` component in a button group instead.
  */
 @shadowOptions({ delegatesFocus: true })
 export default class IgcToggleButtonComponent extends HostAriaMixin(
@@ -103,10 +104,10 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
 
   protected override render(): TemplateResult {
     // Outside a group, the button is a toggle button with a pressed state.
-    const state = this._member.nativeState;
-    const disabled = this.disabled || Boolean(state?.disabled);
-    const selected = this.selected ? 'true' : 'false';
-    const pressed = state ? state.pressed : selected;
+    const native = nativeSemantics(this._member.nativeState, {
+      disabled: this.disabled,
+      pressed: this.selected ? 'true' : 'false',
+    });
 
     return html`
       <button
@@ -115,12 +116,12 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
           focused: this._focusRingManager.focused,
         })}
         type="button"
-        role=${ifDefined(state?.role)}
-        ?disabled=${disabled}
+        role=${ifDefined(native.role)}
+        ?disabled=${native.disabled}
         ${ariaBindings(hostAria(this))}
-        aria-checked=${ifDefined(state?.checked)}
-        aria-pressed=${ifDefined(pressed)}
-        aria-disabled=${disabled}
+        aria-checked=${ifDefined(native.checked)}
+        aria-pressed=${ifDefined(native.pressed ?? undefined)}
+        aria-disabled=${native.disabled}
       >
         <slot></slot>
       </button>

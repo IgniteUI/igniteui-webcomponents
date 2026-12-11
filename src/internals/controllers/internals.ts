@@ -79,6 +79,13 @@ const registry = new WeakMap<Element, ElementInternalsController>();
 class ElementInternalsController implements ReactiveController {
   private readonly _host: ReactiveControllerHost & LitElement;
   private readonly _internals: ElementInternals;
+
+  /**
+   * One kept object: in WebKit, a change through a new `states` object can
+   * leave `:state()` with the old match.
+   * See https://bugs.webkit.org/show_bug.cgi?id=303467.
+   */
+  private readonly _states: CustomStateSet;
   private _aria?: () => ARIAState;
   /** Mirrored ARIA properties and the last written value; only with a `reflect*` option. */
   private _reflected?: Map<ReflectableARIA, string | null>;
@@ -145,6 +152,7 @@ class ElementInternalsController implements ReactiveController {
   ) {
     this._host = host;
     this._internals = this._host.attachInternals();
+    this._states = this._internals.states;
     this.configure(config);
 
     registry.set(host, this);
@@ -265,7 +273,7 @@ class ElementInternalsController implements ReactiveController {
 
   /** Adds or removes a custom state, which CSS matches with `:state()`. */
   public setState(state: string, value: boolean): void {
-    const states = this._internals.states;
+    const states = this._states;
 
     // Chromium restyles the host on each `add()`, also of a state that is set.
     if (states.has(state) !== value) {

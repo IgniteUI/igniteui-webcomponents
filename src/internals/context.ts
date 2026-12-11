@@ -15,8 +15,14 @@ import type {
   TabsHeaderPosition,
 } from '../components/types.js';
 
-/** A button that a button group manages. */
+/**
+ * A button that a button group manages. The next major version removes the
+ * toggle button here and in `$item-part` of the button group themes.
+ */
 export type ButtonGroupMember = IgcButtonComponent | IgcToggleButtonComponent;
+
+/** The selector of the {@link ButtonGroupMember} kinds. */
+export const BUTTON_GROUP_MEMBER_SELECTOR = 'igc-toggle-button, igc-button';
 
 export type ButtonGroupContext = {
   /** The `igc-button-group` instance. */

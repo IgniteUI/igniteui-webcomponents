@@ -163,6 +163,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### All components
   - A component moved into the document of another window, such as an iframe, keeps its styles. Before, it lost them and threw `NotAllowedError`.
   - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
+  - In Safari, the custom states of a component, which `:state()` selects, follow the component. Before, a WebKit bug could keep a removed state, so the component kept its styles for that state. [WebKit bug 303467](https://bugs.webkit.org/show_bug.cgi?id=303467)
 - #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
@@ -170,8 +171,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Button
   - A button whose first render is in a disabled `<fieldset>` is enabled again with the fieldset. Before, it got the `disabled` attribute and stayed disabled. This also applies to the icon button.
 - #### Button group
-  - The toggle buttons of a disabled group, or of a group in a disabled `<fieldset>`, look and act disabled in Firefox and Safari too. A click in a disabled fieldset no longer selects a button. [#2658](https://github.com/IgniteUI/igniteui-webcomponents/issues/2658)
+  - The toggle buttons of a disabled group, or of a group in a disabled `<fieldset>`, look and act disabled in Firefox and Safari too. A selected button there has the look of a selected disabled button. A click in a disabled fieldset no longer selects a button. [#2658](https://github.com/IgniteUI/igniteui-webcomponents/issues/2658)
   - A toggle button takes the role, the disabled state and the tab order of a group only while it is a child of the group. Before, a toggle button deeper in the group, or one that left the group, kept them, but the group did not select it.
+  - `focus()` on a toggle button right after its group or the `<fieldset>` around the group is enabled, in the same task, focuses the button, as in a native fieldset. Before, the button stayed disabled until the next render, so the focus did not move.
 - #### Button, Carousel, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Icon button, Input, Mask input, Radio, Range slider, Rating, Select, Slider, Switch, Textarea, Toggle button
   - `focus()` right after a change that enables the component, such as `disabled = false`, in the same task, moves the focus, as for a native control, also when slotted content of the component has the focus. Before, the focus did not move, because the inner control stayed disabled until the next render.
 - #### Button, Icon button, Toggle button

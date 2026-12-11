@@ -593,6 +593,43 @@ describe('Button group members', () => {
       expect(inFieldset.disabled).to.be.true;
     });
 
+    it('gives a selected member the look of a selected disabled member', async () => {
+      await withTheme('material', async () => {
+        const groups = await fixture<HTMLElement>(html`
+          <div>
+            <igc-button-group aria-label="Own">
+              <igc-button value="a" selected disabled>A</igc-button>
+              <igc-button value="b" disabled>B</igc-button>
+            </igc-button-group>
+            <igc-button-group aria-label="Group" disabled>
+              <igc-button value="c" selected>C</igc-button>
+            </igc-button-group>
+            <fieldset disabled>
+              <igc-button-group aria-label="Fieldset">
+                <igc-button value="d" selected>D</igc-button>
+              </igc-button-group>
+            </fieldset>
+          </div>
+        `);
+        const members = Array.from(
+          groups.querySelectorAll(IgcButtonComponent.tagName)
+        );
+        await Promise.all(members.map((button) => elementUpdated(button)));
+
+        const [selected, unselected, inGroup, inFieldset] = members.map(
+          (button) => {
+            // The radius follows the place of the button in its group.
+            const { borderRadius: _, ...rest } = look(button);
+            return rest;
+          }
+        );
+
+        expect(selected).not.to.eql(unselected);
+        expect(inGroup).to.eql(selected);
+        expect(inFieldset).to.eql(selected);
+      });
+    });
+
     it('passes the a11y audit', async () => {
       await expect(container).to.be.accessible();
 
@@ -619,6 +656,17 @@ describe('Button group members', () => {
 
       expect(inFieldset.matches(':state(ig-group-disabled)')).to.be.false;
       expect(nativeOf(inFieldset).matches(':disabled')).to.be.false;
+    });
+
+    it('focuses a button right after the group or the fieldset is enabled', () => {
+      (inDisabledGroup.parentElement as IgcButtonGroupComponent).disabled =
+        false;
+      inDisabledGroup.focus();
+      expect(isFocused(inDisabledGroup)).to.be.true;
+
+      fieldset.disabled = false;
+      inFieldset.focus();
+      expect(isFocused(inFieldset)).to.be.true;
     });
   });
 

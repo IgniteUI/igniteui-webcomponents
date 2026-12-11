@@ -23,7 +23,7 @@ function isMalformed(text: string): boolean {
 describe('Form transformer properties', () => {
   it('a JSON attribute writes the value that it holds', () => {
     fc.assert(
-      fc.property(fc.jsonValue(), (value) => {
+      fc.property(fc.jsonValue({ stringUnit: 'grapheme' }), (value) => {
         const text = JSON.stringify(value);
         expect(read(text)).to.eql(JSON.parse(text));
       })
@@ -49,8 +49,8 @@ describe('Form transformer properties', () => {
   it('the form data has one entry for each item, in order, under the name', () => {
     fc.assert(
       fc.property(
-        fc.string({ minLength: 1 }),
-        fc.array(fc.string(), { minLength: 1 }),
+        fc.string({ unit: 'grapheme', minLength: 1 }),
+        fc.array(fc.string({ unit: 'grapheme' }), { minLength: 1 }),
         (name, items) => {
           expect(formDataOf(name, items)?.getAll(name)).to.eql(items);
         }
@@ -60,10 +60,14 @@ describe('Form transformer properties', () => {
 
   it('no items or no name gives no form data', () => {
     fc.assert(
-      fc.property(fc.string(), fc.array(fc.string()), (name, items) => {
-        expect(formDataOf(name, [])).to.be.null;
-        expect(formDataOf('', items)).to.be.null;
-      })
+      fc.property(
+        fc.string({ unit: 'grapheme' }),
+        fc.array(fc.string({ unit: 'grapheme' })),
+        (name, items) => {
+          expect(formDataOf(name, [])).to.be.null;
+          expect(formDataOf('', items)).to.be.null;
+        }
+      )
     );
   });
 });

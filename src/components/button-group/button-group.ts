@@ -6,6 +6,7 @@ import {
 } from 'lit';
 import { property } from 'lit/decorators.js';
 import {
+  BUTTON_GROUP_MEMBER_SELECTOR,
   type ButtonGroupContext,
   type ButtonGroupMember,
   buttonGroupContext,
@@ -54,9 +55,6 @@ import IgcToggleButtonComponent from './toggle-button.js';
 
 const Slots = setSlots();
 
-/** The buttons that the group manages: its direct children of both kinds. */
-const MEMBERS = `${IgcToggleButtonComponent.tagName}, ${IgcButtonComponent.tagName}`;
-
 // A button in a group looks as a toggle button. Move these styles here when
 // the next major version removes the toggle button.
 registerMembership({
@@ -64,7 +62,7 @@ registerMembership({
     addButtonGroupMember(button, {
       target: () => button.renderRoot.querySelector('[part~="base"]'),
     }),
-  styles: { styles: IgcToggleButtonComponent.styles, themes: itemThemes },
+  look: { styles: IgcToggleButtonComponent.styles, themes: itemThemes },
 });
 
 export interface IgcButtonGroupComponentEventMap {
@@ -75,7 +73,6 @@ export interface IgcButtonGroupComponentEventMap {
   igcDeselect: CustomEvent<string | undefined>;
 }
 
-/** The form gets one entry for each value, under the name of the group. */
 const transformers: Partial<FormValueTransformers<string[]>> = {
   setValue: asArray,
   setDefaultValue: asArray,
@@ -84,7 +81,7 @@ const transformers: Partial<FormValueTransformers<string[]>> = {
   setFormValue: (values, host) => formDataOf(host.name, values),
 };
 
-/** The values of `buttons`. A button without a value has none. */
+/** Skips a button without a value. */
 function valuesOf(buttons: ButtonGroupMember[]): string[] {
   return buttons.map((button) => button.value).filter(isDefined);
 }
@@ -141,13 +138,18 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   /** The button reachable by Tab while the group runs a roving tab index. */
   private _tabStop?: ButtonGroupMember;
 
+  /** The disabled state of the last publish from `requestUpdate()`. */
+  private _publishedDisabled = false;
+
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
   });
 
   private get _buttons(): ButtonGroupMember[] {
-    return this._slots.getAssignedElements(DefaultSlot, { selector: MEMBERS });
+    return this._slots.getAssignedElements(DefaultSlot, {
+      selector: BUTTON_GROUP_MEMBER_SELECTOR,
+    });
   }
 
   private get _isMultiple(): boolean {
@@ -214,11 +216,10 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
 
   /* blazorCSSuppress */
   /**
-   * The default value of the group. A form reset restores the value to it.
-   * The value of the first render is the default until a new one is set.
-   * While the value is unchanged since the start or the last form reset, a
-   * new default also sets the value. The `value` attribute also sets the
-   * default.
+   * The default value of the group, which a form reset restores. Until set, it
+   * is the value of the first render. While the value is unchanged since the
+   * start or the last form reset, a new default also sets the value. The
+   * `value` attribute also sets it.
    */
   public override set defaultValue(value: string[]) {
     super.defaultValue = value;
@@ -272,7 +273,7 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
 
     this._provider = addContextProvider(this, {
       context: buttonGroupContext,
-      watch: ['selection', 'disabled'],
+      watch: ['selection'],
       value: () => context,
     });
 
@@ -289,6 +290,21 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
       items: () => this._enabledButtons,
       focusItem: (button) => this._navigate(button),
     });
+  }
+
+  /** @internal */
+  public override requestUpdate(
+    ...args: Parameters<LitElement['requestUpdate']>
+  ): void {
+    super.requestUpdate(...args);
+
+    // Publish a disabled change now, not in the next update, so a `focus()`
+    // right after the group or its fieldset is enabled can flush the buttons,
+    // as in a native fieldset. Both the setter and the fieldset come here.
+    if (this.disabled !== this._publishedDisabled) {
+      this._publishedDisabled = this.disabled;
+      this._provider.publish();
+    }
   }
 
   protected override willUpdate(changedProperties: PropertyValues<this>): void {
@@ -316,7 +332,6 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
       }
     });
 
-    // A form reset restores the value of the first render.
     this._formValue.defaultValue = [...this._formValue.value];
   }
 
@@ -346,15 +361,16 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   }
 
   /**
-   * Submits a changed value and moves the tab stop with the selection. Before
-   * the first render no button is slotted, so the value set for it stays.
+   * Writes a changed value to the form and moves the tab stop. Before the
+   * first render no button is slotted, so a value set then stays.
    */
-  private _syncFormValueAndTabStop(values = this._selectedValues): void {
-    if (
-      this.hasUpdated &&
-      !this._formValue.isSameValue(values, this._formValue.value)
-    ) {
-      this._formValue.setValueAndFormState(values);
+  private _syncFormValueAndTabStop(values?: string[]): void {
+    if (this.hasUpdated) {
+      const next = values ?? this._selectedValues;
+
+      if (!this._formValue.isSameValue(next, this._formValue.value)) {
+        this._formValue.setValueAndFormState(next);
+      }
     }
 
     this._updateTabStop();
@@ -444,7 +460,10 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
       return;
     }
 
-    const button = getElementFromPath<ButtonGroupMember>(MEMBERS, event);
+    const button = getElementFromPath<ButtonGroupMember>(
+      BUTTON_GROUP_MEMBER_SELECTOR,
+      event
+    );
 
     if (!button || !this._buttons.includes(button)) {
       return;

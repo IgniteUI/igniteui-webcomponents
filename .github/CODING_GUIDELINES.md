@@ -1324,6 +1324,7 @@ export const Default: Story = {
 | `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
 | `npm run test`                 | Builds the styles and runs the Web Test Runner suite with coverage                                                  |
 | `npm run test:ssr`             | Builds the package and renders every tag through Lit SSR; fails when a render throws                                |
+| `npm run test:cross-browser`   | Builds the styles and runs the specs of `web-test-runner.cross-browser.config.mjs` in Firefox and WebKit            |
 | `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
 | `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
 | `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |

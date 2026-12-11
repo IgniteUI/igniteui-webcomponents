@@ -9,6 +9,7 @@ import {
   createFormAssociatedTestBed,
 } from '#internals/testing/form-testbed.spec.js';
 import { emittedEvents, isFocused } from '#internals/testing/helpers.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
@@ -400,6 +401,34 @@ describe('Button group form', () => {
       }
     });
 
+    it('gives a selected button the look of a selected disabled button', async () => {
+      await withTheme('material', async () => {
+        await setup(`
+        <igc-button-group>
+          <igc-toggle-button value="a" selected disabled>A</igc-toggle-button>
+          <igc-toggle-button value="b" disabled>B</igc-toggle-button>
+        </igc-button-group>
+        <igc-button-group disabled>
+          <igc-toggle-button value="c" selected>C</igc-toggle-button>
+        </igc-button-group>
+        <fieldset disabled>
+          <igc-button-group>
+            <igc-toggle-button value="d" selected>D</igc-toggle-button>
+          </igc-button-group>
+        </fieldset>
+      `);
+        const [selected, unselected, inGroup, inFieldset] = Array.from(
+          form.querySelectorAll(IgcToggleButtonComponent.tagName)
+        );
+        await elementUpdated(inGroup);
+        await elementUpdated(inFieldset);
+
+        expect(look(selected)).not.to.eql(look(unselected));
+        expect(look(inGroup)).to.eql(look(selected));
+        expect(look(inFieldset)).to.eql(look(selected));
+      });
+    });
+
     it('ignores a click in a disabled fieldset', async () => {
       const fieldsetGroup = fieldset.querySelector(
         IgcButtonGroupComponent.tagName
@@ -419,6 +448,19 @@ describe('Button group form', () => {
 
       expect(inFieldset.matches(':state(ig-group-disabled)')).to.be.false;
       expect(look(inFieldset)).to.eql(look(enabled));
+    });
+
+    it('focuses a button right after the group or the fieldset is enabled', async () => {
+      await elementUpdated(inDisabledGroup);
+
+      (inDisabledGroup.parentElement as IgcButtonGroupComponent).disabled =
+        false;
+      inDisabledGroup.focus();
+      expect(isFocused(inDisabledGroup)).to.be.true;
+
+      fieldset.disabled = false;
+      inFieldset.focus();
+      expect(isFocused(inFieldset)).to.be.true;
     });
   });
 

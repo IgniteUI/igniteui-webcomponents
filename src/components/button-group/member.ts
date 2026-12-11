@@ -15,12 +15,12 @@ import {
 } from '#internals/controllers/internals.js';
 import { sameItems } from '#internals/utils/arrays.js';
 import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
-import type { NativeButtonState } from '../button/button-base.js';
+import type { NativeButtonState } from '../button/native-state.js';
 
 type ButtonGroupMemberOptions = {
   /** The native button, which shows the motion of the value state. */
   target: () => Element | null | undefined;
-  /** Whether the value state moves outside a group too, because it shows there. */
+  /** Whether the value-state motion also runs outside a group. */
   standalone?: boolean;
 };
 
@@ -38,7 +38,7 @@ class ButtonGroupMemberController implements ReactiveController {
     ButtonGroupMember
   >;
 
-  /** `selected`, `disabled` and `value` of the last update. */
+  /** The state that the group saw last. */
   private _syncedState?: readonly unknown[];
 
   /** Whether the last update rendered the host as a member. */
@@ -53,12 +53,17 @@ class ButtonGroupMemberController implements ReactiveController {
     return group?.instance === this._host.parentElement ? group : undefined;
   }
 
+  /** The group element that holds the host. */
+  private get _groupElement(): ButtonGroupContext['instance'] | undefined {
+    return this.group?.instance;
+  }
+
   /**
    * What the group gives the native button of the host: a radio in a single
    * selection mode, a pressed state in multiple mode, and its disabled state.
    */
   public get nativeState(): NativeButtonState | undefined {
-    const group = this.group?.instance;
+    const group = this._groupElement;
 
     if (!group) {
       return undefined;
@@ -84,10 +89,10 @@ class ButtonGroupMemberController implements ReactiveController {
     addValueStateMotion(host, {
       target,
       watch: () => {
-        const group = this.group;
+        const group = this._groupElement;
 
         return group || standalone
-          ? [host.selected, host.disabled, group?.instance.disabled]
+          ? [host.selected, host.disabled, group?.disabled]
           : NO_STATE;
       },
     });
@@ -95,7 +100,8 @@ class ButtonGroupMemberController implements ReactiveController {
 
   /** @internal */
   public hostConnected(): void {
-    // No group answers a button that moved out of its group.
+    // A button that left its group gets no new context, so it renders again
+    // to drop the member state.
     if (this._wasMember) {
       this._host.requestUpdate();
     }
@@ -122,7 +128,7 @@ class ButtonGroupMemberController implements ReactiveController {
     // The group, or a disabled fieldset around it, disables the button.
     this._internals.setState(
       'ig-group-disabled',
-      Boolean(group?.instance.disabled)
+      Boolean(this._groupElement?.disabled)
     );
   }
 

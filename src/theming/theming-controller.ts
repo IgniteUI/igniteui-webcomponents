@@ -26,8 +26,8 @@ type ElementStyles = readonly CSSResultOrNative[];
 
 /**
  * The sheets that hosts adopt, keyed by the theme map, the element styles and
- * `variant:theme`. Lit makes the element styles once per class, so the hosts of
- * a class share them, and a theme resolves once per class.
+ * `variant:theme`. Lit makes the element styles once per class, so a theme
+ * resolves once per class.
  */
 const resolvedSheets = new WeakMap<
   ComponentThemes,

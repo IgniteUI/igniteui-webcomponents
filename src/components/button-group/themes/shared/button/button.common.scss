@@ -16,6 +16,18 @@ $theme: $material;
     }
 }
 
+@mixin selected-disabled {
+    #{$item-part} {
+        color: var-get($theme, 'disabled-selected-text-color');
+        background: var-get($theme, 'disabled-selected-background');
+        border-color: var-get($theme, 'disabled-selected-border-color');
+    }
+
+    ::slotted(igc-icon) {
+        color: var-get($theme, 'disabled-selected-icon-color');
+    }
+}
+
 :host {
     #{$item-part} {
         $icon-size: rem(18px);
@@ -147,13 +159,9 @@ $theme: $material;
 
 :host([selected]:disabled),
 :host([selected][disabled]) {
-    #{$item-part} {
-        color: var-get($theme, 'disabled-selected-text-color');
-        background: var-get($theme, 'disabled-selected-background');
-        border-color: var-get($theme, 'disabled-selected-border-color');
-    }
+    @include selected-disabled();
+}
 
-    ::slotted(igc-icon) {
-        color: var-get($theme, 'disabled-selected-icon-color');
-    }
+:host([selected]:state(ig-group-disabled)) {
+    @include selected-disabled();
 }

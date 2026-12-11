@@ -7,7 +7,7 @@ import type { ButtonGroupMemberController } from './member.js';
 type Membership = {
   create: (button: IgcButtonComponent) => ButtonGroupMemberController;
   /** The look of a member, in place of the look of the button. */
-  styles: ComponentStyles;
+  look: ComponentStyles;
 };
 
 /** The tag of the group, which a button cannot import without its module. */
@@ -42,7 +42,9 @@ export function memberOf(
   return members.get(button);
 }
 
-/** The look of a member. */
-export function memberStyles(): ComponentStyles | undefined {
-  return membership?.styles;
+/** The look of `button` while it is in a group. */
+export function groupStylesOf(
+  button: IgcButtonComponent
+): ComponentStyles | undefined {
+  return members.get(button)?.group ? membership?.look : undefined;
 }

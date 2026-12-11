@@ -277,9 +277,9 @@ function stripUndefinedDefaultsPlugin() {
 }
 
 /**
- * The analyzer reads `@deprecated` for members, not for `@fires`. An event
- * description that ends with "Deprecated since <version>. <advice>" moves that
- * text to the `deprecated` field of the event, as for a member.
+ * The analyzer reads `@deprecated` for members, not for `@fires`. This moves a
+ * trailing "Deprecated since <version>. <advice>" of an event description to
+ * the `deprecated` field of the event.
  */
 function deprecatedEventsPlugin() {
   const pattern = /\s*Deprecated (since \d+\.\d+\.\d+\..*)$/s;

@@ -27,9 +27,9 @@ export type FormValueConfig<T> = {
 };
 
 /**
- * Writes the items of a JSON array attribute, such as a `value` attribute that
- * sets the default value. A malformed attribute writes nothing. Other JSON goes
- * through, as before, so the `asArray` transformer makes one item of a string.
+ * Parses a JSON array attribute and passes the items to `write`. A malformed
+ * attribute writes nothing. Other JSON passes through, so `asArray` makes one
+ * item of a string.
  */
 export function readArrayAttribute<T>(
   attribute: string | null,

@@ -24,11 +24,10 @@ defineComponents(IgcButtonGroupComponent);
   When set, selects the buttons with these values. A single selection mode
   selects only the first matching button.
 - `defaultValue`: `string[]`. No attribute.
-  The default value of the group. A form reset restores the value to it.
-  The value of the first render is the default until a new one is set.
-  While the value is unchanged since the start or the last form reset, a
-  new default also sets the value. The `value` attribute also sets the
-  default.
+  The default value of the group, which a form reset restores. Until set, it
+  is the value of the first render. While the value is unchanged since the
+  start or the last form reset, a new default also sets the value. The
+  `value` attribute also sets it.
 - `selectedItems`: `string[]`. Attribute: `selected-items`. Deprecated: since 7.6.0. Use the `value` property instead.
   The values of the selected buttons, as `value`. When both are set before
   the first render, `value` takes priority.

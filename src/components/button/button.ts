@@ -1,4 +1,4 @@
-import { html } from 'lit';
+import { html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { requestSubmitAs } from '#internals/utils/dom.js';
@@ -7,14 +7,12 @@ import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import {
   adoptButton,
+  groupStylesOf,
   memberOf,
-  memberStyles,
 } from '../button-group/membership.js';
 import type { ButtonVariant } from '../types.js';
-import {
-  IgcButtonBaseComponent,
-  type NativeButtonState,
-} from './button-base.js';
+import { IgcButtonBaseComponent } from './button-base.js';
+import type { NativeButtonState } from './native-state.js';
 import { styles } from './themes/button/button.base.css.js';
 import { styles as shared } from './themes/button/shared/button.common.css.js';
 
@@ -100,9 +98,10 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
     adoptButton(this);
   }
 
-  protected override willUpdate(): void {
+  protected override update(changedProperties: PropertyValues<this>): void {
     // No `changedProperties` check: the group is not a property.
-    this._theming.useStyles(memberOf(this)?.group ? memberStyles() : undefined);
+    this._theming.useStyles(groupStylesOf(this));
+    super.update(changedProperties);
   }
 
   //#endregion

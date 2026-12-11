@@ -46,3 +46,9 @@ $group-item-border-thickness: rem(1px);
         border: none;
     }
 }
+
+:host([selected]:state(ig-group-disabled)) {
+    #{$item-part} {
+        border: none;
+    }
+}
