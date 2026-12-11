@@ -138,6 +138,7 @@
 |      41 | 2026-12-02 | With a `valueKey`, `select()` adds a key that `data` does not hold to `value`, as `value` does, and replaces the selection with it in single selection (issue 2672); a `select()` of only nullish keys or keys without a `valueKey` keeps the single selection, also when a record has a nullish key; the clear icon and typing clear a record whose key is an object; in single selection, a key that is an array stays one value; single selection keeps a value without a record through a canceled change, and the clear icon and typing remove it with one `igcChange`; `bindComboDataSource()` loads the item of such a value at once |
 |      42 | 2026-12-08 | The checkbox exports `indeterminate` one-to-one, so the part reaches the box in Firefox; an external label focuses the input in WebKit; the Tab cases that close the list skip in Firefox |
 |      43 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      44 | 2026-12-11 | The skeletons of `totalItemCount` have the look of the skeleton shapes: they breathe, the bar is as tall as the font size with the skeleton radius of the theme, and forced colors outline them; `--ig-skeleton-shape-color` and `--ig-skeleton-border-radius`; scenario 36 under `Motion` |
 
 ## Overview
 
@@ -526,7 +527,9 @@ list adds a placeholder option after the groups for each result that a non-empty
 scrollbar shows the full list. An empty `data` shows the empty message, because the application loads the first page.
 
 - A placeholder is the skeleton of an item: the box of the checkbox in multiple selection, and a bar where the text
-  starts. A wave moves across the bar, except with reduced motion.
+  starts, as tall as the font size. Both have the look of the skeleton shapes: they breathe, except with reduced
+  motion, and forced colors outline them. Their color is `--ig-skeleton-shape-color`, else the text color at 16%. The
+  bar has the radius of the skeleton text shapes of the theme, which `--ig-skeleton-border-radius` changes.
 - It has the `placeholder` part and the accessible name "Loading". It is disabled and counts in `aria-setsize`.
 - The keyboard can move to it, but Enter and Space do nothing on it. A click does not select it or close the list, and
   the selection methods skip it.
@@ -804,7 +807,7 @@ footer button, the focus moves to the main input. The closed list cannot keep th
 | `apply-button`       | The Apply button of the confirm mode.                          |
 | `empty`              | The container holding the empty content.                       |
 | `loading`            | The indeterminate circular progress that replaces the toggle icon while `loading` is set. It has the color of the text. |
-| `placeholder`        | Added to the item part of each item to load, which `totalItemCount` adds. Its skeleton has the color of the text. |
+| `placeholder`        | Added to the item part of each item to load, which `totalItemCount` adds. Its skeleton has the color of the text, or `--ig-skeleton-shape-color`. |
 
 ### CSS custom states
 
@@ -818,6 +821,8 @@ footer button, the focus moves to the main input. The closed list cannot keep th
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--ig-combo-item-indent` | The indent of the items under a group header option of `groupSelection`. Default is the indent of the tree: 12, 16 or 24 px by size, and 24 px in Indigo. |
 | `--ig-helper-min-lines`  | The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`. |
+| `--ig-skeleton-border-radius` | The radius of the bar of a placeholder option. Default is the skeleton radius of the theme: 4px in Material and Bootstrap, 2px in Fluent, 6px in Indigo, at the default `--ig-radius-factor`. |
+| `--ig-skeleton-shape-color` | The color of the placeholder options of `totalItemCount`. Default is the text color at 16%. |
 
 ## Test scenarios
 
@@ -1019,189 +1024,197 @@ Firefox skips these cases: under Playwright it runs the microtasks of a key list
     all the old items and the hint of a binder. The binder specs check that `refresh()` shows from the top.
 35. `loading` shows the named spinner over the hidden toggle icon, and "Loading" in an empty list. The toggle width
     does not change, and the list does not move. It passes the accessibility audit. The `loading` slot replaces the
-    spinner. The spinner and the skeletons get their colors from the `loading` and `placeholder` parts.
+    spinner. The spinner and the skeletons get their colors from the `loading` and `placeholder` parts, and
+    `--ig-skeleton-shape-color` sets the color of the skeletons over the part. The bar is as tall as the font size,
+    with the skeleton radius of the theme, which `--ig-skeleton-border-radius` changes. Forced colors outline the
+    skeletons, and their size stays.
+
+##### Motion
+
+36. The bar and the box breathe, and the box keeps its place: the animation scales it around its middle and keeps the
+    translation that centers it. No skeleton animation runs with reduced motion.
 
 ### A write of the same value
 
-36. A write of the same `value` requests no update and keeps the pending selection, but makes the control dirty.
-37. After a new `data`, a `data` that grows in place or a new `valueKey`, a write gives the values their records again,
+37. A write of the same `value` requests no update and keeps the pending selection, but makes the control dirty.
+38. After a new `data`, a `data` that grows in place or a new `valueKey`, a write gives the values their records again,
     also after `valueKey` changes and comes back. A `value` array that changed in place and is set again syncs the
     selection.
-38. In single selection, a write of the cleared `value` after the user types keeps the typed text, and after a blur
+39. In single selection, a write of the cleared `value` after the user types keeps the typed text, and after a blur
     clears the input, the same selection shows its text. A new `displayKey` shows in the input text without a new
     value.
 
 ### Primitive data
 
-39. With primitive records, the list shows the selected items, and a click toggles them.
+40. With primitive records, the list shows the selected items, and a click toggles them.
 
 ### One record for each value
 
-40. A repeated value selects its first record, also from a click on another of its options, and each of its options
+41. A repeated value selects its first record, also from a click on another of its options, and each of its options
     shows as selected. A click on the select-all option lists one record for each value. A pending change to another
     option of the same value commits no change.
-41. A value keeps its place when it gets its record, and select all puts the values without a record after the items
+42. A value keeps its place when it gets its record, and select all puts the values without a record after the items
     of `data`. A value that a pending deselection named stays out when a new `data` gives it a record.
 
 ### Select all methods
 
-42. `selectAllItems()` and `deselectAllItems()` change only the items that the filtered list shows, also right after a
+43. `selectAllItems()` and `deselectAllItems()` change only the items that the filtered list shows, also right after a
     change of `data`, of the search text or of `filteringOptions`. They send no `igcChange`, and change nothing when the list shows no items.
     With `ignoreFilter`, they act on all the items. In single selection, `selectAllItems()` does nothing and
     `deselectAllItems()` deselects a shown item.
 
 ### Select-all option
 
-43. The option comes first in multiple selection, before the group headers, with the "Select all" text and
+44. The option comes first in multiple selection, before the group headers, with the "Select all" text and
     `aria-checked`. It is the first option in `aria-posinset` and `aria-setsize`, and it passes the accessibility
     audit. It does not show in single selection or while the list shows no items.
-44. A click selects the shown items, and a second click deselects them, with one `igcChange` each. When only some
+45. A click selects the shown items, and a second click deselects them, with one `igcChange` each. When only some
     shown items are selected, the option is not selected, its `aria-checked` is `mixed`, and its checkbox is
     indeterminate with the `indeterminate` part. A click then selects only the other shown items. A canceled `igcChange` keeps the selection. A new `value`
     while the list is open updates the option and the items.
-45. Home reaches the option, Space toggles it, and Arrow Up from it moves to the search input. A change of
+46. Home reaches the option, Space toggles it, and Arrow Up from it moves to the search input. A change of
     `showSelectAll` keeps the active item. When the change removes the active option, no option is active. A click on
     an item without a value selects only that item.
-46. With `totalItemCount` in remote mode, the option does not change the requests or the positions of the
+47. With `totalItemCount` in remote mode, the option does not change the requests or the positions of the
     placeholders. The selection methods select only the loaded items.
 
 ### Group selection
 
-47. In multiple selection, the group headers are options with a checkbox and `aria-checked`. They count in
+48. In multiple selection, the group headers are options with a checkbox and `aria-checked`. They count in
     `aria-posinset` and `aria-setsize`, and the accessibility audit passes. In single selection, they are headers
     again, and the items take their positions back.
-48. The items are one level in under the header options, and `--ig-combo-item-indent` changes the indent. The
+49. The items are one level in under the header options, and `--ig-combo-item-indent` changes the indent. The
     select-all option is at the level of the headers, and the list does not scroll sideways. Without group selection
     or `groupKey`, the items have no indent.
-49. A click on a header selects the shown items of its group, and a second click deselects them, with one `igcChange`
+50. A click on a header selects the shown items of its group, and a second click deselects them, with one `igcChange`
     each. The list stays open. With some of them selected, `aria-checked` is `mixed`, the checkbox is
     indeterminate with the `indeterminate` part, and a click selects only the others.
-50. Home and the arrow keys stop on the headers, Space toggles them, and Enter closes the list. A click on the
+51. Home and the arrow keys stop on the headers, Space toggles them, and Enter closes the list. A click on the
     select-all option also selects the headers. When group selection goes off, an active header stops being active.
 
 ### Confirm mode
 
-51. A click and Space change the pending selection with `igcPendingChange`. The list and `pendingValue` show it, and
+52. A click and Space change the pending selection with `igcPendingChange`. The list and `pendingValue` show it, and
     `value`, `selection` and the input text keep the selection. A canceled `igcPendingChange` keeps the pending
     selection.
-52. Enter applies the pending selection with one `igcChange` of the `commit` type with the changed items. Then it
+53. Enter applies the pending selection with one `igcChange` of the `commit` type with the changed items. Then it
     closes the list with the `enter` trigger. This also occurs in the search input and without an active option.
     Without a change, it closes the list with no `igcChange`. A canceled `igcChange` keeps the list open with the
     pending selection. A handler that changes `newValue` does not change `value`. Enter, Arrow Up and Escape of an IME
     composition in the search input keep the list open with the pending selection.
-53. Escape, Tab out of the combo, a click on the input, `hide()` and `open` set to `false` drop the pending
+54. Escape, Tab out of the combo, a click on the input, `hide()` and `open` set to `false` drop the pending
     selection, with no `igcChange`.
-54. From the moment the list opens, the selection methods change the pending selection, also with an item that `data`
+55. From the moment the list opens, the selection methods change the pending selection, also with an item that `data`
     does not hold. From the moment the list closes, they change the value. `commitSelection()` applies the pending
     selection with no events and keeps the list open. `cancelSelection()` and a new `value` replace it, and the same
     `value` keeps it.
-55. The clear icon clears `value` and the pending selection with one `igcChange`. A new `data` keeps the pending
+56. The clear icon clears `value` and the pending selection with one `igcChange`. A new `data` keeps the pending
     selection by value, and gives records to its values in place. A value that a pending deselection removed stays
     out. A value without a record stays in
     `value`, also after a commit, and `select()` gives it a record in the input text. The select-all option and the group
     header options change the pending selection. In single selection, each change applies at once.
-56. The footer shows Cancel and Apply with the `combo_cancel` and `combo_apply` texts, and the accessibility audit
+57. The footer shows Cancel and Apply with the `combo_cancel` and `combo_apply` texts, and the accessibility audit
     passes. Footer content replaces them, and the immediate mode and single selection do not show them.
-57. Apply applies the pending selection with one `igcChange`, closes the list with the `apply` trigger, and moves the
+58. Apply applies the pending selection with one `igcChange`, closes the list with the `apply` trigger, and moves the
     focus to the main input. A canceled `igcChange` keeps the list open. Cancel drops the pending selection and closes
     the list with the `cancel` trigger.
-58. Tab moves from the list to Cancel and Apply, and Tab from Apply closes the list.
+59. Tab moves from the list to Cancel and Apply, and Tab from Apply closes the list.
 
 ### Form integration tests
 
-59. The combo is form associated, submits its selection, and resets with the form, also the input of single selection.
+60. The combo is form associated, submits its selection, and resets with the form, also the input of single selection.
     The input shows the invalid state of the combo at once. A change of `name` moves the submitted values to the new
     name.
-60. It shows the disabled state of an ancestor `fieldset`.
-61. It obeys the required and custom constraints, and passes the accessibility audit while a submit fails on the
+61. It shows the disabled state of an ancestor `fieldset`.
+62. It obeys the required and custom constraints, and passes the accessibility audit while a submit fails on the
     required constraint.
 The form-associated mixin gives the focus after the form checks and the rules of the `invalid` event. The
 [input suite](../input/spec.md#form-validity-checks) tests them.
 
 ### Enter submission
 
-62. In single selection, a real or a synthetic <kbd>Enter</kbd> with the list closed submits the form once. With the
+63. In single selection, a real or a synthetic <kbd>Enter</kbd> with the list closed submits the form once. With the
     list open, <kbd>Enter</kbd> selects the active option and does not submit, and the next <kbd>Enter</kbd> submits.
     Multiple selection does not submit, also with a submit button. Only single selection counts as a text field. A
     slotted button gets its <kbd>Enter</kbd>, and the form does not submit.
 
 ### defaultValue
 
-63. Form integration in single selection, in multiple selection, and with data that comes late. A change of the
+64. Form integration in single selection, in multiple selection, and with data that comes late. A change of the
     `value` attribute keeps the combo pristine.
-64. Validation against the default value.
+65. Validation against the default value.
 
 ### Validation message slots
 
 `runValidationContainerTests` makes these tests.
 
-65. The `value-missing`, `custom-error` and `invalid` slots show for their state.
+66. The `value-missing`, `custom-error` and `invalid` slots show for their state.
 
 ### Disabled popup
 
-66. The shared runner `runDisabledPopupTests`, with the native input as the `aria-expanded` target.
+67. The shared runner `runDisabledPopupTests`, with the native input as the `aria-expanded` target.
 
 ### Value state motion
 
 In the Material theme.
 
-67. A click on an option starts transitions in its checkbox.
-68. A click on the clear icon starts transitions in the checkboxes of the options that it clears.
-69. A `value` from code starts no transitions in the checkbox of the option.
-70. A selection by the user marks the input as a user change, in single and multiple selection.
-71. A value that a canceling `igcChange` handler sets ends the user change, in single and multiple selection.
-72. A value that an `igcChange` handler sets in multiple selection ends the user change.
-73. A value from code right after a Space selection ends the user change.
-74. A value from code right after a clear with the clear icon ends the user change.
+68. A click on an option starts transitions in its checkbox.
+69. A click on the clear icon starts transitions in the checkboxes of the options that it clears.
+70. A `value` from code starts no transitions in the checkbox of the option.
+71. A selection by the user marks the input as a user change, in single and multiple selection.
+72. A value that a canceling `igcChange` handler sets ends the user change, in single and multiple selection.
+73. A value that an `igcChange` handler sets in multiple selection ends the user change.
+74. A value from code right after a Space selection ends the user change.
+75. A value from code right after a clear with the clear icon ends the user change.
 
 ### Combo data state
 
-75. The options are numbered in the order of `data`. A new `data` filters by the new text of an item, and a new
+76. The options are numbered in the order of `data`. A new `data` filters by the new text of an item, and a new
     search term filters in the next update. Remote mode keeps all the records.
-76. A header comes before each group and is not an option. With `groupSelection`, the headers are toggle options, but
+77. A header comes before each group and is not an option. With `groupSelection`, the headers are toggle options, but
     not in single selection. The select-all option comes first, only in multiple selection and with items. Remote
     mode appends a placeholder for each item to load, and counts the total only as a whole number.
-77. A group header gets the items up to the next header, and the select-all option gets all the loaded items, one
+78. A group header gets the items up to the next header, and the select-all option gets all the loaded items, one
     time each. A toggle option tells whether none, some or all of its items are selected, and the select-all option
     takes the state of all the loaded items. The toggle ranges and the shown items are limited to the filtered
     records.
-78. The pipeline runs again when a host field that it reads changes, and not for the same fields. Remote mode reads
+79. The pipeline runs again when a host field that it reads changes, and not for the same fields. Remote mode reads
     only the filter mode. The group headers get the new keys. When `data` grows, the loaded items keep their records,
     and when the loaded items change, all the items are indexed again. The state of a toggle option is kept for one
     version of the selection, and a new locale sorts the groups again.
 
 ### Combo data requests - Next page requests
 
-79. A request for the next items comes when the window comes near the end of `data`. No request comes in local mode,
+80. A request for the next items comes when the window comes near the end of `data`. No request comes in local mode,
     while the list is closed, or when `data` holds all the items, and an empty `data` waits for its first page. The
     count covers the rendered placeholders and stops at the total.
-80. One request comes for each length of `data`, and after a reset the same length is requested again. When the list
+81. One request comes for each length of `data`, and after a reset the same length is requested again. When the list
     opens, the sequence starts again and the check runs after the list update. When the list closes, the sequence
     stays and no check runs. A change of other properties runs no check, and a change of the total runs the check
     after the list update.
-81. A replaced `data` starts the sequence again. A `data` that starts with the same item, and a copy of the same
+82. A replaced `data` starts the sequence again. A `data` that starts with the same item, and a copy of the same
     records, keep the sequence.
 
 ### Combo data requests - New results and appended pages
 
-82. New results scroll a shown list to the top at once, and a hidden list scrolls to the top when it opens, before
+83. New results scroll a shown list to the top at once, and a hidden list scrolls to the top when it opens, before
     the check. New results come after a search, also with the same first record or in a shorter `data`, and only in
     the first `data` after the search.
-83. A page appended after a search that did not load, a copy of the same records and an appended page keep the
+84. A page appended after a search that did not load, a copy of the same records and an appended page keep the
     place. The check for an append compares all the old items, and the check of the first records needs a value key
     and a previous `data`.
-84. The hint of a binder applies until the update of `data`. In local mode, new results do not move the list.
+85. The hint of a binder applies until the update of `data`. In local mode, new results do not move the list.
 
 ### Combo selection - Record values
 
-85. The value comes from `valueKey`, or is the record, also for a nullish field. The committed selection gives its
+86. The value comes from `valueKey`, or is the record, also for a nullish field. The committed selection gives its
     values and its display text.
-86. A value without a record keeps its place, also in single selection. A new `valueKey` gives the records their
+87. A value without a record keeps its place, also in single selection. A new `valueKey` gives the records their
     values again.
 
 ### Combo selection - Record resolution
 
-87. Values and objects resolve to the records of `data`, in data order and one time each. A value that `data` repeats
+88. Values and objects resolve to the records of `data`, in data order and one time each. A value that `data` repeats
     takes its first record. The selected records and the objects that `data` does not hold come last. The pending
     record of a value comes before the committed one, and single selection takes only the first item. With a
     `valueKey`, a selection adds a key without a record after the records, in the order of the call. It adds no key
@@ -1210,95 +1223,95 @@ In the Material theme.
 
 ### Combo selection - Pending selection
 
-88. The pending selection exists only while the list is open in the confirm mode of multiple selection. It starts as
+89. The pending selection exists only while the list is open in the confirm mode of multiple selection. It starts as
     a copy of the committed selection on the first read, takes the changes while the committed selection stays the
     same, and is dropped when the list closes or on request.
 
 ### Combo selection - Selection changes
 
-89. A change previews the selected values first, then the new ones, and only the new value in single selection.
+90. A change previews the selected values first, then the new ones, and only the new value in single selection.
     `newValue` is computed on the first read and kept.
-90. In single selection, a selection replaces the selection, and a selection without items clears it. A key without a
+91. In single selection, a selection replaces the selection, and a selection without items clears it. A key without a
     record replaces the selection too, and stays on a resync. A toggle turns on the items that are not selected, or
     turns all of them off when each one is selected. A toggle turns a repeated value off and reads the pending
     selection.
-91. Select all selects all the records of `data` and keeps the selected records outside it. In the pending selection,
+92. Select all selects all the records of `data` and keeps the selected records outside it. In the pending selection,
     it keeps the values without a record after the records.
-92. A committed value without a record gets its record in place, from a pending change and without a pending
+93. A committed value without a record gets its record in place, from a pending change and without a pending
     selection. Each value keeps one record, and shows as selected for each of its records.
-93. A deselection removes the named values and forgets the ones without a record, also in its `newValue`. The change
+94. A deselection removes the named values and forgets the ones without a record, also in its `newValue`. The change
     lists the records that the pending selection adds or removes, and commits it. Without a pending selection, there
     is no commit.
 
 ### Combo selection - Value sync
 
-94. The committed values are written after each change, but not while a selection is pending. `value` is synced with
+95. The committed values are written after each change, but not while a selection is pending. `value` is synced with
     the value that was written, until `data`, its length or `valueKey` changes. A change of `value` in place is seen.
-95. Single selection writes one value with one write, and keeps an array that it does not cut. A key that is an
+96. Single selection writes one value with one write, and keeps an array that it does not cut. A key that is an
     array stays one value. A new `value` drops the pending selection, and the same value keeps it. A new `data`
     writes nothing unless single selection cuts the value, and a change to single selection cuts the value to one
     value.
-96. A clear while typing writes an empty value and keeps the text. A canceled change writes the selection again.
-97. The hook of a binder runs when `value` gains a value without a record, also from a commit. The same values, a
+97. A clear while typing writes an empty value and keeps the text. A canceled change writes the selection again.
+98. The hook of a binder runs when `value` gains a value without a record, also from a commit. The same values, a
     record, a deselection and a change of the pending selection do not run it. A write without a binder forgets the
     values, so a new binder hears of them again.
 
 ### Combo selection - Data sync
 
-98. Each value gets its first record, and the records outside `data` stay. A `data` that grows in place finds its
+99. Each value gets its first record, and the records outside `data` stay. A `data` that grows in place finds its
     records, and a replaced record is found only after the index is invalidated.
-99. A new `data` gives the pending selection the records of its values, and keeps the pending records that it does
+100. A new `data` gives the pending selection the records of its values, and keeps the pending records that it does
     not hold. A value that the pending selection dropped stays out when the new `data` gives it a record.
-100. A `data` that starts with the same keys indexes only its new items. A key that changes in place, or a new
+101. A `data` that starts with the same keys indexes only its new items. A key that changes in place, or a new
     `valueKey`, indexes all the items again. A value that a new `valueKey` merges gets its first record in `data`.
 
 ### Combo selection - Selection version
 
-101. The version changes on each change of the selected or the pending records, and the host and the rows render. A
+102. The version changes on each change of the selected or the pending records, and the host and the rows render. A
      read that finds the list closed drops the pending selection without a render. A new text renders only the host.
 
 ### Combo selection properties
 
-102. Over random operations, the values stay unique, each value has one record, in the order of the values, and
+103. Over random operations, the values stay unique, each value has one record, in the order of the values, and
      `value` stays in sync with each write. The pending selection exists only while the list is open in the confirm
      mode, and a change of it keeps the committed values and their order.
-103. Each change previews the values that it makes, in both selection modes, also a deselection that forgets values
+104. Each change previews the values that it makes, in both selection modes, also a deselection that forgets values
      without a record and a clear while typing of such a value.
 
 ### Combo active option - Navigation intents
 
-104. There is no active option at first and after the combo connects. A step goes over the group headers, which are
+105. There is no active option at first and after the combo connects. A step goes over the group headers, which are
      not options, and reports when no option comes in its direction.
-105. `first()` makes the first option active, which is a group header with `groupSelection`, and `last()` makes the
+106. `first()` makes the first option active, which is a group header with `groupSelection`, and `last()` makes the
      last record active, which is a placeholder in remote mode. A new index requests a host update, and each write
      renders the rows.
 
 ### Combo active option - Record anchor
 
-106. The active option follows its record to a new index and reports the move one time. None is active when its
+107. The active option follows its record to a new index and reports the move one time. None is active when its
      record goes, or when a header stops being an option. A change of `groupSelection`, and a select-all option that
      shows or hides, keep the active item. An active placeholder keeps its place for the item that loads there.
 
 ### Combo active option - Resets on close and mode change
 
-107. There is no active option while the list is closed, or after `singleSelect` changes.
+108. There is no active option while the list is closed, or after `singleSelect` changes.
 
 ### Combo active option - Activation after a search
 
-108. After a search, the first option is active in the next update, not the record that was active. A search without
+109. After a search, the first option is active in the next update, not the record that was active. A search without
      filtering changes no records, so it requests the update. A pending search wins over the intents before the
      update. In remote mode, a search leaves no option active. A change of `singleSelect` and a close of the list
      drop a pending search.
 
 ### Combo active option - Random operation invariants
 
-109. Over random intents and changes of `open`, `showSelectAll`, `groupSelection`, `singleSelect` and `groupKey`, the
+110. Over random intents and changes of `open`, `showSelectAll`, `groupSelection`, `singleSelect` and `groupKey`, the
      active option is an option or none, and none while the list is closed. Without an intent, it follows its anchor,
      or none is active.
 
 ### Combo filter operation
 
-110. Without a search term, the input comes back as it is. The match ignores case and diacritics by default, and
+111. Without a search term, the input comes back as it is. The match ignores case and diacritics by default, and
      uses `filterKey`. A change of `caseSensitive`, `matchDiacritics` or `filterKey` between passes normalizes the
      records again.
 

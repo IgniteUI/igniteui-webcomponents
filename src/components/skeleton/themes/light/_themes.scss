@@ -1,3 +1,4 @@
+@use 'sass:map';
 @use 'styles/utilities' as *;
 @use 'igniteui-theming/sass/themes/schemas/components/light/skeleton' as *;
 
@@ -6,3 +7,14 @@ $material: digest-schema($material-skeleton);
 $bootstrap: digest-schema($bootstrap-skeleton);
 $fluent: digest-schema($fluent-skeleton);
 $indigo: digest-schema($indigo-skeleton);
+
+/// The global token of the skeleton `$key`, with `$fallback`. Another
+/// component with the skeleton look reads the tokens through it, so a key that
+/// the schema renames fails the build.
+@function token($key, $fallback) {
+    @if not map.has-key($base, $key) {
+        @error 'The skeleton schema has no "#{$key}".';
+    }
+
+    @return var(--ig-#{map.get($base, '_meta', 'name')}-#{$key}, $fallback);
+}

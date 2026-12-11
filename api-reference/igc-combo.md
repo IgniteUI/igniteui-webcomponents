@@ -246,12 +246,14 @@ defineComponents(IgcComboComponent);
 - `apply-button`: The Apply button of the confirm mode.
 - `empty`: The container holding the empty content of the combo.
 - `loading`: The indeterminate circular progress that replaces the toggle icon while `loading` is set. It has the color of the text.
-- `placeholder`: Added to the item part of each item to load, which `totalItemCount` adds. Its skeleton has the color of the text.
+- `placeholder`: Added to the item part of each item to load, which `totalItemCount` adds. Its skeleton has the color of the text, or `--ig-skeleton-shape-color`.
 
 ## CSS custom properties
 
 - `--ig-combo-item-indent`: The indent of the items under a group header option of `groupSelection`. Default is the indent of the tree: 12, 16 or 24 px by size, and 24 px in Indigo.
 - `--ig-helper-min-lines`: The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`.
+- `--ig-skeleton-border-radius`: The radius of the bar of a placeholder option. Default is the skeleton radius of the theme: 4px in Material and Bootstrap, 2px in Fluent, 6px in Indigo, at the default `--ig-radius-factor`.
+- `--ig-skeleton-shape-color`: The color of the placeholder options of `totalItemCount`. Default is the text color at 16%.
 
 ## CSS custom states
 

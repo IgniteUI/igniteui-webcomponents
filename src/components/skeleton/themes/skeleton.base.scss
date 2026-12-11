@@ -1,18 +1,5 @@
-@use 'sass:math';
 @use 'styles/utilities' as *;
-
-@keyframes breathe {
-    0%,
-    100% {
-        opacity: 0.6;
-        transform: scale(math.div(1, 1.02));
-    }
-
-    50% {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
+@include skeleton-breathe-keyframes();
 
 @keyframes wave {
     0%,
@@ -71,9 +58,7 @@
 }
 
 [part~='breathe'] {
-    @include with-motion() {
-        animation: breathe 1.5s ease-in-out infinite;
-    }
+    @include skeleton-breathe();
 }
 
 [part~='wave'] {

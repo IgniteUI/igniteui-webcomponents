@@ -6,7 +6,7 @@ import {
   nextFrame,
   waitUntil,
 } from '@open-wc/testing';
-import { emulateMedia, sendKeys } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
 import { LitElement, type TemplateResult } from 'lit';
 import { spy, useFakeTimers } from 'sinon';
 
@@ -21,6 +21,7 @@ import {
   hoverWithMouse,
   isFocused,
   withDocumentSheets,
+  withForcedColors,
 } from '#internals/testing/helpers.spec.js';
 import {
   simulateCancelableKeydown,
@@ -1038,12 +1039,7 @@ describe('List', () => {
         items[1].selected = true;
         await settle();
 
-        const probe = document.createElement('div');
-        probe.style.color = 'Highlight';
-        document.body.append(probe);
-
-        try {
-          await emulateMedia({ forcedColors: 'active' });
+        await withForcedColors(async (highlight) => {
           items[0].focus();
           await sendKeys({ press: 'ArrowDown' });
 
@@ -1052,12 +1048,9 @@ describe('List', () => {
 
             // Thicker than the ring of a selected item.
             expect(style.outlineWidth).to.equal('2px');
-            expect(style.outlineColor).to.equal(getComputedStyle(probe).color);
+            expect(style.outlineColor).to.equal(highlight);
           });
-        } finally {
-          probe.remove();
-          await emulateMedia({ forcedColors: 'none' });
-        }
+        });
       });
 
       it('leaves the focus of an item in a static list to the browser', async () => {
