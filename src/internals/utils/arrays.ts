@@ -124,3 +124,22 @@ export function partition<T>(
 
   return [truthy, falsy];
 }
+
+/**
+ * Brings `current` to the items of `next`: `remove` for each item that `next`
+ * lacks, then `add` for each new item. The callbacks may change `current`.
+ */
+export function syncSet<T>(
+  current: ReadonlySet<T>,
+  next: ReadonlySet<T>,
+  remove: (item: T) => void,
+  add: (item: T) => void
+): void {
+  for (const item of current) {
+    if (!next.has(item)) remove(item);
+  }
+
+  for (const item of next) {
+    if (!current.has(item)) add(item);
+  }
+}

@@ -25,7 +25,7 @@ import { shadowOptions } from '#internals/decorators/shadow-options.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { addLocaleController } from '#internals/i18n/i18n-controller.js';
 import { partMap } from '#internals/part-map.js';
-import { type CancelTimer, requestFrame } from '#internals/timing.js';
+import { createFrame, requestFrame } from '#internals/timing.js';
 import { adoptStylesOnce } from '#internals/utils/element-window.js';
 import { asNumber } from '#internals/utils/math.js';
 import { all } from '#themes/tile-manager/themes/container.js';
@@ -106,7 +106,12 @@ export default class IgcTileManagerComponent extends LitElement {
     requestUpdate: false,
   });
 
-  private _fitFrame?: CancelTimer;
+  private readonly _fitFrame = createFrame(
+    () => this._fitColumns(this._fitReplaced),
+    this
+  );
+  /** `_replacedColumns` at the last fit request. */
+  private _fitReplaced = 0;
 
   /** The count that the last change replaced, until the frame of the change ends. */
   private _replacedColumns = 0;
@@ -263,10 +268,8 @@ export default class IgcTileManagerComponent extends LitElement {
    */
   private _scheduleFitColumns(): void {
     // In the frame of a count change, a resize comes from that change.
-    const replaced = this._replacedColumns;
-
-    this._fitFrame?.();
-    this._fitFrame = requestFrame(this, () => this._fitColumns(replaced));
+    this._fitReplaced = this._replacedColumns;
+    this._fitFrame.start();
   }
 
   /**

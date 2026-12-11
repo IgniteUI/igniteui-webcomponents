@@ -17,7 +17,7 @@ import {
   registerIconFromText,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { storyStyles } from './story.js';
+import { initialsOf, storyStyles } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -61,16 +61,6 @@ const imageUrl = (id: number, gender: 'men' | 'women' = 'men') =>
 /** A URL on a reserved domain that never resolves, so the image fails to load. */
 const brokenUrl = (name: string) =>
   `https://photos.invalid/${encodeURIComponent(name)}.jpg`;
-
-/** Returns the first letters of the first two words of `name`. */
-const initialsOf = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0] ?? '')
-    .join('')
-    .toUpperCase();
 
 const styles = html`
   ${storyStyles}

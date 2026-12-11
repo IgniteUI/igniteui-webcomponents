@@ -217,6 +217,11 @@ export function isDocument(node: unknown): node is Document {
   return nodeTypeOf(node) === DOCUMENT_NODE;
 }
 
+/** Returns whether `element` is a form-associated custom element. */
+export function isFormAssociatedCustomElement(element: Element): boolean {
+  return !!(element.constructor as { formAssociated?: boolean }).formAssociated;
+}
+
 /** Returns the center x/y coordinate of a given element. */
 export function getCenterPoint(element: Element): { x: number; y: number } {
   const { left, top, width, height } = element.getBoundingClientRect();

@@ -3,6 +3,7 @@ import {
   type ReactiveController,
   type ReactiveControllerHost,
 } from 'lit';
+import { syncSet } from '../utils/arrays.js';
 import { windowOf } from '../utils/element-window.js';
 
 type ResizeObserverControllerCallback = (
@@ -76,6 +77,19 @@ class ResizeObserverController implements ReactiveController {
   public unobserve(target: Element): void {
     this._targets.delete(target);
     this._observer?.unobserve(target);
+  }
+
+  /**
+   * Observes exactly `targets`. A target that stays keeps its observation,
+   * because observing it again sends a new first notification.
+   */
+  public sync(targets: Iterable<Element>): void {
+    syncSet(
+      this._targets,
+      new Set(targets),
+      (target) => this.unobserve(target),
+      (target) => this.observe(target)
+    );
   }
 
   /** @internal */
