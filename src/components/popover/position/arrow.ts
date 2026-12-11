@@ -30,7 +30,8 @@ function setArrowSide(element: HTMLElement, side: PopoverSide): void {
 /**
  * Sets the part and the inline styles of the arrow for both strategies. The
  * arrow is centered on `anchor`, a client rectangle. `side` is the side of the
- * anchor that the container is on.
+ * anchor that the container is on. The container must be the containing block
+ * of the arrow.
  */
 export function applyArrowStyles(
   element: HTMLElement,
