@@ -1,3 +1,4 @@
+@use 'sass:math';
 @use 'functions' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
 @use 'igniteui-theming/sass/typography/functions' as *;
@@ -42,6 +43,42 @@
         @media (prefers-reduced-motion: reduce) {
             transition: none;
         }
+    }
+}
+
+/// The `breathe` keyframes of the skeleton shapes, which peak at their own size.
+/// `scale`, not `transform`, keeps the transform of a shape. Keyframes are
+/// scoped to a shadow root, so each sheet that animates a shape includes them.
+@mixin skeleton-breathe-keyframes {
+    @keyframes breathe {
+        0%,
+        100% {
+            opacity: 0.6;
+            scale: math.div(1, 1.02);
+        }
+
+        50% {
+            opacity: 1;
+            scale: 1;
+        }
+    }
+}
+
+/// Runs the `breathe` animation on a skeleton shape, except with reduced motion.
+@mixin skeleton-breathe {
+    @include with-motion() {
+        animation: breathe 1.5s ease-in-out infinite;
+    }
+}
+
+/// A skeleton shape: a `$color` fill with `$radius` corners. Forced colors
+/// remove the fill, so a transparent border, drawn in the text color, outlines it.
+@mixin skeleton-shape($color, $radius: null) {
+    background-color: $color;
+    border-radius: $radius;
+
+    @media (forced-colors: active) {
+        border: rem(1px) solid transparent;
     }
 }
 
