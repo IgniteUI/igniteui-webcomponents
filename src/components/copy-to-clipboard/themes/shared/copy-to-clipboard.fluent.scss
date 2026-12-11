@@ -1,0 +1,26 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $fluent;
+$inner-border-inset: rem(2px);
+
+[part~='button'] {
+    &::part(focused) {
+        position: relative;
+    }
+
+    &::part(focused)::after {
+        inset-block-start: $inner-border-inset;
+        inset-inline-start: $inner-border-inset;
+        width: calc(100% - #{$inner-border-inset} * 2);
+        height: calc(100% - #{$inner-border-inset} * 2);
+    }
+}
+
+:host(:state(ig-success)) [part~='button'] {
+    --border-color: #{var-get($theme, 'success-border-color')};
+}
+
+:host(:state(ig-error)) [part~='button'] {
+    --border-color: #{var-get($theme, 'error-border-color')};
+}

@@ -6,7 +6,7 @@ import { HydrationMixin } from '#internals/mixins/hydration.js';
 import { partMap } from '#internals/part-map.js';
 import { isEmpty } from '#internals/utils/arrays.js';
 import { isElement } from '#internals/utils/dom.js';
-import { windowOf } from '#internals/utils/element-window.js';
+import { writeClipboardText } from '#internals/utils/element-window.js';
 import {
   getElementFromPath,
   linkOpensElsewhere,
@@ -105,13 +105,6 @@ export default class IgcChatMessageComponent extends HydrationMixin(
   }
 
   private async _handleCopy(): Promise<void> {
-    // There is no clipboard outside a secure context or without a window.
-    const clipboard = windowOf(this)?.navigator.clipboard;
-
-    if (!clipboard) {
-      return;
-    }
-
     const text = this.message.text;
     const separator = text ? '\n\n' : '';
     const attachments = this.message.attachments ?? [];
@@ -129,12 +122,8 @@ export default class IgcChatMessageComponent extends HydrationMixin(
       ? `${text}${separator}${chat_attachments_list_label}:\n${attachmentsText}`
       : text;
 
-    try {
-      await clipboard.writeText(payload);
+    if (await writeClipboardText(this, payload)) {
       this._state.showActionToast(chat_message_copied!);
-    } catch {
-      // The clipboard rejects without permission or document focus. Skip the
-      // confirmation toast; nothing was copied.
     }
   }
 
@@ -148,18 +137,21 @@ export default class IgcChatMessageComponent extends HydrationMixin(
 
     let reaction = button.name;
 
+    // Only like and dislike are reactions that the message keeps.
     switch (reaction) {
       case LIKE_INACTIVE:
       case LIKE_ACTIVE:
         reaction = this.message.reactions?.includes(LIKE_ACTIVE)
           ? LIKE_INACTIVE
           : LIKE_ACTIVE;
+        this.message.reactions = [reaction];
         break;
       case DISLIKE_INACTIVE:
       case DISLIKE_ACTIVE:
         reaction = this.message.reactions?.includes(DISLIKE_ACTIVE)
           ? DISLIKE_INACTIVE
           : DISLIKE_ACTIVE;
+        this.message.reactions = [reaction];
         break;
       case COPY_CONTENT:
         this._handleCopy();
@@ -170,7 +162,6 @@ export default class IgcChatMessageComponent extends HydrationMixin(
         reaction = '';
     }
 
-    this.message.reactions = reaction ? [reaction] : [];
     this._state.emitEvent('igcMessageReact', {
       detail: { message: this.message, reaction },
     });

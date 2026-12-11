@@ -97,6 +97,7 @@
 |      25 | 2026-11-27 | The focused editor shows every digit of a year past 9999 or before year 1; typing keeps at most four year digits |
 |      26 | 2026-11-27 | Test scenarios mirror the `With the default format` block and its groups, the `Validation messages` block and each block of the unit suites; the unit suites move to the suite list |
 |      27 | 2026-12-08 | Test scenario for the year width of a format without a long year |
+|      28 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

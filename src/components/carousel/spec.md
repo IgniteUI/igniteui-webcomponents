@@ -65,6 +65,7 @@
 |      10 | 2026-11-26 | The first render shows the active slide and the indicators; a hydrated carousel uses the projected indicators |
 |      11 | 2026-11-27 | Test scenarios mirror the `Interactions` and the `Animations, labels and projected indicators` blocks |
 |      12 | 2026-12-02 | The navigation buttons and the indicators follow `dir` on any ancestor, also `dir="auto"`; the indicators stay centered |
+|      13 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 
