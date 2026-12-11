@@ -1544,7 +1544,9 @@
       ],
       "cssProperties": [
         "--ig-combo-item-indent",
-        "--ig-helper-min-lines"
+        "--ig-helper-min-lines",
+        "--ig-skeleton-border-radius",
+        "--ig-skeleton-shape-color"
       ]
     },
     "igc-copy-to-clipboard": {

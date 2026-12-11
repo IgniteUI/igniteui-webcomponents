@@ -1,4 +1,5 @@
 @use 'styles/utilities' as *;
+@use 'components/skeleton/themes/light/themes' as skeleton;
 
 :host {
     --item-count: 6;
@@ -127,49 +128,32 @@
     --_combo-item-indent: var(--ig-combo-item-indent, #{sizable(rem(12px), rem(16px), rem(24px))});
 }
 
-// The skeleton of an item to load: the box of the checkbox and a bar.
+// The skeleton of an item to load. Without the skeleton color, a `color` on
+// the part restyles it.
+@include skeleton-breathe-keyframes();
+
 [part~='placeholder'] {
-    --_skeleton: color-mix(in srgb, currentcolor 16%, transparent);
+    --_skeleton-color: #{skeleton.token('shape-color', color-mix(in srgb, currentcolor 16%, transparent))};
     --ig-checkbox-empty-color: transparent;
     --ig-checkbox-empty-fill-color: transparent;
 
     pointer-events: none;
 
-    // The pseudo-element is the box in all the themes.
+    // The pseudo-element is the box of the checkbox in all the themes.
+    &::part(checkbox)::after,
+    span {
+        @include skeleton-shape(var(--_skeleton-color));
+        @include skeleton-breathe();
+    }
+
     &::part(checkbox)::after {
-        background: var(--_skeleton);
         transition: none;
     }
 
+    // A text shape. The shared theme sheets set `--_skeleton-radius`.
     span {
-        position: relative;
-        overflow: hidden;
-        block-size: 0.75em;
-        border-radius: rem(4px);
-        background: var(--_skeleton);
-
-        &::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(90deg, transparent, var(--_skeleton), transparent);
-            translate: -100% 0;
-            animation: wave 1.6s ease-in-out infinite;
-
-            @media (prefers-reduced-motion: reduce) {
-                display: none;
-            }
-        }
-    }
-}
-
-:host(:dir(rtl)) [part~='placeholder'] span::after {
-    animation-direction: reverse;
-}
-
-@keyframes wave {
-    to {
-        translate: 100% 0;
+        block-size: 1em;
+        border-radius: skeleton.token('border-radius', var(--_skeleton-radius));
     }
 }
 
@@ -215,11 +199,5 @@
 
     [part~='selected'] {
         color: Highlight;
-    }
-
-    [part~='placeholder'] span,
-    [part~='placeholder']::part(checkbox)::after {
-        forced-color-adjust: none;
-        background: CanvasText;
     }
 }

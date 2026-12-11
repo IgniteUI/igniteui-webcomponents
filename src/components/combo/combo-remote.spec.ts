@@ -1,4 +1,5 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
+import { emulateMedia } from '@web/test-runner-commands';
 import { type SinonSpy, spy } from 'sinon';
 import { internalsOf } from '#internals/controllers/internals.js';
 import {
@@ -9,15 +10,19 @@ import {
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  checkboxControlOf,
   comboStable,
   openComboPopover,
   items,
 } from '#internals/testing/combo.spec.js';
 import {
+  allowMotion,
   axeReflectedRelationsOptions,
   suppressResizeObserverLoopError,
   withDocumentSheets,
+  withForcedColors,
 } from '#internals/testing/helpers.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateBlur,
   simulateClick,
@@ -714,6 +719,24 @@ describe('Combo', () => {
       const loadingPart = () =>
         remote.renderRoot.querySelector<HTMLElement>('[part="loading"]');
 
+      /** Shows the last placeholder, and returns its bar and checkbox control. */
+      async function showSkeletons(): Promise<{
+        bar: HTMLElement;
+        control: HTMLElement;
+      }> {
+        remote.totalItemCount = 12;
+        await openComboPopover(remote);
+        list.scrollToIndex(11);
+        await comboStable(remote);
+
+        const placeholder = placeholders().at(-1)!;
+
+        return {
+          bar: placeholder.querySelector('span')!,
+          control: checkboxControlOf(placeholder),
+        };
+      }
+
       it('pads the list to `totalItemCount` with placeholder options in remote mode', async () => {
         remote.totalItemCount = 12;
         await openComboPopover(remote);
@@ -1086,6 +1109,99 @@ describe('Combo', () => {
         expect(slot.assignedElements()).to.eql([custom]);
         expect(custom.checkVisibility()).to.be.true;
         expect(loadingPart()!.checkVisibility()).to.be.false;
+      });
+
+      it('takes the color of the skeletons from `--ig-skeleton-shape-color`', async () => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(
+          'igc-combo { --ig-skeleton-shape-color: rgb(7, 8, 9); } igc-combo::part(placeholder) { color: rgb(4, 5, 6); }'
+        );
+
+        await withDocumentSheets([sheet], async () => {
+          const { bar, control } = await showSkeletons();
+
+          expect(getComputedStyle(bar).backgroundColor).to.equal(
+            'rgb(7, 8, 9)'
+          );
+          expect(getComputedStyle(control, '::after').backgroundColor).to.equal(
+            'rgb(7, 8, 9)'
+          );
+        });
+      });
+
+      it('draws the bar as tall as the font size, with the skeleton radius of the theme', async () => {
+        await withTheme('indigo', async () => {
+          const { bar } = await showSkeletons();
+          const style = getComputedStyle(bar);
+
+          expect(style.height).to.equal(style.fontSize);
+          expect(style.borderTopLeftRadius).to.equal('6px');
+
+          remote.style.setProperty('--ig-skeleton-border-radius', '3px');
+
+          expect(getComputedStyle(bar).borderTopLeftRadius).to.equal('3px');
+        });
+      });
+
+      it('outlines the skeletons in forced colors', async () => {
+        const { bar, control } = await showSkeletons();
+        const { width, height } = bar.getBoundingClientRect();
+        const box = getComputedStyle(control, '::after');
+        const boxSize = { width: box.width, height: box.height };
+
+        await withForcedColors(() => {
+          for (const style of [getComputedStyle(bar), box]) {
+            expect(style.borderTopStyle).to.equal('solid');
+            expect(style.borderTopWidth).to.equal('1px');
+            expect(style.boxSizing).to.equal('border-box');
+          }
+          expect(bar.getBoundingClientRect()).to.include({ width, height });
+          expect({ width: box.width, height: box.height }).to.eql(boxSize);
+        });
+      });
+
+      describe('Motion', () => {
+        allowMotion();
+
+        it('breathes the bar and the box, with the box in place', async () => {
+          const { bar, control } = await showSkeletons();
+          const [barAnimation] = bar.getAnimations() as CSSAnimation[];
+          const [boxAnimation] = control.getAnimations({
+            subtree: true,
+          }) as CSSAnimation[];
+
+          expect(barAnimation.animationName).to.equal('breathe');
+          expect(boxAnimation.animationName).to.equal('breathe');
+          expect(
+            (boxAnimation.effect as KeyframeEffect).pseudoElement
+          ).to.equal('::after');
+
+          // `breathe` keeps the translation that centers the box.
+          boxAnimation.pause();
+          boxAnimation.currentTime = 0;
+          const { transform, transformOrigin, scale, width, height } =
+            getComputedStyle(control, '::after');
+
+          expect(Number(scale)).to.be.closeTo(1 / 1.02, 1e-4);
+          // A scale around the middle keeps the middle in place.
+          expect(transformOrigin).to.equal(
+            `${Number.parseFloat(width) / 2}px ${Number.parseFloat(height) / 2}px`
+          );
+
+          boxAnimation.cancel();
+
+          expect(getComputedStyle(control, '::after').transform).to.equal(
+            transform
+          );
+        });
+
+        it('runs no skeleton animation with reduced motion', async () => {
+          await emulateMedia({ reducedMotion: 'reduce' });
+          const { bar, control } = await showSkeletons();
+
+          expect(bar.getAnimations({ subtree: true })).to.be.empty;
+          expect(control.getAnimations({ subtree: true })).to.be.empty;
+        });
       });
     });
   });

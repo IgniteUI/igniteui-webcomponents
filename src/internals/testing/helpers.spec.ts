@@ -63,6 +63,26 @@ export function allowMotion(): void {
   after(() => emulateMedia({ reducedMotion: 'reduce' }));
 }
 
+/**
+ * Runs `fn` in forced colors mode, then turns the mode off. `fn` gets the
+ * system `Highlight` color as the page resolves it.
+ */
+export async function withForcedColors<R>(
+  fn: (highlight: string) => R | Promise<R>
+): Promise<R> {
+  const probe = document.createElement('div');
+  probe.style.color = 'Highlight';
+  document.body.append(probe);
+
+  try {
+    await emulateMedia({ forcedColors: 'active' });
+    return await fn(getComputedStyle(probe).color);
+  } finally {
+    probe.remove();
+    await emulateMedia({ forcedColors: 'none' });
+  }
+}
+
 /** Returns the animations of the `::backdrop` of a dialog. */
 export function getBackdropAnimations(dialog: HTMLDialogElement): Animation[] {
   // WebKit reports an empty `pseudoElement` for `::backdrop`.
@@ -199,12 +219,7 @@ export async function expectForcedColorsFocusOutline(
   host: ReactiveElement,
   part: string
 ): Promise<void> {
-  const probe = document.createElement('div');
-  probe.style.color = 'Highlight';
-  document.body.append(probe);
-
-  try {
-    await emulateMedia({ forcedColors: 'active' });
+  await withForcedColors(async (highlight) => {
     host.focus();
     simulateKeyboard(host, tabKey);
     await host.updateComplete;
@@ -215,12 +230,9 @@ export async function expectForcedColorsFocusOutline(
 
     expect(
       `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
-    ).to.equal(`solid 2px ${getComputedStyle(probe).color}`);
+    ).to.equal(`solid 2px ${highlight}`);
     expect(style.outlineOffset).to.equal('-1px');
-  } finally {
-    probe.remove();
-    await emulateMedia({ forcedColors: 'none' });
-  }
+  });
 }
 
 /**
