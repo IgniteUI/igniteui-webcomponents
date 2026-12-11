@@ -13,7 +13,10 @@ import {
   isPopoverOpen,
   setStyles,
 } from '#internals/utils/dom.js';
-import { createMovableListener } from '#internals/utils/events.js';
+import {
+  createMovableListener,
+  SCROLL_LISTENER_OPTIONS,
+} from '#internals/utils/events.js';
 import { isString } from '#internals/utils/types.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import type { PopoverScrollStrategy } from '../types.js';
@@ -23,11 +26,7 @@ import {
   shouldUseNativeAnchorPositioning,
 } from './position/native.js';
 import type { PopoverPositionStrategy } from './position/strategy.js';
-import {
-  type PopoverRect,
-  resolvePlacement,
-  SCROLL_LISTENER_OPTIONS,
-} from './position/types.js';
+import { type PopoverRect, resolvePlacement } from './position/types.js';
 import { styles } from './themes/light/popover.base.css.js';
 
 const Slots = setSlots('anchor');

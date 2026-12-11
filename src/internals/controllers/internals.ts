@@ -5,7 +5,11 @@ import {
   type ReactiveControllerHost,
 } from 'lit';
 import { sameItems } from '../utils/arrays.js';
-import { isDocument, setOrRemoveAttribute } from '../utils/dom.js';
+import {
+  isDocument,
+  isFormAssociatedCustomElement,
+  setOrRemoveAttribute,
+} from '../utils/dom.js';
 
 /**
  * Whether a `<label>` can name the host. A label names only elements of its
@@ -132,7 +136,7 @@ class ElementInternalsController implements ReactiveController {
     // change until GC. The SSR DOM shim has no `closest()`.
     const list =
       !isServer &&
-      (this._host.constructor as { formAssociated?: boolean }).formAssociated &&
+      isFormAssociatedCustomElement(this._host) &&
       mayHaveLabels(this._host)
         ? this._internals.labels
         : null;

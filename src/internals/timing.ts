@@ -146,18 +146,26 @@ export function startInterval(
   }).cancel;
 }
 
-/** Runs `callback` before the next repaint of the element window of `target`. */
-export function requestFrame(
+/** Arms `callback` once, before the next repaint. See {@link requestFrame}. */
+function armFrame(
   target: Node | Window | undefined,
   callback: FrameRequestCallback
-): CancelTimer {
+): ElementWindowTimer {
   return new ElementWindowTimer(target, (view, settle) => {
     const id = view.requestAnimationFrame((time) => {
       settle();
       callback(time);
     });
     return () => view.cancelAnimationFrame(id);
-  }).cancel;
+  });
+}
+
+/** Runs `callback` before the next repaint of the element window of `target`. */
+export function requestFrame(
+  target: Node | Window | undefined,
+  callback: FrameRequestCallback
+): CancelTimer {
+  return armFrame(target, callback).cancel;
 }
 
 /** A restartable timeout handle. See {@link createTimer}. */
@@ -173,6 +181,33 @@ export type Timer = {
   stop(): void;
 };
 
+/** A restartable frame handle. See {@link createFrame}. */
+export type FrameTimer = Omit<Timer, 'start'> & {
+  /** Cancels an armed run and arms the frame again. */
+  start(): void;
+};
+
+/** Keeps the most recent run of `arm`, which `start` arms and `stop` cancels. */
+function createRestartable<Args extends unknown[]>(
+  arm: (...args: Args) => ElementWindowTimer
+): Omit<Timer, 'start'> & { start(...args: Args): void } {
+  let timer: ElementWindowTimer | undefined;
+
+  return {
+    get active(): boolean {
+      return timer?.armed ?? false;
+    },
+    start(...args: Args): void {
+      timer?.cancel();
+      timer = arm(...args);
+    },
+    stop(): void {
+      timer?.cancel();
+      timer = undefined;
+    },
+  };
+}
+
 /**
  * Creates a restartable timeout around `callback`. The callback runs one time
  * at most, `delay` milliseconds after the most recent `start` call, on the
@@ -183,19 +218,17 @@ export function createTimer(
   defaultDelay = 0,
   node?: Node
 ): Timer {
-  let timer: ElementWindowTimer | undefined;
+  return createRestartable((delay: number = defaultDelay) =>
+    armTimeout(node, callback, delay)
+  );
+}
 
-  return {
-    get active(): boolean {
-      return timer?.armed ?? false;
-    },
-    start(delay = defaultDelay): void {
-      timer?.cancel();
-      timer = armTimeout(node, callback, delay);
-    },
-    stop(): void {
-      timer?.cancel();
-      timer = undefined;
-    },
-  };
+/**
+ * Creates a restartable frame request around `callback`. The callback runs one
+ * time at most, before the repaint after the most recent `start` call, in the
+ * element window of `node` at that call. To run once for several requests,
+ * start only while the handle is not `active`.
+ */
+export function createFrame(callback: () => void, node?: Node): FrameTimer {
+  return createRestartable(() => armFrame(node, () => callback()));
 }

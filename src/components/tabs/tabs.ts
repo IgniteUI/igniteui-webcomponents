@@ -26,7 +26,7 @@ import { addRovingFocusController } from '#internals/controllers/roving-focus.js
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { partMap } from '#internals/part-map.js';
-import { type CancelTimer, requestFrame } from '#internals/timing.js';
+import { createFrame } from '#internals/timing.js';
 import { firstOf, sameItems } from '#internals/utils/arrays.js';
 import { isLTR } from '#internals/utils/dom.js';
 import { getElementFromPath, getEventOrigin } from '#internals/utils/events.js';
@@ -115,7 +115,10 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   private readonly _reportedHeaders = new WeakSet<Element>();
 
   /** The frame request of a layout that waits for the next frame. */
-  private _layoutFrame?: CancelTimer;
+  private readonly _layoutFrame = createFrame(
+    () => this.isConnected && this._refreshLayout(),
+    this
+  );
 
   /** The tabs at the last change of the slot. */
   private _knownTabs: IgcTabComponent[] = [];
@@ -333,11 +336,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     // The observer reports a loop when that happens in this frame. The first report of
     // a header comes before any change, so it refreshes at once.
     if (resized && (column || headerResized)) {
-      this._layoutFrame?.();
-      this._layoutFrame = requestFrame(
-        this,
-        () => this.isConnected && this._refreshLayout()
-      );
+      this._layoutFrame.start();
     } else if (resized) {
       this._refreshLayout();
     } else if (moved) {
@@ -470,20 +469,15 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   private async _observeHeaders(): Promise<void> {
     await Promise.all(this._tabs.map((tab) => tab.updateComplete));
 
-    const headers = new Set<Element | null>(this._tabs.map(getTabHeader));
-    const targets = this._resizeController.targets;
+    const controller = this._resizeController;
+    const others = [...controller.targets].filter(
+      (target) => !target.matches(TAB_HEADER)
+    );
 
-    for (const target of targets) {
-      if (target.matches(TAB_HEADER) && !headers.has(target)) {
-        this._resizeController.unobserve(target);
-      }
-    }
-
-    for (const header of headers) {
-      if (header && !targets.has(header)) {
-        this._resizeController.observe(header);
-      }
-    }
+    controller.sync([
+      ...others,
+      ...this._tabs.map(getTabHeader).filter((header) => !!header),
+    ]);
   }
 
   /**

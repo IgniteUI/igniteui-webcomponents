@@ -47,6 +47,7 @@
 |       1 | 2026-12-07 | Initial specification |
 |       2 | 2026-12-08 | Theme: `igniteui-theming` schema for every theme; `--ig-skeleton-border-radius` replaces `--border-radius` and the fallback radius; shapes keep a border in forced colors; `breathe` scales 1/1.02 → 1, so the shapes stay inside their elements |
 |       3 | 2026-12-11 | Another window: the shapes measure on the frames of the window that holds the host, and only web font loads in its document trigger a measurement; scenario 39 |
+|       4 | 2026-12-11 | One measurement when loading starts or after a move: a first resize report at the measured size starts none; scenarios 32, 34, 42 and 43 |
 
 ## Overview
 
@@ -283,25 +284,32 @@ The block turns motion on with `allowMotion()`.
     back to the radius in the styles. The [DOM utilities](../../internals/utils/dom.spec.ts) test the `0%` radius and
     the covering wrappers.
 32. Clipping: the shapes are clipped to scroll containers in the content and in its shadow trees, and follow their
-    scroll, and a shadow root keeps its scroll listener across measurements. The clip is the padding box. Paint
-    containment clips, and the hidden overflow of an inline element does not. The DOM utilities test the clip of each
-    axis.
+    scroll, and a shadow root keeps its scroll listener across measurements. Two slots under one clipping shadow
+    element both clip. The clip is the padding box. Paint containment clips, and the hidden overflow of an inline
+    element does not. The DOM utilities test the clip of each axis.
 33. Live updates in a fixed-size host: added content, attribute changes, text changes, source resizes, a zero-size
     source that grows and a web font load all update the shapes. Text in the host reflows its shapes when only the host
     resizes.
+34. The size that the component expects for the first resize report of a source matches that report: a box with
+    padding and a border, inline text and a link (no box of their own), `display: contents`, vertical text, an inline
+    image, an inline SVG and an inline input, inside a scaled ancestor, also zoomed where the engine has
+    `currentCSSZoom`.
 
 ### Lifecycle
 
-34. After a reconnect in the idle state, content changes start no measurement.
-35. Loading that ends while disconnected starts no reveal.
-36. A move in the frame that loading starts still draws the shapes.
-37. No measurement runs while disconnected, also when loading starts while disconnected, and a web font load
+35. After a reconnect in the idle state, content changes start no measurement.
+36. Loading that ends while disconnected starts no reveal.
+37. A move in the frame that loading starts still draws the shapes.
+38. No measurement runs while disconnected, also when loading starts while disconnected, and a web font load
     schedules none.
-38. Resizes and web font loads start no measurement after loading ends.
-39. In a popout, the frames of the popout measure the content, also text that the popout made. A web font load in the
+39. Resizes and web font loads start no measurement after loading ends.
+40. In a popout, the frames of the popout measure the content, also text that the popout made. A web font load in the
     popout schedules a measurement, and after a move back it schedules none.
-40. While idle or disconnected, a scroll in the content and a content change schedule no measurement. After a
+41. While idle or disconnected, a scroll in the content and a content change schedule no measurement. After a
     reconnect while loading, they schedule one again.
+42. Loading that starts, also inside a scaled ancestor, and a move in a task while loading, run one measurement: the
+    first resize reports of the sources start none.
+43. A resize from outside the content in the frame of that measurement starts a second one, and the shapes follow it.
 
 ### Not covered by the suite
 
@@ -357,9 +365,11 @@ The block turns motion on with `allowMotion()`.
   in a scroll container the room above the shapes can add up to 32px of scrollable overflow.
 - While loading, every change in the content, every resize of the host or of a rendered content element, every scroll in
   the content and every web font load in the document that holds the host triggers a measurement, at most once for each
-  animation frame of its window. After a move into another window, such as a popout, that window applies. While idle or
-  disconnected, the component observes and listens to nothing. A change outside the host that moves the content but
-  resizes nothing in it, for example a new `dir` on an ancestor, is not tracked.
+  animation frame of its window. The first resize report of an element that a measurement starts to observe, also
+  after a reconnect, triggers none when its size is the size of that measurement. Under a zoom, an engine without
+  `currentCSSZoom` (Safari before 26.4) measures again. After a move into another window, such as a popout, that
+  window applies. While idle or disconnected, the component observes and listens to nothing. A change outside the host
+  that moves the content but resizes nothing in it, for example a new `dir` on an ancestor, is not tracked.
 - Each shape is a separate element. Content with many leaves renders as many shapes, each with its own running
   animation.
 - The `revealing` state ends when the animations of the content part end, so a reveal restyled with a longer

@@ -45,7 +45,7 @@ Code that depends on a window uses the element window at the time of the call, n
 | Need                                                       | Use                                                                                                            |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | The window or the document of a node                        | `windowOf(node)` and `documentOf(node)` from `#internals/utils/element-window.js`                             |
-| A timeout, an interval or a frame callback                  | `startTimeout`, `startInterval`, `requestFrame` or `createTimer(callback, delay, node)` from `#internals/timing.js`. A timer whose window goes away first moves to the window of its node |
+| A timeout, an interval or a frame callback                  | `startTimeout`, `startInterval`, `requestFrame`, `createTimer(callback, delay, node)` or `createFrame(callback, node)` from `#internals/timing.js`. A timer whose window goes away first moves to the window of its node |
 | A listener on the element window or its document            | `createMovableListener(events, listener)` from `#internals/utils/events.js`, which follows a move              |
 | A setup that a module runs once in each document            | `onceForDocument(doc, key, setup)`                                                                             |
 | State that a module keeps for each document                 | A `WeakMap` keyed by `Document`, or `createDocumentStore(create)` when the value needs the window. Never key by window: an iframe keeps its window when it navigates |
@@ -118,7 +118,7 @@ src/
 | `context.ts`       | The Lit context keys that components share                                                          |
 | `mask-history.ts`  | `createMaskHistory`, the undo and redo history of the mask editors                                  |
 | `part-map.ts`      | The `partMap` directive                                                                             |
-| `timing.ts`        | `createTimer`, a restartable timeout, and the timers and frames of the element window              |
+| `timing.ts`        | `createTimer` and `createFrame` (restartable), and the timers and frames of the element window      |
 | `validators.ts`    | The shared constraint validators                                                                    |
 
 `src/index.ts` re-exports only a few approved symbols from `src/internals`:

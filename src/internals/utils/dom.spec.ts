@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { defineCE, expect, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import { frameFixture, loadBlankPage } from '../testing/helpers.spec.js';
 import {
@@ -17,6 +17,7 @@ import {
   intersectBoxes,
   isAssignedTo,
   isDocument,
+  isFormAssociatedCustomElement,
   isElement,
   isEmptyBox,
   isHTMLElement,
@@ -314,6 +315,21 @@ describe('DOM utilities', () => {
       expect(isHTMLElement(svg)).to.be.false;
       expect(isElement({ nodeType: '1' })).to.be.false;
       expect(isElement(null)).to.be.false;
+    });
+
+    it('should tell a form-associated custom element', () => {
+      const tag = defineCE(
+        class extends HTMLElement {
+          public static readonly formAssociated = true;
+        }
+      );
+
+      expect(isFormAssociatedCustomElement(document.createElement(tag))).to.be
+        .true;
+      expect(isFormAssociatedCustomElement(document.createElement('div'))).to.be
+        .false;
+      expect(isFormAssociatedCustomElement(document.createElement('input'))).to
+        .be.false;
     });
   });
 

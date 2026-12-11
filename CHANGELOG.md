@@ -306,6 +306,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A collapse during a drag, from `toggle()`, `startCollapsed`, `endCollapsed` or the keyboard, cancels the drag, as a `pointercancel` does. Before, the drag kept resizing the collapsed panes and replaced a size that the app set while a pane was collapsed.
 - #### Stepper
   - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
+- #### Tooltip
+  - With a border on the `base` part, as in the forced colors mode, the arrow points at the center of the anchor and stays outside the border. Before, the border moved the arrow by its width and covered it, and an aligned arrow could pass the end of the tooltip.
 - #### Virtual scroll
   - In Firefox, a list whose total size passes the largest size that the browser supports, about 17.9 million pixels, scrolls and shows its items. Before, the list could not scroll, so only its first items showed.
 

@@ -38,6 +38,7 @@ import {
   delay,
   dollars,
   orDefault,
+  initialsOf,
   plural,
   renderInto,
   storyStyles,
@@ -183,13 +184,6 @@ function placeholderUsers(count: number): User[] {
 
 function avatarSrc(user: User): string | undefined {
   return user.avatar ? `${AVATARS}/${user.avatar}` : undefined;
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(' ')
-    .map((word) => word[0])
-    .join('');
 }
 
 function profile() {

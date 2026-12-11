@@ -1,4 +1,5 @@
 import {
+  aTimeout,
   elementUpdated,
   expect,
   fixture,
@@ -19,6 +20,7 @@ import {
 } from '#internals/testing/helpers.spec.js';
 import { firstOf } from '#internals/utils/arrays.js';
 import { setStyles } from '#internals/utils/dom.js';
+import { getObservedSize, hasObservedSize } from './shape-measure.js';
 import IgcSkeletonComponent from './skeleton.js';
 
 class FormField extends HTMLElement {
@@ -134,6 +136,10 @@ describe('Skeleton', () => {
     const element = document.createElement('div');
     element.attachShadow({ mode: 'open' }).innerHTML = markup;
     return element;
+  }
+
+  function spyMeasure(el: IgcSkeletonComponent): SinonSpy {
+    return spy(el as unknown as { _measure(): void }, '_measure');
   }
 
   function spyScheduleMeasure(el: IgcSkeletonComponent): SinonSpy {
@@ -1095,6 +1101,23 @@ describe('Skeleton', () => {
       expect(shapes[1].getBoundingClientRect().height).to.be.closeTo(10, 0.5);
     });
 
+    it('clips the content of two slots under one clipping shadow element', async () => {
+      const host = shadowBlock(
+        '<div style="width: 30px; overflow: hidden"><div><slot name="a"></slot></div><slot name="b"></slot></div>'
+      );
+      const [first, second] = blocks(2, 60, 10);
+      first.slot = 'a';
+      second.slot = 'b';
+      host.append(first, second);
+      const el = await createSkeletonWith(host);
+
+      const shapes = getShapes(el);
+      expect(shapes).to.have.lengthOf(2);
+      for (const shape of shapes) {
+        expect(shape.getBoundingClientRect().width).to.be.closeTo(30, 0.5);
+      }
+    });
+
     it('clips the shapes to an element with paint containment', async () => {
       const box = block(40, 30);
       box.style.contain = 'paint';
@@ -1207,6 +1230,54 @@ describe('Skeleton', () => {
       await settle(el);
 
       getShapes(el).forEach((shape, i) => expectAligned(shape, sources[i]));
+    });
+
+    it('predicts the size of the first resize notification', async () => {
+      // An engine without `currentCSSZoom` (Safari before 26.4) measures again
+      // under a zoom.
+      const zoom = 'currentCSSZoom' in document.body ? 'zoom: 1.5;' : '';
+      const root = await fixture<HTMLElement>(html`
+        <div style=${`${zoom} transform: scale(2)`}>
+          <div
+            style="padding: 3px; border: 2px solid; width: 100.3px; height: 20.7px"
+          ></div>
+          <span>Inline text</span>
+          <a href="#">Link</a>
+          <div style="display: contents"><b>Contents</b></div>
+          <div
+            style="writing-mode: vertical-rl; width: 30.5px; height: 70.25px"
+          ></div>
+          <img
+            style="display: inline; width: 20px; height: 10px"
+            alt=""
+            src="data:image/gif;base64,R0lGODlhAQABAAAAACw="
+          />
+          <svg style="display: inline" width="15" height="9"></svg>
+          <input style="display: inline" />
+        </div>
+      `);
+      const elements = [...root.children];
+      const sizes = elements.map((element) =>
+        getObservedSize(element, { x: 2, y: 2 })
+      );
+      const entries = await new Promise<ResizeObserverEntry[]>((resolve) => {
+        const observer = new ResizeObserver((first) => {
+          observer.disconnect();
+          resolve(first);
+        });
+        for (const element of elements) observer.observe(element);
+      });
+
+      for (const [i, element] of elements.entries()) {
+        const entry = entries.find(({ target }) => target === element)!;
+        const size = sizes[i];
+
+        expect(hasObservedSize(entry, size), element.localName).to.be.true;
+        expect(
+          hasObservedSize(entry, { ...size, blockSize: size.blockSize + 1 }),
+          element.localName
+        ).to.be.false;
+      }
     });
   });
 
@@ -1366,6 +1437,81 @@ describe('Skeleton', () => {
       parent.append(el);
       await settle(el);
       expect(await scrollAndChange(), 'reconnected').to.be.true;
+    });
+
+    function mixedContent(): Node[] {
+      const inline = document.createElement('span');
+      inline.textContent = 'Inline';
+      const vertical = block(20, 60);
+      vertical.style.writingMode = 'vertical-rl';
+      return [inline, block(50, 20), vertical];
+    }
+
+    it('measures once when loading starts', async () => {
+      const el = await fixture<IgcSkeletonComponent>(
+        html`<igc-skeleton></igc-skeleton>`
+      );
+      el.append(...mixedContent());
+      const measure = spyMeasure(el);
+
+      el.loading = true;
+      await settle(el);
+      await nextFrame();
+
+      expect(measure.callCount).to.equal(1);
+      expect(getShapes(el)).to.have.lengthOf(3);
+    });
+
+    it('measures once when loading starts in a scaled ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div style="transform: scale(0.5)">
+          <igc-skeleton></igc-skeleton>
+        </div>`
+      );
+      const el = container.querySelector(IgcSkeletonComponent.tagName)!;
+      el.append(...mixedContent());
+      const measure = spyMeasure(el);
+
+      el.loading = true;
+      await settle(el);
+      await nextFrame();
+
+      expect(measure.callCount).to.equal(1);
+    });
+
+    it('measures once after a move while loading', async () => {
+      const el = await createSkeletonWith(...mixedContent());
+      const measure = spyMeasure(el);
+
+      // In a task, as from an event handler, not in the frame callbacks.
+      await aTimeout(0);
+      el.parentElement!.append(el);
+      await settle(el);
+      await nextFrame();
+
+      expect(measure.callCount).to.equal(1);
+    });
+
+    it('measures again after a resize in the frame of the first measurement', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div style="width: 200px"><igc-skeleton></igc-skeleton></div>`
+      );
+      const el = container.querySelector(IgcSkeletonComponent.tagName)!;
+      const source = block(0, 20);
+      source.style.width = '100%';
+      el.append(source);
+      const measure = spyMeasure(el);
+
+      el.loading = true;
+      await elementUpdated(el);
+      // After the measurement in the same frame, with no mutation in the skeleton.
+      requestAnimationFrame(() => {
+        container.style.width = '300px';
+      });
+      await settle(el);
+
+      expect(measure.callCount).to.equal(2);
+      expectAligned(getShapes(el)[0], source);
     });
   });
 

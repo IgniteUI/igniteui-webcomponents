@@ -8,12 +8,12 @@ import {
   intersectBoxes,
   isElement,
   isEmptyBox,
+  isFormAssociatedCustomElement,
   isSameBox,
   isShadowRoot,
   isText,
   iterAncestors,
 } from '#internals/utils/dom.js';
-import { getOrInsertComputed } from '#internals/utils/objects.js';
 
 export type Rect = {
   x: number;
@@ -36,6 +36,8 @@ export type Measurement = {
   resizeTargets: Set<Element>;
   /** The host and the shadow roots whose scroll can move the shapes. */
   scrollTargets: Set<EventTarget>;
+  /** The scale of the transforms on the host and its ancestors, without the zoom. */
+  transform: Scale;
 };
 
 /** Room for the shape motion on the start sides; the layer clips the end sides. */
@@ -64,9 +66,29 @@ const BOX_ELEMENTS = new Set([
   'video',
 ]);
 
+/** Replaced elements and form controls keep a box with `display: inline`. */
+const INLINE_BOX_ELEMENTS = new Set([
+  'audio',
+  'button',
+  'canvas',
+  'embed',
+  'iframe',
+  'img',
+  'input',
+  'meter',
+  'object',
+  'progress',
+  'select',
+  'textarea',
+  'video',
+]);
+
+/** Differences below it come from the float paths of the engines and the zoom. */
+const SIZE_TOLERANCE = 0.1;
+
 type Clip = Box & { borderRadius: string | null };
 
-type Scale = { x: number; y: number };
+export type Scale = { x: number; y: number };
 
 /** An element whose child nodes are walked, with the clip of its children. */
 type Parent = {
@@ -76,6 +98,9 @@ type Parent = {
   // A range measures skipped text too.
   skips: ((child: Node) => boolean) | null;
 };
+
+/** The clip and the skip state inside a shadow element above a slot. */
+type ShadowClip = Pick<Parent, 'clip' | 'skips'> & { skipped: boolean };
 
 const NO_CLIP: Clip = {
   left: -Infinity,
@@ -186,7 +211,7 @@ function measuresChildren(element: Element): boolean {
   if (
     element.namespaceURI === SVG_NAMESPACE ||
     BOX_ELEMENTS.has(localName) ||
-    (element.constructor as { formAssociated?: boolean }).formAssociated
+    isFormAssociatedCustomElement(element)
   ) {
     return false;
   }
@@ -237,11 +262,11 @@ class ShapeMeasure {
   // The host gets the scroll events of its content in the capture phase.
   public readonly scrollTargets: Set<EventTarget>;
 
-  private readonly _slotClips = new Map<HTMLSlotElement, Clip | null>();
+  private readonly _shadowClips = new Map<Element, ShadowClip>();
   private readonly _range: Range;
   private readonly _origin: DOMRect;
   private readonly _scale: Scale;
-  private readonly _transform: Scale;
+  public readonly transform: Scale;
 
   constructor(host: HTMLElement, origin: Element) {
     const zoom = getCSSZoom(host);
@@ -251,7 +276,7 @@ class ShapeMeasure {
     this._range = host.ownerDocument.createRange();
     this._origin = origin.getBoundingClientRect();
     this._scale = { x: this._origin.width, y: this._origin.height };
-    this._transform = { x: this._scale.x / zoom, y: this._scale.y / zoom };
+    this.transform = { x: this._scale.x / zoom, y: this._scale.y / zoom };
   }
 
   /** Returns whether a child node of `element` has a box. The text between two elements is one run. */
@@ -323,37 +348,46 @@ class ShapeMeasure {
     return slot ? this._clipThrough(slot, parent) : parent.clip;
   }
 
-  /** Narrows the clip of `parent` by the shadow elements down to `slot`. */
+  /**
+   * Narrows the clip of `parent` by the shadow elements down to `slot`. The
+   * pass keeps the result of each shadow element for the other slots.
+   */
   private _clipThrough(slot: HTMLSlotElement, parent: Parent): Clip | null {
-    return getOrInsertComputed(this._slotClips, slot, () => {
-      const chain: [Element, CSSStyleDeclaration][] = [];
-      let skipped = false;
-      let below: Element = slot;
+    const chain: Element[] = [];
+    let state: ShadowClip = { clip: parent.clip, skipped: false, skips: null };
 
-      for (const element of iterAncestors(slot, true)) {
-        if (element === parent.element) break;
-        const style = getComputedStyle(element);
-        skipped ||= getSkippedChildTest(element, style)?.(below) ?? false;
-        chain.push([element, style]);
-        below = element;
+    for (const element of iterAncestors(slot, true)) {
+      if (element === parent.element) break;
+      const known = this._shadowClips.get(element);
+
+      if (known) {
+        state = known;
+        break;
       }
 
-      let result = parent.clip;
+      chain.push(element);
+    }
 
-      for (const [element, style] of chain.reverse()) {
-        const next = narrowClip(result, element, style);
+    for (const element of chain.reverse()) {
+      const style = getComputedStyle(element);
+      const clip = narrowClip(state.clip, element, style);
 
-        if (next !== result) {
-          const root = element.getRootNode();
-          // A scroll event in a shadow root does not reach the host.
-          if (isShadowRoot(root)) this.scrollTargets.add(root);
-          this.resizeTargets.add(element);
-          result = next;
-        }
+      if (clip !== state.clip) {
+        const root = element.getRootNode();
+        // A scroll event in a shadow root does not reach the host.
+        if (isShadowRoot(root)) this.scrollTargets.add(root);
+        this.resizeTargets.add(element);
       }
 
-      return skipped ? null : result;
-    });
+      state = {
+        clip,
+        skipped: state.skipped || (state.skips?.(element) ?? false),
+        skips: getSkippedChildTest(element, style),
+      };
+      this._shadowClips.set(element, state);
+    }
+
+    return state.skipped || state.skips?.(slot) ? null : state.clip;
   }
 
   private _addRun(
@@ -379,7 +413,7 @@ class ShapeMeasure {
     const vertical = isVertical(style);
     const size =
       getFontSize(slot ?? parent.element, style) *
-      (vertical ? this._transform.x : this._transform.y);
+      (vertical ? this.transform.x : this.transform.y);
 
     this._range.setStart(first, 0);
     this._range.setEnd(last, last.length);
@@ -427,6 +461,49 @@ class ShapeMeasure {
 }
 
 /**
+ * Returns the size that a `ResizeObserver` reports for `element` while its
+ * layout stays the same. `transform` is the scale of its ancestors.
+ */
+export function getObservedSize(
+  element: Element,
+  transform: Scale
+): ResizeObserverSize {
+  const style = getComputedStyle(element);
+  const { display } = style;
+
+  if (
+    display === 'contents' ||
+    (display === 'inline' &&
+      element.namespaceURI !== SVG_NAMESPACE &&
+      !INLINE_BOX_ELEMENTS.has(element.localName))
+  ) {
+    return { inlineSize: 0, blockSize: 0 };
+  }
+
+  const zoom = getCSSZoom(element);
+  const rect = element.getBoundingClientRect();
+  const width = rect.width / transform.x / zoom;
+  const height = rect.height / transform.y / zoom;
+
+  return isVertical(style)
+    ? { inlineSize: height, blockSize: width }
+    : { inlineSize: width, blockSize: height };
+}
+
+/** Returns whether the border box of `entry` has the given size. */
+export function hasObservedSize(
+  entry: ResizeObserverEntry,
+  size: ResizeObserverSize
+): boolean {
+  const box = entry.borderBoxSize[0];
+
+  return (
+    Math.abs(box.inlineSize - size.inlineSize) < SIZE_TOLERANCE &&
+    Math.abs(box.blockSize - size.blockSize) < SIZE_TOLERANCE
+  );
+}
+
+/**
  * Measures the shapes of the content of `host`. `origin` is a 1px element at
  * the content start, which gives the origin and the scale of the shapes.
  */
@@ -440,5 +517,6 @@ export function measureShapes(host: HTMLElement, origin: Element): Measurement {
     layer: pass.nodes.length ? createLayer(pass.nodes, style) : null,
     resizeTargets: pass.resizeTargets,
     scrollTargets: pass.scrollTargets,
+    transform: pass.transform,
   };
 }
