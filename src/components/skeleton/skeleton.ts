@@ -14,13 +14,23 @@ import { createMutationController } from '#internals/controllers/mutation-observ
 import { addResizeObserverController } from '#internals/controllers/resize-observer.js';
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import { type CancelTimer, requestFrame } from '#internals/timing.js';
-import { createMovableListener } from '#internals/utils/events.js';
+import { createFrame } from '#internals/timing.js';
+import { syncSet } from '#internals/utils/arrays.js';
+import {
+  createMovableListener,
+  SCROLL_LISTENER_OPTIONS,
+} from '#internals/utils/events.js';
 import { equal } from '#internals/utils/objects.js';
 import { all } from '#themes/skeleton/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
-import { type Layer, measureShapes, type Rect } from './shape-measure.js';
+import {
+  getObservedSize,
+  hasObservedSize,
+  type Layer,
+  measureShapes,
+  type Rect,
+} from './shape-measure.js';
 import { styles as shared } from './themes/shared/skeleton.common.css.js';
 import { styles } from './themes/skeleton.base.css.js';
 
@@ -29,26 +39,6 @@ type SkeletonAnimation = 'none' | 'breathe' | 'wave';
 const ANIMATIONS = new Set<unknown>(['none', 'breathe', 'wave']);
 
 const WAVE_CYCLE = 10;
-
-const SCROLL_OPTIONS: AddEventListenerOptions = {
-  capture: true,
-  passive: true,
-};
-
-function syncSet<T>(
-  current: ReadonlySet<T>,
-  next: ReadonlySet<T>,
-  remove: (item: T) => void,
-  add: (item: T) => void
-): void {
-  for (const item of current) {
-    if (!next.has(item)) remove(item);
-  }
-
-  for (const item of next) {
-    if (!current.has(item)) add(item);
-  }
-}
 
 /** Returns the position and the size of `rect` in px, relative to `origin`. */
 function rectStyles(
@@ -121,8 +111,11 @@ export default class IgcSkeletonComponent extends LitElement {
     aria: () => ({ ariaBusy: `${this.loading}` }),
   });
 
+  /** The size of each new target at the last measure, until its first report. */
+  private _firstSizes = new Map<Element, ResizeObserverSize>();
+
   private readonly _resizeObserver = addResizeObserverController(this, {
-    callback: this._requestMeasure,
+    callback: this._handleResize,
     target: null,
     requestUpdate: false,
   });
@@ -144,7 +137,7 @@ export default class IgcSkeletonComponent extends LitElement {
 
   private _scrollTargets = new Set<EventTarget>();
 
-  private _measureFrame?: CancelTimer;
+  private readonly _measureFrame = createFrame(() => this._measure(), this);
 
   /** Counts the reveals, so that an old one does not end a new one. */
   private _reveals = 0;
@@ -234,6 +227,24 @@ export default class IgcSkeletonComponent extends LitElement {
 
   //#endregion
 
+  //#region Event handlers
+
+  private _handleResize(entries: ResizeObserverEntry[]): void {
+    let changed = false;
+
+    for (const entry of entries) {
+      const size = this._firstSizes.get(entry.target);
+      this._firstSizes.delete(entry.target);
+      changed ||= !(size && hasObservedSize(entry, size));
+    }
+
+    if (changed) {
+      this._scheduleMeasure();
+    }
+  }
+
+  //#endregion
+
   //#region Internal API
 
   /** Sets the `revealing` state until the animations of the content end. */
@@ -256,31 +267,13 @@ export default class IgcSkeletonComponent extends LitElement {
   private _cleanupObservers(): void {
     this._stopMeasuring();
     this._mutationObserver.disconnect();
-    this._syncResizeTargets(new Set());
     this._layer = null;
   }
 
   private _scheduleMeasure(): void {
-    if (!(this.loading && this.isConnected) || this._measureFrame) {
-      return;
+    if (this.loading && this.isConnected && !this._measureFrame.active) {
+      this._measureFrame.start();
     }
-
-    this._measureFrame = requestFrame(this, () => {
-      this._measureFrame = undefined;
-      this._measure();
-    });
-  }
-
-  /** Observing a target again sends a new first notification. */
-  private _syncResizeTargets(targets: Set<Element>): void {
-    const observer = this._resizeObserver;
-
-    syncSet(
-      observer.targets,
-      targets,
-      (target) => observer.unobserve(target),
-      (target) => observer.observe(target)
-    );
   }
 
   private _syncScrollTargets(targets: Set<EventTarget>): void {
@@ -291,29 +284,46 @@ export default class IgcSkeletonComponent extends LitElement {
         target.removeEventListener(
           'scroll',
           this._requestMeasure,
-          SCROLL_OPTIONS
+          SCROLL_LISTENER_OPTIONS
         ),
       (target) =>
-        target.addEventListener('scroll', this._requestMeasure, SCROLL_OPTIONS)
+        target.addEventListener(
+          'scroll',
+          this._requestMeasure,
+          SCROLL_LISTENER_OPTIONS
+        )
     );
 
     this._scrollTargets = targets;
   }
 
   private _stopMeasuring(): void {
-    this._measureFrame?.();
-    this._measureFrame = undefined;
+    this._measureFrame.stop();
+    // The next measure observes them again and keeps their sizes.
+    this._resizeObserver.sync([]);
+    this._firstSizes.clear();
     this._syncScrollTargets(new Set());
     this._fontListener();
   }
 
   private _measure(): void {
-    const { layer, resizeTargets, scrollTargets } = measureShapes(
+    const { layer, resizeTargets, scrollTargets, transform } = measureShapes(
       this,
       this._origin.value!
     );
 
-    this._syncResizeTargets(resizeTargets);
+    const observer = this._resizeObserver;
+    const firstSizes = new Map<Element, ResizeObserverSize>();
+
+    // Read on the layout that the shapes measured.
+    for (const target of resizeTargets) {
+      if (!observer.targets.has(target) || this._firstSizes.has(target)) {
+        firstSizes.set(target, getObservedSize(target, transform));
+      }
+    }
+
+    this._firstSizes = firstSizes;
+    observer.sync(resizeTargets);
     this._syncScrollTargets(scrollTargets);
     this._fontListener(this.ownerDocument.fonts);
     this._layer = layer;

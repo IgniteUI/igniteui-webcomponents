@@ -1,7 +1,10 @@
-import { type CancelTimer, requestFrame } from '#internals/timing.js';
+import { createFrame, type FrameTimer } from '#internals/timing.js';
 import { isHTMLElement, isPopoverOpen } from '#internals/utils/dom.js';
 import { windowOf } from '#internals/utils/element-window.js';
-import { createMovableListener } from '#internals/utils/events.js';
+import {
+  createMovableListener,
+  SCROLL_LISTENER_OPTIONS,
+} from '#internals/utils/events.js';
 import {
   applyArrowStyles,
   getPlacementSide,
@@ -9,11 +12,7 @@ import {
   OPPOSITE_SIDE,
 } from './arrow.js';
 import { PopoverPositionStrategy } from './strategy.js';
-import {
-  getForcedPopoverPositionStrategy,
-  resolvePlacement,
-  SCROLL_LISTENER_OPTIONS,
-} from './types.js';
+import { getForcedPopoverPositionStrategy, resolvePlacement } from './types.js';
 
 const OFFSET_PROPERTY = '--_igc-popover-offset';
 
@@ -43,7 +42,7 @@ export function shouldUseNativeAnchorPositioning(
 export class NativePositionStrategy extends PopoverPositionStrategy {
   /** The anchor that the container currently shows against. */
   private _shownSource?: Element;
-  private _arrowFrame?: CancelTimer;
+  private _arrowFrame?: FrameTimer;
   /** The scroll and resize listeners of the arrow, on the element window. */
   private readonly _arrowListener = createMovableListener(
     ['scroll', 'resize'],
@@ -64,6 +63,7 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
   public override attach(target: Element, container: HTMLElement): void {
     super.attach(target, container);
 
+    this._arrowFrame ??= createFrame(() => this._updateArrow(), container);
     container.toggleAttribute('data-anchored', true);
     this._anchorObserver.observe(target.getRootNode(), {
       childList: true,
@@ -138,8 +138,7 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
     );
 
     if (!active) {
-      this._arrowFrame?.();
-      this._arrowFrame = undefined;
+      this._arrowFrame?.stop();
     }
   }
 
@@ -148,14 +147,9 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
    * descendant of the container cannot reference the implicit anchor.
    */
   private readonly _scheduleArrowUpdate = (): void => {
-    if (this._arrowFrame || !this._host.arrow) {
-      return;
+    if (this._host.arrow && this._arrowFrame && !this._arrowFrame.active) {
+      this._arrowFrame.start();
     }
-
-    this._arrowFrame = requestFrame(this._container, () => {
-      this._arrowFrame = undefined;
-      this._updateArrow();
-    });
   };
 
   private _updateArrow(): void {
