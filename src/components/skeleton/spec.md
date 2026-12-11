@@ -46,6 +46,7 @@
 | ------: | ---------- | --------------------- |
 |       1 | 2026-12-07 | Initial specification |
 |       2 | 2026-12-08 | Theme: `igniteui-theming` schema for every theme; `--ig-skeleton-border-radius` replaces `--border-radius` and the fallback radius; shapes keep a border in forced colors; `breathe` scales 1/1.02 → 1, so the shapes stay inside their elements |
+|       3 | 2026-12-11 | Another window: the shapes measure on the frames of the window that holds the host, and only web font loads in its document trigger a measurement; scenario 39 |
 
 ## Overview
 
@@ -297,7 +298,9 @@ The block turns motion on with `allowMotion()`.
 37. No measurement runs while disconnected, also when loading starts while disconnected, and a web font load
     schedules none.
 38. Resizes and web font loads start no measurement after loading ends.
-39. While idle or disconnected, a scroll in the content and a content change schedule no measurement. After a
+39. In a popout, the frames of the popout measure the content, also text that the popout made. A web font load in the
+    popout schedules a measurement, and after a move back it schedules none.
+40. While idle or disconnected, a scroll in the content and a content change schedule no measurement. After a
     reconnect while loading, they schedule one again.
 
 ### Not covered by the suite
@@ -353,7 +356,8 @@ The block turns motion on with `allowMotion()`.
   the shapes add no scrollable overflow. In vertical text with `direction: rtl`, the top side is the inline-end side, so
   in a scroll container the room above the shapes can add up to 32px of scrollable overflow.
 - While loading, every change in the content, every resize of the host or of a rendered content element, every scroll in
-  the content and every web font load triggers a measurement, at most once for each animation frame. While idle or
+  the content and every web font load in the document that holds the host triggers a measurement, at most once for each
+  animation frame of its window. After a move into another window, such as a popout, that window applies. While idle or
   disconnected, the component observes and listens to nothing. A change outside the host that moves the content but
   resizes nothing in it, for example a new `dir` on an ancestor, is not tracked.
 - Each shape is a separate element. Content with many leaves renders as many shapes, each with its own running

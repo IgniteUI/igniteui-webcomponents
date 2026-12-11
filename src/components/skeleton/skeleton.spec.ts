@@ -4,6 +4,7 @@ import {
   fixture,
   html,
   nextFrame,
+  waitUntil,
 } from '@open-wc/testing';
 import { emulateMedia } from '@web/test-runner-commands';
 import { restore, type SinonSpy, spy } from 'sinon';
@@ -13,6 +14,7 @@ import {
   allowMotion,
   expectCloseTo,
   isFocused,
+  openPopout,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
 import { firstOf } from '#internals/utils/arrays.js';
@@ -1307,6 +1309,33 @@ describe('Skeleton', () => {
           expect(scheduleMeasure.called).to.be.false;
         }
       );
+    });
+
+    it('measures with the frames and the font loads of a popout that holds it', async () => {
+      const el = await createSkeletonWith();
+      const parent = el.parentElement!;
+      const popout = openPopout();
+
+      try {
+        const frame = spy(popout, 'requestAnimationFrame');
+        popout.document.body.append(el);
+        // A node of the popout fails `instanceof` against this window.
+        el.append(popout.document.createTextNode('Popout text'));
+        await waitUntil(() => getShapes(el).length === 1);
+        expect(frame.called).to.be.true;
+
+        const scheduleMeasure = spyScheduleMeasure(el);
+        popout.document.fonts.dispatchEvent(new Event('loadingdone'));
+        expect(scheduleMeasure.called, 'the popout').to.be.true;
+
+        parent.append(el);
+        await settle(el);
+        scheduleMeasure.resetHistory();
+        popout.document.fonts.dispatchEvent(new Event('loadingdone'));
+        expect(scheduleMeasure.called, 'after the move back').to.be.false;
+      } finally {
+        popout.close();
+      }
     });
 
     it('observes and listens to nothing while idle or disconnected', async () => {

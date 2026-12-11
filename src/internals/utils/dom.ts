@@ -163,6 +163,7 @@ export function getElementByIdFromRoot(root: HTMLElement, id: string) {
  */
 
 const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
 const DOCUMENT_NODE = 9;
 const DOCUMENT_FRAGMENT_NODE = 11;
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
@@ -175,8 +176,12 @@ export function isElement(node: unknown): node is Element {
   return nodeTypeOf(node) === ELEMENT_NODE;
 }
 
+export function isText(node: unknown): node is Text {
+  return nodeTypeOf(node) === TEXT_NODE;
+}
+
 /** The native tags that {@link isHTMLElement} checks by name. */
-type NativeTag = 'area' | 'input' | 'select' | 'slot' | 'textarea';
+type NativeTag = 'area' | 'details' | 'input' | 'select' | 'slot' | 'textarea';
 
 /** Whether `node` is an HTML element, of the tag `localName` when given. */
 export function isHTMLElement(node: unknown): node is HTMLElement;
@@ -201,12 +206,11 @@ export function isShadowRoot(node: unknown): node is ShadowRoot {
 /**
  * Whether a child `node` of a shadow host goes to the slot named `slotName`,
  * with `''` for the default slot. A text node goes only to the default slot.
- * The `nodeType` checks also accept an element adopted from an iframe.
  */
 export function isAssignedTo(node: Node, slotName: string): boolean {
-  return node.nodeType === Node.ELEMENT_NODE
-    ? (node as Element).slot === slotName
-    : slotName === '' && node.nodeType === Node.TEXT_NODE;
+  return isElement(node)
+    ? node.slot === slotName
+    : slotName === '' && isText(node);
 }
 
 export function isDocument(node: unknown): node is Document {
@@ -444,7 +448,7 @@ export function getSkippedChildTest(
   }
 
   if (
-    !(element instanceof HTMLDetailsElement) ||
+    !isHTMLElement(element, 'details') ||
     getComputedStyle(element, '::details-content').contentVisibility !==
       'hidden'
   ) {

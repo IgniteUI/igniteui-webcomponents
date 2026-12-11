@@ -14,6 +14,8 @@ import { createMutationController } from '#internals/controllers/mutation-observ
 import { addResizeObserverController } from '#internals/controllers/resize-observer.js';
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
+import { type CancelTimer, requestFrame } from '#internals/timing.js';
+import { createMovableListener } from '#internals/utils/events.js';
 import { equal } from '#internals/utils/objects.js';
 import { all } from '#themes/skeleton/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -109,6 +111,12 @@ export default class IgcSkeletonComponent extends LitElement {
 
   private readonly _requestMeasure = (): void => this._scheduleMeasure();
 
+  // No observer reports the new text metrics of a web font.
+  private readonly _fontListener = createMovableListener(
+    ['loadingdone'],
+    this._requestMeasure
+  );
+
   private readonly _internals = addInternalsController(this, {
     aria: () => ({ ariaBusy: `${this.loading}` }),
   });
@@ -136,7 +144,7 @@ export default class IgcSkeletonComponent extends LitElement {
 
   private _scrollTargets = new Set<EventTarget>();
 
-  private _measureFrame?: number;
+  private _measureFrame?: CancelTimer;
 
   /** Counts the reveals, so that an old one does not end a new one. */
   private _reveals = 0;
@@ -197,8 +205,7 @@ export default class IgcSkeletonComponent extends LitElement {
   /** @internal */
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._cancelMeasure();
-    this._stopListening();
+    this._stopMeasuring();
     this._endReveal();
   }
 
@@ -247,32 +254,21 @@ export default class IgcSkeletonComponent extends LitElement {
   }
 
   private _cleanupObservers(): void {
-    this._cancelMeasure();
+    this._stopMeasuring();
     this._mutationObserver.disconnect();
     this._syncResizeTargets(new Set());
-    this._stopListening();
     this._layer = null;
   }
 
   private _scheduleMeasure(): void {
-    if (
-      !(this.loading && this.isConnected) ||
-      this._measureFrame !== undefined
-    ) {
+    if (!(this.loading && this.isConnected) || this._measureFrame) {
       return;
     }
 
-    this._measureFrame = requestAnimationFrame(() => {
+    this._measureFrame = requestFrame(this, () => {
       this._measureFrame = undefined;
       this._measure();
     });
-  }
-
-  private _cancelMeasure(): void {
-    if (this._measureFrame !== undefined) {
-      cancelAnimationFrame(this._measureFrame);
-      this._measureFrame = undefined;
-    }
   }
 
   /** Observing a target again sends a new first notification. */
@@ -304,9 +300,11 @@ export default class IgcSkeletonComponent extends LitElement {
     this._scrollTargets = targets;
   }
 
-  private _stopListening(): void {
+  private _stopMeasuring(): void {
+    this._measureFrame?.();
+    this._measureFrame = undefined;
     this._syncScrollTargets(new Set());
-    document.fonts.removeEventListener('loadingdone', this._requestMeasure);
+    this._fontListener();
   }
 
   private _measure(): void {
@@ -317,8 +315,7 @@ export default class IgcSkeletonComponent extends LitElement {
 
     this._syncResizeTargets(resizeTargets);
     this._syncScrollTargets(scrollTargets);
-    // No observer reports the new text metrics of a web font.
-    document.fonts.addEventListener('loadingdone', this._requestMeasure);
+    this._fontListener(this.ownerDocument.fonts);
     this._layer = layer;
   }
 

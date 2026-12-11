@@ -9,6 +9,8 @@ import {
   isElement,
   isEmptyBox,
   isSameBox,
+  isShadowRoot,
+  isText,
   iterAncestors,
 } from '#internals/utils/dom.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
@@ -45,6 +47,8 @@ const MOTION_ROOM = 32;
  */
 const SAME_EDGE = 0.5;
 const MAX_GAP = 1;
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /** Controls and embedded content keep their box, whatever their children. */
 const BOX_ELEMENTS = new Set([
@@ -180,7 +184,7 @@ function measuresChildren(element: Element): boolean {
   const { localName } = element;
 
   if (
-    element instanceof SVGElement ||
+    element.namespaceURI === SVG_NAMESPACE ||
     BOX_ELEMENTS.has(localName) ||
     (element.constructor as { formAssociated?: boolean }).formAssociated
   ) {
@@ -234,7 +238,7 @@ class ShapeMeasure {
   public readonly scrollTargets: Set<EventTarget>;
 
   private readonly _slotClips = new Map<HTMLSlotElement, Clip | null>();
-  private readonly _range = document.createRange();
+  private readonly _range: Range;
   private readonly _origin: DOMRect;
   private readonly _scale: Scale;
   private readonly _transform: Scale;
@@ -244,6 +248,7 @@ class ShapeMeasure {
 
     this.resizeTargets = new Set<Element>([host]);
     this.scrollTargets = new Set<EventTarget>([host]);
+    this._range = host.ownerDocument.createRange();
     this._origin = origin.getBoundingClientRect();
     this._scale = { x: this._origin.width, y: this._origin.height };
     this._transform = { x: this._scale.x / zoom, y: this._scale.y / zoom };
@@ -270,7 +275,7 @@ class ShapeMeasure {
         rendered = this._addRun(first, last, parent) || rendered;
         first = last = undefined;
         rendered = this._visit(child, this._clipFor(child, parent)) || rendered;
-      } else if (child instanceof Text && /\S/.test(child.data)) {
+      } else if (isText(child) && /\S/.test(child.data)) {
         first ??= child;
         last = child;
       }
@@ -341,7 +346,7 @@ class ShapeMeasure {
         if (next !== result) {
           const root = element.getRootNode();
           // A scroll event in a shadow root does not reach the host.
-          if (root instanceof ShadowRoot) this.scrollTargets.add(root);
+          if (isShadowRoot(root)) this.scrollTargets.add(root);
           this.resizeTargets.add(element);
           result = next;
         }
