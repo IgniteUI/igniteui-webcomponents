@@ -58,6 +58,7 @@ export { default as IgcRatingComponent } from './components/rating/rating.js';
 export { default as IgcRatingSymbolComponent } from './components/rating/rating-symbol.js';
 export { default as IgcRippleComponent } from './components/ripple/ripple.js';
 export { default as IgcRangeSliderComponent } from './components/slider/range-slider.js';
+export { default as IgcSkeletonComponent } from './components/skeleton/skeleton.js';
 export { default as IgcSnackbarComponent } from './components/snackbar/snackbar.js';
 export { default as IgcSliderComponent } from './components/slider/slider.js';
 export { default as IgcSliderLabelComponent } from './components/slider/slider-label.js';

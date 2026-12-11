@@ -50,7 +50,7 @@ Code that depends on a window uses the element window at the time of the call, n
 | A setup that a module runs once in each document            | `onceForDocument(doc, key, setup)`                                                                             |
 | State that a module keeps for each document                 | A `WeakMap` keyed by `Document`, or `createDocumentStore(create)` when the value needs the window. Never key by window: an iframe keeps its window when it navigates |
 | A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
-| A type check of a node or an event                          | `isElement`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
+| A type check of a node or an event                          | `isElement`, `isText`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
 | `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights`, `navigator`, `ClipboardItem`, `EyeDropper` | The constructor or the member of `windowOf(node)`                                                     |
 | A text write to the clipboard                               | `writeClipboardText(node, text)` from `#internals/utils/element-window.js`                                    |
 
