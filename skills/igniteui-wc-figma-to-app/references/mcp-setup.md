@@ -36,11 +36,11 @@ When the user can share file links, use the **remote** server. You can then move
 2. In the inspect panel's **MCP server** section, select **Enable desktop MCP server**. A confirmation appears at the bottom of the screen.
 3. Add the server to the client:
 
-**VS Code** (`.vscode/mcp.json`):
+**VS Code** (`.mcp.json` in the workspace root):
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "figma-desktop": {
       "type": "http",
       "url": "http://127.0.0.1:3845/mcp"
@@ -73,11 +73,11 @@ Official guide: https://developers.figma.com/docs/figma-mcp-server/local-server-
 
 ### Remote server
 
-**VS Code** (`.vscode/mcp.json`):
+**VS Code** (`.mcp.json` in the workspace root):
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "figma": {
       "type": "http",
       "url": "https://mcp.figma.com/mcp"
@@ -130,12 +130,13 @@ Make sure that the Figma tools (`figma_get_metadata`, `figma_get_design_context`
 
 > Projects created with `npx igniteui-cli new` already have this server configured. For existing projects, `npx -y igniteui-cli ai-config` configures this server and the theming server in one step. Use the manual steps below only when `ai-config` is not available or does not support your editor.
 
-### VS Code
+### VS Code and Claude Code (`.mcp.json`)
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "igniteui-cli": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "igniteui-cli", "mcp"]
     }
@@ -179,12 +180,13 @@ Tools that this skill uses: `list_components`, `get_doc`, `search_docs`, `search
 
 > `npx -y igniteui-cli ai-config` configures this server too (see section 2).
 
-### VS Code
+### VS Code and Claude Code (`.mcp.json`)
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "igniteui-theming": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "igniteui-theming", "igniteui-theming-mcp"]
     }
@@ -226,12 +228,13 @@ Tools that this skill uses: `theming_detect_platform`, `theming_create_palette`,
 
 ## 4. Playwright MCP
 
-### VS Code
+### VS Code and Claude Code (`.mcp.json`)
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "playwright": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "@playwright/mcp@latest"]
     }
@@ -286,24 +289,27 @@ Ask: *"Navigate the browser to `about:blank`."* Make sure that `playwright_brows
 >
 > **Fresh setup:** use the complete blocks below. They use Figma's **remote** server. For the desktop server, replace the `figma` entry with the desktop entry from section 1 (`http://127.0.0.1:3845/mcp`). Do not put a Figma token in these files.
 
-### VS Code (`.vscode/mcp.json`)
+### VS Code, Claude Code and other clients (`.mcp.json` in the project root)
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "figma": {
       "type": "http",
       "url": "https://mcp.figma.com/mcp"
     },
     "igniteui-cli": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "igniteui-cli", "mcp"]
     },
     "igniteui-theming": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "igniteui-theming", "igniteui-theming-mcp"]
     },
     "playwright": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "@playwright/mcp@latest"]
     }
@@ -335,29 +341,5 @@ Ask: *"Navigate the browser to `about:blank`."* Make sure that `playwright_brows
 }
 ```
 
-### Claude Code (`.mcp.json` in the project root)
-
-```json
-{
-  "mcpServers": {
-    "figma": {
-      "type": "http",
-      "url": "https://mcp.figma.com/mcp"
-    },
-    "igniteui-cli": {
-      "command": "npx",
-      "args": ["-y", "igniteui-cli", "mcp"]
-    },
-    "igniteui-theming": {
-      "command": "npx",
-      "args": ["-y", "igniteui-theming", "igniteui-theming-mcp"]
-    },
-    "playwright": {
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"]
-    }
-  }
-}
-```
 
 > The tools of newly added MCP servers appear only after an editor or session reload.

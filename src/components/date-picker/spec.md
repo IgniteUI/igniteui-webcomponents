@@ -99,6 +99,7 @@
 |      28 | 2026-11-27 | The focused input shows every digit of a year past 9999 or before year 1; the calendar stays in the years 1 to 9999 |
 |      29 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 |      30 | 2026-12-08 | Test scenarios mirror the `Validation messages` block, with the max message |
+|      31 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

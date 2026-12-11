@@ -8,6 +8,7 @@
     ".": "./src/index.js",
     "./types": "./src/types.js",
     "./extras": "./src/extras/index.js",
+    "./extras/chat-assistant": "./src/extras/chat-assistant/chat-assistant.js",
     "./extras/combo-data-source": "./src/extras/combo-data-source/combo-data-source.js",
     "./extras/qr-payloads": "./src/extras/qr-payloads/qr-payloads.js"
   },
@@ -56,6 +57,7 @@
     "release": "node scripts/gen-changelog.mjs",
     "test": "npm run build:styles && wtr --coverage",
     "test:ssr": "npm run build:publish && node scripts/ssr-smoke.mjs",
+    "test:cross-browser": "npm run build:styles && wtr --config web-test-runner.cross-browser.config.mjs",
     "test:watch": "npm run build:styles && concurrently -k -r \"npm:watch-scss\" \"wtr --watch\"",
     "storybook": "npm run build:styles && node scripts/ensure-manifest.mjs && concurrently -k -r \"npm run cem:watch\" \"npm:watch-scss\" \"storybook dev -p 8000\"",
     "storybook:build": "npm run build:styles && npm run cem && storybook build -o ./storybook-static",

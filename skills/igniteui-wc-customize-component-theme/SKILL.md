@@ -27,7 +27,7 @@ The skill also covers component-level theming, layout controls (spacing, sizing,
 > Before you use any theming tools, you MUST make sure that the MCP server is available.
 > To do this, call `detect_platform`. If the tool is not available or the call fails,
 > you MUST configure the server automatically. Write the MCP configuration file of the editor,
-> for example `.vscode/mcp.json`, as [references/mcp-setup.md](references/mcp-setup.md) shows.
+> for example `.mcp.json` for VS Code, as [references/mcp-setup.md](references/mcp-setup.md) shows.
 >
 > After you write the configuration file, tell the user that the MCP server is configured.
 > Also tell the user that it can be necessary to reload the editor to activate the tools.

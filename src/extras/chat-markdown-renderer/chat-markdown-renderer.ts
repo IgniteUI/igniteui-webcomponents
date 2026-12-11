@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import { isServer } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { Marked, Renderer, type Tokens } from 'marked';
+import { Marked, Renderer, type Token, type Tokens } from 'marked';
 import type { Highlighter } from 'shiki/bundle/web';
 import { isHTMLElement } from '#internals/utils/dom.js';
 import { documentOf } from '#internals/utils/element-window.js';
@@ -105,6 +105,14 @@ export interface MarkdownRendererOptions {
    * the default replacements of the GitHub themes.
    */
   colorReplacements?: Record<string, string>;
+
+  /**
+   * Whether each code block gets a copy button. A code block whose closing
+   * fence has not arrived yet, as in a message that streams, gets it when the
+   * fence arrives.
+   * @default false
+   */
+  copyButton?: boolean;
 }
 
 /**
@@ -143,7 +151,14 @@ function opensInNewTab(href: string): boolean {
   );
 }
 
-let linkParser: HTMLTemplateElement | undefined;
+let htmlParser: HTMLTemplateElement | undefined;
+
+// An inert template only parses, in the library document.
+function parseHtml(html: string): HTMLTemplateElement {
+  htmlParser ??= documentOf().createElement('template');
+  htmlParser.innerHTML = html;
+  return htmlParser;
+}
 
 // Marked keeps character references in the href, such as `&#104;ttps:` for `https:`,
 // and the browser follows the decoded value.
@@ -153,10 +168,68 @@ function renderedHref(html: string, fallback: string): string {
     return fallback;
   }
 
-  // An inert template only parses, in the library document.
-  linkParser ??= documentOf().createElement('template');
-  linkParser.innerHTML = html;
-  return linkParser.content.firstElementChild?.getAttribute('href') ?? fallback;
+  return (
+    parseHtml(html).content.firstElementChild?.getAttribute('href') ?? fallback
+  );
+}
+
+// Keeps the component out of the bundles that do not use the option.
+async function loadCopyButton(): Promise<string> {
+  const { default: component } =
+    await import('../../components/copy-to-clipboard/copy-to-clipboard.js');
+  component.register();
+  return component.tagName;
+}
+
+// An open fence runs to the end of the text, so it is the last token, also in a
+// list or a quote.
+function endsInOpenBlock(tokens: Token[]): boolean {
+  let token = tokens.at(-1);
+
+  while (token) {
+    if (token.type === 'code') {
+      return isOpen(token as Tokens.Code);
+    }
+    token = (
+      (token as Tokens.List).items ?? (token as Tokens.Generic).tokens
+    )?.at(-1);
+  }
+
+  return false;
+}
+
+// Wraps each outer `<pre>` in a copy button, after the sanitizer. With
+// `skipLast`, the last one is an open code block and gets none.
+function addCopyButtons(
+  html: string,
+  tagName: string,
+  skipLast: boolean
+): string {
+  /* c8 ignore next 3 -- SSR only */
+  if (isServer) {
+    return html;
+  }
+
+  // Skips the parse when no block gets a button, as while a first block streams.
+  if ((html.match(/<pre[\s>]/gi)?.length ?? 0) <= Number(skipLast)) {
+    return html;
+  }
+
+  const template = parseHtml(html);
+  const blocks = [...template.content.querySelectorAll('pre:not(pre pre)')];
+
+  if (skipLast) {
+    blocks.pop();
+  }
+
+  for (const block of blocks) {
+    const button = block.ownerDocument.createElement(tagName);
+    button.setAttribute('format', 'preserve');
+    block.replaceWith(button);
+    button.append(block);
+  }
+
+  return template.innerHTML;
 }
 
 // Only link elements: the named controls of a form can replace its methods.
@@ -366,14 +439,23 @@ export async function setupMarkdownRenderer(
     },
   });
 
-  if (!options?.noHighlighter) {
-    await addHighlighter(markdown, options);
-  }
+  const [, copyButtonTag] = await Promise.all([
+    options?.noHighlighter ? undefined : addHighlighter(markdown, options),
+    options?.copyButton ? loadCopyButton() : undefined,
+  ]);
 
   return {
     async parse(text: string): Promise<string> {
-      const result = await markdown.parse(text);
-      return sanitizer(String(result));
+      const html = sanitizer(String(await markdown.parse(text)));
+
+      // The lexer is synchronous and runs no hooks, also in the async mode.
+      return copyButtonTag
+        ? addCopyButtons(
+            html,
+            copyButtonTag,
+            endsInOpenBlock(markdown.lexer(text))
+          )
+        : html;
     },
     get marked(): Marked<string, string> {
       return markdown;

@@ -153,7 +153,7 @@ const textFieldTypes = new Set([
 
 type SubmissionElement = Element & {
   type?: unknown;
-  href?: unknown;
+  _isSubmitButton?: boolean;
   _blocksImplicitSubmission?: boolean;
 };
 
@@ -163,11 +163,11 @@ function blocksImplicitSubmission(element: SubmissionElement): boolean {
     : !!element._blocksImplicitSubmission;
 }
 
-/** A link button has no form action. */
+/** A button of the library answers itself: a link or a group item does not submit. */
 function isSubmitButton(
   element: SubmissionElement
 ): element is SubmissionElement & HTMLElement {
-  return element.type === 'submit' && element.href == null;
+  return element._isSubmitButton ?? element.type === 'submit';
 }
 
 /** `form.elements` has no image buttons, so query them separately. */

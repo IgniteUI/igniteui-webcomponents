@@ -406,17 +406,17 @@ export const IconStyles: Story = {
               <igc-button-group
                 selection="single-required"
                 aria-labelledby="ic-style-label"
-                @igcSelect=${({ detail }: CustomEvent<IconStyle>) =>
-                  setIconStyle(detail)}
+                @igcChange=${({ detail }: CustomEvent<IconStyle[]>) =>
+                  setIconStyle(detail[0])}
               >
                 ${Object.entries(iconStyles).map(
                   ([style, label]) => html`
-                    <igc-toggle-button
+                    <igc-button
                       value=${style}
                       ?selected=${style === 'outlined'}
                     >
                       ${label}
-                    </igc-toggle-button>
+                    </igc-button>
                   `
                 )}
               </igc-button-group>

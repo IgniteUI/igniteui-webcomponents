@@ -1,9 +1,10 @@
 @use 'styles/utilities' as *;
 @use '../../light/themes' as *;
+@use '../../parts' as *;
 
 $theme: $material;
 
-:host([selected]) [part='toggle focused'] {
+:host([selected]) #{$item-focused-part} {
     color: var-get($theme, 'item-selected-hover-text-color');
 
     ::slotted(igc-icon) {

@@ -1,17 +1,18 @@
 @use 'styles/utilities' as *;
 @use '../../light/themes' as *;
+@use '../../parts' as *;
 
 $theme: $fluent;
 $group-item-border-thickness: rem(1px);
 $outline-btn-indent: rem(2px);
 
 :host {
-    [part~='toggle'] {
+    #{$item-part} {
         min-height: $fluent-flat-btn-size;
         border-width: $group-item-border-thickness;
     }
 
-    [part='toggle focused'] {
+    #{$item-focused-part} {
         border-color: var-get($theme, 'item-border-color');
 
         &::after {

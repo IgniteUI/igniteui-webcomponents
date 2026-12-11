@@ -52,6 +52,7 @@ Code that depends on a window uses the element window at the time of the call, n
 | A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
 | A type check of a node or an event                          | `isElement`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
 | `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights`, `navigator`, `ClipboardItem`, `EyeDropper` | The constructor or the member of `windowOf(node)`                                                     |
+| A text write to the clipboard                               | `writeClipboardText(node, text)` from `#internals/utils/element-window.js`                                    |
 
 `registerComponent()` handles the shadow root styles of every component, through `supportElementWindows()`. The
 first render root in another window and each move adopt copies of the sheets, and a window that goes away runs the
@@ -340,6 +341,7 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addI18nController`                                           | `#internals/i18n/i18n-controller.js`        | Localized resource strings                                     |
 | `addValueStateMotion` / `markInstant`                         | `#animations/value-state.js`                | Showing a change of value state from code at once, and animating only a change by the user; `markInstant` shows the changes of one frame at once |
 | `markUserChange` / `isUserChange`                             | `#internals/user-change.js`                 | Marking the update that a user action causes                   |
+| `addCopyStatus`                                               | `#internals/controllers/copy-status.js`     | The copy result of a copy button: the latest one shows for one second and is announced after a short gap |
 
 For pointer resizing and dragging, use the `resizable()` and `draggable()` directives from
 `#internals/directives/`.
@@ -347,7 +349,8 @@ For pointer resizing and dragging, use the `resizable()` and `draggable()` direc
 Store a controller in a `readonly` field that is initialized inline. Call these controllers in the
 constructor instead: `addThemingController`, `addKeybindings`, and a controller that the component
 never reads after it adds it, such as `addAriaProjector` or the combo navigation. TypeScript rejects
-a private field that is never read.
+a private field that is never read. A component that reads one of them later, such as `igc-button`,
+which calls `useStyles()` on its theming controller, stores it in a field.
 
 A controller in a field:
 
@@ -702,7 +705,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | Module                        | Provides                                                                                         |
   | ----------------------------- | ------------------------------------------------------------------------------------------------ |
   | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                   |
-  | `form-testbed.spec.js`        | `createFormAssociatedTestBed` and the shared label and ARIA projection suites                    |
+  | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites   |
   | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                 |
   | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                        |
   | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration` |
@@ -714,6 +717,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                        |
   | `date-arbitraries.spec.js`    | Date arbitraries, wall clocks and `assumeWallClock` for date properties                          |
   | `qr-decoder.spec.js`          | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                     |
+  | `streams.spec.js`             | `createFeed`, a `ReadableStream` that the spec feeds and that records a cancel                   |
 
   Use the simulated events, not `element.click()` or a hand-built `KeyboardEvent`. They send
   the full event sequence of a real user interaction.
@@ -789,6 +793,10 @@ A parser, converter or serializer that takes user or stored input also gets prop
   @property({ attribute: false })
   public items: Array<Item> = [];
   ```
+
+  Exception: the array `value` of a form control, such as the combo or the button group, has a
+  JSON `value` attribute, because the attribute is the default value of a form reset. Parse it with
+  `readArrayAttribute()` from `#internals/mixins/forms/form-transformers.js`.
 
 - To coerce a value or run a side effect on a change, use `@coercedProperty` below `@property`.
   Do not write a backing-field accessor pair:
@@ -1316,6 +1324,7 @@ export const Default: Story = {
 | `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
 | `npm run test`                 | Builds the styles and runs the Web Test Runner suite with coverage                                                  |
 | `npm run test:ssr`             | Builds the package and renders every tag through Lit SSR; fails when a render throws                                |
+| `npm run test:cross-browser`   | Builds the styles and runs the specs of `web-test-runner.cross-browser.config.mjs` in Firefox and WebKit            |
 | `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
 | `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
 | `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |
