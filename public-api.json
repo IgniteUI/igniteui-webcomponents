@@ -446,9 +446,12 @@
         "disabled": "boolean",
         "download": "string | undefined",
         "href": "string | undefined",
+        "name": "string | undefined",
         "rel": "string | undefined",
+        "selected": "boolean",
         "target": "'_blank' | '_parent' | '_self' | '_top' | undefined",
         "type": "'button' | 'reset' | 'submit'",
+        "value": "string | undefined",
         "variant": "ButtonVariant ('contained' | 'fab' | 'flat' | 'outlined')"
       },
       "properties": {
@@ -459,11 +462,14 @@
         "download": "string | undefined",
         "form": "readonly HTMLFormElement | null",
         "href": "string | undefined",
+        "name": "string | undefined",
         "rel": "string | undefined",
+        "selected": "boolean",
         "static formAssociated": "readonly boolean",
         "static tagName": "readonly string",
         "target": "'_blank' | '_parent' | '_self' | '_top' | undefined",
         "type": "'button' | 'reset' | 'submit'",
+        "value": "string | undefined",
         "variant": "ButtonVariant ('contained' | 'fab' | 'flat' | 'outlined')"
       },
       "methods": {
@@ -488,21 +494,36 @@
       "attributes": {
         "alignment": "ContentOrientation ('horizontal' | 'vertical')",
         "disabled": "boolean",
+        "invalid": "boolean",
+        "name": "string",
         "selected-items": "string[]",
-        "selectedItems": "string[]",
-        "selection": "ButtonGroupSelection ('multiple' | 'single' | 'single-required')"
+        "selection": "ButtonGroupSelection ('multiple' | 'single' | 'single-required')",
+        "value": "string[]"
       },
       "properties": {
         "alignment": "ContentOrientation ('horizontal' | 'vertical')",
+        "defaultValue": "string[]",
         "disabled": "boolean",
+        "form": "readonly HTMLFormElement | null",
+        "invalid": "boolean",
+        "name": "string",
         "selectedItems": "string[]",
         "selection": "ButtonGroupSelection ('multiple' | 'single' | 'single-required')",
-        "static tagName": "readonly string"
+        "static formAssociated": "readonly boolean",
+        "static tagName": "readonly string",
+        "validationMessage": "readonly string",
+        "validity": "readonly ValidityState",
+        "value": "string[]",
+        "willValidate": "readonly boolean"
       },
       "methods": {
+        "checkValidity": "() => boolean",
+        "reportValidity": "() => boolean",
+        "setCustomValidity": "(message: string) => void",
         "static register": "() => void"
       },
       "events": {
+        "igcChange": "unknown",
         "igcDeselect": "unknown",
         "igcSelect": "unknown"
       },

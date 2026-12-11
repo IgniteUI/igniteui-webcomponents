@@ -451,10 +451,8 @@ export const Pricing: Story = {
       `
     );
 
-    const setPeriod = ({ currentTarget }: Event) => {
-      yearly =
-        (currentTarget as IgcButtonGroupComponent).selectedItems[0] ===
-        'yearly';
+    const setPeriod = ({ detail }: CustomEvent<string[]>) => {
+      yearly = detail[0] === 'yearly';
       update();
     };
 
@@ -491,12 +489,10 @@ export const Pricing: Story = {
           <igc-button-group
             selection="single-required"
             aria-label="Billing period"
-            @igcSelect=${setPeriod}
+            @igcChange=${setPeriod}
           >
-            <igc-toggle-button value="monthly" selected
-              >Monthly</igc-toggle-button
-            >
-            <igc-toggle-button value="yearly">Yearly</igc-toggle-button>
+            <igc-button value="monthly" selected>Monthly</igc-button>
+            <igc-button value="yearly">Yearly</igc-button>
           </igc-button-group>
           <p class="muted">Pay yearly and get two months for free.</p>
         </div>

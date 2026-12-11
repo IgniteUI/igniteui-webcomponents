@@ -69,6 +69,12 @@ const deprecation = ({ deprecated }) =>
       : '';
 
 /**
+ * Joins the non-empty `parts` with a space.
+ * @param {...string} parts
+ */
+const joinNonEmpty = (...parts) => parts.filter(Boolean).join(' ');
+
+/**
  * A list item: the head, then the description, indented so that it stays in
  * the item. `inline` puts the first line of the description on the head line.
  *
@@ -148,7 +154,7 @@ function describeMethods(methods) {
       bySignature.set(
         signature,
         listItem(
-          [code(signature), deprecation(method)].filter(Boolean).join(' '),
+          joinNonEmpty(code(signature), deprecation(method)),
           method.description
         )
       );
@@ -182,6 +188,7 @@ function renderPage(element) {
 
   return [
     `# ${element.tagName}`,
+    deprecation(element),
     element.description?.trim() ?? '',
     [
       '```ts',
@@ -196,7 +203,10 @@ function renderPage(element) {
       'Events',
       events.map((event) =>
         listItem(
-          `${code(event.name)}${event.type ? `: ${code(event.type.text)}` : ''}`,
+          joinNonEmpty(
+            `${code(event.name)}${event.type ? `: ${code(event.type.text)}` : ''}`,
+            deprecation(event)
+          ),
           event.description
         )
       )
@@ -290,7 +300,10 @@ export async function buildLlmsFiles(manifest, destination) {
     ...section(
       'Components',
       elements.map((element) => {
-        const summary = firstSentence(element.description);
+        const summary = joinNonEmpty(
+          deprecation(element),
+          firstSentence(element.description)
+        );
         return `- [${element.tagName}](${pagePath(element.tagName)})${summary ? `: ${summary}` : ''}`;
       })
     ),

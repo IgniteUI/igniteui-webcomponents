@@ -349,7 +349,8 @@ For pointer resizing and dragging, use the `resizable()` and `draggable()` direc
 Store a controller in a `readonly` field that is initialized inline. Call these controllers in the
 constructor instead: `addThemingController`, `addKeybindings`, and a controller that the component
 never reads after it adds it, such as `addAriaProjector` or the combo navigation. TypeScript rejects
-a private field that is never read.
+a private field that is never read. A component that reads one of them later, such as `igc-button`,
+which calls `useStyles()` on its theming controller, stores it in a field.
 
 A controller in a field:
 
@@ -704,7 +705,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | Module                        | Provides                                                                                         |
   | ----------------------------- | ------------------------------------------------------------------------------------------------ |
   | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                   |
-  | `form-testbed.spec.js`        | `createFormAssociatedTestBed` and the shared label and ARIA projection suites                    |
+  | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites   |
   | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                 |
   | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                        |
   | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration` |
@@ -792,6 +793,10 @@ A parser, converter or serializer that takes user or stored input also gets prop
   @property({ attribute: false })
   public items: Array<Item> = [];
   ```
+
+  Exception: the array `value` of a form control, such as the combo or the button group, has a
+  JSON `value` attribute, because the attribute is the default value of a form reset. Parse it with
+  `readArrayAttribute()` from `#internals/mixins/forms/form-transformers.js`.
 
 - To coerce a value or run a side effect on a change, use `@coercedProperty` below `@property`.
   Do not write a backing-field accessor pair:
@@ -1319,6 +1324,7 @@ export const Default: Story = {
 | `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
 | `npm run test`                 | Builds the styles and runs the Web Test Runner suite with coverage                                                  |
 | `npm run test:ssr`             | Builds the package and renders every tag through Lit SSR; fails when a render throws                                |
+| `npm run test:cross-browser`   | Builds the styles and runs the specs of `web-test-runner.cross-browser.config.mjs` in Firefox and WebKit            |
 | `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
 | `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
 | `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |

@@ -540,6 +540,28 @@ export function setOrRemoveAttribute(
     : element.setAttribute(name, value);
 }
 
+/**
+ * Submits `form` as a submit button with `name` and `value` would. A custom
+ * element cannot be a submitter, so a hidden native button stands in.
+ */
+export function requestSubmitAs(
+  form: HTMLFormElement,
+  name?: string,
+  value?: string
+): void {
+  const submitter = form.ownerDocument.createElement('button');
+  submitter.hidden = true;
+  setOrRemoveAttribute(submitter, 'name', name);
+  setOrRemoveAttribute(submitter, 'value', value);
+  form.append(submitter);
+
+  try {
+    form.requestSubmit(submitter);
+  } finally {
+    submitter.remove();
+  }
+}
+
 /** Whether the host has `tabindex="-1"`, which its native control follows. */
 export function hasNegativeTabIndex(host: Element): boolean {
   return host.getAttribute('tabindex') === '-1';

@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 - #### All components
   - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers, its animations, its clipboard writes and the color panel eye dropper there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
+- #### Button
+  - `name` and `value`, as on a native button. When the button submits its form, the form data gets the `name` with the `value`, and the `submitter` of the `submit` event has both. In a `method="dialog"` form, the value becomes the `returnValue` of the dialog. A button without `name` and `value` submits as before, with no `submitter`. The icon button does not get them, because its `name` is the name of the icon.
+  - `selected`, the selected state of the button in a button group. Outside a group, it changes neither the ARIA nor the look of the button.
+- #### Button group
+  - The button group is a form control. Under its `name`, the form gets one entry for each selected value. `value` gets and sets the values of the selected buttons, and its attribute is a JSON array. A form reset restores the value of the first render, or a `defaultValue` that is set later. A disabled group sends nothing. A `<label for>` names the group, and a click on the label focuses the tab stop. `setCustomValidity()` makes the group invalid.
+  - `igcChange` comes once for each user change of the value, after the change, with the new value. A switch in a single selection mode is one change. A click on a button without a value changes no value, so it emits no `igcChange`.
+  - `igc-button` is the button of the group. In a group, it has the look of a toggle button, and its `value` and `selected` make the selection. It ignores `variant`, `type`, `href`, the invoker command and its own `name`, and it is not the default button of its form. A button that leaves the group gets its own look and behavior back. A group can hold `igc-button` and `igc-toggle-button` elements together. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` too.
 - #### Chat
   - `copyButton` in the options of `createMarkdownRenderer()` and `setupMarkdownRenderer()` from `igniteui-webcomponents/extras` adds a copy button to each code block, from `igc-copy-to-clipboard`. A code block that still streams gets its button when its closing fence arrives. The renderer loads the component only with the option. See "Copy button" in the README of the Markdown renderer.
   - `bindChatAssistant()` from `igniteui-webcomponents/extras/chat-assistant` binds a chat to an assistant, such as a model API. You give it a `respond` function that gets the history of the conversation and returns the reply, as text chunks or as the whole text. The binding streams the reply into the chat and shows the typing indicator. Until the reply ends, a new message stays in the input. Regenerate writes a new answer into the same message. A `stopButton` renderer takes the place of the send button while a reply streams. `readServerSentEvents()` reads a server-sent event stream from `fetch()`, such as the streamed answer of a model API, as text chunks. See "Extras" in the README.
@@ -140,6 +147,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - #### Tile manager
   - The tile transition rules come with the tile manager, first in the adopted style sheets of the document. A rule in a `<link>` or `<style>` element needs a more specific selector to override them, for example `:root::view-transition-group(*.igc-tile-resize)`. An adopted sheet of the application overrides them with the same specificity. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
+
+### Deprecated
+- #### Button group
+  - `selectedItems` and the `selected-items` attribute. Use the `value` property instead.
+  - `igcSelect` and `igcDeselect`. Use the `igcChange` event instead.
+  - `igc-toggle-button`. Use `igc-button` in the group instead. The next major version removes it.
+
 ### Removed
 - #### Themes
   - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
@@ -149,10 +163,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### All components
   - A component moved into the document of another window, such as an iframe, keeps its styles. Before, it lost them and threw `NotAllowedError`.
   - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
+  - In Safari, the custom states of a component, which `:state()` selects, follow the component. Before, a WebKit bug could keep a removed state, so the component kept its styles for that state. [WebKit bug 303467](https://bugs.webkit.org/show_bug.cgi?id=303467)
 - #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
   - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Button
+  - A button whose first render is in a disabled `<fieldset>` is enabled again with the fieldset. Before, it got the `disabled` attribute and stayed disabled. This also applies to the icon button.
+- #### Button group
+  - The toggle buttons of a disabled group, or of a group in a disabled `<fieldset>`, look and act disabled in Firefox and Safari too. A selected button there has the look of a selected disabled button. A click in a disabled fieldset no longer selects a button. [#2658](https://github.com/IgniteUI/igniteui-webcomponents/issues/2658)
+  - A toggle button takes the role, the disabled state and the tab order of a group only while it is a child of the group. Before, a toggle button deeper in the group, or one that left the group, kept them, but the group did not select it.
+  - `focus()` on a toggle button right after its group or the `<fieldset>` around the group is enabled, in the same task, focuses the button, as in a native fieldset. Before, the button stayed disabled until the next render, so the focus did not move.
 - #### Button, Carousel, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Icon button, Input, Mask input, Radio, Range slider, Rating, Select, Slider, Switch, Textarea, Toggle button
   - `focus()` right after a change that enables the component, such as `disabled = false`, in the same task, moves the focus, as for a native control, also when slotted content of the component has the focus. Before, the focus did not move, because the inner control stayed disabled until the next render.
 - #### Button, Icon button, Toggle button
