@@ -594,40 +594,42 @@ describe('Button group members', () => {
     });
 
     it('gives a selected member the look of a selected disabled member', async () => {
-      await withTheme('material', async () => {
-        const groups = await fixture<HTMLElement>(html`
-          <div>
-            <igc-button-group aria-label="Own">
-              <igc-button value="a" selected disabled>A</igc-button>
-              <igc-button value="b" disabled>B</igc-button>
+      const groups = await fixture<HTMLElement>(html`
+        <div>
+          <igc-button-group aria-label="Own">
+            <igc-button value="a" selected disabled>A</igc-button>
+            <igc-button value="b" disabled>B</igc-button>
+          </igc-button-group>
+          <igc-button-group aria-label="Group" disabled>
+            <igc-button value="c" selected>C</igc-button>
+          </igc-button-group>
+          <fieldset disabled>
+            <igc-button-group aria-label="Fieldset">
+              <igc-button value="d" selected>D</igc-button>
             </igc-button-group>
-            <igc-button-group aria-label="Group" disabled>
-              <igc-button value="c" selected>C</igc-button>
-            </igc-button-group>
-            <fieldset disabled>
-              <igc-button-group aria-label="Fieldset">
-                <igc-button value="d" selected>D</igc-button>
-              </igc-button-group>
-            </fieldset>
-          </div>
-        `);
-        const members = Array.from(
-          groups.querySelectorAll(IgcButtonComponent.tagName)
-        );
-        await Promise.all(members.map((button) => elementUpdated(button)));
+          </fieldset>
+        </div>
+      `);
+      const members = Array.from(
+        groups.querySelectorAll(IgcButtonComponent.tagName)
+      );
+      await Promise.all(members.map((button) => elementUpdated(button)));
 
-        const [selected, unselected, inGroup, inFieldset] = members.map(
-          (button) => {
+      // The theme applies at once, so the looks are read without a render in
+      // it, which WebKit on a CI runner can stall past the timeout.
+      const [selected, unselected, inGroup, inFieldset] = await withTheme(
+        'material',
+        () =>
+          members.map((button) => {
             // The radius follows the place of the button in its group.
             const { borderRadius: _, ...rest } = look(button);
             return rest;
-          }
-        );
+          })
+      );
 
-        expect(selected).not.to.eql(unselected);
-        expect(inGroup).to.eql(selected);
-        expect(inFieldset).to.eql(selected);
-      });
+      expect(selected).not.to.eql(unselected);
+      expect(inGroup).to.eql(selected);
+      expect(inFieldset).to.eql(selected);
     });
 
     it('passes the a11y audit', async () => {

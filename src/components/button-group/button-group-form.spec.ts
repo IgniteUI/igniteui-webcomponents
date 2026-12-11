@@ -402,8 +402,7 @@ describe('Button group form', () => {
     });
 
     it('gives a selected button the look of a selected disabled button', async () => {
-      await withTheme('material', async () => {
-        await setup(`
+      await setup(`
         <igc-button-group>
           <igc-toggle-button value="a" selected disabled>A</igc-toggle-button>
           <igc-toggle-button value="b" disabled>B</igc-toggle-button>
@@ -417,16 +416,21 @@ describe('Button group form', () => {
           </igc-button-group>
         </fieldset>
       `);
-        const [selected, unselected, inGroup, inFieldset] = Array.from(
-          form.querySelectorAll(IgcToggleButtonComponent.tagName)
-        );
-        await elementUpdated(inGroup);
-        await elementUpdated(inFieldset);
+      const toggles = Array.from(
+        form.querySelectorAll(IgcToggleButtonComponent.tagName)
+      );
+      await Promise.all(toggles.map((button) => elementUpdated(button)));
 
-        expect(look(selected)).not.to.eql(look(unselected));
-        expect(look(inGroup)).to.eql(look(selected));
-        expect(look(inFieldset)).to.eql(look(selected));
-      });
+      // The theme applies at once, so the looks are read without a render in
+      // it, which WebKit on a CI runner can stall past the timeout.
+      const [selected, unselected, inGroup, inFieldset] = await withTheme(
+        'material',
+        () => toggles.map(look)
+      );
+
+      expect(selected).not.to.eql(unselected);
+      expect(inGroup).to.eql(selected);
+      expect(inFieldset).to.eql(selected);
     });
 
     it('ignores a click in a disabled fieldset', async () => {
