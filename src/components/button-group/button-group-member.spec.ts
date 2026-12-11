@@ -8,7 +8,10 @@ import {
   captureSubmit,
   createFormAssociatedTestBed,
 } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  expectForcedColorsFocusOutline,
+  isFocused,
+} from '#internals/testing/helpers.spec.js';
 import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
@@ -510,6 +513,11 @@ describe('Button group members', () => {
         );
         expect(nativeOf(member).contains(prefix.assignedSlot)).to.be.true;
       });
+    });
+
+    it('outlines the keyboard focused member in the system highlight color', async () => {
+      await setup();
+      await expectForcedColorsFocusOutline(buttons[0], 'base');
     });
 
     it('ignores the variant', async () => {

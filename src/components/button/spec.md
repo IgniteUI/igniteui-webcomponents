@@ -35,6 +35,7 @@
     - [Host ARIA](#host-aria)
     - [Naming](#naming)
     - [Hidden ancestor](#hidden-ancestor)
+    - [Forced colors](#forced-colors)
     - [Button group](#button-group)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
@@ -60,8 +61,10 @@
 |      11 | 2026-11-11 | The form action runs after the click listeners, so a listener can cancel it; the button is the default button for <kbd>Enter</kbd> in a field |
 |      12 | 2026-11-12 | A `commandfor` set or changed while the button is detached resolves once it is attached |
 |      13 | 2026-11-27 | Test scenarios mirror the `Naming` and `Icon button tests` blocks                    |
-|      14 | 2026-12-09 | `igc-button` gets `name` and `value`, which the form data gets when the button submits the form |
-|      15 | 2026-12-09 | `igc-button` gets `selected` and is an item of a button group; a button whose first render is in a disabled fieldset is enabled again with the fieldset |
+|      14 | 2026-12-10 | In forced colors mode, a keyboard focused button, link or icon button shows a 2px outline in the system highlight color |
+|      15 | 2026-12-10 | `focus()` right after `disabled` is turned off, in the same task, focuses the button                                    |
+|      16 | 2026-12-09 | `igc-button` gets `name` and `value`, which the form data gets when the button submits the form |
+|      17 | 2026-12-09 | `igc-button` gets `selected` and is an item of a button group; a button whose first render is in a disabled fieldset is enabled again with the fieldset |
 
 ## Overview
 
@@ -246,6 +249,10 @@ button is named through its `aria-label`.
 
 The behavior is the native one of the rendered `<button>` or `<a>`.
 
+A keyboard focus shows the focus look of the theme. In forced colors mode, such as Windows High Contrast, the
+focused button shows a 2px outline in the system highlight color, because forced colors remove the background and
+shadow focus looks.
+
 ## API
 
 ### Properties and attributes
@@ -342,7 +349,8 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 
 ### Events tests
 
-10. The focus states are correct across the light and the shadow DOM.
+10. The focus states are correct across the light and the shadow DOM. `focus()` right after `disabled` is turned off,
+    in the same task, focuses the native button.
 
 ### Invoker Commands API
 
@@ -411,9 +419,14 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
     `disabled` set does not cancel an earlier call on another element. The suite runs for the button and the icon
     button.
 
+### Forced colors
+
+33. In forced colors mode, a keyboard focused button, link and icon button show a 2px solid outline in the system
+    highlight color, 1px into the button.
+
 ### Button group
 
-33. A button in an `igc-button-group` element is a standalone button while the group is not defined. It joins the
+34. A button in an `igc-button-group` element is a standalone button while the group is not defined. It joins the
     group when the group module loads later.
 
 ### Not covered by the suite

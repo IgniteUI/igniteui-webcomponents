@@ -156,6 +156,8 @@
 |      36 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color; near black, display-p3 gives no less chroma than sRGB |
 |      37 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 |      38 | 2026-12-08 | Test scenarios for `contrastRatio` before the first render, real focus moves, keys and inputs from outside the text field, an invalid anchor input, the canvas color readers and the chroma past white |
+|      39 | 2026-12-10 | A live region announces the copy result; the copy button keeps its name |
+|      40 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 
@@ -439,8 +441,8 @@ See [Views](../color-panel/spec.md#views).
 
 #### Copy and eye dropper
 
-The copy button writes the current value to the clipboard. For one second after a copy, it shows a check icon and the
-name "Copied", or an error icon and "Copy failed" after a failure or without the clipboard API. See
+The copy button writes the current value to the clipboard. For one second after a copy, it shows a check icon, or an
+error icon after a failure or without the clipboard API, and a live region announces "Copied" or "Copy failed". See
 [Copy](../color-panel/spec.md#copy). The eye dropper button is rendered enabled only when the platform implements the `EyeDropper` API; support is captured
 once, at construction time. Picking a color through it sets the value and emits `igcInput`.
 
@@ -581,8 +583,8 @@ Cancel and Apply in the confirm mode.
 | `color_picker_apply`         | Apply                             | The text of the Apply button of the confirm mode.              |
 | `color_picker_cancel`        | Cancel                            | The text of the Cancel button of the confirm mode.             |
 | `color_picker_initial_color` | Initial color                     | The name of the preview button that restores the initial color. |
-| `color_picker_copied`        | Copied                            | The name of the copy button for one second after a copy.       |
-| `color_picker_copy_failed`   | Copy failed                       | The name of the copy button for one second after a failed copy. |
+| `color_picker_copied`        | Copied                            | The announcement after a copy.                                 |
+| `color_picker_copy_failed`   | Copy failed                       | The announcement after a failed copy.                          |
 | `color_picker_value_with_name` | {0}, {1}                        | The value text of the hue slider and the canvas marker. `{0}` is the value and `{1}` the color name or the hue name. |
 | `color_picker_name_pattern`  | {0} {1} {2}                       | The word order of a color name. `{0}` is the lightness word, `{1}` the chroma word and `{2}` the hue word. |
 | `color_picker_name_with_alpha` | {0}, alpha {1}                  | The name of a swatch that is not opaque. `{0}` is the color name and `{1}` the alpha percentage. |
@@ -1310,7 +1312,7 @@ group covers the readout of the draft.
 - The eye dropper button is always rendered, but it is only enabled when the platform implements the `EyeDropper`
   API. Support is captured once at construction time, so injecting or removing the global afterwards has no effect.
 - Copying to the clipboard depends on the `navigator.clipboard` API and a secure context. Where it is unavailable or
-  denied, the copy button shows "Copy failed".
+  denied, the copy button shows the error icon and the live region announces "Copy failed".
 - `value` accepts any valid CSS color string, but the observable value is always normalized to the active `format`,
   so round-tripping an input string is not guaranteed to be byte-for-byte identical. An empty, whitespace-only or
   invalid string clears the value, except when it is committed through the popover or anchor color input, where a
@@ -1347,8 +1349,8 @@ group covers the readout of the draft.
   canvas marker is focusable and operable with the arrow keys, <kbd>Shift</kbd> + Arrow, Page Up, Page
   Down, Home and End.
 - The format switcher is a select with a visually-hidden label, and the color value input carries one as well.
-- The copy and eye dropper buttons expose visually-hidden text. For one second after a copy, the name of the copy
-  button is "Copied" or "Copy failed".
+- The copy and eye dropper buttons expose visually-hidden text. A visually-hidden `role="status"` region announces
+  "Copied" or "Copy failed" after a copy. The copy button keeps its name.
 - The clear icon of input mode is a `button` named by `color_picker_clear`, as in the combo. It is not a tab stop;
   the keyboard clears the value through the text field.
 - The swatch list is a `listbox` of `option` swatches with `aria-selected`, and a swatch group is a named `group`. A

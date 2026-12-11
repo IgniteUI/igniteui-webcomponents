@@ -52,6 +52,7 @@ Code that depends on a window uses the element window at the time of the call, n
 | A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
 | A type check of a node or an event                          | `isElement`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
 | `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights`, `navigator`, `ClipboardItem`, `EyeDropper` | The constructor or the member of `windowOf(node)`                                                     |
+| A text write to the clipboard                               | `writeClipboardText(node, text)` from `#internals/utils/element-window.js`                                    |
 
 `registerComponent()` handles the shadow root styles of every component, through `supportElementWindows()`. The
 first render root in another window and each move adopt copies of the sheets, and a window that goes away runs the
@@ -340,6 +341,7 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addI18nController`                                           | `#internals/i18n/i18n-controller.js`        | Localized resource strings                                     |
 | `addValueStateMotion` / `markInstant`                         | `#animations/value-state.js`                | Showing a change of value state from code at once, and animating only a change by the user; `markInstant` shows the changes of one frame at once |
 | `markUserChange` / `isUserChange`                             | `#internals/user-change.js`                 | Marking the update that a user action causes                   |
+| `addCopyStatus`                                               | `#internals/controllers/copy-status.js`     | The copy result of a copy button: the latest one shows for one second and is announced after a short gap |
 
 For pointer resizing and dragging, use the `resizable()` and `draggable()` directives from
 `#internals/directives/`.
@@ -715,6 +717,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                        |
   | `date-arbitraries.spec.js`    | Date arbitraries, wall clocks and `assumeWallClock` for date properties                          |
   | `qr-decoder.spec.js`          | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                     |
+  | `streams.spec.js`             | `createFeed`, a `ReadableStream` that the spec feeds and that records a cancel                   |
 
   Use the simulated events, not `element.click()` or a hand-built `KeyboardEvent`. They send
   the full event sequence of a real user interaction.

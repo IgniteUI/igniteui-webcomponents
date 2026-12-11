@@ -1,5 +1,6 @@
 @use 'functions' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
+@use 'igniteui-theming/sass/typography/functions' as *;
 @use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
 
 /// Emits the scrollbar tokens of `$schema` on `$scope` and applies them.
@@ -40,6 +41,17 @@
 
         @media (prefers-reduced-motion: reduce) {
             transition: none;
+        }
+    }
+}
+
+/// Outlines the keyboard focused `$selector` in forced colors, which remove the
+/// background and shadow focus looks of the themes.
+@mixin forced-colors-focus-outline($selector: "[part~='focused']") {
+    @media (forced-colors: active) {
+        #{$selector} {
+            outline: rem(2px) solid Highlight;
+            outline-offset: rem(-1px);
         }
     }
 }

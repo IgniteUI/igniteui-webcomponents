@@ -1191,7 +1191,7 @@ describe('Chat', () => {
 
     it('emits igcMessageReact', async () => {
       const eventSpy = spy(chat, 'emitEvent');
-      chat.messages = [messages[0]];
+      chat.messages = [{ ...messages[0], reactions: [] }];
       await elementUpdated(chat);
 
       const messageElement = getChatDOM(chat).messages[0];
@@ -1200,7 +1200,7 @@ describe('Chat', () => {
 
       simulateClick(likeIcon);
       expect(eventSpy).calledWith('igcMessageReact', {
-        detail: { message: messages[0], reaction: 'thumb_up_active' },
+        detail: { message: chat.messages[0], reaction: 'thumb_up_active' },
       });
     });
 
@@ -1936,9 +1936,9 @@ describe('Chat', () => {
       expect(getActionButton(message, 'thumb_down_inactive')).to.exist;
     });
 
-    it('emits a `regenerate` reaction', async () => {
+    it('emits a `regenerate` reaction and keeps the reactions', async () => {
       const eventSpy = spy(chat, 'emitEvent');
-      chat.messages = [{ ...messages[0], reactions: [] }];
+      chat.messages = [{ ...messages[0], reactions: ['thumb_up_active'] }];
       await elementUpdated(chat);
 
       const message = getChatDOM(chat).messages[0];
@@ -1947,10 +1947,10 @@ describe('Chat', () => {
       expect(eventSpy).calledWith('igcMessageReact', {
         detail: { message: chat.messages[0], reaction: 'regenerate' },
       });
-      expect(chat.messages[0].reactions).to.eql(['regenerate']);
+      expect(chat.messages[0].reactions).to.eql(['thumb_up_active']);
     });
 
-    it('emits an empty reaction for an unknown action button', async () => {
+    it('emits an empty reaction for an unknown action button and keeps the reactions', async () => {
       const eventSpy = spy(chat, 'emitEvent');
       chat.options = {
         renderers: {
@@ -1967,7 +1967,7 @@ describe('Chat', () => {
       expect(eventSpy).calledWith('igcMessageReact', {
         detail: { message: chat.messages[0], reaction: '' },
       });
-      expect(chat.messages[0].reactions).to.be.empty;
+      expect(chat.messages[0].reactions).to.eql(['thumb_up_active']);
     });
 
     it('ignores clicks in the actions area outside of a button', async () => {

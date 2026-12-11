@@ -112,3 +112,6 @@
         border-end-start-radius: var(--vertical-radius, 0);
     }
 }
+
+// Equal in specificity to the `:focus-visible` reset above, so it comes after it.
+@include forced-colors-focus-outline("#{$item-part}[part~='focused']");

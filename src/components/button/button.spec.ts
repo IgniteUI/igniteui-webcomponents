@@ -6,7 +6,11 @@ import {
   captureSubmit,
   createFormAssociatedTestBed,
 } from '#internals/testing/form-testbed.spec.js';
-import { isFocused, resetLocation } from '#internals/testing/helpers.spec.js';
+import {
+  expectForcedColorsFocusOutline,
+  isFocused,
+  resetLocation,
+} from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
@@ -372,6 +376,16 @@ describe('Button tests', () => {
       button.blur();
       expect(isFocused(button)).to.be.false;
       expect(isFocused(nativeButton)).to.be.false;
+    });
+
+    it('should focus the button right after it is enabled', async () => {
+      button.disabled = true;
+      await elementUpdated(button);
+
+      button.disabled = false;
+      button.focus();
+
+      expect(isFocused(nativeButton)).to.be.true;
     });
   });
 
@@ -1096,6 +1110,18 @@ describe('Button tests', () => {
       expect(native().getAttribute('aria-expanded')).to.equal('false');
       expect(native().getAttribute('aria-haspopup')).to.equal('dialog');
       expect(native().ariaControlsElements).to.eql([hint]);
+    });
+  });
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused button and link in the system highlight color', async () => {
+      for (const template of [
+        html`<igc-button>Click</igc-button>`,
+        html`<igc-button href="/">Click</igc-button>`,
+      ]) {
+        button = await fixture<IgcButtonComponent>(template);
+        await expectForcedColorsFocusOutline(button, 'base');
+      }
     });
   });
 
