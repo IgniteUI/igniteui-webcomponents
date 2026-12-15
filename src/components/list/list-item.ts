@@ -6,7 +6,7 @@ import {
 } from 'lit';
 
 import { property } from 'lit/decorators.js';
-import { addValueStateMotion } from '#animations/value-state.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { type ListContext, listContext } from '#internals/context.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import {
@@ -21,6 +21,7 @@ import { normalizedTextContent } from '#internals/utils/dom.js';
 import { all } from '#themes/list/themes/item.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as hidden } from '../../styles/common/hidden.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import { styles } from './themes/item.base.css.js';
 import { styles as shared } from './themes/shared/item/list-item.common.css.js';
 
@@ -45,7 +46,7 @@ import { styles as shared } from './themes/shared/item/list-item.common.css.js';
  */
 export default class IgcListItemComponent extends HostAriaMixin(LitElement) {
   public static readonly tagName = 'igc-list-item';
-  public static override styles = [hidden, styles, shared];
+  public static override styles = [hidden, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -95,7 +96,7 @@ export default class IgcListItemComponent extends HostAriaMixin(LitElement) {
     super();
 
     addThemingController(this, all);
-    addValueStateMotion(this, { watch: () => [this.selected] });
+    addChangeMotion(this, { valueState: () => [this.selected] });
   }
 
   //#region Lit lifecycle methods

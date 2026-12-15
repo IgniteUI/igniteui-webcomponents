@@ -51,8 +51,6 @@
     }
 }
 
-@include value-state-transitions();
-
 :host(:disabled),
 :host([disabled]) {
     cursor: default;

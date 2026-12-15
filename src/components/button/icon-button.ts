@@ -1,12 +1,13 @@
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { addSettingMotion } from '#animations/instant.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { blazorInclude } from '#internals/decorators/blazorInclude.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { all } from '#themes/button/themes/icon-button/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcIconComponent from '../icon/icon.js';
 import {
   registerIcon as registerIcon_impl,
@@ -35,7 +36,7 @@ import { styles as shared } from './themes/icon-button/shared/icon-button.common
  */
 export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
   public static readonly tagName = 'igc-icon-button';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -80,7 +81,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
   constructor() {
     super();
     addThemingController(this, all);
-    addSettingMotion(this, () => [this.disabled, this.variant]);
+    addChangeMotion(this, { settings: () => [this.disabled, this.variant] });
   }
 
   protected _renderContent() {

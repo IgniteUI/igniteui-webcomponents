@@ -1,6 +1,6 @@
 import { LitElement, nothing, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { addFieldValueStateMotion } from '#animations/value-state.js';
+import { addFieldChangeMotion } from '#animations/change-motion.js';
 import {
   addAriaTarget,
   HOST_COMBOBOX_ATTRIBUTES,
@@ -89,7 +89,7 @@ export abstract class IgcInputBaseComponent extends FormAssociatedRequiredMixin(
 
   constructor() {
     super();
-    addFieldValueStateMotion(this, () => !!this.value);
+    addFieldChangeMotion(this, () => !!this.value);
   }
 
   protected _resolvePartNames(base: string): Record<string, boolean> {

@@ -3,7 +3,7 @@ import { property, query } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import { addFieldValueStateMotion } from '#animations/value-state.js';
+import { addFieldChangeMotion } from '#animations/change-motion.js';
 import {
   addAriaTarget,
   ariaBindings,
@@ -36,6 +36,7 @@ import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/textarea/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import type {
   RangeTextSelectMode,
   SelectionRangeDirection,
@@ -113,7 +114,7 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
   HOST_COMBOBOX_ATTRIBUTES
 ) {
   public static readonly tagName = 'igc-textarea';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -362,7 +363,7 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
   constructor() {
     super();
 
-    addFieldValueStateMotion(this, () => !!this.value);
+    addFieldChangeMotion(this, () => !!this.value);
 
     if (!this._fieldSizing) {
       addResizeObserverController(this, {

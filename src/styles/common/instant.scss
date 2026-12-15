@@ -1,0 +1,11 @@
+// `ig-instant` is the host state that `#animations/instant.js` sets for a change
+// that shows at once. `!important` beats the theme and the consumer `::part()`
+// transitions. Each host with change motion and ElementInternals lists this
+// sheet.
+:host(:state(ig-instant)),
+:host(:state(ig-instant)) *,
+:host(:state(ig-instant)) *::before,
+:host(:state(ig-instant)) *::after,
+:host(:state(ig-instant)) ::slotted(*) {
+    transition: none !important;
+}

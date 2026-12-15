@@ -1,11 +1,12 @@
 import { html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
-import { addSettingMotion } from '#animations/instant.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { requestSubmitAs } from '#internals/utils/dom.js';
 import { all } from '#themes/button/themes/button/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import {
   adoptButton,
   groupStylesOf,
@@ -39,7 +40,7 @@ import { styles as shared } from './themes/button/shared/button.common.css.js';
  */
 export default class IgcButtonComponent extends IgcButtonBaseComponent {
   public static readonly tagName = 'igc-button';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -93,12 +94,7 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
 
   constructor() {
     super();
-    // In a group, the member motion owns `disabled` and `variant` has no
-    // effect; a join or a leave swaps the look at once.
-    addSettingMotion(this, () => {
-      const look = groupStylesOf(this);
-      return look ? [look] : [this.disabled, this.variant];
-    });
+    addChangeMotion(this, { settings: () => [this.disabled, this.variant] });
   }
 
   //#region Lit lifecycle methods

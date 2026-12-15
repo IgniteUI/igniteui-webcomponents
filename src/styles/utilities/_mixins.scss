@@ -101,26 +101,3 @@
     }
 }
 
-/// Turns off all transitions under the instant mark of
-/// `#animations/instant.js`, slotted elements included. A change of value
-/// state from code sets the mark, and the tabs also set it on their first
-/// render. A marked shadow root adopts the same rule as a sheet. With
-/// `$on-host` the mark is the host custom state, else
-/// `[data-instant]` on a shadow element. The mark ends in the first frame with
-/// no change from code. `!important` beats the theme and the consumer
-/// `::part()` transitions.
-@mixin value-state-transitions($on-host: false) {
-    $mark: '[data-instant]';
-
-    @if $on-host {
-        $mark: ':host(:state(ig-instant))';
-    }
-
-    #{$mark},
-    #{$mark} *,
-    #{$mark} *::before,
-    #{$mark} *::after,
-    #{$mark} ::slotted(*) {
-        transition: none !important;
-    }
-}

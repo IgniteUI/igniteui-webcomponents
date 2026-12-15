@@ -1,7 +1,6 @@
 @use 'sass:map';
 @use 'styles/utilities' as *;
 @use 'igniteui-theming/sass/animations/easings' as *;
-@include value-state-transitions($on-host: true);
 
 :host {
     --component-size: var(--ig-size, var(--ig-size-large, 3));

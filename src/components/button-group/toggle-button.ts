@@ -14,6 +14,7 @@ import { partMap } from '#internals/part-map.js';
 import { all } from '#themes/button-group/themes/button.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import { nativeSemantics } from '../button/native-state.js';
 import { addButtonGroupMember } from './member.js';
 import { styles } from './themes/button.base.css.js';
@@ -36,7 +37,7 @@ import { styles as shared } from './themes/shared/button/button.common.css.js';
 export default class IgcToggleButtonComponent extends HostAriaMixin(
   LitElement
 ) {
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
   public static readonly tagName = 'igc-toggle-button';
 
   /* blazorSuppress */
@@ -45,10 +46,7 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   }
 
   private readonly _focusRingManager = addKeyboardFocusRing(this);
-  private readonly _member = addButtonGroupMember(this, {
-    target: () => this._nativeButton,
-    standalone: true,
-  });
+  private readonly _member = addButtonGroupMember(this);
 
   @query('[part~="toggle"]', true)
   private readonly _nativeButton?: HTMLButtonElement;

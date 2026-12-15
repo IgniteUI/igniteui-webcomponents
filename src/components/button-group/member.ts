@@ -1,5 +1,5 @@
 import type { ReactiveController } from 'lit';
-import { addValueStateMotion } from '#animations/value-state.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import {
   type ButtonGroupContext,
   type ButtonGroupMember,
@@ -16,18 +16,9 @@ import {
 import { sameItems } from '#internals/utils/arrays.js';
 import type { NativeButtonState } from '../button/native-state.js';
 
-type ButtonGroupMemberOptions = {
-  /** The native button, which shows the motion of the value state. */
-  target: () => Element | null | undefined;
-  /** Whether the value-state motion also runs outside a group. */
-  standalone?: boolean;
-};
-
-const NO_STATE: readonly unknown[] = [];
-
 /**
- * The duties of a button in a group: the disabled state and the value-state
- * motion, and the sync of its own changes with the group.
+ * The duties of a button in a group: the disabled state, the change motion and
+ * the sync of its own changes with the group.
  */
 class ButtonGroupMemberController implements ReactiveController {
   private readonly _host: ButtonGroupMember;
@@ -76,24 +67,16 @@ class ButtonGroupMemberController implements ReactiveController {
       : { role: 'radio', checked: selected, disabled };
   }
 
-  constructor(
-    host: ButtonGroupMember,
-    { target, standalone }: ButtonGroupMemberOptions
-  ) {
+  constructor(host: ButtonGroupMember) {
     this._host = host;
     this._internals = addInternalsController(host);
     this._context = addAsyncContextConsumer(host, buttonGroupContext);
     host.addController(this);
 
-    addValueStateMotion(host, {
-      target,
-      watch: () => {
-        const group = this._groupElement;
-
-        return group || standalone
-          ? [host.selected, host.disabled, group?.disabled]
-          : NO_STATE;
-      },
+    // A join or a leave changes the group setting, so it shows at once.
+    addChangeMotion(host, {
+      valueState: () => [host.selected],
+      settings: () => [host.disabled, this._groupElement?.disabled],
     });
   }
 
@@ -131,10 +114,9 @@ class ButtonGroupMemberController implements ReactiveController {
 
 /** Adds the duties of a button group member to `host`. */
 export function addButtonGroupMember(
-  host: ButtonGroupMember,
-  options: ButtonGroupMemberOptions
+  host: ButtonGroupMember
 ): ButtonGroupMemberController {
-  return new ButtonGroupMemberController(host, options);
+  return new ButtonGroupMemberController(host);
 }
 
 export type { ButtonGroupMemberController };

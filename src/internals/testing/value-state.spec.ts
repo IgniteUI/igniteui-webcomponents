@@ -8,16 +8,14 @@ import { transitionsIn, withTheme } from './motion.spec.js';
 /** The mark ends in the first frame with no change from code. */
 const MAX_INSTANT_FRAMES = 10;
 
-function hasInstantMark(element: Element): boolean {
-  return (
-    element.hasAttribute('data-instant') ||
-    element.matches(':state(ig-instant)')
-  );
+/** Whether `element` has the mark of a change that shows at once. */
+export function hasInstantMark(element: Element): boolean {
+  return element.matches(':state(ig-instant)');
 }
 
 /**
  * Waits until no element in `container` has the instant mark of
- * `#animations/value-state.js`, which turns its transitions off. Fails when
+ * `#animations/change-motion.js`, which turns its transitions off. Fails when
  * the mark stays on.
  */
 export async function instantMarksEnded(container: Element): Promise<void> {

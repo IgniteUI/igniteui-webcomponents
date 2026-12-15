@@ -58,10 +58,7 @@ const Slots = setSlots();
 // A button in a group looks as a toggle button. Move these styles here when
 // the next major version removes the toggle button.
 registerMembership({
-  create: (button) =>
-    addButtonGroupMember(button, {
-      target: () => button.renderRoot.querySelector('[part~="base"]'),
-    }),
+  create: (button) => addButtonGroupMember(button),
   look: { styles: IgcToggleButtonComponent.styles, themes: itemThemes },
 });
 

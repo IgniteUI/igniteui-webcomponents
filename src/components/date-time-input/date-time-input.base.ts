@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query } from 'lit/decorators.js';
-import { addFieldValueStateMotion } from '#animations/value-state.js';
+import { addFieldChangeMotion } from '#animations/change-motion.js';
 import {
   addAriaTarget,
   HOST_COMBOBOX_ATTRIBUTES,
@@ -283,7 +283,7 @@ export abstract class IgcDateTimeInputBaseComponent<
 
     // Watches the value, not the filled state: the mask also fills the field
     // on focus, and that change animates.
-    addFieldValueStateMotion(this, () => this.value);
+    addFieldChangeMotion(this, () => this.value);
 
     this._keyBindings
       .set([ctrlKey, ';'], this._setCurrentDateTime)
