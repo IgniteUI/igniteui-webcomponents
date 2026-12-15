@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { helperText } from '#internals/controllers/aria-projection.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { partMap } from '#internals/part-map.js';
@@ -8,6 +9,7 @@ import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/checkbox/themes/checkbox-themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
 import { IgcCheckboxBaseComponent } from './checkbox-base.js';
 import { styles } from './themes/checkbox.base.css.js';
@@ -42,7 +44,7 @@ const nextId = createIdGenerator('checkbox');
  */
 export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
   public static readonly tagName = 'igc-checkbox';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -61,13 +63,14 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
   @property({ type: Boolean, reflect: true })
   public indeterminate = false;
 
+  constructor() {
+    super();
+    addChangeMotion(this, { valueState: () => [this.indeterminate] });
+  }
+
   protected override _handleClick(event: PointerEvent): void {
     this.indeterminate = false;
     super._handleClick(event);
-  }
-
-  protected override _watchedState(): unknown[] {
-    return [...super._watchedState(), this.indeterminate];
   }
 
   protected _renderStandard() {

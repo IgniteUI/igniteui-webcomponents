@@ -2,13 +2,14 @@ import { ChipResourceStringsEN } from 'igniteui-i18n-core';
 import { html, LitElement, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
 import { createRef, ref } from 'lit/directives/ref.js';
-import { addValueStateMotion } from '#animations/value-state.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import {
   ariaBindings,
   HOST_DISCLOSURE_ATTRIBUTES,
   hostAria,
   hostDisclosure,
 } from '#internals/controllers/aria-projection.js';
+import { addInternalsController } from '#internals/controllers/internals.js';
 import { addKeybindings } from '#internals/controllers/key-bindings.js';
 import {
   addSlotController,
@@ -26,6 +27,7 @@ import { markUserChange } from '#internals/user-change.js';
 import { all } from '#themes/chip/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcIconComponent from '../icon/icon.js';
 import type { StyleVariant } from '../types.js';
 import { styles } from './themes/chip.base.css.js';
@@ -73,21 +75,19 @@ export default class IgcChipComponent extends I18nMixin(
   i18n
 ) {
   public static readonly tagName = 'igc-chip';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
     registerComponent(IgcChipComponent, IgcIconComponent);
   }
 
-  private readonly _baseRef = createRef<HTMLElement>();
   private readonly _removePartRef = createRef<HTMLSlotElement>();
   private readonly _slots = addSlotController(this, { slots: Slots });
 
-  private readonly _motion = addValueStateMotion(this, {
-    target: () => this._baseRef.value,
-    watch: () => [
-      this.selected,
+  private readonly _motion = addChangeMotion(this, {
+    valueState: () => [this.selected],
+    settings: () => [
       this.selectable,
       this.variant,
       this.outlined,
@@ -155,6 +155,8 @@ export default class IgcChipComponent extends I18nMixin(
     super();
 
     addThemingController(this, all);
+    // For the cheap host-state mark of the change motion.
+    addInternalsController(this);
 
     addKeybindings(this, {
       ref: this._removePartRef,
@@ -258,7 +260,7 @@ export default class IgcChipComponent extends I18nMixin(
     const ariaPressed = this.selectable ? this.selected.toString() : null;
 
     return html`
-      <div ${ref(this._baseRef)} part="base">
+      <div part="base">
         <button
           ${ariaBindings({ ...hostAria(this), ...hostDisclosure(this) })}
           part="action"

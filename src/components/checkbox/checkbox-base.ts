@@ -1,6 +1,6 @@
 import { LitElement } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { addValueStateMotion } from '#animations/value-state.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
 import {
   addSlotController,
@@ -91,14 +91,10 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
 
   constructor() {
     super();
-    addValueStateMotion(this, {
-      watch: () => this._watchedState(),
+    addChangeMotion(this, {
+      valueState: () => [this.checked],
+      settings: () => [this.disabled],
     });
-  }
-
-  /** The watched values. The checkbox adds `indeterminate`. */
-  protected _watchedState(): unknown[] {
-    return [this.checked, this.disabled];
   }
 
   /** Simulates a click on the control. */

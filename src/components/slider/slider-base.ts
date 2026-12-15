@@ -9,7 +9,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { type StyleInfo, styleMap } from 'lit/directives/style-map.js';
-import { addSettingMotion } from '#animations/instant.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import {
   type ARIABindings,
   ariaBindings,
@@ -55,6 +55,7 @@ import { isDefined } from '#internals/utils/types.js';
 import { all } from '#themes/slider/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcPopoverComponent from '../popover/popover.js';
 import type {
   SliderTickLabelRotation,
@@ -100,7 +101,7 @@ function stepsTo(value: number, base: number, step: number): number {
 
 @blazorDeepImport
 export class IgcSliderBaseComponent extends LitElement {
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   @query(`[part~='thumb']`)
   protected _thumb!: HTMLElement;
@@ -340,7 +341,7 @@ export class IgcSliderBaseComponent extends LitElement {
     super();
 
     addThemingController(this, all);
-    addSettingMotion(this, () => [this.disabled]);
+    addChangeMotion(this, { settings: () => [this.disabled] });
 
     addSafeEventListener(this, 'pointerdown', this._pointerDown);
     addSafeEventListener(this, 'pointermove', this._pointerMove);

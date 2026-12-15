@@ -17,6 +17,7 @@ import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/input/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import type {
   InputType,
   RangeTextSelectMode,
@@ -88,7 +89,7 @@ const Slots = setSlots(
  */
 export default class IgcInputComponent extends IgcInputBaseComponent {
   public static readonly tagName = 'igc-input';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /** Shared config for the constraint properties - a change revalidates. */
   private static readonly _revalidate: CoercedPropertyConfig<

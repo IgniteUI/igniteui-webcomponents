@@ -1,7 +1,6 @@
-import { css, type ReactiveControllerHost } from 'lit';
+import { css } from 'lit';
 import { internalsOf } from '#internals/controllers/internals.js';
 import { requestFrame } from '#internals/timing.js';
-import { sameItems } from '#internals/utils/arrays.js';
 import { isShadowRoot } from '#internals/utils/dom.js';
 import {
   createDocumentStore,
@@ -13,7 +12,7 @@ import {
 
 type InstantTarget = Element | ShadowRoot;
 
-/** The rule of the `value-state-transitions` mixin, for a whole shadow root. */
+/** `styles/common/instant.scss` for a marked shadow root. */
 const INSTANT_ROOT = css`
   :host,
   *,
@@ -25,29 +24,29 @@ const INSTANT_ROOT = css`
 `;
 
 /**
- * A shadow root adopts the instant sheet; a host takes the `ig-instant`
- * custom state; a shadow element, `data-instant`.
+ * Sets the `ig-instant` state of a host with ElementInternals, else marks its
+ * shadow root. A shadow root adopts the instant sheet.
  */
 function setInstant(target: InstantTarget, instant: boolean): void {
-  if (isShadowRoot(target)) {
-    const sheet = sheetFor(INSTANT_ROOT, documentOf(target));
-    const sheets = target.adoptedStyleSheets;
-    const index = sheet ? sheets.indexOf(sheet) : -1;
+  if (!isShadowRoot(target)) {
+    const internals = internalsOf(target);
 
-    if (instant && sheet && index < 0) {
-      sheets.push(sheet);
-    } else if (!instant && index >= 0) {
-      sheets.splice(index, 1);
+    if (internals) {
+      internals.setState('ig-instant', instant);
+    } else if (target.shadowRoot) {
+      setInstant(target.shadowRoot, instant);
     }
     return;
   }
 
-  const internals = internalsOf(target);
+  const sheet = sheetFor(INSTANT_ROOT, documentOf(target));
+  const sheets = target.adoptedStyleSheets;
+  const index = sheet ? sheets.indexOf(sheet) : -1;
 
-  if (internals) {
-    internals.setState('ig-instant', instant);
-  } else {
-    target.toggleAttribute('data-instant', instant);
+  if (instant && sheet && index < 0) {
+    sheets.push(sheet);
+  } else if (!instant && index >= 0) {
+    sheets.splice(index, 1);
   }
 }
 
@@ -124,33 +123,8 @@ export function existingInstantElementsOf(
 
 /**
  * Shows the changes of `target` in this frame at once, until a frame with no
- * change from code. A shadow root turns off all its transitions.
+ * change from code. The transitions of the whole shadow tree turn off.
  */
 export function markInstant(target: InstantTarget): void {
   instantElementsOf(target)?.add(target);
-}
-
-/**
- * Shows a change of the settings in `watch`, such as `disabled` or a variant,
- * at once: only app code writes a setting. A control with value-state motion
- * watches its settings in `ValueStateMotionController` instead, so a change
- * during a user change joins its transitions.
- */
-export function addSettingMotion(
-  host: ReactiveControllerHost & Element,
-  watch: () => readonly unknown[]
-): void {
-  let values: readonly unknown[] | undefined;
-
-  host.addController({
-    hostUpdate: () => {
-      const next = watch();
-
-      // The first render has no styles to transition from.
-      if (values && !sameItems(values, next) && host.shadowRoot) {
-        markInstant(host.shadowRoot);
-      }
-      values = next;
-    },
-  });
 }

@@ -7,7 +7,7 @@ import {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { addSettingMotion } from '#animations/instant.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { tabsHeaderPositionContext } from '#internals/context.js';
 import {
   ariaBindings,
@@ -24,6 +24,7 @@ import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/tabs/themes/tab-themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import type { TabsHeaderPosition } from '../types.js';
 import { getTabHeader } from './tab-dom.js';
 import { styles as shared } from './themes/shared/tab/tab.common.css.js';
@@ -60,7 +61,7 @@ export default class IgcTabComponent extends EventEmitterMixin<IgcTabComponentEv
   HostAriaMixin(LitElement)
 ) {
   public static readonly tagName = 'igc-tab';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -157,7 +158,7 @@ export default class IgcTabComponent extends EventEmitterMixin<IgcTabComponentEv
   constructor() {
     super();
     addThemingController(this, all);
-    addSettingMotion(this, () => [this.disabled]);
+    addChangeMotion(this, { settings: () => [this.disabled] });
 
     addAsyncContextConsumer(this, tabsHeaderPositionContext, (position) =>
       this._setHeaderPosition(position)

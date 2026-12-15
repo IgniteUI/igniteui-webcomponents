@@ -21,13 +21,7 @@ describe('Toggle Button', () => {
 
   const DIFF_OPTIONS = {
     ignoreChildren: ['button'],
-    ignoreAttributes: [
-      'part',
-      'type',
-      'aria-pressed',
-      'aria-disabled',
-      'data-instant',
-    ],
+    ignoreAttributes: ['part', 'type', 'aria-pressed', 'aria-disabled'],
   };
 
   let button: IgcToggleButtonComponent;

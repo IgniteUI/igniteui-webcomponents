@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
-import { addSettingMotion } from '#animations/instant.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { all } from '#themes/card/themes/container.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -65,7 +65,7 @@ export default class IgcCardComponent extends LitElement {
   constructor() {
     super();
     addThemingController(this, all);
-    addSettingMotion(this, () => [this.elevated]);
+    addChangeMotion(this, { settings: () => [this.elevated] });
   }
 
   protected override render() {

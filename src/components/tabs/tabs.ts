@@ -13,7 +13,8 @@ import {
 import { cache } from 'lit/directives/cache.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import { addSettingMotion, markInstant } from '#animations/instant.js';
+import { addChangeMotion } from '#animations/change-motion.js';
+import { markInstant } from '#animations/instant.js';
 import { tabsHeaderPositionContext } from '#internals/context.js';
 import { addContextProvider } from '#internals/controllers/context-provider.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
@@ -34,6 +35,7 @@ import { isString } from '#internals/utils/types.js';
 import { all } from '#themes/tabs/themes/tabs-themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import type {
   TabsActivation,
@@ -77,7 +79,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   LitElement
 ) {
   public static readonly tagName = 'igc-tabs';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -227,7 +229,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     });
 
     addThemingController(this, all);
-    addSettingMotion(this, () => [this.alignment]);
+    addChangeMotion(this, { settings: () => [this.alignment] });
 
     addContextProvider(this, {
       context: tabsHeaderPositionContext,

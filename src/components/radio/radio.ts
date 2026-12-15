@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { addValueStateMotion } from '#animations/value-state.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { helperText } from '#internals/controllers/aria-projection.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
 import { addRovingFocusController } from '#internals/controllers/roving-focus.js';
@@ -22,6 +22,7 @@ import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/radio/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import type { ToggleLabelPosition } from '../types.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
 import {
@@ -93,7 +94,7 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
   EventEmitterMixin<IgcRadioComponentEventMap>(LitElement)
 ) {
   public static readonly tagName = 'igc-radio';
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -215,8 +216,9 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
     super();
 
     addThemingController(this, all);
-    addValueStateMotion(this, {
-      watch: () => [this.checked, this.disabled],
+    addChangeMotion(this, {
+      valueState: () => [this.checked],
+      settings: () => [this.disabled],
     });
 
     addRovingFocusController(this, {

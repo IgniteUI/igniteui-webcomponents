@@ -14,6 +14,7 @@ import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/file-input/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcButtonComponent from '../button/button.js';
 import {
   IgcInputBaseComponent,
@@ -97,7 +98,13 @@ export default class IgcFileInputComponent extends I18nMixin(
   i18n
 ) {
   public static readonly tagName = 'igc-file-input';
-  public static override styles = [componentBase, baseStyle, shared, styles];
+  public static override styles = [
+    componentBase,
+    instant,
+    baseStyle,
+    shared,
+    styles,
+  ];
 
   /* blazorSuppress */
   public static register(): void {

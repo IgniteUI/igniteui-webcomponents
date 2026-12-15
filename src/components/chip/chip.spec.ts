@@ -20,6 +20,7 @@ import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
+import { hasInstantMark } from '#internals/testing/value-state.spec.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
 import IgcChipComponent from './chip.js';
 
@@ -488,7 +489,7 @@ describe('Chip', () => {
           change();
           await elementUpdated(chip);
 
-          expect(base.hasAttribute('data-instant')).to.be.true;
+          expect(hasInstantMark(chip)).to.be.true;
           expect(transitionsOf(base)).to.eql([]);
           expect(transitionsOf(getIndicator(chip))).to.eql([]);
           await painted();
@@ -558,7 +559,7 @@ describe('Chip', () => {
 
         chip.variant = 'primary';
         await elementUpdated(chip);
-        expect(base.hasAttribute('data-instant')).to.be.true;
+        expect(hasInstantMark(chip)).to.be.true;
         await expectFades('change from code');
       });
     });
@@ -583,7 +584,7 @@ describe('Chip', () => {
           await elementUpdated(chip);
 
           expect(chip.variant).to.equal(selected ? 'primary' : undefined);
-          expect(base.hasAttribute('data-instant')).to.be.false;
+          expect(hasInstantMark(chip)).to.be.false;
           expect(transitionsOf(base)).to.not.be.empty;
           expect(transitionsOf(getIndicator(chip))).to.not.be.empty;
 
@@ -636,7 +637,7 @@ describe('Chip', () => {
 
         await toggleByUser(chip);
 
-        expect(base.hasAttribute('data-instant')).to.be.false;
+        expect(hasInstantMark(chip)).to.be.false;
         expect(transitionsOf(base)).to.not.be.empty;
       });
     });

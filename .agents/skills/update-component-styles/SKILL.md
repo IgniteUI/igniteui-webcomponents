@@ -78,6 +78,10 @@ the two bases: `dark-overrides(light.$bootstrap, $theme, $base, light.$base)` (s
   compiles once to `componentBase`. Do not `@use` it in a base file. A component without
   `componentBase` that sets a host `display` takes the `[hidden]` rule alone from
   `src/styles/common/hidden.scss`.
+- A component with `addChangeMotion` and ElementInternals puts the `instant` sheet
+  (`src/styles/common/instant.scss`) after `componentBase` or `hidden` in `static styles`.
+  The sheet turns off the transitions of the host while its `ig-instant` state shows a change
+  from code at once, so a theme file needs no rule for it.
 - The scrollbar colors come from the scrollbar sheet that the theming controller adopts. A part
   that scrolls inherits them. To change its width, set `scrollbar-width: var(--sb-width, <width>)`
   on the part, for example `thin`, because `scrollbar-width` does not inherit. Do not use
