@@ -283,6 +283,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   private readonly _slots = addSlotController(this, {
     slots: setSlots(),
     onChange: this._panelContext.refreshSwatches,
+    initial: true,
   });
 
   //#endregion
@@ -492,6 +493,12 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   protected override update(props: PropertyValues<this>): void {
     this._applyColorProperties();
+
+    // After the controllers' `hostUpdate`, so the first update sees the swatches.
+    if (this._swatchesStale) {
+      this._hasSlottedSwatches = !isEmpty(this._slottedSwatches());
+    }
+
     super.update(props);
   }
 
@@ -500,10 +507,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     // of the OKLCH format is in another gamut.
     if (props.has('activeView') || props.has('views') || props.has('format')) {
       this._markerStale = true;
-    }
-
-    if (this._swatchesStale) {
-      this._hasSlottedSwatches = !isEmpty(this._slottedSwatches());
     }
 
     if (props.has('contrastAgainst')) {

@@ -5,12 +5,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
-import {
-  property,
-  query,
-  queryAssignedElements,
-  state,
-} from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { type StyleInfo, styleMap } from 'lit/directives/style-map.js';
@@ -32,6 +27,11 @@ import {
   pageDownKey,
   pageUpKey,
 } from '#internals/controllers/key-bindings.js';
+import {
+  addSlotController,
+  DefaultSlot,
+  type SlotChangeCallbackParameters,
+} from '#internals/controllers/slot.js';
 import { blazorDeepImport } from '#internals/decorators/blazorDeepImport.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { createTimer } from '#internals/timing.js';
@@ -107,8 +107,12 @@ export class IgcSliderBaseComponent extends LitElement {
   @query(`[part='base']`, true)
   protected _base!: HTMLDivElement;
 
-  @queryAssignedElements({ selector: 'igc-slider-label' })
-  private _labelElements!: HTMLElement[];
+  private readonly _slots = addSlotController(this, {
+    slots: [DefaultSlot],
+    onChange: this._handleSlotChange,
+    initial: true,
+    requestUpdate: false,
+  });
 
   private _min = 0;
   private _max = 100;
@@ -467,12 +471,23 @@ export class IgcSliderBaseComponent extends LitElement {
   }
 
   /** The labels override `min`, `max` and `step` in their getters. */
-  protected _handleSlotChange() {
-    const labels = this._labelElements.map((label) => label.textContent ?? '');
+  protected _handleSlotChange({
+    isInitial,
+  }: SlotChangeCallbackParameters<typeof DefaultSlot>): void {
+    const labels = this._slots
+      .getAssignedElements(DefaultSlot, {
+        selector: IgcSliderLabelComponent.tagName,
+      })
+      .map((label) => label.textContent ?? '');
 
     // A new array with the same labels would cost one more update.
     if (!equal(labels, this._labels)) {
       this._labels = labels;
+
+      // The first `willUpdate` resolved the values without the labels.
+      if (isInitial) {
+        this._normalizeValue(true);
+      }
     }
   }
 
@@ -884,7 +899,7 @@ export class IgcSliderBaseComponent extends LitElement {
         <div part="thumbs" ${ariaBindings(this._thumbsAria())}>
           ${this._renderThumbs()}
         </div>
-        <slot @slotchange=${this._handleSlotChange}></slot>
+        <slot></slot>
       </div>
     `;
   }

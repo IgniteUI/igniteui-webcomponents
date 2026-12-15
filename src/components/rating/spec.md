@@ -63,6 +63,8 @@
 |      12 | 2026-11-25 | The first render shows the slotted content, and draws no default symbols next to projected ones |
 |      13 | 2026-11-27 | Test scenarios mirror the `Without attributes` and `Default value` blocks |
 |      14 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      15 | 2026-12-15 | The first render and a hydrated rating take `max` from the projected symbols |
+|      16 | 2026-12-15 | A `max` below the value lowers the value and keeps the rating pristine |
 
 ## Overview
 
@@ -139,7 +141,8 @@ colors of the full and the empty state are exposed as CSS custom properties.
 
 Projecting `igc-rating-symbol` elements in the `symbol` slot replaces the default symbols. Each one takes the full
 state in its default slot and the empty state in its `empty` slot. The number of projected symbols then decides
-`max`, and setting `max` from code has no effect. Adding and removing symbols updates `max` again.
+`max`, and setting `max` from code has no effect. Adding and removing symbols updates `max` again. A `max` below the
+value lowers the value, and the rating stays pristine, so a later `defaultValue` still sets the value.
 
 ```html
 <igc-rating>
@@ -300,7 +303,8 @@ The groups follow the nested `describe` blocks of `Without attributes`.
 2. The ARIA attributes are set, and `value-format` is reflected in the announced value text.
 3. A value above `max` is truncated, and an out-of-bounds value is normalized.
 4. The default symbols render, projected symbols render in their place, and `max` follows the number of projected
-   symbols. With projected symbols, the first render draws no default symbols.
+   symbols. With projected symbols, the first render draws no default symbols and has their number as `max`, and
+   so does a hydrated rating.
 
 #### Interaction
 
@@ -335,7 +339,8 @@ The groups follow the nested `describe` blocks of `Without attributes`.
 ### Default value
 
 21. The initial state, the submitted value and the reset behavior of `defaultValue` are correct. A later
-    `defaultValue` does not replace a value set from code before the first render.
+    `defaultValue` does not replace a value set from code before the first render. A `max` below the value, also
+    from projected symbols, lowers the value and keeps the rating pristine, so a later `defaultValue` sets it.
 
 ### Accessibility tests
 

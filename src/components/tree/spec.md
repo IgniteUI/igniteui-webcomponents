@@ -67,6 +67,7 @@
 |       9 | 2026-11-20 | A selection by the user animates the checkboxes of the items that it changes, also in a cascade; a selection from code shows at once |
 |      10 | 2026-11-27 | `hidden` hides an item |
 |      11 | 2026-11-27 | Test scenarios mirror the `describe` blocks of the selection and navigation suites, in suite order; `Outside of a tree` gets its own group |
+|      12 | 2026-12-15 | The first render and a hydrated item show the expand indicator of a parent item; a hydrated item gives the role to its slotted link |
 
 ## Overview
 
@@ -418,6 +419,8 @@ module with the fixtures, the selectors and the assertion helpers the other thre
 ### Outside of a tree
 
 25. A standalone item renders at the root level without a tree: it has no tree, its child has level 1, and it expands.
+    A parent item renders its expand indicator in the first render and after a hydration, and a hydrated item gives
+    the role to its slotted link.
 26. A standalone item renders no select marker, and renders one after a move into a selectable tree.
 
 ### Expand and collapse

@@ -1,15 +1,16 @@
 import { html, LitElement, type PropertyValues } from 'lit';
-import {
-  property,
-  query,
-  queryAssignedElements,
-  state,
-} from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { createRef, type Ref, ref } from 'lit/directives/ref.js';
 import { addAnimationController } from '#animations/player.js';
 import { growVerIn, growVerOut } from '#animations/presets/grow/index.js';
 import { addHiddenUntilFoundController } from '#internals/controllers/hidden-until-found.js';
+import {
+  addSlotController,
+  type InferSlotNames,
+  type SlotChangeCallbackParameters,
+  setSlots,
+} from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
@@ -44,6 +45,8 @@ import {
 import type IgcTreeComponent from './tree.js';
 import type { IgcTreeNavigationService } from './tree.navigation.js';
 import type { IgcTreeSelectionService } from './tree.selection.js';
+
+const Slots = setSlots('label');
 
 /**
  * The tree-item component represents a child item of the tree component or another tree item.
@@ -116,8 +119,12 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   /** @hidden @internal */
   public init = false;
 
-  @queryAssignedElements({ slot: 'label', flatten: true })
-  private _contentList!: Array<HTMLElement>;
+  private readonly _slots = addSlotController(this, {
+    slots: Slots,
+    onChange: this._handleSlotChange,
+    initial: true,
+    requestUpdate: false,
+  });
 
   private get _selectionService(): IgcTreeSelectionService | undefined {
     return this.tree?.selectionService;
@@ -353,8 +360,26 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     }
   }
 
+  private _handleSlotChange({
+    slot,
+    isDefault,
+    isInitial,
+  }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
+    if (isInitial || slot === 'label') {
+      this._labelChange();
+    }
+
+    if (isInitial || isDefault) {
+      this.hasChildren = hasTreeItemChildren(this);
+    }
+  }
+
   private _labelChange(): void {
-    this._tabbableEl = getTabbables(this._contentList[0]);
+    const [label] = this._slots.getAssignedElements<HTMLElement>('label', {
+      flatten: true,
+    });
+
+    this._tabbableEl = label ? getTabbables(label) : [];
     this._setTabbable(-1);
     this._syncAria();
   }
@@ -453,10 +478,6 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     } else {
       service.deselectItemsWithNoEvent([this]);
     }
-  }
-
-  private _handleChange(): void {
-    this.hasChildren = hasTreeItemChildren(this);
   }
 
   /* blazorSuppress */
@@ -588,7 +609,6 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
         <div part="label">
           <slot
             name="label"
-            @slotchange=${this._labelChange}
             @focusin=${this._onFocusIn}
             @focusout=${this._onFocusOut}
           >
@@ -604,7 +624,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
         aria-hidden=${bindIf(!this.expanded, 'true')}
         .inert=${this._untilFound.closing}
       >
-        <slot @slotchange=${this._handleChange}></slot>
+        <slot></slot>
       </div>
     `;
   }

@@ -135,6 +135,7 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
+    initial: true,
   });
 
   /**
@@ -414,8 +415,9 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
 
   private _handleSlotChange({
     isDefault,
+    isInitial,
   }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
-    if (!isDefault) {
+    if (!(isDefault || isInitial)) {
       return;
     }
 

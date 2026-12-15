@@ -387,6 +387,12 @@ private readonly _slots = addSlotController(this, {
   handler then also runs once before the first render, after `willUpdate()`, and its queries see
   the slotted content. After a hydration, that call runs when the hydration ends.
 
+  The initial call has `isInitial: true` and the slot `'<initial>'`, so a handler that filters by
+  `slot` or `isDefault` must also accept it. The first `willUpdate()` runs before that call, so
+  derive state from its result in the handler or in `update()`. When `render()` queries no slot and
+  the handler writes the state that `render()` reads, set `requestUpdate: false`. Do not keep slot
+  state from a template `slotchange` listener: it never runs after a hydration.
+
 ## Shadow DOM and CSS Parts
 
 - All components use an open shadow root.

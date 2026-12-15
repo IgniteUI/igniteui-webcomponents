@@ -174,6 +174,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
   - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Breadcrumb, Dropdown, Range slider, Rating, Slider, Textarea, Tree
+  - After the hydration of a server render, the component uses its slotted content: the symbols of a rating set `max`, the text of a textarea sets the value, slider labels set the scale, a tree item with child items shows its expand indicator and gives its role to a slotted link, a disabled breadcrumb takes its links out of the tab order, and the dropdown target announces the popup. Before, when the component loaded after the page, it ignored that content until the content changed. The first render also uses it, except in the breadcrumb, which already did.
 - #### Button
   - A button whose first render is in a disabled `<fieldset>` is enabled again with the fieldset. Before, it got the `disabled` attribute and stayed disabled. This also applies to the icon button.
 - #### Button group
@@ -298,6 +300,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - When a thumb meets an unset thumb on a drag or a key press, the unset thumb stays unset. A `lower` or `upper` that is not a number changes nothing. Before, both set the thumb, so it stopped following its bound.
 - #### Rating
   - A later `defaultValue` no longer replaces a value set from code before the first render.
+  - A `max` below the value, also from projected symbols, lowers the value and keeps the rating pristine, so a later `defaultValue` still sets the value. Before, the lower value made the rating dirty.
 - #### Select
   - A selection that fails validation shows the invalid styles at once, also when the select never had the focus.
   - <kbd>Tab</kbd> on the open list without an active option no longer clears a `value` that matches no option yet, for example one whose option a framework renders later.

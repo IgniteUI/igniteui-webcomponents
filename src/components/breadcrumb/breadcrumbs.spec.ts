@@ -7,6 +7,10 @@ import {
 } from '@open-wc/testing';
 import { internalsOf } from '#internals/controllers/internals.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import {
+  parseServerRendered,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import IgcBreadcrumbComponent from './breadcrumb.js';
@@ -295,6 +299,18 @@ describe('Breadcrumbs', () => {
       await nextFrame();
 
       expect(anchor.tabIndex).to.equal(-1);
+    });
+
+    it('removes slotted links from the tab sequence after a hydration', async () => {
+      const item = parseServerRendered(
+        IgcBreadcrumbComponent.tagName,
+        '<a href="#">Home</a>'
+      );
+
+      item.disabled = true;
+      await waitForHydration(item);
+
+      expect(item.querySelector('a')!.tabIndex).to.equal(-1);
     });
 
     it('keeps an element with only a tabindex out of the tab sequence after a slot change', async () => {

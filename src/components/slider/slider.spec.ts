@@ -24,6 +24,11 @@ import {
   tabKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   createFormAssociatedTestBed,
@@ -1651,6 +1656,33 @@ describe('Slider component', () => {
       expect(slider.value).to.equal(10);
     });
 
+    const LABELS =
+      '<igc-slider-label>Low</igc-slider-label><igc-slider-label>Medium</igc-slider-label><igc-slider-label>High</igc-slider-label>';
+
+    it('resolves the value against the labels in the first render', async () => {
+      const slider = document.createElement(IgcSliderComponent.tagName);
+      slider.setAttribute('value', '5');
+      slider.innerHTML = LABELS;
+
+      const first = await readFirstUpdate(slider, () => [
+        slider.max,
+        slider.value,
+        getDOM(slider).thumbs.current.ariaValueText,
+      ]);
+
+      expect(first).to.eql([2, 2, 'High']);
+    });
+
+    it('resolves the value against the labels after a hydration', async () => {
+      const slider = parseServerRendered(IgcSliderComponent.tagName, LABELS);
+
+      slider.value = 5;
+      await waitForHydration(slider);
+
+      expect([slider.max, slider.value]).to.eql([2, 2]);
+      expect(getDOM(slider).thumbs.current.ariaValueText).to.equal('High');
+    });
+
     it('renders a scale where min equals max', async () => {
       const slider = await fixture<IgcSliderComponent>(
         html`<igc-slider max="0" discrete-track></igc-slider>`
@@ -1698,6 +1730,36 @@ describe('Slider component', () => {
     });
 
     describe('Range', () => {
+      it('resolves the values against the labels in the first render', async () => {
+        const slider = document.createElement(IgcRangeSliderComponent.tagName);
+        slider.setAttribute('lower', '1');
+        slider.setAttribute('upper', '5');
+        slider.innerHTML = LABELS;
+
+        const first = await readFirstUpdate(slider, () => [
+          slider.max,
+          slider.lower,
+          slider.upper,
+          getDOM(slider).thumbs.upper.ariaValueText,
+        ]);
+
+        expect(first).to.eql([2, 1, 2, 'High']);
+      });
+
+      it('resolves the values against the labels after a hydration', async () => {
+        const slider = parseServerRendered(
+          IgcRangeSliderComponent.tagName,
+          LABELS
+        );
+
+        slider.lower = 1;
+        slider.upper = 5;
+        await waitForHydration(slider);
+
+        expect([slider.max, slider.lower, slider.upper]).to.eql([2, 1, 2]);
+        expect(getDOM(slider).thumbs.upper.ariaValueText).to.equal('High');
+      });
+
       it('applies lower, upper and max in any order', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
           html`<igc-range-slider

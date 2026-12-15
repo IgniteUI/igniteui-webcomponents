@@ -65,6 +65,7 @@ This directory hosts four public components: [`igc-dropdown`](#igc-dropdown),
 |       9 | 2026-11-23 | The `open` description of the shared base names the disabled state of form controls; the dropdown has none |
 |      10 | 2026-11-27 | Test scenarios mirror the `Detached anchor` and `Regressions` blocks |
 |      11 | 2026-12-08 | The Tab cases that close the dropdown skip in Firefox |
+|      12 | 2026-12-15 | The slotted target gets the popup state in the first render and after a hydration |
 
 ## Overview
 
@@ -342,7 +343,7 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 
 3. The component passes the accessibility audit in the closed and open states.
 4. The list, items and groups expose their expected roles and states, and an `igc-button` target passes the popup
-   state on to its native button.
+   state on to its native button. The slotted target announces the popup in the first render and after a hydration.
 
 ### Input target
 

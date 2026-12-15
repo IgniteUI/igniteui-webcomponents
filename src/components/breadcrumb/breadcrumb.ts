@@ -66,6 +66,7 @@ export default class IgcBreadcrumbComponent extends LitElement {
   private readonly _slots = addSlotController(this, {
     slots: [DefaultSlot],
     onChange: this._syncTabbable,
+    initial: true,
   });
 
   /** The slotted tabbables that this item claims. */

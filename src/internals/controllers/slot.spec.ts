@@ -392,6 +392,44 @@ describe('Slots controller', () => {
     });
   });
 
+  describe('Update requests', () => {
+    async function rendersAfterSlotChange(
+      requestUpdate?: boolean
+    ): Promise<[renders: number, changes: number]> {
+      let renders = 0;
+      let changes = 0;
+      const tagName = unsafeStatic(
+        defineCE(
+          class extends LitElement {
+            public readonly slotController = addSlotController(this, {
+              onChange: () => changes++,
+              requestUpdate,
+            });
+
+            protected override render() {
+              renders++;
+              return html`<slot></slot>`;
+            }
+          }
+        )
+      );
+
+      const host = await fixture<LitElement>(html`<${tagName}></${tagName}>`);
+      host.append(document.createElement('span'));
+      await elementUpdated(host);
+
+      return [renders, changes];
+    }
+
+    it('renders the host again after a slot change', async () => {
+      expect(await rendersAfterSlotChange()).to.eql([2, 1]);
+    });
+
+    it('does not render the host again with `requestUpdate: false`', async () => {
+      expect(await rendersAfterSlotChange(false)).to.eql([1, 1]);
+    });
+  });
+
   describe('First render', () => {
     type FirstRenderSlots = SlotController<'[default]' | 'start' | 'end'>;
     type FirstRenderHost = LitElement & { slotController: FirstRenderSlots };

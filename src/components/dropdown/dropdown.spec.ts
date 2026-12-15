@@ -15,6 +15,11 @@ import {
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import {
   isFocused,
   keyMicrotasksRunFirst,
 } from '#internals/testing/helpers.spec.js';
@@ -461,6 +466,33 @@ describe('Dropdown', () => {
 
       expect(target.getAttribute('aria-expanded')).to.equal('false');
       expect(target.getAttribute('aria-activedescendant')).to.be.null;
+    });
+
+    it('the target announces the popup in the first render', async () => {
+      const dropdown = document.createElement(IgcDropdownComponent.tagName);
+      const target = document.createElement('button');
+      target.slot = 'target';
+      dropdown.append(target);
+
+      const announced = await readFirstUpdate(dropdown, () => [
+        target.getAttribute('aria-haspopup'),
+        target.getAttribute('aria-expanded'),
+      ]);
+
+      expect(announced).to.eql(['listbox', 'false']);
+    });
+
+    it('the target announces the popup after a hydration', async () => {
+      const dropdown = parseServerRendered(
+        IgcDropdownComponent.tagName,
+        '<button slot="target">Open</button><igc-dropdown-item>One</igc-dropdown-item>'
+      );
+      const target = dropdown.querySelector('button')!;
+
+      await waitForHydration(dropdown);
+
+      expect(target.getAttribute('aria-haspopup')).to.equal('listbox');
+      expect(target.getAttribute('aria-expanded')).to.equal('false');
     });
 
     it('exposes the popup state on the native button of the target', async () => {
