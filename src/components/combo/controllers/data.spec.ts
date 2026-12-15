@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { spy } from 'sinon';
+import { type SinonSpy, spy } from 'sinon';
 
 import type { ComboRecord, FilteringOptions } from '../types.js';
 import { DataState, type DataStateHost } from './data.js';
@@ -299,6 +299,20 @@ describe('Combo data state', () => {
 
     host.filteringOptions = { ...host.filteringOptions };
     expect(state.hostUpdate()).to.be.false;
+  });
+
+  it('gives the shown items of a search that no update applied, and requests the update', () => {
+    const { host, state } = setup();
+
+    state.searchTerm = 'Paris';
+    (host.requestUpdate as SinonSpy).resetHistory();
+
+    expect(state.shownItems()).to.have.lengthOf(cities.length);
+    expect(state.freshShownItems()).to.eql([paris]);
+    expect(host.requestUpdate).to.have.been.calledOnce;
+
+    expect(state.freshShownItems()).to.eql([paris]);
+    expect(host.requestUpdate).to.have.been.calledOnce;
   });
 
   it('reads only the filter mode in remote mode', () => {

@@ -99,6 +99,10 @@ export function getComboDOM<T extends object>(
     get clearIcon() {
       return query<HTMLElement>('[part="clear-icon"]')!;
     },
+    /** Only while the list is open in the confirm mode. */
+    get applyButton() {
+      return query<HTMLElement>('[part="apply-button"]')!;
+    },
   };
 }
 

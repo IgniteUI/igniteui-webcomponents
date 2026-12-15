@@ -35,6 +35,7 @@ import { transitionsIn, withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
   simulateComposingKeys,
+  simulateInput,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
 import { isUserChange } from '#internals/user-change.js';
@@ -1483,8 +1484,6 @@ describe('Combo', () => {
       });
     }
 
-    // A key and the clear icon are not in `_writeFrom('user')`, so the combo
-    // checks that the list still shows the selection of the user.
     it('ends the user change of Space when code sets another value', async () => {
       await openCombo();
       simulateKeyboard(list, homeKey);
@@ -1508,6 +1507,43 @@ describe('Combo', () => {
 
       combo.value = [cities.at(-1)!.id];
       expect(isUserChange(getComboDOM(() => combo).input)).to.be.false;
+    });
+
+    it('marks the input as a user change for an Apply of the pending selection', async () => {
+      combo = await fixture<IgcComboComponent<City>>(
+        html`<igc-combo
+          .data=${cities}
+          value-key="id"
+          display-key="name"
+          selection-commit="confirm"
+        ></igc-combo>`
+      );
+      list = getComboDOM(() => combo).list;
+      await openComboPopover(combo);
+
+      simulateClick(option());
+      await comboStable(combo);
+      expect(combo.value).to.be.empty;
+
+      simulateClick(getComboDOM(() => combo).applyButton);
+
+      expect(combo.value).to.have.lengthOf(1);
+      expect(isUserChange(getComboDOM(() => combo).input)).to.be.true;
+    });
+
+    it('marks the input as a user change for a clear while typing (single)', async () => {
+      await openCombo(true);
+      combo.value = [cities[0].id];
+      await comboStable(combo);
+      const { input, nativeInput } = getComboDOM(() => combo);
+
+      simulateInput(nativeInput, { value: 'sof' });
+      await elementUpdated(combo);
+      // `_handleMainInput` clears the single selection after its own `updateComplete`.
+      await elementUpdated(combo);
+
+      expect(combo.value).to.be.empty;
+      expect(isUserChange(input)).to.be.true;
     });
 
     // The handler runs before the change applies. In single selection, the
