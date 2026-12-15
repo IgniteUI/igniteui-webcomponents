@@ -182,7 +182,8 @@ $input-theme: input-theme.$material;
 }
 
 :host(:not([disabled], :disabled):state(ig-invalid)) {
-    [part~='anchor'] {
+    // In input mode the field shows the invalid state, so the swatch keeps its border.
+    [part~='anchor']:not([part~='input-mode']) {
         border-color: var-get($theme, 'invalid-color');
     }
 
@@ -198,13 +199,21 @@ $input-theme: input-theme.$material;
 :host(:disabled),
 :host([disabled]) {
     [part~='anchor'] {
+        cursor: not-allowed;
+    }
+
+    [part~='anchor']:not([part~='input-mode']) {
         background: var-get($theme, 'anchor-background-disabled');
         border-color: var-get($theme, 'anchor-border-color-disabled');
-        cursor: not-allowed;
 
         &::before {
             opacity: .3;
         }
+    }
+
+    // The input-mode swatch keeps its color and border, both faded.
+    [part~='anchor'][part~='input-mode'] {
+        opacity: .3;
     }
 
     [part~='label'] {
