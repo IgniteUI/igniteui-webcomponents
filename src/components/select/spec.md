@@ -85,6 +85,7 @@ This directory hosts four public components: [`igc-select`](#igc-select), [`igc-
 |      19 | 2026-11-27 | Test scenarios mirror the `Autofocus`, `Navigation from an initial selection`, `Shift+Tab without header or footer content`, `Regressions` and `defaultValue` blocks |
 |      20 | 2026-12-07 | Type-ahead goes forward from the active option, and a letter typed again moves to the next option with it |
 |      21 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
+|      22 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

@@ -24,6 +24,7 @@ import {
   focusAfterUpdate,
   plural,
   prefersReducedMotion,
+  initialsOf,
   readStored,
   renderInto,
   storyStyles,
@@ -1399,7 +1400,7 @@ export const ProjectBoard: Story = {
               <span class="tm-avatars">
                 ${item.assignees.map((id) => {
                   const { name, color } = people[id];
-                  const initials = name.replace(/\B\w+|\s/g, '');
+                  const initials = initialsOf(name);
 
                   return html`
                     <igc-avatar

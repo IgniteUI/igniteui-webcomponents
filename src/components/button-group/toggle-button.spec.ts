@@ -2,7 +2,9 @@ import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { expectForcedColorsFocusOutline } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import IgcButtonGroupComponent from './button-group.js';
 import IgcToggleButtonComponent from './toggle-button.js';
 
 describe('Toggle Button', () => {
@@ -168,6 +170,37 @@ describe('Toggle Button', () => {
       await elementUpdated(button);
 
       expect(button.selected).to.be.true;
+    });
+
+    describe('In a button group', () => {
+      before(() => defineComponents(IgcButtonGroupComponent));
+
+      it('takes the semantics of its parent group only', async () => {
+        const group = await fixture<IgcButtonGroupComponent>(html`
+          <igc-button-group>
+            <igc-toggle-button value="a">A</igc-toggle-button>
+            <div></div>
+          </igc-button-group>
+        `);
+        const toggle = group.querySelector(IgcToggleButtonComponent.tagName)!;
+        const native = () => toggle.renderRoot.querySelector('button')!;
+        await elementUpdated(toggle);
+
+        expect(native().getAttribute('role')).to.equal('radio');
+
+        group.querySelector('div')!.append(toggle);
+        await elementUpdated(toggle);
+
+        expect(native().hasAttribute('role')).to.be.false;
+        expect(native().getAttribute('aria-pressed')).to.equal('false');
+      });
+    });
+  });
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused toggle button in the system highlight color', async () => {
+      button = await createButtonComponent();
+      await expectForcedColorsFocusOutline(button, 'toggle');
     });
   });
 

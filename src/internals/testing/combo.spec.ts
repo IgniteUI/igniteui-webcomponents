@@ -122,6 +122,12 @@ export const items = <T extends object>(combo: IgcComboComponent<T>) => [
   ...listOf(combo).querySelectorAll<IgcComboItemComponent>('[part~="item"]'),
 ];
 
+/** The control of the checkbox of an item, whose `::after` is the box. */
+export const checkboxControlOf = (item: IgcComboItemComponent) =>
+  item.renderRoot
+    .querySelector('igc-checkbox')!
+    .renderRoot.querySelector<HTMLElement>('[part~="control"]')!;
+
 /** The selection state that an option reports to assistive technology. */
 export const ariaOf = (item: Element) => ({
   selected: internalsOf(item)?.getARIA('ariaSelected'),

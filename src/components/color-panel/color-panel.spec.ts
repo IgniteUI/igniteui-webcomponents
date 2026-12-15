@@ -1,4 +1,5 @@
 import {
+  aTimeout,
   elementUpdated,
   expect,
   fixture,
@@ -14,6 +15,10 @@ import {
   useFakeTimers,
 } from 'sinon';
 
+import {
+  ANNOUNCE_DELAY,
+  RESET_DELAY,
+} from '#internals/controllers/copy-status.js';
 import { internalsOf } from '#internals/controllers/internals.js';
 import {
   arrowDown,
@@ -826,22 +831,30 @@ describe('Color panel', () => {
       clock = undefined;
     });
 
-    /** The icon and the name of the copy button. */
-    function copyButton(): [string, string] {
-      const button = getCopy(panel);
-      return [button.name ?? '', button.textContent!.trim()];
+    /** The icon of the copy button and the text of its live region. */
+    function copyResult(): [string, string] {
+      const region = panel.renderRoot.querySelector(
+        '[part="buttons"] [role="status"]'
+      )!;
+      return [getCopy(panel).name ?? '', region.textContent!.trim()];
     }
 
-    const idle: [string, string] = [
-      'copy_content',
-      'Copy color value to clipboard',
-    ];
+    function buttonName(): string {
+      return getCopy(panel).textContent!.trim();
+    }
+
+    const idle: [string, string] = ['copy_content', ''];
+
+    async function announced(): Promise<void> {
+      await aTimeout(ANNOUNCE_DELAY);
+      await elementUpdated(panel);
+    }
 
     async function copy(): Promise<void> {
       simulateClick(getCopy(panel));
       // The result shows after the clipboard promise settles.
       await nextFrame();
-      await elementUpdated(panel);
+      await announced();
     }
 
     async function tick(ms: number): Promise<void> {
@@ -849,38 +862,49 @@ describe('Color panel', () => {
       await elementUpdated(panel);
     }
 
-    it('shows the success icon and "Copied" for a second after a copy', async () => {
+    /** Waits until the copy with the stubbed `write` shows its result. */
+    async function settled(write: Promise<unknown>): Promise<void> {
+      await write;
+      await nextFrame();
+      await elementUpdated(panel);
+    }
+
+    it('shows the success icon and announces "Copied" for a second after a copy', async () => {
       const writeText = stub(navigator.clipboard, 'writeText').resolves();
       clock = useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
       try {
-        expect(copyButton()).to.eql(idle);
+        expect(copyResult()).to.eql(idle);
 
         simulateClick(getCopy(panel));
-        await writeText.firstCall.returnValue;
-        await elementUpdated(panel);
+        await settled(writeText.firstCall.returnValue);
 
         expect(writeText).calledOnceWith('#ff0000');
-        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+        expect(copyResult()).to.eql(['copy_success', '']);
 
-        await tick(999);
-        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+        await tick(ANNOUNCE_DELAY);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
+        expect(buttonName()).to.equal('Copy color value to clipboard');
+
+        await tick(RESET_DELAY - ANNOUNCE_DELAY - 1);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
 
         await tick(1);
-        expect(copyButton()).to.eql(idle);
+        expect(copyResult()).to.eql(idle);
       } finally {
         writeText.restore();
       }
     });
 
-    it('shows the error icon and "Copy failed" after a failed copy', async () => {
+    it('shows the error icon and announces "Copy failed" after a failed copy', async () => {
       const writeText = stub(navigator.clipboard, 'writeText').rejects(
         new DOMException('Denied', 'NotAllowedError')
       );
 
       try {
         await copy();
-        expect(copyButton()).to.eql(['error', 'Copy failed']);
+        expect(copyResult()).to.eql(['error', 'Copy failed']);
+        expect(buttonName()).to.equal('Copy color value to clipboard');
         await expect(panel).shadowDom.to.be.accessible(axeHiddenLabelOptions);
         await expect(panel).lightDom.to.be.accessible(axeHiddenLabelOptions);
       } finally {
@@ -888,12 +912,12 @@ describe('Color panel', () => {
       }
     });
 
-    it('shows "Copy failed" without a clipboard', async () => {
+    it('announces "Copy failed" without a clipboard', async () => {
       const clipboard = stub(navigator, 'clipboard').value(undefined);
 
       try {
         await copy();
-        expect(copyButton()).to.eql(['error', 'Copy failed']);
+        expect(copyResult()).to.eql(['error', 'Copy failed']);
       } finally {
         clipboard.restore();
       }
@@ -905,16 +929,16 @@ describe('Color panel', () => {
 
       try {
         simulateClick(getCopy(panel));
-        await writeText.firstCall.returnValue;
+        await settled(writeText.firstCall.returnValue);
         await tick(600);
 
         simulateClick(getCopy(panel));
-        await writeText.secondCall.returnValue;
+        await settled(writeText.secondCall.returnValue);
         await tick(600);
-        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
 
-        await tick(400);
-        expect(copyButton()).to.eql(idle);
+        await tick(RESET_DELAY - 600);
+        expect(copyResult()).to.eql(idle);
       } finally {
         writeText.restore();
       }
@@ -929,7 +953,7 @@ describe('Color panel', () => {
       try {
         simulateClick(getCopy(panel));
         await copy();
-        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
         await expect(panel).shadowDom.to.be.accessible(axeHiddenLabelOptions);
         await expect(panel).lightDom.to.be.accessible(axeHiddenLabelOptions);
 
@@ -938,13 +962,13 @@ describe('Color panel', () => {
         await nextFrame();
         await elementUpdated(panel);
 
-        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
       } finally {
         writeText.restore();
       }
     });
 
-    it('shows nothing for a copy that ends after a disconnect', async () => {
+    it('shows the result of a copy that ends after a move', async () => {
       const pending = Promise.withResolvers<void>();
       const writeText = stub(navigator.clipboard, 'writeText').returns(
         pending.promise
@@ -958,9 +982,31 @@ describe('Color panel', () => {
         parent.append(panel);
         pending.resolve();
         await nextFrame();
-        await elementUpdated(panel);
+        await announced();
 
-        expect(copyButton()).to.eql(idle);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
+      } finally {
+        writeText.restore();
+      }
+    });
+
+    it('shows nothing for a copy that ends while the panel is removed', async () => {
+      const pending = Promise.withResolvers<void>();
+      const writeText = stub(navigator.clipboard, 'writeText').returns(
+        pending.promise
+      );
+
+      try {
+        simulateClick(getCopy(panel));
+        const parent = panel.parentElement!;
+
+        panel.remove();
+        pending.resolve();
+        await nextFrame();
+        parent.append(panel);
+        await announced();
+
+        expect(copyResult()).to.eql(idle);
       } finally {
         writeText.restore();
       }
@@ -977,7 +1023,7 @@ describe('Color panel', () => {
         parent.append(panel);
         await elementUpdated(panel);
 
-        expect(copyButton()).to.eql(idle);
+        expect(copyResult()).to.eql(idle);
       } finally {
         writeText.restore();
       }
@@ -996,7 +1042,7 @@ describe('Color panel', () => {
         await copy();
 
         expect(popoutWriteText).calledOnceWith('#ff0000');
-        expect(copyButton()).to.eql(['copy_success', 'Copied']);
+        expect(copyResult()).to.eql(['copy_success', 'Copied']);
       } finally {
         popout.close();
       }

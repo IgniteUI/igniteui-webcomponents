@@ -522,13 +522,7 @@ export default class IgcChatComponent extends I18nMixin(
 
   /** Observes the message list, which renders only with messages. */
   private _observeList(list?: Element): void {
-    if (list) {
-      this._listResize.observe(list);
-    } else {
-      for (const target of this._listResize.targets) {
-        this._listResize.unobserve(target);
-      }
-    }
+    this._listResize.sync(list ? [list] : []);
   }
 
   private _scrollListToBottom(): void {

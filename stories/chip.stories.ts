@@ -13,7 +13,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { renderInto, storyStyles, orDefault } from './story.js';
+import { initialsOf, renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -314,12 +314,7 @@ export const Recipients: Story = {
     const input = () => story.host!.querySelector<HTMLInputElement>('#ch-to')!;
     const isValid = (email: string) => emailPattern.test(email);
     const initials = (email: string) =>
-      email
-        .split('@')[0]
-        .split(/[._-]/)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('')
-        .slice(0, 2);
+      initialsOf(email.split('@')[0].replace(/[._-]/g, ' '));
 
     const commit = () => {
       const field = input();

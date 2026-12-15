@@ -22,7 +22,7 @@ import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
 import { runDefaultAction } from '#internals/utils/events.js';
-import { bindIf } from '#internals/utils/lit.js';
+import { type NativeButtonState, nativeSemantics } from './native-state.js';
 
 /**
  * As for a native button, the host `aria-label` wins over a `<label>`. The
@@ -36,6 +36,12 @@ function nativeAria(host: Element): ARIABindings {
     ? { ...aria, labelledBy: null, label }
     : aria;
 }
+
+/**
+ * How the native element acts: `action` runs the form action or the command,
+ * `link` navigates, and `state` follows a {@link NativeButtonState}.
+ */
+type ButtonMode = 'action' | 'link' | 'state';
 
 export interface IgcButtonEventMap {
   // For analyzer meta only:
@@ -140,9 +146,11 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
    * Whether the button is disabled. A disabled button ignores user interaction.
    *
    * @attr disabled
+   * @reflect
    * @default false
    */
-  @property({ type: Boolean, reflect: true })
+  // No `reflect`: the setter reflects, and Lit would also reflect a disabled fieldset on the first update.
+  @property({ type: Boolean })
   public set disabled(value: boolean) {
     this._disabled = value;
     this.toggleAttribute('disabled', Boolean(this._disabled));
@@ -232,7 +240,9 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
 
   /** A click listener that disables the button stops the form action. */
   protected _handleClick(event: MouseEvent): void {
-    if (!this.form || this.type === 'button') {
+    const type = this.type;
+
+    if (!this.form || this._mode !== 'action' || type === 'button') {
       return;
     }
 
@@ -241,9 +251,9 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
         return;
       }
 
-      switch (this.type) {
+      switch (type) {
         case 'submit':
-          this.form?.requestSubmit();
+          this._submit();
           break;
         case 'reset':
           this.form?.reset();
@@ -255,6 +265,35 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   protected formDisabledCallback(state: boolean): void {
     this._disabled = state;
     this.requestUpdate();
+  }
+
+  //#endregion
+
+  //#region Internal API
+
+  protected get _nativeState(): NativeButtonState | undefined {
+    return undefined;
+  }
+
+  /** A replaced state wins over `href`. */
+  private get _mode(): ButtonMode {
+    if (this._nativeState) {
+      return 'state';
+    }
+
+    return this.href == null ? 'action' : 'link';
+  }
+
+  /**
+   * Whether the button is the default button of its form, which a press of
+   * <kbd>Enter</kbd> in a field clicks.
+   */
+  protected get _isSubmitButton(): boolean {
+    return this._mode === 'action' && this.type === 'submit';
+  }
+
+  protected _submit(): void {
+    this.form?.requestSubmit();
   }
 
   //#endregion
@@ -286,17 +325,25 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
    * A disabled link renders a disabled native button with the link role, because an anchor has no disabled state.
    * The browser dispatches no click on it, not even to ancestor capture listeners.
    */
-  private _renderButton(link = false) {
+  private _renderButton() {
+    const mode = this._mode;
+    const action = mode === 'action';
+    const native = nativeSemantics(this._nativeState, {
+      disabled: this.disabled,
+      pressed: action ? this.getAttribute('aria-pressed') : null,
+    });
+
     return html`
       <button
-        command=${ifDefined(link ? undefined : this.command)}
-        .commandForElement=${link ? null : this._commandForElement}
+        command=${ifDefined(action ? this.command : undefined)}
+        .commandForElement=${action ? this._commandForElement : null}
         part=${partMap({ base: true, focused: this._focusRingManager.focused })}
-        role=${bindIf(link, 'link')}
+        role=${ifDefined(mode === 'link' ? 'link' : native.role)}
         ${ariaBindings(nativeAria(this))}
-        .ariaPressed=${link ? null : this.getAttribute('aria-pressed')}
-        ?disabled=${this.disabled}
-        type=${ifDefined(link ? 'button' : this.type)}
+        .ariaPressed=${native.pressed}
+        aria-checked=${ifDefined(native.checked)}
+        ?disabled=${native.disabled}
+        type=${action ? this.type : 'button'}
         @click=${this._handleClick}
       >
         ${this._renderContent()}
@@ -322,10 +369,8 @@ export abstract class IgcButtonBaseComponent extends EventEmitterMixin<IgcButton
   protected abstract _renderContent(): TemplateResult;
 
   protected override render() {
-    if (this.href == null) {
-      return this._renderButton();
-    }
-
-    return this.disabled ? this._renderButton(true) : this._renderLinkButton();
+    return this._mode === 'link' && !this.disabled
+      ? this._renderLinkButton()
+      : this._renderButton();
   }
 }

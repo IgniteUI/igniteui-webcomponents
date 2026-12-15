@@ -24,7 +24,7 @@ import {
   type VirtualScrollState,
   defineComponents,
 } from 'igniteui-webcomponents';
-import { orDefault } from './story.js';
+import { initialsOf, orDefault } from './story.js';
 
 defineComponents(
   IgcVirtualScrollComponent,
@@ -121,11 +121,6 @@ function deptVariant(dept: string): ChipVariant {
   return CHIP_VARIANTS[DEPARTMENTS.indexOf(dept) % CHIP_VARIANTS.length];
 }
 
-function initials(name: string): string {
-  const parts = name.split(' ');
-  return parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}` : name[0];
-}
-
 /** Makes `count` people, with the ids and names that follow `start`. */
 function generatePeople(count: number, start = 0): Person[] {
   return Array.from({ length: count }, (_, offset) => {
@@ -149,7 +144,7 @@ const personTemplate = (ctx: VirtualScrollItemContext<Person>) => html`
   <igc-list-item>
     <igc-avatar
       slot="start"
-      initials=${initials(ctx.value.name)}
+      initials=${initialsOf(ctx.value.name)}
       shape="circle"
     ></igc-avatar>
     <span slot="title">${ctx.value.name}</span>
@@ -231,7 +226,7 @@ export const Horizontal: Story = {
             <igc-card-header>
               <igc-avatar
                 slot="thumbnail"
-                initials=${initials(ctx.value.name)}
+                initials=${initialsOf(ctx.value.name)}
                 shape="circle"
               ></igc-avatar>
               <h3 slot="title">${ctx.value.name}</h3>
@@ -493,7 +488,7 @@ export const ScrollToIndex: Story = {
       <igc-list-item>
         <igc-avatar
           slot="start"
-          initials=${initials(ctx.value.name)}
+          initials=${initialsOf(ctx.value.name)}
           shape="circle"
         ></igc-avatar>
         <span slot="title">${ctx.value.name}</span>

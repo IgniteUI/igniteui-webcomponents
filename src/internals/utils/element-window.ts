@@ -38,6 +38,31 @@ export function windowOf(target?: Node | Window): ElementWindow | undefined {
   return (documentOf(target).defaultView as ElementWindow | null) ?? undefined;
 }
 
+/**
+ * Writes `text` to the clipboard of the element window of `node`, and resolves
+ * `false` without a clipboard or when the browser refuses. Call it during the
+ * user action, with no `await` before it.
+ */
+export async function writeClipboardText(
+  node: Node,
+  text: string
+): Promise<boolean> {
+  // Chromium refuses a write from a window without focus, such as the opener
+  // of a popout.
+  const clipboard = windowOf(node)?.navigator.clipboard;
+
+  if (!clipboard) {
+    return false;
+  }
+
+  try {
+    await clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether `doc` is the document of the library window. */
 export function isLibraryDocument(doc: Document): boolean {
   return doc === documentOf();

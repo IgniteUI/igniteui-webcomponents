@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type ReactiveElement, type TemplateResult } from 'lit';
 
 /**
  * Returns `value` when `assertion` is truthy, and `nothing` otherwise.
@@ -11,6 +11,14 @@ export function bindIf<T>(assertion: unknown, value: T): NonNullable<T> {
   return assertion
     ? (value ?? (nothing as NonNullable<T>))
     : (nothing as NonNullable<T>);
+}
+
+/** Runs a pending update of a connected `host` now. */
+export function flushUpdate(host: ReactiveElement): void {
+  if (host.isConnected && host.isUpdatePending) {
+    // Protected, but Lit documents a call to it for a synchronous update.
+    (host as unknown as { performUpdate(): void }).performUpdate();
+  }
 }
 
 const trimmedCache = new WeakMap<TemplateStringsArray, TemplateStringsArray>();

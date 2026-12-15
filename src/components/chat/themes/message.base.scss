@@ -1,5 +1,7 @@
 @use 'styles/utilities' as *;
 
+$code-block-max-width: rem(680px);
+
 :host {
     --ig-chat-message-padding-block: #{pad-block(12px)};
     --ig-chat-message-padding-inline: #{pad-inline(16px)};
@@ -37,8 +39,13 @@
         padding: rem(16px);
         border-radius: rem(4px);
         max-height: rem(320px);
-        max-width: rem(680px);
+        max-width: $code-block-max-width;
         overflow-y: auto;
+    }
+
+    // The copy button of the Markdown renderer goes on the corner of the block.
+    igc-copy-to-clipboard:has(> pre.shiki) {
+        max-width: $code-block-max-width;
     }
 }
 

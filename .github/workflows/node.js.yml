@@ -76,6 +76,27 @@ jobs:
         # A re-run of the shard replaces its coverage.
         overwrite: true
 
+  cross-browser:
+    # The specs of the styles and states that differ between the browser engines,
+    # such as the disabled look of a button group (#2658), in Firefox and WebKit.
+    # The shards run every spec in Chromium.
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '24'
+        cache: 'npm'
+    - run: npm ci
+
+    - uses: ./.github/actions/restore-styles
+    - uses: ./.github/actions/setup-playwright
+      with:
+        browsers: firefox webkit
+
+    - run: npm run test:cross-browser
+
   test:
     # The required status check. It also runs when a shard fails or is cancelled, and
     # fails then, because a skipped required check counts as passed.

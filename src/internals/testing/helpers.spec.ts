@@ -1,10 +1,13 @@
 import { expect, fixture, html, nextFrame, oneEvent } from '@open-wc/testing';
 import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
+import type { ReactiveElement } from 'lit';
 import { type SinonSpy, stub } from 'sinon';
+import { tabKey } from '../controllers/key-bindings.js';
 import { type CalendarDay, toCalendarDay } from '../date/model.js';
 import { getCenterPoint } from '../utils/dom.js';
 import type { ElementWindow } from '../utils/element-window.js';
 import { toKebabCase } from '../utils/strings.js';
+import { simulateKeyboard } from './simulate.spec.js';
 
 /** The shadow roots of `root` and its descendants, nested ones included. */
 export function shadowRootsIn(root: Element | ShadowRoot): ShadowRoot[] {
@@ -58,6 +61,26 @@ export function allowMotion(): void {
   before(() => emulateMedia({ reducedMotion: 'no-preference' }));
   beforeEach(() => emulateMedia({ reducedMotion: 'no-preference' }));
   after(() => emulateMedia({ reducedMotion: 'reduce' }));
+}
+
+/**
+ * Runs `fn` in forced colors mode, then turns the mode off. `fn` gets the
+ * system `Highlight` color as the page resolves it.
+ */
+export async function withForcedColors<R>(
+  fn: (highlight: string) => R | Promise<R>
+): Promise<R> {
+  const probe = document.createElement('div');
+  probe.style.color = 'Highlight';
+  document.body.append(probe);
+
+  try {
+    await emulateMedia({ forcedColors: 'active' });
+    return await fn(getComputedStyle(probe).color);
+  } finally {
+    probe.remove();
+    await emulateMedia({ forcedColors: 'none' });
+  }
 }
 
 /** Returns the animations of the `::backdrop` of a dialog. */
@@ -186,6 +209,30 @@ export function isMirrored(element: Element): boolean {
 
 export function isFocused(element?: Element): boolean {
   return element ? element.matches(':focus') : false;
+}
+
+/**
+ * Focuses `host` from the keyboard in forced colors mode and checks that its
+ * focused `part` has a 2px outline in the system `Highlight` color.
+ */
+export async function expectForcedColorsFocusOutline(
+  host: ReactiveElement,
+  part: string
+): Promise<void> {
+  await withForcedColors(async (highlight) => {
+    host.focus();
+    simulateKeyboard(host, tabKey);
+    await host.updateComplete;
+
+    const style = getComputedStyle(
+      host.renderRoot.querySelector(`[part~='${part}'][part~='focused']`)!
+    );
+
+    expect(
+      `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+    ).to.equal(`solid 2px ${highlight}`);
+    expect(style.outlineOffset).to.equal('-1px');
+  });
 }
 
 /**

@@ -62,6 +62,7 @@
 |      11 | 2026-11-25 | The `defaultValue` row has the JSDoc wording |
 |      12 | 2026-11-25 | The first render shows the slotted content, and draws no default symbols next to projected ones |
 |      13 | 2026-11-27 | Test scenarios mirror the `Without attributes` and `Default value` blocks |
+|      14 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

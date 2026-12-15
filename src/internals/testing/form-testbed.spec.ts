@@ -23,6 +23,44 @@ export function createFormAssociatedTestBed<T extends IgcFormControl>(
 
 const initialFormData = Object.freeze(new FormData());
 
+export type CapturedSubmit = {
+  submitter: HTMLButtonElement | null;
+  data: FormData;
+};
+
+/** Cancels each submit of `form` and records it until the returned stop runs. */
+function recordSubmits(
+  form: HTMLFormElement,
+  record: (event: SubmitEvent) => void
+): () => void {
+  const handler = (event: SubmitEvent): void => {
+    event.preventDefault();
+    record(event);
+  };
+
+  form.addEventListener('submit', handler);
+  return () => form.removeEventListener('submit', handler);
+}
+
+/** Runs `action` and returns the submit it causes, read during the submit. */
+export function captureSubmit(
+  form: HTMLFormElement,
+  action: () => unknown
+): CapturedSubmit | undefined {
+  let submit: CapturedSubmit | undefined;
+  const stop = recordSubmits(form, (event) => {
+    const submitter = event.submitter as HTMLButtonElement | null;
+    submit = { submitter, data: new FormData(form, submitter) };
+  });
+
+  try {
+    action();
+  } finally {
+    stop();
+  }
+  return submit;
+}
+
 class FormAssociatedTestBed<T extends IgcFormControl> {
   private _element!: T;
   private _template: TemplateResult;
@@ -70,19 +108,10 @@ class FormAssociatedTestBed<T extends IgcFormControl> {
    * sentinel when validation fails.
    */
   public submit(): FormData {
-    let data = initialFormData;
-
-    this.form.addEventListener(
-      'submit',
-      (e) => {
-        e.preventDefault();
-        data = new FormData(this.form);
-      },
-      { once: true }
+    return (
+      captureSubmit(this.form, () => this.form.requestSubmit())?.data ??
+      initialFormData
     );
-
-    this.form.requestSubmit();
-    return data;
   }
 
   /**
@@ -100,6 +129,7 @@ class FormAssociatedTestBed<T extends IgcFormControl> {
       called = true;
     };
 
+    // The listener stays until a submit, so it also cancels a later one.
     this.form.addEventListener('submit', handler, { once: true });
     element.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -118,16 +148,12 @@ class FormAssociatedTestBed<T extends IgcFormControl> {
    */
   public async pressEnter(target: HTMLElement = this.element): Promise<number> {
     let count = 0;
-    const handler = (event: SubmitEvent) => {
-      event.preventDefault();
-      count++;
-    };
 
     target.focus();
-    this.form.addEventListener('submit', handler);
+    const stop = recordSubmits(this.form, () => count++);
     await sendKeys({ press: enterKey });
     await aTimeout(0);
-    this.form.removeEventListener('submit', handler);
+    stop();
     return count;
   }
 

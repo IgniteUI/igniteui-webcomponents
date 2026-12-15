@@ -8,6 +8,7 @@ import {
   partition,
   sameItems,
   startsWith,
+  syncSet,
 } from './arrays.js';
 
 describe('Array utilities', () => {
@@ -107,6 +108,38 @@ describe('Array utilities', () => {
       expect(startsWith([a, b, c], [a, c])).to.be.false;
       expect(startsWith([a], [{}])).to.be.false;
       expect(startsWith([a], [a, undefined])).to.be.false;
+    });
+  });
+
+  describe('syncSet', () => {
+    it('removes the items that next lacks, then adds the new ones', () => {
+      const current = new Set([1, 2, 3]);
+      const calls: string[] = [];
+
+      syncSet(
+        current,
+        new Set([2, 3, 4]),
+        (item) => {
+          calls.push(`-${item}`);
+          current.delete(item);
+        },
+        (item) => {
+          calls.push(`+${item}`);
+          current.add(item);
+        }
+      );
+
+      expect(calls).to.eql(['-1', '+4']);
+      expect([...current]).to.eql([2, 3, 4]);
+    });
+
+    it('calls nothing for equal sets', () => {
+      const calls: number[] = [];
+      const push = (item: number) => calls.push(item);
+
+      syncSet(new Set([1, 2]), new Set([2, 1]), push, push);
+
+      expect(calls).to.be.empty;
     });
   });
 });

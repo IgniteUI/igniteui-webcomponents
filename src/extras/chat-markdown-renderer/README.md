@@ -55,6 +55,23 @@ const html = await renderer.parse('**Hello**');
 | `noHighlighter`     | `boolean`                                      | `false`                                         | Turns off the highlighting, so shiki does not load.                                           |
 | `colorReplacements` | `Record<string, string>`                       | Not set                                         | Maps the hex colors of the theme to CSS variables, for all themes.                            |
 | `sanitizer`         | `(html: string) => string`                     | DOMPurify                                       | Replaces the sanitizer. It must make the HTML safe, because the chat renders it as is.        |
+| `copyButton`        | `boolean`                                      | `false`                                         | Adds a copy button to each code block. See [Copy button](#copy-button).                       |
+
+## Copy button
+
+With `copyButton: true`, each preformatted block, such as a code block, gets a copy button. The renderer wraps the
+`<pre>` in `igc-copy-to-clipboard` with `format="preserve"` after the sanitizer runs, so a sanitizer does not remove
+it. The renderer loads and defines the component only with the option. Each button has the default name of the
+component, which follows the locale. Outside the chat, give `igc-copy-to-clipboard` the `max-width` of your `<pre>`
+styles, so that the button stays on the corner of the block.
+
+```ts
+const markdown = await createMarkdownRenderer({ copyButton: true });
+```
+
+A code block whose closing fence has not arrived yet, as in a reply that streams, gets its button when the fence
+arrives. While a message streams, the chat renders its HTML again for each chunk, so the hover and the focus of a copy
+button in that message reset at the next chunk. The other messages keep theirs.
 
 ## Links
 

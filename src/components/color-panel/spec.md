@@ -71,6 +71,7 @@
 |      12 | 2026-12-07 | A copy of a color within an 8-bit step of its gamut clamps its channels, so the `oklch` text of an 8-bit color reads back as that color |
 |      13 | 2026-12-08 | The copy and the eye dropper use the clipboard and the EyeDropper of the window that holds the panel, so they work in a popout |
 |      14 | 2026-12-08 | Test scenarios for a window without an EyeDropper, a click on a group label, the row keys without a focused swatch and the readout after a hydration |
+|      15 | 2026-12-10 | A live region announces the copy result; the copy button keeps its name; a copy that ends after a move shows its result |
 
 ## Overview
 
@@ -358,10 +359,11 @@ hue slider still names its hue, which is the hue of the canvas.
 #### Copy
 
 The copy button writes the value to the clipboard of the window that holds the panel, so a copy works also in a
-popout. After a copy, the button shows a check icon and the name "Copied"
-for one second. After a failure, it shows an error icon and the name "Copy failed". A copy without the clipboard API,
-as outside a secure context, fails. Only the latest copy shows its result, and a copy that ends after the panel leaves
-the page shows nothing. The panel has no live region, so a screen reader can miss the new name.
+popout. After a copy, the button shows a check icon for one second, and after a failure an error icon. A copy without
+the clipboard API, as outside a secure context, fails. A live region announces "Copied" or "Copy failed" 100 ms after
+the result, so the same result is announced again for the next copy. The button keeps its name. Only the latest copy
+shows its result. A copy that ends while the panel is out of the page shows nothing, and a copy that ends after the
+panel moves shows its result.
 
 #### Contrast
 
@@ -617,11 +619,12 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 
 ### Copy
 
-20. After a copy, the copy button shows the success icon and "Copied" for one second. After a failed copy, and without a
-    clipboard, it shows the error icon and "Copy failed".
+20. After a copy, the copy button shows the success icon for one second, and its live region announces "Copied" after
+    the gap. After a failed copy, and without a clipboard, it shows the error icon and announces "Copy failed". The
+    button keeps its name.
 21. A second copy restarts the timer, and only the result of the latest copy shows.
-22. A copy that ends after a disconnect shows nothing, and a disconnect shows the copy icon again. In a popout, the copy
-    writes to the clipboard of the popout.
+22. A copy that ends after a move shows its result, a copy that ends while the panel is removed shows nothing, and a
+    disconnect shows the copy icon again. In a popout, the copy writes to the clipboard of the popout.
 
 ### Swatches
 
@@ -699,7 +702,7 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 - The eye dropper button is rendered enabled only where the platform implements the `EyeDropper` API. Support is
   captured once, at construction time.
 - Copying to the clipboard depends on the `navigator.clipboard` API and a secure context. Where it is unavailable or
-  denied, the copy button shows "Copy failed".
+  denied, the copy button shows the error icon and the live region announces "Copy failed".
 - Color names are approximate. The rule that picks the words is the same in all locales; only the words and their
   order change.
 - The panel has no `disabled` property. To make it inactive, set `inert` on it.
@@ -731,8 +734,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
   display-p3 area and its "sRGB" label are hidden from assistive technology, and the panel announces nothing when the
   marker crosses the line.
 - The format select and the color value input have visually hidden labels.
-- The copy and eye dropper buttons expose visually hidden text. After a copy, the name of the copy button is "Copied"
-  or "Copy failed" for one second.
+- The copy and eye dropper buttons expose visually hidden text. A visually hidden `role="status"` region announces
+  "Copied" or "Copy failed" after a copy. The copy button keeps its name.
 - The swatch list is a `listbox` named "Color swatches". Each swatch is an `option` with `aria-selected`, named by its
   label or its color name. A swatch group is a `group` named by its label. The swatch mirrors its role and name onto
   content attributes, so that tools that read only attributes, such as axe, see them.

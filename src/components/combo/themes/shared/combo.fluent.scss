@@ -1,12 +1,15 @@
+@use 'sass:map';
 @use 'styles/utilities' as *;
 @use '../light/themes' as *;
 @use 'components/dropdown/themes/light/themes' as dropdown-theme;
+@use 'components/skeleton/themes/light/themes' as skeleton;
 
 $theme: $fluent;
 $dropdown-theme: dropdown-theme.$fluent;
 
 :host {
     --component-size: var(--ig-size, #{var-get($theme, 'default-size')});
+    --_skeleton-radius: #{map.get(skeleton.$fluent, 'border-radius')};
     --combo-size: var(--component-size);
 
     ::part(helper-text) {

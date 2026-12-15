@@ -7,7 +7,10 @@ import {
 } from '@open-wc/testing';
 
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { captureSubmit } from '#internals/testing/form-testbed.spec.js';
+import { expectForcedColorsFocusOutline } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { defineComponents, IgcIconButtonComponent } from '../../index.js';
 
 describe('IconButton component', () => {
@@ -207,6 +210,21 @@ describe('IconButton component', () => {
         }
       );
     });
+
+    it('submits its form without the icon name', async () => {
+      const form = document.createElement('form');
+      el.replaceWith(form);
+      form.append(el);
+      el.type = 'submit';
+      el.name = 'biking';
+      await elementUpdated(el);
+
+      const submit = captureSubmit(form, () =>
+        simulateClick(el.renderRoot.querySelector('[part~="base"]')!)
+      );
+      expect(submit?.submitter).to.be.null;
+      expect(submit?.data.has('biking')).to.be.false;
+    });
   });
 
   it('applies all anchor specific properties to the wrapped base element', async () => {
@@ -248,6 +266,13 @@ describe('IconButton component', () => {
   ) => {
     return fixture<IgcIconButtonComponent>(html`${unsafeStatic(template)}`);
   };
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused icon button in the system highlight color', async () => {
+      el = await createIconButtonComponent();
+      await expectForcedColorsFocusOutline(el, 'base');
+    });
+  });
 
   runFocusBeforeRenderTests(
     html`<igc-icon-button aria-label="Label"></igc-icon-button>`

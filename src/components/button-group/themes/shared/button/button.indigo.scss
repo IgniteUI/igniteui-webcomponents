@@ -1,5 +1,6 @@
 @use 'styles/utilities' as *;
 @use '../../light/themes' as *;
+@use '../../parts' as *;
 
 $theme: $indigo;
 $group-item-border-thickness: rem(1px);
@@ -7,7 +8,7 @@ $group-item-border-thickness: rem(1px);
 :host {
     --button-icon: #{rem(16px)};
 
-    [part~='toggle'] {
+    #{$item-part} {
         @include type-style(body-2);
 
         min-height: $indigo-flat-btn-size;
@@ -19,7 +20,7 @@ $group-item-border-thickness: rem(1px);
         --size: var(--button-icon) !important;
     }
 
-    [part='toggle focused'] {
+    #{$item-focused-part} {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'idle-shadow-color');
 
         ::slotted(igc-icon) {
@@ -28,20 +29,26 @@ $group-item-border-thickness: rem(1px);
     }
 }
 
-:host(:hover) [part='toggle focused'],
-[part='toggle focused']:active {
+:host(:hover) #{$item-focused-part},
+#{$item-focused-part}:active {
     ::slotted(igc-icon) {
         color: var-get($theme, 'item-hover-icon-color');
     }
 }
 
-:host([selected]) [part='toggle focused'] {
+:host([selected]) #{$item-focused-part} {
     box-shadow: 0 0 0 rem(3px) var-get($theme, 'selected-shadow-color');
 }
 
 :host([selected]:disabled),
 :host([selected][disabled]) {
-    [part~='toggle'] {
+    #{$item-part} {
+        border: none;
+    }
+}
+
+:host([selected]:state(ig-group-disabled)) {
+    #{$item-part} {
         border: none;
     }
 }

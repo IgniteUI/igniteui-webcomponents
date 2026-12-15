@@ -24,6 +24,7 @@ export { default as IgcCircularProgressComponent } from './components/progress/c
 export { default as IgcCircularGradientComponent } from './components/progress/circular-gradient.js';
 export { default as IgcChipComponent } from './components/chip/chip.js';
 export { default as IgcComboComponent } from './components/combo/combo.js';
+export { default as IgcCopyToClipboardComponent } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export { default as IgcDatePickerComponent } from './components/date-picker/date-picker.js';
 export { default as IgcDateRangePickerComponent } from './components/date-range-picker/date-range-picker.js';
 export { default as IgcDateTimeInputComponent } from './components/date-time-input/date-time-input.js';
@@ -57,6 +58,7 @@ export { default as IgcRatingComponent } from './components/rating/rating.js';
 export { default as IgcRatingSymbolComponent } from './components/rating/rating-symbol.js';
 export { default as IgcRippleComponent } from './components/ripple/ripple.js';
 export { default as IgcRangeSliderComponent } from './components/slider/range-slider.js';
+export { default as IgcSkeletonComponent } from './components/skeleton/skeleton.js';
 export { default as IgcSnackbarComponent } from './components/snackbar/snackbar.js';
 export { default as IgcSliderComponent } from './components/slider/slider.js';
 export { default as IgcSliderLabelComponent } from './components/slider/slider-label.js';
@@ -126,6 +128,7 @@ export {
   type IChipResourceStrings,
   type IColorPickerResourceStrings,
   type IComboResourceStrings,
+  type ICopyToClipboardResourceStrings,
   type IDatePickerResourceStrings,
   type IDateRangePickerResourceStrings,
   type IDialogResourceStrings,
@@ -140,6 +143,7 @@ export {
   ChipResourceStringsEN,
   ColorPickerResourceStringsEN,
   ComboResourceStringsEN,
+  CopyToClipboardResourceStringsEN,
   DatePickerResourceStringsEN,
   DateRangePickerResourceStringsEN,
   DialogResourceStringsEN,
@@ -164,6 +168,7 @@ export type { IgcChipComponentEventMap } from './components/chip/chip.js';
 export type { IgcComboComponentEventMap } from './components/combo/types.js';
 export type { IgcColorPanelComponentEventMap } from './components/color-panel/color-panel.js';
 export type { IgcColorPickerComponentEventMap } from './components/color-picker/color-picker.js';
+export type { IgcCopyToClipboardComponentEventMap } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export type { IgcDatePickerComponentEventMap } from './components/date-picker/date-picker.js';
 export type { IgcDateRangePickerComponentEventMap } from './components/date-range-picker/date-range-picker.js';
 export type { IgcDateTimeInputComponentEventMap } from './components/date-time-input/date-time-input.js';
@@ -201,6 +206,7 @@ export type {
 } from './components/calendar/types.js';
 export { DateRangeType } from './components/calendar/types.js';
 export type { IgcCheckboxChangeEventArgs } from './components/checkbox/checkbox-base.js';
+export type { IgcCopyToClipboardEventArgs } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export { DatePart } from './components/date-time-input/date-part.js';
 export type { DatePartDeltas } from './components/date-time-input/date-part.js';
 export type {

@@ -22,6 +22,7 @@ import { registerMaterialIcons } from './story-icons.js';
 import {
   delay,
   formSubmitHandler,
+  initialsOf,
   renderInto,
   scrollingPanel,
   storyStyles,
@@ -232,12 +233,6 @@ const people: Person[] = [
   { id: 'omar', name: 'Omar Haddad', team: 'Operations' },
 ];
 
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map((part) => part[0])
-    .join('');
-
 // The combo renders the templates in its shadow root, where the styles of the
 // page do not apply, so the templates use inline styles.
 const muted = 'color: var(--ig-gray-700)';
@@ -245,7 +240,7 @@ const muted = 'color: var(--ig-gray-700)';
 const personTemplate: ComboItemTemplate<Person> = ({ item }) => html`
   <span style="display: flex; align-items: center; gap: 0.5rem">
     <igc-avatar
-      initials=${initials(item.name)}
+      initials=${initialsOf(item.name)}
       shape="circle"
       aria-hidden="true"
       style="--ig-avatar-size: 1.25rem"

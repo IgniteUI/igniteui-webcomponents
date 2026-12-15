@@ -66,6 +66,7 @@
 |      15 | 2026-11-25 | The first render shows the slotted content |
 |      16 | 2026-11-27 | Test scenarios mirror the `File Input component` block; its groups are subsections |
 |      17 | 2026-12-08 | Test scenario for `files` before the first render |
+|      18 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

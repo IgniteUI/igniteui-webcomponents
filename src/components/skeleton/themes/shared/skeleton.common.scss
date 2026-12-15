@@ -1,0 +1,8 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $material;
+
+[part~='shape'] {
+    @include skeleton-shape(var-get($theme, 'shape-color'), var-get($theme, 'border-radius'));
+}

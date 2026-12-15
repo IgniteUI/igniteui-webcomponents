@@ -30,6 +30,7 @@ export type ColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch';
 export type ColorPanelView = 'gradient' | 'swatches';
 export type ColorPickerMode = 'default' | 'input';
 export type ColorPickerSelectionCommit = 'immediate' | 'confirm';
+export type CopyToClipboardFormat = 'plain' | 'preserve';
 /* jsonAPIPlainObject */
 export type DateRangeValue = { start: Date | null; end: Date | null };
 export type DividerType = 'solid' | 'dashed';

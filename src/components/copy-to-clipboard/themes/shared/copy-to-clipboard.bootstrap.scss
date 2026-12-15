@@ -1,0 +1,34 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $bootstrap;
+
+[part~='button'] {
+    &::part(base):hover {
+        border-color: var-get($theme, 'hover-background');
+    }
+
+    &::part(base):active {
+        border-color: var-get($theme, 'active-background');
+    }
+
+    &::part(focused) {
+        border-color: var-get($theme, 'focus-background');
+    }
+
+    &::part(focused):hover {
+        border-color: var-get($theme, 'focus-hover-background');
+    }
+
+    &::part(focused):active {
+        border-color: var-get($theme, 'focus-active-background');
+    }
+}
+
+:host(:state(ig-success)) [part~='button']::part(base) {
+    border-color: var-get($theme, 'success-border-color');
+}
+
+:host(:state(ig-error)) [part~='button']::part(base) {
+    border-color: var-get($theme, 'error-border-color');
+}

@@ -1,31 +1,21 @@
-import {
-  html,
-  LitElement,
-  type PropertyValues,
-  type TemplateResult,
-} from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { addValueStateMotion } from '#animations/value-state.js';
-import {
-  type ButtonGroupContext,
-  buttonGroupContext,
-} from '#internals/context.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import {
   ariaBindings,
   hostAria,
 } from '#internals/controllers/aria-projection.js';
-import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
-import { bindIf } from '#internals/utils/lit.js';
-import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import { all } from '#themes/button-group/themes/button.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { nativeSemantics } from '../button/native-state.js';
+import { addButtonGroupMember } from './member.js';
 import { styles } from './themes/button.base.css.js';
 import { styles as shared } from './themes/shared/button/button.common.css.js';
 
@@ -39,6 +29,8 @@ import { styles as shared } from './themes/shared/button/button.common.css.js';
  *
  * @csspart toggle - The native button element.
  * @csspart focused - Added to the toggle part when the button has keyboard focus.
+ *
+ * @deprecated since 7.6.0. Use the `IgcButtonComponent` component in a button group instead.
  */
 @shadowOptions({ delegatesFocus: true })
 export default class IgcToggleButtonComponent extends HostAriaMixin(
@@ -53,11 +45,10 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   }
 
   private readonly _focusRingManager = addKeyboardFocusRing(this);
-  private readonly _context = addAsyncContextConsumer(this, buttonGroupContext);
-
-  private get _group(): ButtonGroupContext['instance'] | undefined {
-    return this._context.value?.instance;
-  }
+  private readonly _member = addButtonGroupMember(this, {
+    target: () => this._nativeButton,
+    standalone: true,
+  });
 
   @query('[part~="toggle"]', true)
   private readonly _nativeButton?: HTMLButtonElement;
@@ -90,34 +81,6 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   constructor() {
     super();
     addThemingController(this, all);
-    addValueStateMotion(this, {
-      target: () => this._nativeButton,
-      watch: () => [this.selected, this.disabled, this._group?.disabled],
-    });
-  }
-
-  public override disconnectedCallback(): void {
-    releaseTabIndex(this, this);
-    super.disconnectedCallback();
-  }
-
-  protected override willUpdate(): void {
-    const group = this._context.value;
-
-    if (!group || group.instance !== this.parentElement) {
-      return;
-    }
-
-    claimTabIndex(this, group.isTabStop(this) ? null : '-1', this);
-  }
-
-  protected override updated(changedProperties: PropertyValues<this>): void {
-    if (
-      changedProperties.has('selected') ||
-      changedProperties.has('disabled')
-    ) {
-      this._context.value?.syncState(this);
-    }
   }
 
   /* alternateName: focusComponent */
@@ -140,12 +103,11 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
   }
 
   protected override render(): TemplateResult {
-    const group = this._group;
-
-    // In a single selection group the button is a radio. The group can also disable it.
-    const isRadio = group != null && group.selection !== 'multiple';
-    const disabled = this.disabled || Boolean(group?.disabled);
-    const selectedState = this.selected ? 'true' : 'false';
+    // Outside a group, the button is a toggle button with a pressed state.
+    const native = nativeSemantics(this._member.nativeState, {
+      disabled: this.disabled,
+      pressed: this.selected ? 'true' : 'false',
+    });
 
     return html`
       <button
@@ -154,12 +116,12 @@ export default class IgcToggleButtonComponent extends HostAriaMixin(
           focused: this._focusRingManager.focused,
         })}
         type="button"
-        role=${bindIf(isRadio, 'radio')}
-        ?disabled=${disabled}
+        role=${ifDefined(native.role)}
+        ?disabled=${native.disabled}
         ${ariaBindings(hostAria(this))}
-        aria-checked=${bindIf(isRadio, selectedState)}
-        aria-pressed=${bindIf(!isRadio, selectedState)}
-        aria-disabled=${disabled}
+        aria-checked=${ifDefined(native.checked)}
+        aria-pressed=${ifDefined(native.pressed ?? undefined)}
+        aria-disabled=${native.disabled}
       >
         <slot></slot>
       </button>

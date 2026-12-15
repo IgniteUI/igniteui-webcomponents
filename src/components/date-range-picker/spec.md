@@ -123,6 +123,7 @@
 |      38 | 2026-12-02 | Another key from code with the same dates ends a dialog draft, as a value from code does |
 |      39 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 |      40 | 2026-12-08 | Test scenarios for a clear before the first connect, the max message, an edit when code sets or clears the range, a custom range without dates, editors that read an empty root, and a format without date parts |
+|      41 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

@@ -557,4 +557,143 @@ describe('Chat Markdown renderer', () => {
       });
     }
   });
+
+  describe('Copy button', () => {
+    const tagName = 'igc-copy-to-clipboard';
+
+    function copyButtons(result: DocumentFragment): Element[] {
+      return [...result.querySelectorAll(tagName)];
+    }
+
+    // No test before this block uses the option.
+    it('loads the component only with the option', async () => {
+      const plain = await setupMarkdownRenderer({ noHighlighter: true });
+
+      expect(customElements.get(tagName)).to.be.undefined;
+      expect(copyButtons(await parse(plain, codeBlock))).to.be.empty;
+
+      await setupMarkdownRenderer({ noHighlighter: true, copyButton: true });
+
+      expect(customElements.get(tagName)).to.exist;
+    });
+
+    describe('without the highlighter', () => {
+      let renderer: MarkdownRenderer;
+
+      before(async () => {
+        renderer = await setupMarkdownRenderer({
+          noHighlighter: true,
+          copyButton: true,
+        });
+      });
+
+      it('wraps each preformatted block, but not inline code', async () => {
+        const result = await parse(
+          renderer,
+          [
+            codeBlock,
+            '    indented code',
+            '<pre>raw HTML</pre>',
+            '- item\n\n  ```\n  in a list\n  ```',
+            '> ```\n> in a quote\n> ```',
+            'Some `inline code`.',
+          ].join('\n\n')
+        );
+        const buttons = copyButtons(result);
+
+        expect(buttons).to.have.length(5);
+        expect(result.querySelectorAll('pre')).to.have.length(5);
+        for (const button of buttons) {
+          expect(button.getAttribute('format')).to.equal('preserve');
+          expect(button.children).to.have.length(1);
+          expect(button.firstElementChild!.localName).to.equal('pre');
+        }
+        expect(result.querySelector('p > code')?.closest(tagName)).to.be.null;
+      });
+
+      it('wraps only the outer block of a block in another one', async () => {
+        const result = await parse(renderer, '<pre>a<pre>b</pre></pre>');
+
+        expect(copyButtons(result)).to.have.length(1);
+        expect(result.querySelectorAll('pre')).to.have.length(2);
+      });
+
+      it('adds no copy button to an open code block until its fence arrives', async () => {
+        const open = ['```typescript', code].join('\n');
+
+        expect(copyButtons(await parse(renderer, open))).to.be.empty;
+        expect(
+          copyButtons(await parse(renderer, `- item\n\n  \`\`\`\n  ${code}`))
+        ).to.be.empty;
+        expect(
+          copyButtons(await parse(renderer, `${open}\n\`\`\``))
+        ).to.have.length(1);
+
+        const result = await parse(renderer, `${codeBlock}\n\n${open}`);
+        const buttons = copyButtons(result);
+
+        expect(buttons).to.have.length(1);
+        expect(result.querySelectorAll('pre')).to.have.length(2);
+        expect(buttons[0].nextElementSibling?.localName).to.equal('pre');
+      });
+
+      it('finds the open code block of each text in the async mode of marked', async () => {
+        const custom = await setupMarkdownRenderer({
+          noHighlighter: true,
+          copyButton: true,
+        });
+        custom.marked.use({ async: true });
+
+        const [open, closed] = await Promise.all([
+          parse(custom, ['```typescript', code].join('\n')),
+          parse(custom, codeBlock),
+        ]);
+
+        expect(copyButtons(open)).to.be.empty;
+        expect(copyButtons(closed)).to.have.length(1);
+      });
+
+      it('keeps the HTML as it is without a preformatted block', async () => {
+        const markdown = 'Some **bold** text.';
+        const plain = await setupMarkdownRenderer({ noHighlighter: true });
+
+        expect(await renderer.parse(markdown)).to.equal(
+          await plain.parse(markdown)
+        );
+      });
+    });
+
+    it('wraps a highlighted block, and not an open one', async () => {
+      const renderer = await setupMarkdownRenderer({ copyButton: true });
+      const [button] = copyButtons(await parse(renderer, codeBlock));
+
+      expect(button.firstElementChild!.classList.contains('shiki')).to.be.true;
+
+      const open = await parse(renderer, ['```typescript', code].join('\n'));
+
+      expect(open.querySelector('pre.shiki')).to.exist;
+      expect(copyButtons(open)).to.be.empty;
+    });
+
+    it('copies the code of a block in a chat message', async () => {
+      const render = await createMarkdownRenderer({
+        noHighlighter: true,
+        copyButton: true,
+      });
+      const element = await fixture<HTMLElement>(
+        html`<div>
+          ${await render({ id: '1', text: codeBlock, sender: 'user' })}
+        </div>`
+      );
+      const button = element.querySelector(tagName)!;
+      const writeText = stub(navigator.clipboard, 'writeText').resolves();
+
+      try {
+        expect(await button.copy()).to.eql({ status: 'success', text: code });
+        expect(writeText).calledOnceWith(code);
+      } finally {
+        writeText.restore();
+      }
+    });
+  });
 });

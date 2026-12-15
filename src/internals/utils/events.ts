@@ -5,6 +5,15 @@ import { isElement } from './dom.js';
 import { isEventListenerObject, isString } from './types.js';
 
 /**
+ * The capture phase catches the scroll of each ancestor element. The `scroll`
+ * event is not cancelable, so a passive listener does not delay the scroll.
+ */
+export const SCROLL_LISTENER_OPTIONS: AddEventListenerOptions = {
+  capture: true,
+  passive: true,
+};
+
+/**
  * Finds the first element in the composed path of the event that matches the
  * predicate.
  *

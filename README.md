@@ -192,6 +192,7 @@ The extras are opt-in add-ons that build on the public API of the components. A 
 
 | Extra | Entry point | Use |
 | ----- | ----------- | --- |
+| [Chat assistant](./src/extras/chat-assistant/README.md) | `igniteui-webcomponents/extras/chat-assistant` | Binds a chat to an assistant, such as a model API, and streams its replies. |
 | [Chat Markdown renderer](./src/extras/chat-markdown-renderer/README.md) | `igniteui-webcomponents/extras` | Renders the chat messages from Markdown, with syntax highlighting. |
 | [Combo data source](./src/extras/combo-data-source/README.md) | `igniteui-webcomponents/extras/combo-data-source` | Binds a combo to a server that searches and pages. |
 | [QR payloads](./src/extras/qr-payloads/README.md) | `igniteui-webcomponents/extras/qr-payloads` | Builds QR code values for a Wi-Fi login, a contact card, a SEPA payment and a calendar event. |

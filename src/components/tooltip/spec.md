@@ -63,6 +63,7 @@
 |       9 | 2026-11-03 | White space between the tags no longer hides `message` |
 |      10 | 2026-11-25 | The first render shows the slotted content |
 |      11 | 2026-12-08 | Escape hides a tooltip in the window of an iframe |
+|      12 | 2026-12-11 | With a border on `base`, the arrow points at the anchor center, outside the border |
 
 ## Overview
 
@@ -502,39 +503,44 @@ The group runs with each position strategy forced.
 
 47. With `withArrow` and an aligned placement on an anchor wider than the tooltip, the arrow is 8 px from the end.
 48. With `withArrow`, the arrow is centered on the anchor on the first show.
+49. With `withArrow` and a border on the `base` part, the arrow is centered on the anchor outside the border, and
+    an aligned arrow is 8 px from the end, in the native and the fallback strategy.
 
 ### Behaviors tests
 
-49. Moving the pointer from the anchor onto the tooltip keeps it open.
-50. A tooltip open on the first render stays shown until an interaction.
-51. Setting `open` transitions without delays and animations.
-52. An event in both trigger lists is handled one time.
+50. Moving the pointer from the anchor onto the tooltip keeps it open.
+51. A tooltip open on the first render stays shown until an interaction.
+52. Setting `open` transitions without delays and animations.
+53. An event in both trigger lists is handled one time.
 
 ### State transitions
 
-53. Interrupted show and hide transitions settle in the correct final state. A change of `open` ends a queued or
+54. Interrupted show and hide transitions settle in the correct final state. A change of `open` ends a queued or
     running transition: the animation stops, the tooltip is not inert, the method resolves `false`, and no `igcOpened`
     or `igcClosed` follows. A change in an `igcOpening` handler also ends it, and `open = undefined` closes the
     tooltip. A set of the current value does not end a queued show or hide.
-54. The tooltip is inert while it is closed and during the animations. A hide trigger during the show animation ends
+55. The tooltip is inert while it is closed and during the animations. A hide trigger during the show animation ends
     the animation, and the tooltip is not inert during the hide delay, also after a change of `open` or a new show
     trigger. A show trigger keeps an `inert` that the application set.
 
 ### Events tests
 
-55. `igcOpening` and `igcClosing` are emitted and can be canceled to prevent the transition.
-56. `igcOpened` and `igcClosed` are emitted after the transition completes.
+56. `igcOpening` and `igcClosing` are emitted and can be canceled to prevent the transition.
+57. `igcOpened` and `igcClosed` are emitted after the transition completes.
 
 ### In another window
 
-57. <kbd>Escape</kbd> in the window of an iframe hides a tooltip there.
+58. <kbd>Escape</kbd> in the window of an iframe hides a tooltip there.
 
 ### Keyboard interaction tests
 
-58. <kbd>Escape</kbd> closes the last shown tooltip, including in sticky mode.
+59. <kbd>Escape</kbd> closes the last shown tooltip, including in sticky mode.
 
 ## Assumptions and limitations
 
+- The arrow is positioned against the popover container. A `position`, `transform`, `filter` or `contain` on
+  `::part(base)` makes the base its containing block, and a border on the base then moves the arrow. The show
+  animation scales the base, so a bordered arrow can be off by the border width while it runs.
 - The tooltip is not focusable and does not manage focus. Focus management, where a scenario needs it, is up to the
   application.
 - The delays apply only to end-user interaction; the imperative API is immediate.

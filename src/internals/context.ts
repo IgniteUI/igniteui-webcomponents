@@ -2,6 +2,7 @@ import { createContext } from '@lit/context';
 import type { Ref } from 'lit/directives/ref.js';
 import type IgcButtonGroupComponent from '../components/button-group/button-group.js';
 import type IgcToggleButtonComponent from '../components/button-group/toggle-button.js';
+import type IgcButtonComponent from '../components/button/button.js';
 import type IgcCarouselComponent from '../components/carousel/carousel.js';
 import type { ChatState } from '../components/chat/chat-state.js';
 import type { ColorModel } from '../components/color-picker/model.js';
@@ -14,6 +15,15 @@ import type {
   TabsHeaderPosition,
 } from '../components/types.js';
 
+/**
+ * A button that a button group manages. The next major version removes the
+ * toggle button here and in `$item-part` of the button group themes.
+ */
+export type ButtonGroupMember = IgcButtonComponent | IgcToggleButtonComponent;
+
+/** The selector of the {@link ButtonGroupMember} kinds. */
+export const BUTTON_GROUP_MEMBER_SELECTOR = 'igc-toggle-button, igc-button';
+
 export type ButtonGroupContext = {
   /** The `igc-button-group` instance. */
   instance: IgcButtonGroupComponent;
@@ -22,9 +32,9 @@ export type ButtonGroupContext = {
    * selection mode drops the previous selection, and the roving tab stop
    * moves off a button that can no longer hold it.
    */
-  syncState: (button: IgcToggleButtonComponent) => void;
+  syncState: (button: ButtonGroupMember) => void;
   /** Whether `button` is the tab stop of the group. */
-  isTabStop: (button: IgcToggleButtonComponent) => boolean;
+  isTabStop: (button: ButtonGroupMember) => boolean;
 };
 
 /** The roles of a list with keyboard navigation and of its items. */

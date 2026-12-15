@@ -26,6 +26,7 @@ import IgcColorSwatchGroupComponent from '../../components/color-panel/color-swa
 import IgcColorSwatchComponent from '../../components/color-panel/color-swatch.js';
 import IgcColorPickerComponent from '../../components/color-picker/color-picker.js';
 import IgcComboComponent from '../../components/combo/combo.js';
+import IgcCopyToClipboardComponent from '../../components/copy-to-clipboard/copy-to-clipboard.js';
 import IgcDatePickerComponent from '../../components/date-picker/date-picker.js';
 import IgcDateRangePickerComponent from '../../components/date-range-picker/date-range-picker.js';
 import IgcDateTimeInputComponent from '../../components/date-time-input/date-time-input.js';
@@ -61,6 +62,7 @@ import IgcSelectGroupComponent from '../../components/select/select-group.js';
 import IgcSelectHeaderComponent from '../../components/select/select-header.js';
 import IgcSelectItemComponent from '../../components/select/select-item.js';
 import IgcSelectComponent from '../../components/select/select.js';
+import IgcSkeletonComponent from '../../components/skeleton/skeleton.js';
 import IgcRangeSliderComponent from '../../components/slider/range-slider.js';
 import IgcSliderLabelComponent from '../../components/slider/slider-label.js';
 import IgcSliderComponent from '../../components/slider/slider.js';
@@ -112,6 +114,7 @@ const allComponents: IgniteComponent[] = [
   IgcColorSwatchGroupComponent,
   IgcFileInputComponent,
   IgcComboComponent,
+  IgcCopyToClipboardComponent,
   IgcDatePickerComponent,
   IgcDateRangePickerComponent,
   IgcDropdownComponent,
@@ -142,6 +145,7 @@ const allComponents: IgniteComponent[] = [
   IgcSelectHeaderComponent,
   IgcSelectItemComponent,
   IgcSelectComponent,
+  IgcSkeletonComponent,
   IgcTreeComponent,
   IgcTreeItemComponent,
   IgcSliderComponent,

@@ -67,6 +67,7 @@
 |      14 | 2026-11-27 | Test scenarios mirror the `Default value` block; TOC lists every scenario heading |
 |      15 | 2026-12-02 | `lower` follows `lowerBound` as `upper` follows `upperBound`; `null` unsets a thumb value; a meeting thumb or a value that is not a number keeps a thumb unset |
 |      16 | 2026-12-08 | Escape hides the label also in the window of an iframe |
+|      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

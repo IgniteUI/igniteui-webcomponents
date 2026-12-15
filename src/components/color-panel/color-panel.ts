@@ -18,6 +18,11 @@ import { resolveNaming } from '#internals/controllers/aria-projection.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addContextProvider } from '#internals/controllers/context-provider.js';
 import {
+  addCopyStatus,
+  COPY_STATUS_ICONS,
+  type CopyResult,
+} from '#internals/controllers/copy-status.js';
+import {
   addInternalsController,
   internalsOf,
 } from '#internals/controllers/internals.js';
@@ -43,7 +48,7 @@ import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { HydrationMixin } from '#internals/mixins/hydration.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
-import { createTimer, requestFrame } from '#internals/timing.js';
+import { requestFrame } from '#internals/timing.js';
 import { isEmpty } from '#internals/utils/arrays.js';
 import { windowOf } from '#internals/utils/element-window.js';
 import {
@@ -146,17 +151,11 @@ const colorChanged = (color: ColorModel, previous?: ColorModel): boolean =>
 /** The vertical distance in pixels within which two swatches share a row. */
 const ROW_TOLERANCE = 1;
 
-/** The icon and the name of the copy button in each status. */
-const COPY_STATUSES = {
-  copy: { icon: 'copy_content', labelKey: 'color_picker_copy' },
-  success: { icon: 'copy_success', labelKey: 'color_picker_copied' },
-  error: { icon: 'error', labelKey: 'color_picker_copy_failed' },
-} as const;
-
-type CopyStatus = keyof typeof COPY_STATUSES;
-
-/** How long the copy button shows the result of a copy, in milliseconds. */
-const COPY_RESET_DELAY = 1000;
+/** The announcement string of each copy result. */
+const COPY_ANNOUNCEMENTS = {
+  success: 'color_picker_copied',
+  error: 'color_picker_copy_failed',
+} as const satisfies Record<CopyResult, string>;
 
 /** The controls where Enter applies the draft of a color picker in the confirm mode. */
 const valueControls = `${IgcColorSwatchComponent.tagName}, ${IgcPickerCanvasComponent.tagName}, input[type="range"]`;
@@ -270,17 +269,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   @state({ hasChanged: colorChanged })
   private _contrastColor = ColorModel.empty();
 
-  @state()
-  private _copyStatus: CopyStatus = 'copy';
-
-  /** Only the latest copy in the page shows its result. */
-  private _copyId = 0;
-
-  private readonly _copyTimer = createTimer(
-    () => (this._copyStatus = 'copy'),
-    COPY_RESET_DELAY,
-    this
-  );
+  private readonly _copyStatus = addCopyStatus(this);
 
   private readonly _panelContext: ColorPanelContext = {
     noColorLabel: () => this.resourceStrings.color_picker_no_color,
@@ -501,13 +490,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   //#region Lit lifecycle methods
 
-  public override disconnectedCallback(): void {
-    this._copyId++;
-    this._copyTimer.stop();
-    this._copyStatus = 'copy';
-    super.disconnectedCallback();
-  }
-
   protected override update(props: PropertyValues<this>): void {
     this._applyColorProperties();
     super.update(props);
@@ -702,25 +684,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       .catch(() => {});
   }
 
-  private async _handleCopy(): Promise<void> {
-    const id = ++this._copyId;
-    // There is no clipboard outside a secure context or without a window.
-    const clipboard = windowOf(this)?.navigator.clipboard;
-    let status: CopyStatus = 'error';
-
-    if (clipboard) {
-      try {
-        await clipboard.writeText(this.value);
-        status = 'success';
-      } catch {
-        // The browser refused the write.
-      }
-    }
-
-    if (id === this._copyId) {
-      this._copyStatus = status;
-      this._copyTimer.start();
-    }
+  private _handleCopy(): void {
+    this._copyStatus.copy(this.value);
   }
 
   private _handleSwatchClick(event: Event): void {
@@ -739,10 +704,11 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     }
   }
 
-  private _handleViewSelect(event: CustomEvent<string>): void {
+  private _handleViewChange(event: CustomEvent<string[]>): void {
     stopPropagation(event);
 
-    this.activeView = event.detail as ColorPanelView;
+    // The switcher requires a selection, so it holds one view.
+    this.activeView = event.detail[0] as ColorPanelView;
     this._picker.value?.setActiveView(this.activeView);
   }
 
@@ -1149,16 +1115,21 @@ export default class IgcColorPanelComponent extends HydrationMixin(
 
   private _renderButtons(): TemplateResult {
     const strings = this.resourceStrings;
-    const copy = COPY_STATUSES[this._copyStatus];
+    const { status, announcement } = this._copyStatus;
 
     return html`
       <div part="buttons">
         ${this._renderIconButton(
           'copy',
-          copy.icon,
-          strings[copy.labelKey],
+          COPY_STATUS_ICONS[status],
+          strings.color_picker_copy,
           this._handleCopy
         )}
+        <igc-visually-hidden role="status"
+          >${
+            announcement ? strings[COPY_ANNOUNCEMENTS[announcement]] : nothing
+          }</igc-visually-hidden
+        >
         ${this._renderIconButton(
           'eye-dropper',
           'eye_dropper',
@@ -1305,7 +1276,8 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       <igc-button-group
         part="view-switcher"
         selection="single-required"
-        @igcSelect=${this._handleViewSelect}
+        @igcChange=${this._handleViewChange}
+        @igcSelect=${stopPropagation}
         @igcDeselect=${stopPropagation}
       >
         ${VIEWS.map(

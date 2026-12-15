@@ -72,6 +72,7 @@ This directory hosts two form-associated components that share the same base imp
 |      17 | 2026-12-08 | The `indeterminate` part on the control and the indicator, so a parent such as the combo can export it in Firefox |
 |      18 | 2026-12-08 | The checkbox and switch themes match the parts by token, and a stylelint rule keeps it so. A checked indeterminate checkbox keeps its styles |
 |      19 | 2026-12-08 | Test scenario for the required validation message |
+|      20 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 
 ## Overview
 

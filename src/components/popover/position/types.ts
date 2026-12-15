@@ -1,15 +1,6 @@
 import type { PopoverScrollStrategy, TooltipRect } from '../../types.js';
 import type { PopoverPlacement } from '../popover.js';
 
-/**
- * The capture phase catches the scroll of each ancestor element. The `scroll`
- * event is not cancelable, so a passive listener does not delay the scroll.
- */
-export const SCROLL_LISTENER_OPTIONS: AddEventListenerOptions = {
-  capture: true,
-  passive: true,
-};
-
 export type PopoverPositionStrategyMode = 'native' | 'floating';
 
 let forcedStrategy: PopoverPositionStrategyMode | undefined;

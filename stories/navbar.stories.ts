@@ -11,7 +11,13 @@ import {
 } from 'igniteui-webcomponents';
 import { html } from 'lit';
 import { registerMaterialIcons } from './story-icons.js';
-import { focusAfterUpdate, plural, renderInto, storyStyles } from './story.js';
+import {
+  focusAfterUpdate,
+  initialsOf,
+  plural,
+  renderInto,
+  storyStyles,
+} from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -357,12 +363,6 @@ const contacts = [
   { name: 'Omar Haddad', role: 'Support' },
   { name: 'Sofía Díaz', role: 'Legal' },
 ];
-
-const initialsOf = (name: string) =>
-  name
-    .split(' ')
-    .map((word) => word[0])
-    .join('');
 
 export const SearchMode: Story = {
   parameters: {

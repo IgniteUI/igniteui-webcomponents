@@ -16,6 +16,7 @@ import {
   finishAnimationsFor,
   frameFixture,
   getAnimationsFor,
+  painted,
 } from '#internals/testing/helpers.spec.js';
 import {
   simulateBlur,
@@ -1548,6 +1549,79 @@ describe('Tooltip', () => {
         1
       );
     });
+
+    for (const mode of ['native', 'fallback'] as const) {
+      const describeMode =
+        mode === 'native' && !canUseNative ? describe.skip : describe;
+
+      describeMode(`with a bordered base [${mode}]`, () => {
+        before(() => {
+          setPopoverPositionStrategy(
+            mode === 'fallback' ? 'floating' : 'native'
+          );
+        });
+
+        after(() => {
+          setPopoverPositionStrategy();
+        });
+
+        async function showBordered(
+          placement: IgcTooltipComponent['placement'],
+          anchorWidth: number
+        ): Promise<{ arrow: HTMLElement; base: HTMLElement; target: Element }> {
+          const container = await fixture(html`
+            <div style="padding: 200px">
+              <style>
+                igc-tooltip::part(base) {
+                  border: 10px solid;
+                }
+              </style>
+              <button id="target" style=${`width: ${anchorWidth}px`}>
+                Anchor
+              </button>
+              <igc-tooltip anchor="target" placement=${placement} with-arrow>
+                <div style="width: 160px">Hi</div>
+              </igc-tooltip>
+            </div>
+          `);
+          tooltip = container.querySelector(IgcTooltipComponent.tagName)!;
+
+          await tooltip.show();
+          await tooltip.renderRoot.querySelector('igc-popover')!.updateComplete;
+          await painted();
+
+          return {
+            arrow: tooltip.renderRoot.querySelector('#arrow')!,
+            base: tooltip.renderRoot.querySelector('[part~="base"]')!,
+            target: container.querySelector('#target')!,
+          };
+        }
+
+        it('centers the arrow on the anchor, outside the border', async () => {
+          const { arrow, base, target } = await showBordered('bottom', 40);
+
+          expect(getCenterPoint(arrow).x).to.be.closeTo(
+            getCenterPoint(target).x,
+            1
+          );
+          expect(arrow.getBoundingClientRect().bottom).to.be.closeTo(
+            base.getBoundingClientRect().top,
+            1
+          );
+        });
+
+        it('keeps the aligned arrow 8 px from the end', async () => {
+          const { arrow, base } = await showBordered('bottom-start', 400);
+
+          // The anchor center is past the tooltip end, so the arrow is at the
+          // end, 8 px off the rounded corner.
+          expect(
+            base.getBoundingClientRect().right -
+              arrow.getBoundingClientRect().right
+          ).to.be.closeTo(8, 1);
+        });
+      });
+    }
   });
 
   describe('Behaviors', () => {
