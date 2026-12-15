@@ -46,6 +46,7 @@ import {
   simulateScroll,
 } from '#internals/testing/simulate.spec.js';
 import { ValidityHelpers } from '#internals/testing/validity-helpers.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
 import { asPercent } from '#internals/utils/math.js';
 import IgcDialogComponent from '../dialog/dialog.js';
@@ -2948,6 +2949,20 @@ describe('Slider component', () => {
 
   runFocusBeforeRenderTests(html`<igc-slider></igc-slider>`);
   runFocusBeforeRenderTests(html`<igc-range-slider></igc-range-slider>`);
+
+  runSettingMotionTests<HTMLElement>({
+    template: html`<div>
+      <igc-slider></igc-slider>
+      <igc-range-slider></igc-range-slider>
+    </div>`,
+    settings: {
+      '`disabled` of the slider': (container) =>
+        (container.querySelector(IgcSliderComponent.tagName)!.disabled = true),
+      '`disabled` of the range slider': (container) =>
+        (container.querySelector(IgcRangeSliderComponent.tagName)!.disabled =
+          true),
+    },
+  });
 });
 
 function getDOM<T = HTMLElement>(slider: IgcSliderBaseComponent) {

@@ -1,4 +1,4 @@
-import { expect, nextFrame, oneEvent } from '@open-wc/testing';
+import { expect, oneEvent } from '@open-wc/testing';
 import {
   definedTags,
   fixtureTag,
@@ -116,10 +116,14 @@ function sameSheets(a: CSSStyleSheet[][], b: CSSStyleSheet[][]): boolean {
   );
 }
 
-/** Lets the updates and the frame callbacks after a move run. */
-async function settle(): Promise<void> {
-  await nextFrame();
-  await nextFrame();
+/**
+ * Lets the updates and the frame callbacks after a move run in `view`. Two
+ * frames also end the instant marks of a theme switch there.
+ */
+async function settle(view: Window = window): Promise<void> {
+  for (let frame = 0; frame < 2; frame++) {
+    await new Promise((resolve) => view.requestAnimationFrame(resolve));
+  }
 }
 
 /** Collects the errors and rejections that `view` reports until the returned stop. */
@@ -177,6 +181,7 @@ describe('Cross-window moves', () => {
 
             configureTheme('material');
             await settle();
+            await settle(testWindow.view);
 
             expect(
               styleDiff(styleSnapshot(container), styleSnapshot(reference)),

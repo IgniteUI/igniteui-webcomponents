@@ -48,6 +48,7 @@
 |       2 | 2026-12-08 | Theme: `igniteui-theming` schema for every theme; `--ig-skeleton-border-radius` replaces `--border-radius` and the fallback radius; shapes keep a border in forced colors; `breathe` scales 1/1.02 → 1, so the shapes stay inside their elements |
 |       3 | 2026-12-11 | Another window: the shapes measure on the frames of the window that holds the host, and only web font loads in its document trigger a measurement; scenario 39 |
 |       4 | 2026-12-11 | One measurement when loading starts or after a move: a first resize report at the measured size starts none; scenarios 32, 34, 42 and 43 |
+|       5 | 2026-12-15 | The sources report a change of their border box, so a new padding or border of a source updates its shape; scenario 33 |
 
 ## Overview
 
@@ -287,9 +288,9 @@ The block turns motion on with `allowMotion()`.
     scroll, and a shadow root keeps its scroll listener across measurements. Two slots under one clipping shadow
     element both clip. The clip is the padding box. Paint containment clips, and the hidden overflow of an inline
     element does not. The DOM utilities test the clip of each axis.
-33. Live updates in a fixed-size host: added content, attribute changes, text changes, source resizes, a zero-size
-    source that grows and a web font load all update the shapes. Text in the host reflows its shapes when only the host
-    resizes.
+33. Live updates in a fixed-size host: added content, attribute changes, text changes, source resizes, a new padding of
+    a source, a zero-size source that grows and a web font load all update the shapes. Text in the host reflows its
+    shapes when only the host resizes.
 34. The size that the component expects for the first resize report of a source matches that report: a box with
     padding and a border, inline text and a link (no box of their own), `display: contents`, vertical text, an inline
     image, an inline SVG and an inline input, inside a scaled ancestor, also zoomed where the engine has
@@ -363,13 +364,15 @@ The block turns motion on with `allowMotion()`.
   The layer clips the other sides. `breathe` peaks at the size of the source, so the layer cuts no shape there, and
   the shapes add no scrollable overflow. In vertical text with `direction: rtl`, the top side is the inline-end side, so
   in a scroll container the room above the shapes can add up to 32px of scrollable overflow.
-- While loading, every change in the content, every resize of the host or of a rendered content element, every scroll in
-  the content and every web font load in the document that holds the host triggers a measurement, at most once for each
-  animation frame of its window. The first resize report of an element that a measurement starts to observe, also
-  after a reconnect, triggers none when its size is the size of that measurement. Under a zoom, an engine without
-  `currentCSSZoom` (Safari before 26.4) measures again. After a move into another window, such as a popout, that
-  window applies. While idle or disconnected, the component observes and listens to nothing. A change outside the host
-  that moves the content but resizes nothing in it, for example a new `dir` on an ancestor, is not tracked.
+- While loading, every change in the content, every change of the border box of the host or of a rendered content
+  element (a new padding or border included), every scroll in the content and every web font load in the document that
+  holds the host triggers a measurement, at most once for each animation frame of its window. The first resize report of
+  an element that a measurement starts to observe, also after a reconnect, triggers none when its size is the size of
+  that measurement. Under a zoom, an engine without `currentCSSZoom` (Safari before 26.4) measures again. After a move
+  into another window, such as a popout, that window applies. While idle or disconnected, the component observes and
+  listens to nothing. A change outside the host that moves the content but resizes nothing in it, for example a new
+  `dir` on an ancestor, is not tracked. A new padding or border from a style rule on an element with a fixed border box
+  (`box-sizing: border-box` and a set size) moves its content but changes no border box, so it is not tracked either.
 - Each shape is a separate element. Content with many leaves renders as many shapes, each with its own running
   animation.
 - The `revealing` state ends when the animations of the content part end, so a reveal restyled with a longer

@@ -13,7 +13,7 @@ import {
 import { cache } from 'lit/directives/cache.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from 'lit/directives/style-map.js';
-import { markInstant } from '#animations/value-state.js';
+import { addSettingMotion, markInstant } from '#animations/instant.js';
 import { tabsHeaderPositionContext } from '#internals/context.js';
 import { addContextProvider } from '#internals/controllers/context-provider.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
@@ -227,6 +227,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     });
 
     addThemingController(this, all);
+    addSettingMotion(this, () => [this.alignment]);
 
     addContextProvider(this, {
       context: tabsHeaderPositionContext,

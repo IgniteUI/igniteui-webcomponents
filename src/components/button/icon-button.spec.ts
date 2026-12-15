@@ -8,9 +8,13 @@ import {
 
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import { captureSubmit } from '#internals/testing/form-testbed.spec.js';
-import { expectForcedColorsFocusOutline } from '#internals/testing/helpers.spec.js';
+import {
+  expectForcedColorsFocusOutline,
+  hoverWithMouse,
+} from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { defineComponents, IgcIconButtonComponent } from '../../index.js';
 
 describe('IconButton component', () => {
@@ -277,4 +281,13 @@ describe('IconButton component', () => {
   runFocusBeforeRenderTests(
     html`<igc-icon-button aria-label="Label"></igc-icon-button>`
   );
+
+  runSettingMotionTests<IgcIconButtonComponent>({
+    template: html`<igc-icon-button></igc-icon-button>`,
+    settings: {
+      '`disabled`': (button) => (button.disabled = true),
+      '`variant`': (button) => (button.variant = 'outlined'),
+    },
+    changeByUser: (button) => hoverWithMouse(button),
+  });
 });

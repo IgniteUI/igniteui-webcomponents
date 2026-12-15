@@ -31,7 +31,10 @@ import {
   runValidationContainerTests,
   type ValidationContainerTestsParams,
 } from '#internals/testing/validity-helpers.spec.js';
-import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
+import {
+  runSettingMotionTests,
+  runValueStateMotionTests,
+} from '#internals/testing/value-state.spec.js';
 import { configureTheme } from '#theming/config.js';
 import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
 import IgcTextareaComponent from './textarea.js';
@@ -893,5 +896,14 @@ describe('Textarea component', () => {
         value: 'Value',
       });
     },
+  });
+
+  // Only the Indigo theme styles `readonly`.
+  runSettingMotionTests<IgcTextareaComponent>({
+    template: html`<igc-textarea label="Label"></igc-textarea>`,
+    settings: {
+      '`readOnly`': (textarea) => (textarea.readOnly = true),
+    },
+    theme: 'indigo',
   });
 });

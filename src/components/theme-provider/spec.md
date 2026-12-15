@@ -45,6 +45,7 @@
 |       4 | 2026-11-27 | `hidden` hides the provider and its content                |
 |       5 | 2026-11-27 | The `Default` test scenarios are `Defaults and attributes`, as their `describe` block |
 |       6 | 2026-12-02 | Components take the scrollbar colors of the provider theme |
+|       7 | 2026-12-15 | A switch of `theme` or `variant` restyles the components at once |
 
 ## Overview
 
@@ -98,7 +99,9 @@ As a developer, I expect to be able to:
 
 ### End-user experience
 
-The provider itself renders nothing: it wraps content that takes the look of the theme it provides.
+The provider itself renders nothing: it wraps content that takes the look of the theme it provides. A switch of
+`theme` or `variant` restyles that content at once, with no transitions, as `configureTheme()` does for the page. The
+transitions turn back on in the first frame with no change from code.
 
 ### Developer experience
 
@@ -246,6 +249,8 @@ None applicable.
 ### Not covered by the suite
 
 - The visual result of a theme is not asserted here; the provider is covered for the context it supplies.
+- The theming controller suite (`src/theming/theming-controller.spec.ts`) covers the at-once switch, through
+  `configureTheme()` and through a provider.
 - The scoped theme variables of [Colors, typography and elevations](#colors-typography-and-elevations) are application
   CSS, not behavior of the provider.
 

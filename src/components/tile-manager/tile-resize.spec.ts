@@ -12,6 +12,7 @@ import { escapeKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
+  hasCSSZoom,
   viewTransitionComplete,
 } from '#internals/testing/helpers.spec.js';
 import {
@@ -1008,6 +1009,105 @@ describe('Tile resize', () => {
         });
       });
     }
+  });
+
+  describe('Resize under CSS zoom', () => {
+    const ZOOM = 2;
+
+    /** One track and its gap on each axis, and the gap, in viewport pixels. */
+    let track: { column: number; row: number; gap: number };
+
+    beforeEach(async function () {
+      if (!hasCSSZoom) {
+        this.skip();
+      }
+
+      const container = await fixture<HTMLElement>(html`
+        <div style="zoom: ${ZOOM}; width: 400px">
+          <igc-tile-manager
+            column-count="4"
+            gap="10px"
+            min-row-height="100px"
+            resize-mode="always"
+          >
+            ${Array.from(range(8)).map(
+              (i) => html`<igc-tile id="tile${i}">${i + 1}</igc-tile>`
+            )}
+          </igc-tile-manager>
+        </div>
+      `);
+      tileManager = container.querySelector('igc-tile-manager')!;
+      tileManagerStyles = getComputedStyle(
+        tileManager.shadowRoot!.querySelector('[part~="base"]')!
+      );
+
+      const gap = Number.parseFloat(tileManagerStyles.columnGap);
+      track = {
+        column: ZOOM * (Number.parseFloat(firstOf(getColumns())) + gap),
+        row: ZOOM * (Number.parseFloat(firstOf(getRows())) + gap),
+        gap: ZOOM * gap,
+      };
+    });
+
+    async function resize(
+      tile: IgcTileComponent,
+      handle: 'side' | 'bottom',
+      to: PointerEventInit
+    ): Promise<DOMRect> {
+      const adorner = getTileDOM(tile).adorners[handle];
+
+      simulatePointerDown(adorner);
+      await elementUpdated(tile);
+      simulatePointerMove(adorner, to);
+      await elementUpdated(tile);
+
+      const ghostRect = getTileDOM(tile).ghostElement.getBoundingClientRect();
+
+      simulateLostPointerCapture(adorner);
+      await viewTransitionComplete();
+      return ghostRect;
+    }
+
+    it('grows an auto-placed tile by the tracks that the pointer covers', async () => {
+      const tile = getTiles()[1];
+      const { right } = tile.getBoundingClientRect();
+
+      await resize(tile, 'side', { clientX: right + track.column });
+
+      expect(tile.colSpan).to.equal(2);
+      expect(tile.rowSpan).to.equal(1);
+    });
+
+    it('grows an auto-placed tile in the second row by one row', async () => {
+      const tile = getTiles()[5];
+      const { bottom } = tile.getBoundingClientRect();
+
+      await resize(tile, 'bottom', { clientY: bottom + track.row });
+
+      expect(tile.rowSpan).to.equal(2);
+      expect(tile.colSpan).to.equal(1);
+    });
+
+    it('keeps the span of an auto-placed tile in the last column', async () => {
+      const tile = getTiles()[3];
+      const { right } = tile.getBoundingClientRect();
+
+      await resize(tile, 'side', { clientX: right + track.column });
+
+      expect(tile.colSpan).to.equal(1);
+      expect(tile.rowSpan).to.equal(1);
+    });
+
+    it('snaps the ghost to the zoomed tracks', async () => {
+      const tile = firstOf(getTiles());
+      const { left } = tile.getBoundingClientRect();
+      const ghostRect = await resize(tile, 'side', {
+        clientX: left + track.column * 1.7,
+      });
+
+      expect(ghostRect.width).to.be.closeTo(track.column * 2 - track.gap, 1);
+      expect(tile.colSpan).to.equal(2);
+    });
   });
 });
 

@@ -1,5 +1,6 @@
 import { html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
+import { addSettingMotion } from '#animations/instant.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { requestSubmitAs } from '#internals/utils/dom.js';
 import { all } from '#themes/button/themes/button/themes.js';
@@ -89,6 +90,11 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
   public selected = false;
 
   //#endregion
+
+  constructor() {
+    super();
+    addSettingMotion(this, () => [this.disabled, this.variant]);
+  }
 
   //#region Lit lifecycle methods
 

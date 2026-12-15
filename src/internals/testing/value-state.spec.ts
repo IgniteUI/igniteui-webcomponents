@@ -1,6 +1,7 @@
 import { expect, fixture, nextFrame } from '@open-wc/testing';
 import { emulateMedia, resetMouse } from '@web/test-runner-commands';
 import type { LitElement, TemplateResult } from 'lit';
+import type { Theme } from '#theming/types.js';
 import { allowMotion, elementsIn, painted } from './helpers.spec.js';
 import { transitionsIn, withTheme } from './motion.spec.js';
 
@@ -55,6 +56,26 @@ export interface ValueStateMotionConfig<T extends LitElement> {
 }
 
 /**
+ * The transitions that run in the fixture of `template` in `theme` once
+ * `change` paints. `control` returns the control when the template wraps it.
+ */
+function transitionsAfter<T extends Element>(
+  theme: Theme,
+  template: TemplateResult,
+  change: (control: T) => unknown,
+  control?: (fixture: HTMLElement) => T
+): Promise<string[]> {
+  return withTheme(theme, async () => {
+    const container = await fixture<HTMLElement>(template);
+    const target = control?.(container) ?? (container as unknown as T);
+    await painted();
+    await change(target);
+    await painted();
+    return transitionsIn(container);
+  });
+}
+
+/**
  * Checks the motion rule of a control with value state in the Material theme:
  * only a change by the user animates; a change from code and the first render
  * show at once; reduced motion turns the transitions off.
@@ -62,49 +83,78 @@ export interface ValueStateMotionConfig<T extends LitElement> {
 export function runValueStateMotionTests<T extends LitElement>(
   config: ValueStateMotionConfig<T>
 ): void {
-  async function render(template: TemplateResult): Promise<{
-    container: HTMLElement;
-    control: T;
-  }> {
-    const container = await fixture<HTMLElement>(template);
-    const control = config.control?.(container) ?? (container as T);
-    await painted();
-    return { container, control };
-  }
-
-  const transitionsAfter = (change: (control: T) => unknown) =>
-    withTheme('material', async () => {
-      const { container, control } = await render(config.template);
-      await change(control);
-      await painted();
-      return transitionsIn(container);
-    });
+  const transitionsAfterChange = (change: (control: T) => unknown) =>
+    transitionsAfter('material', config.template, change, config.control);
 
   describe('Value state motion', () => {
     allowMotion();
     afterEach(() => resetMouse());
 
     it('animates a change by the user', async () => {
-      const transitions = await transitionsAfter(config.changeByUser);
+      const transitions = await transitionsAfterChange(config.changeByUser);
 
       expect(transitions).to.not.be.empty;
       expect(transitions).to.include.members(config.userTransitions ?? []);
     });
 
     it('shows a change from code at once', async () => {
-      expect(await transitionsAfter(config.changeFromCode)).to.eql([]);
+      expect(await transitionsAfterChange(config.changeFromCode)).to.eql([]);
     });
 
     it('shows the first render at once', async () => {
       await withTheme('material', async () => {
-        const { container } = await render(config.changedTemplate);
+        const container = await fixture<HTMLElement>(config.changedTemplate);
+        await painted();
         expect(transitionsIn(container)).to.eql([]);
       });
     });
 
     it('turns the transitions off with reduced motion', async () => {
       await emulateMedia({ reducedMotion: 'reduce' });
-      expect(await transitionsAfter(config.changeByUser)).to.eql([]);
+      expect(await transitionsAfterChange(config.changeByUser)).to.eql([]);
     });
+  });
+}
+
+export interface SettingMotionConfig<T extends Element> {
+  /** The component before the changes. */
+  template: TemplateResult;
+  /** A change from code of each setting, by a name such as `` `disabled` ``. */
+  settings: Record<string, (control: T) => unknown>;
+  /** A user interaction that still animates, such as a hover. */
+  changeByUser?: (control: T) => unknown;
+  /** The theme whose styles fade the settings. Defaults to Material. */
+  theme?: Theme;
+}
+
+/**
+ * Checks the motion rule of the settings of a component, such as `disabled`
+ * or a variant: a change from code shows at once, and a user interaction
+ * still animates.
+ */
+export function runSettingMotionTests<T extends Element = LitElement>({
+  template,
+  settings,
+  changeByUser,
+  theme = 'material',
+}: SettingMotionConfig<T>): void {
+  const transitionsAfterChange = (change: (control: T) => unknown) =>
+    transitionsAfter(theme, template, change);
+
+  describe('Setting motion', () => {
+    allowMotion();
+    afterEach(() => resetMouse());
+
+    for (const [name, change] of Object.entries(settings)) {
+      it(`shows a change of ${name} at once`, async () => {
+        expect(await transitionsAfterChange(change)).to.eql([]);
+      });
+    }
+
+    if (changeByUser) {
+      it('animates a change by the user', async () => {
+        expect(await transitionsAfterChange(changeByUser)).to.not.be.empty;
+      });
+    }
   });
 }

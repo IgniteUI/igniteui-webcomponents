@@ -2,7 +2,7 @@ import type {
   ResizeDirection,
   ResizeState,
 } from '#internals/directives/resize.js';
-import { resolveCssLength } from '#internals/utils/dom.js';
+import { getCSSZoom, resolveCssLength } from '#internals/utils/dom.js';
 import { asNumber } from '#internals/utils/math.js';
 import {
   calculatePosition,
@@ -63,11 +63,13 @@ function parseTileGridRect(tile: IgcTileComponent): TileGridPosition {
  * Reads the axes of the grid, each with its own gap. A percentage gap resolves
  * against the content box. Only rows need a minimum size, because a column
  * span stops at the last column. `--min-row-height` computes to its authored
- * text, such as `10rem`, so it is resolved to pixels.
+ * text, such as `10rem`, so it is resolved to pixels. The sizes are scaled by
+ * `zoom` to viewport pixels, the unit of the pointer and the rectangles.
  */
 function parseTileParentGrid(
   grid: HTMLElement,
-  computed: CSSStyleDeclaration
+  computed: CSSStyleDeclaration,
+  zoom: number
 ): Record<ResizeAxis, ResizeAxisState> {
   const { columnGap, rowGap, gridTemplateColumns, gridTemplateRows } = computed;
   const { paddingLeft, paddingRight, paddingTop, paddingBottom } = computed;
@@ -77,20 +79,22 @@ function parseTileParentGrid(
   const height =
     grid.clientHeight - asNumber(paddingTop) - asNumber(paddingBottom);
 
+  const toViewport = (size: number) => size * zoom;
+
   return {
     column: createAxisState(
       {
-        entries: parseTrackSizes(gridTemplateColumns),
+        entries: parseTrackSizes(gridTemplateColumns).map(toViewport),
         minSize: 0,
       },
-      resolveCssLength(grid, columnGap, width)
+      toViewport(resolveCssLength(grid, columnGap, width))
     ),
     row: createAxisState(
       {
-        entries: parseTrackSizes(gridTemplateRows),
-        minSize: resolveCssLength(grid, minRowHeight),
+        entries: parseTrackSizes(gridTemplateRows).map(toViewport),
+        minSize: toViewport(resolveCssLength(grid, minRowHeight)),
       },
-      resolveCssLength(grid, rowGap, height)
+      toViewport(resolveCssLength(grid, rowGap, height))
     ),
   };
 }
@@ -128,11 +132,12 @@ class TileResizeState {
     grid: HTMLElement
   ): void {
     const computed = getComputedStyle(grid);
+    const zoom = getCSSZoom(grid);
 
     this._hasColStart = tile.colStart !== null;
     this._position = parseTileGridRect(tile);
-    this._axes = parseTileParentGrid(grid, computed);
-    this._calculateTileStartPosition(grid, tileRect, computed);
+    this._axes = parseTileParentGrid(grid, computed, zoom);
+    this._calculateTileStartPosition(grid, tileRect, computed, zoom);
   }
 
   /**
@@ -198,7 +203,8 @@ class TileResizeState {
   private _calculateTileStartPosition(
     grid: HTMLElement,
     tileRect: DOMRect,
-    computed: CSSStyleDeclaration
+    computed: CSSStyleDeclaration,
+    zoom: number
   ): void {
     const { column, row } = this._position;
 
@@ -216,7 +222,7 @@ class TileResizeState {
           : tileRect.left - gridRect.left;
 
       column.start = calculatePosition(
-        offset - asNumber(computed.paddingInlineStart),
+        offset - asNumber(computed.paddingInlineStart) * zoom,
         this._axes.column.dimension.entries,
         this._axes.column.gap
       );
@@ -224,7 +230,7 @@ class TileResizeState {
 
     if (row.start < 0) {
       row.start = calculatePosition(
-        tileRect.top - gridRect.top - asNumber(computed.paddingTop),
+        tileRect.top - gridRect.top - asNumber(computed.paddingTop) * zoom,
         this._axes.row.dimension.entries,
         this._axes.row.gap
       );

@@ -101,6 +101,12 @@ export function finishBackdrop(dialog: HTMLDialogElement): CSSStyleDeclaration {
 }
 
 /**
+ * Whether the browser has `currentCSSZoom`. Safari before 26.4 has none, so
+ * there the library measures as if no zoom applies.
+ */
+export const hasCSSZoom = 'currentCSSZoom' in Element.prototype;
+
+/**
  * Waits until the browser paints a frame, so that a later style change can
  * transition from the painted styles. One `nextFrame()` resumes before its
  * frame computes the styles.
