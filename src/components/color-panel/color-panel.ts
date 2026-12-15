@@ -244,6 +244,22 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   private readonly _canvasRef = createRef<IgcPickerCanvasComponent>();
   private readonly _listboxRef = createRef<HTMLElement>();
 
+  // The tab stop follows the focus. `_syncSwatches` moves it back to the
+  // selected swatch.
+  private readonly _roving = addRovingFocusController<IgcColorSwatchComponent>(
+    this,
+    {
+      items: () => this._swatchElements(),
+      current: () => this._focusedSwatch(),
+      focusItem: (swatch) => swatch.focus(),
+      activateItem: this._pickSwatch,
+      keybindings: { ref: this._listboxRef },
+      tabStop: {
+        selected: (swatch) => swatch[swatchKey] === this._selectedKey,
+      },
+    }
+  );
+
   // A feature test, so the library window answers it.
   private readonly _supportsEyeDropper = Boolean(getEyeDropper(windowOf()));
   private _color = ColorModel.empty();
@@ -452,15 +468,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
         this._refreshContextColors();
       },
       requestUpdate: false,
-    });
-
-    // The `focusin` handler moves the tab stop.
-    addRovingFocusController<IgcColorSwatchComponent>(this, {
-      items: () => this._swatchElements(),
-      current: () => this._focusedSwatch(),
-      focusItem: (swatch) => swatch.focus(),
-      activateItem: this._pickSwatch,
-      keybindings: { ref: this._listboxRef },
     });
 
     addKeybindings(this, { ref: this._listboxRef })
@@ -699,14 +706,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     }
   }
 
-  private _handleSwatchFocusIn(event: FocusEvent): void {
-    const swatch = this._swatchFromEvent(event);
-
-    if (swatch) {
-      this._setTabStop(swatch, this._swatchElements());
-    }
-  }
-
   private _handleViewChange(event: CustomEvent<string[]>): void {
     stopPropagation(event);
 
@@ -914,20 +913,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
     }
   }
 
-  private _setTabStop(
-    stop: IgcColorSwatchComponent | undefined,
-    swatches: IgcColorSwatchComponent[]
-  ): void {
-    for (const swatch of swatches) {
-      const tabIndex = swatch === stop ? '0' : '-1';
-
-      // A write restyles the swatch, also for the same value.
-      if (swatch.getAttribute('tabindex') !== tabIndex) {
-        swatch.setAttribute('tabindex', tabIndex);
-      }
-    }
-  }
-
   /**
    * Selects the first swatch that has the color of the value: the list is a
    * single-select listbox. The tab stop is the focused swatch, else the
@@ -961,12 +946,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       }
     }
 
-    this._setTabStop(
-      swatches.find((swatch) => swatch.matches(':focus')) ??
-        selected ??
-        swatches[0],
-      swatches
-    );
+    this._roving.resetTabStop();
   }
 
   private _pickSwatch(swatch: IgcColorSwatchComponent): void {
@@ -1256,7 +1236,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
         aria-label=${this.resourceStrings.color_picker_swatches}
         ?hidden=${!shown}
         @click=${this._handleSwatchClick}
-        @focusin=${this._handleSwatchFocusIn}
       >
         ${this.swatches.map(
           (color) => html`

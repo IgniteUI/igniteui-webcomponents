@@ -413,16 +413,6 @@ class ListGrid {
     }
   }
 
-  /**
-   * Moves the focus to `row` when its focused `control` can no longer take it,
-   * such as a control that became disabled or hidden.
-   */
-  public recoverFocus(row: IgcListItemComponent, control: HTMLElement): void {
-    if (this._options.active() && control !== row && !canTakeFocus(control)) {
-      row.focus();
-    }
-  }
-
   /** Syncs the rows that a mutation touched, and releases the controls of rows that left. */
   public handleMutations(
     changes: MutationControllerParams['changes'],

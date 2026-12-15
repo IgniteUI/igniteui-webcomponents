@@ -61,6 +61,7 @@ This directory hosts three public components: [`igc-list`](#igc-list), [`igc-lis
 |      11 | 2026-11-27 | In a grid, a control with a composite role is one control, entered at its own tab stop, also after a change of its role; native radios are entered at the checked radio; a control that turns up with no mutation leaves the tab order when its row takes the focus; a focused control that can no longer take the focus gives it to its row |
 |      12 | 2026-12-03 | Items with `hidden` do not count: a list whose items all have `hidden` shows the `empty` content and is a tab stop; a focused item that gets `hidden` gives the focus to the next item, as a removal does |
 |      13 | 2026-12-03 | Scenario 22 follows the tab stop rule; a `tabindex` that the app sets on an item or a grid control while the list navigates adds no tab stop, and is the value that the list gives back |
+|      14 | 2026-12-15 | In a listbox too, a focused control in an item that can no longer take the focus gives it to the item |
 
 ## Overview
 
@@ -316,8 +317,9 @@ control already handled.
 When the focused item is removed or gets the `hidden` attribute, the focus moves to the item that took its place,
 else to the next item that renders, else to the last item that renders, else to the empty list. In a grid, this also
 applies when a control of the item has the focus, and the focus lands on the item. When a control that has the focus
-removes itself and not its item, the focus moves to the item. After the focus went to no element, as after a click on
-the page, a removal or a `hidden` change does not take it back.
+removes itself and not its item, or can no longer take the focus, for example because it becomes disabled, the focus
+moves to the item, in both modes. After the focus went to no element, as after a click on the page, a removal or a
+`hidden` change does not take it back.
 
 ## API
 
@@ -459,31 +461,33 @@ Removal or hiding of the focused item:
 
 42. The focus moves to the item that took its place, also when the focused item gets `hidden`.
 43. The focus moves to the new last item.
-44. The focus skips a next item that does not render.
-45. The focus moves to an item that replaces the focused one.
-46. After the focus went to no element, the removal does not take it back, nor does a `hidden` change.
-47. The focus moves to the list when no item is left, also when every item gets `hidden`.
-48. The removal of another item leaves the focus alone, and so does a `hidden` change while the focus is outside
+44. A focused control in an item that can no longer take the focus, such as a disabled button, gives the focus to
+    the item.
+45. The focus skips a next item that does not render.
+46. The focus moves to an item that replaces the focused one.
+47. After the focus went to no element, the removal does not take it back, nor does a `hidden` change.
+48. The focus moves to the list when no item is left, also when every item gets `hidden`.
+49. The removal of another item leaves the focus alone, and so does a `hidden` change while the focus is outside
     the list.
-49. The removal of the tab stop item without the focus moves only the tab stop.
+50. The removal of the tab stop item without the focus moves only the tab stop.
 
 Ownership:
 
-50. The list navigates items inside wrapper elements.
-51. The list leaves the items of a nested list to it.
+51. The list navigates items inside wrapper elements.
+52. The list leaves the items of a nested list to it.
 
 Change of the navigation:
 
-52. The navigation turns on at runtime.
-53. Turning it off removes every role, state and `tabindex` that the list set, and gives back the app's `tabindex`,
+53. The navigation turns on at runtime.
+54. Turning it off removes every role, state and `tabindex` that the list set, and gives back the app's `tabindex`,
     also one that the app set while the list navigated, which did not add a tab stop.
 
 Focus ring:
 
-54. The item that the keyboard focused shows the ring (with the Bootstrap palette adopted), also when it is selected.
+55. The item that the keyboard focused shows the ring (with the Bootstrap palette adopted), also when it is selected.
     A click shows no ring. The ring is 2px in Indigo. In forced colors mode it is 2px in the system highlight color,
     also on a selected item (real key presses).
-55. The empty list that has the focus shows the ring. A focusable item of a static list keeps the ring of the
+56. The empty list that has the focus shows the ring. A focusable item of a static list keeps the ring of the
     browser.
 
 ### Grid navigation
@@ -492,95 +496,95 @@ The fixtures hold a link, a `button`, an `igc-button`, an `igc-input` and an `ig
 
 Roles and states:
 
-56. The list is a `grid`, each item a `row`, and each row has one `gridcell` that takes no box.
-57. A row is named by its title, and described by its header.
-58. Without `aria-multiselectable`, only a selected row exposes `aria-selected`.
-59. With `aria-multiselectable`, `"true"` or `"false"`, every row exposes its selected state, and without it again only
+57. The list is a `grid`, each item a `row`, and each row has one `gridcell` that takes no box.
+58. A row is named by its title, and described by its header.
+59. Without `aria-multiselectable`, only a selected row exposes `aria-selected`.
+60. With `aria-multiselectable`, `"true"` or `"false"`, every row exposes its selected state, and without it again only
     the selected row does.
-60. The list, its shadow root and the shadow root of an item pass the accessibility audit (see below).
+61. The list, its shadow root and the shadow root of an item pass the accessibility audit (see below).
 
 Tab order:
 
-61. The controls of the rows have `tabindex="-1"`, and one row is the tab stop.
-62. One Tab reaches the list and the next leaves it, also from a control, in both directions (real key presses).
-63. A control that arrives later leaves the tab order once it renders.
-64. A control that turns up with no mutation, a custom element that is defined after it joined the row or a control
+62. The controls of the rows have `tabindex="-1"`, and one row is the tab stop.
+63. One Tab reaches the list and the next leaves it, also from a control, in both directions (real key presses).
+64. A control that arrives later leaves the tab order once it renders.
+65. A control that turns up with no mutation, a custom element that is defined after it joined the row or a control
     that a component renders later, leaves the tab order once its row takes the focus.
-65. When Shift+Tab reaches such a control in the tab stop row, the focus stays on it (real key presses).
-66. A disabled control leaves the tab order once it is enabled. So does an element that becomes focusable through
+66. When Shift+Tab reaches such a control in the tab stop row, the focus stays on it (real key presses).
+67. A disabled control leaves the tab order once it is enabled. So does an element that becomes focusable through
     `href`, `tabindex` or `contenteditable`.
-67. A change of the mode gives the app its `tabindex` back.
-68. A control that leaves the list gets the app's `tabindex` back.
+68. A change of the mode gives the app its `tabindex` back.
+69. A control that leaves the list gets the app's `tabindex` back.
 
 Keyboard:
 
-69. Right moves through the controls of a row in the order of the layout, and back to the row.
-70. Left moves the other way.
-71. Left and Right are mirrored in a right-to-left list.
-72. A disabled control and a control that does not render are skipped.
-73. On a row without controls, Left and Right do nothing and the default is kept.
-74. Up, Down, Home and End move between the rows, also Up and Down from a control, and stop at the ends.
-75. Up moves from the control of a library component to the previous row (real key presses).
-76. A text field keeps all the arrow keys (real key presses).
-77. A widget with an arrow-key role keeps the arrow keys, and the default is kept.
-78. A component whose arrow-key role comes from its `ElementInternals` keeps the arrow keys.
-79. A key that a control handled stays with it.
-80. Escape and F2 return from a control to its row, also from a text field.
-81. Escape closes the open popup of an `igc-select` and leaves the focus on it; the next Escape returns to the row
+70. Right moves through the controls of a row in the order of the layout, and back to the row.
+71. Left moves the other way.
+72. Left and Right are mirrored in a right-to-left list.
+73. A disabled control and a control that does not render are skipped.
+74. On a row without controls, Left and Right do nothing and the default is kept.
+75. Up, Down, Home and End move between the rows, also Up and Down from a control, and stop at the ends.
+76. Up moves from the control of a library component to the previous row (real key presses).
+77. A text field keeps all the arrow keys (real key presses).
+78. A widget with an arrow-key role keeps the arrow keys, and the default is kept.
+79. A component whose arrow-key role comes from its `ElementInternals` keeps the arrow keys.
+80. A key that a control handled stays with it.
+81. Escape and F2 return from a control to its row, also from a text field.
+82. Escape closes the open popup of an `igc-select` and leaves the focus on it; the next Escape returns to the row
     (real key presses). A closed `igc-combo` that handles Escape keeps it, and F2 returns to the row.
-82. Enter and Space click the row, but not from a control.
-83. Type-ahead moves between the rows, but not from a control.
+83. Enter and Space click the row, but not from a control.
+84. Type-ahead moves between the rows, but not from a control.
 
 Focus:
 
-84. The row of a focused control is the tab stop.
-85. A window blur does not end the focus of a control, so the removal of its row still moves the focus.
-86. When a control removes its row, or the row of a focused control gets `hidden`, the focus moves to the next row.
+85. The row of a focused control is the tab stop.
+86. A window blur does not end the focus of a control, so the removal of its row still moves the focus.
+87. When a control removes its row, or the row of a focused control gets `hidden`, the focus moves to the next row.
     When a control removes itself, also one with a shadow root, the focus moves to its row. The removal of another
     control leaves the focus alone, and after the focus went to no element, a removal does not take it back.
-87. When a focused control becomes disabled, inert, hidden or invisible, or stops rendering, the focus moves to its
+88. When a focused control becomes disabled, inert, hidden or invisible, or stops rendering, the focus moves to its
     row. After a blur to no element, the focus stays on the page while the control can still take it.
 
 Ownership:
 
-88. The list navigates the rows and the controls inside wrapper elements.
-89. A nested list that navigates is one control: Right focuses its tab stop, Up and Down stay in it, also at its ends,
+89. The list navigates the rows and the controls inside wrapper elements.
+90. A nested list that navigates is one control: Right focuses its tab stop, Up and Down stay in it, also at its ends,
     Left returns to the outer row, and Escape returns to the outer row from inside it (real key presses). The outer
     list sets `tabindex="-1"` on it and writes nothing inside it. When a control of a nested grid removes itself, the
     focus moves to its row in the nested grid.
-90. A static nested list is content: its controls are controls of the outer row.
-91. The `igc-button` elements inside a wrapper with a shadow root, and inside a static nested list, are controls of
+91. A static nested list is content: its controls are controls of the outer row.
+92. The `igc-button` elements inside a wrapper with a shadow root, and inside a static nested list, are controls of
     the row.
 
 Composite controls:
 
-92. An `igc-button-group`, an `igc-radio-group`, an `igc-tabs` and an element with the role `toolbar` each have
+93. An `igc-button-group`, an `igc-radio-group`, an `igc-tabs` and an element with the role `toolbar` each have
     `tabindex="-1"`, and Right and Left enter them at their own tab stop.
-93. Tab from a row with a button group and a nested list leaves the list, also after a selection change in the group
+94. Tab from a row with a button group and a nested list leaves the list, also after a selection change in the group
     (real key presses).
-94. The buttons of a group in multiple mode are separate controls. They stay out of the tab order after a selection
+95. The buttons of a group in multiple mode are separate controls. They stay out of the tab order after a selection
     change, and get their `tabindex` back when the mode changes.
-95. An empty nested list is entered as itself, and stays out of the tab order when it gets items.
-96. The tabs keep Left and Right and leave Up and Down to the grid. A toggle button of a single-selection group keeps
+96. An empty nested list is entered as itself, and stays out of the tab order when it gets items.
+97. The tabs keep Left and Right and leave Up and Down to the grid. A toggle button of a single-selection group keeps
     every arrow key (real key presses).
-97. Left and Right enter a group of native radios at its checked radio.
-98. The radios of an `igc-radio-group` keep every arrow key (real key presses).
-99. An element that gets a composite `role` turns into one control, and its former controls get the app's
+98. Left and Right enter a group of native radios at its checked radio.
+99. The radios of an `igc-radio-group` keep every arrow key (real key presses).
+100. An element that gets a composite `role` turns into one control, and its former controls get the app's
     `tabindex` back.
-100. A button group that switches to a multiple selection turns into separate controls, and back into one control
+101. A button group that switches to a multiple selection turns into separate controls, and back into one control
      when it switches back.
-101. Left and Right skip a composite with no item that can take the focus.
-102. An app widget that is its own tab stop, such as a listbox with `aria-activedescendant`, is entered as itself, and
+102. Left and Right skip a composite with no item that can take the focus.
+103. An app widget that is its own tab stop, such as a listbox with `aria-activedescendant`, is entered as itself, and
      gets the app's `tabindex` back when the mode changes.
 
 Empty list:
 
-103. The `empty` content shows as a row with one cell, and the empty list is a tab stop.
-104. The focus moves to the rows that arrive while the empty list has it.
+104. The `empty` content shows as a row with one cell, and the empty list is a tab stop.
+105. The focus moves to the rows that arrive while the empty list has it.
 
 Change of the navigation:
 
-105. A grid turns into a listbox: the roles change, the item renders no cell, the controls get their `tabindex` back,
+106. A grid turns into a listbox: the roles change, the item renders no cell, the controls get their `tabindex` back,
      and Left and Right do nothing. A `tabindex` that the app sets on a control keeps it out of the tab order until
      the grid turns off, and the control gets that value back.
 
@@ -588,10 +592,10 @@ Change of the navigation:
 
 Generated by `runValueStateMotionTests` in the Material theme. A hover is the user interaction that animates.
 
-106. A hover starts transitions.
-107. A change from code starts none.
-108. A first render in the changed state starts none.
-109. With reduced motion, a hover starts none.
+107. A hover starts transitions.
+108. A change from code starts none.
+109. A first render in the changed state starts none.
+110. With reduced motion, a hover starts none.
 
 ### Not covered by the suite
 
@@ -601,7 +605,7 @@ Generated by `runValueStateMotionTests` in the Material theme. A hover is the us
 - axe does not read roles from `ElementInternals`, so the accessibility audits do not check the roles of the list,
   the items and the headers. The audits of the empty listbox and of the grid ignore `aria-required-parent` through
   `axeListInternalsRolesOptions` (`src/internals/testing/helpers.spec.ts`), because axe does not see the parent of the
-  empty option or of the cells of the rows; scenarios 41 and 56 assert the roles directly.
+  empty option or of the cells of the rows; scenarios 41 and 57 assert the roles directly.
 - The grid cell has `display: contents`. Chromium keeps it in the accessibility tree. Firefox and WebKit were not
   checked with a screen reader.
 - The suite reads the roles, states, names and descriptions from `ElementInternals`. What a screen reader announces

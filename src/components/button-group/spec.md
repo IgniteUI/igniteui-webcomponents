@@ -89,6 +89,7 @@
 |      13 | 2026-12-09 | `igc-button` is the member of the group, with the look of a toggle button. `igc-toggle-button` is deprecated. The group defines `igc-button`, and a group can hold both kinds of member |
 |      14 | 2026-12-11 | `focus()` on a button right after its group or fieldset is enabled, in the same task, focuses the button |
 |      15 | 2026-12-11 | A selected button of a disabled group or fieldset has the look of a selected disabled button; CI runs the disabled styles in Firefox and WebKit |
+|      16 | 2026-12-15 | In the multiple mode, a `tabindex` that the app sets on a button applies |
 
 ## Overview
 
@@ -273,7 +274,8 @@ The components have no resource strings. The content of each button comes from t
 
 ### Keyboard interactions
 
-The group is a single tab stop; the arrow keys move inside it.
+The group is a single tab stop; the arrow keys move inside it. In the multiple mode, each button is a tab stop and
+keeps a `tabindex` that the app sets on it.
 
 | Keys                                    | Description                                                                 |
 | --------------------------------------- | --------------------------------------------------------------------------- |
@@ -432,9 +434,9 @@ The groups follow the nested `describe` blocks of `Keyboard navigation`.
     follows the selection.
 22. A disabled button is skipped when the tab stop is picked, and gives up the tab stop when it becomes disabled.
 23. Buttons added at runtime update the tab stops.
-24. A button taken out of the group gets its tab order restored, a tab order the author set is kept, a button
-    moved to another parent is released and taken back over when it is re-attached, and a button moved into
-    another group is handed over to it.
+24. A button taken out of the group gets its tab order restored, a tab order the author set is kept (also in the
+    multiple mode), a button moved to another parent is released and taken back over when it is re-attached, and a
+    button moved into another group is handed over to it.
 25. The tab stops follow the selection mode.
 
 #### Arrow navigation

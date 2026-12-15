@@ -135,8 +135,28 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
     this
   >;
 
-  /** The button reachable by Tab while the group runs a roving tab index. */
-  private _tabStop?: ButtonGroupMember;
+  // The single selection modes act as a radio group: one tab stop, and the
+  // arrow keys move the selection. In multiple mode each button is a tab
+  // stop. A child that the slot does not take keeps its own tab order.
+  private readonly _roving = addRovingFocusController<ButtonGroupMember>(this, {
+    keybindings: {
+      skip: () => this.disabled || this._isMultiple,
+      bindingDefaults: { preventDefault: true, repeat: true },
+    },
+    horizontal: () => this.alignment === 'horizontal',
+    vertical: () => this.alignment === 'vertical',
+    homeEnd: false,
+    items: () => this._enabledButtons,
+    focusItem: (button) => this._navigate(button),
+    tabStop: {
+      active: () => !this._isMultiple,
+      claimed: () => this._buttons,
+      canHold: (button) => !button.disabled,
+      selected: (button) => button.selected,
+      remembersFocus: false,
+      focusable: true,
+    },
+  });
 
   /** The disabled state of the last publish from `requestUpdate()`. */
   private _publishedDisabled = false;
@@ -268,27 +288,12 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
     const context: ButtonGroupContext = {
       instance: this,
       syncState: (button) => this._syncState(button),
-      isTabStop: (button) => this._isTabStop(button),
     };
 
     this._provider = addContextProvider(this, {
       context: buttonGroupContext,
       watch: ['selection'],
       value: () => context,
-    });
-
-    // The single selection modes act as a radio group: one tab stop, and the
-    // arrow keys move the selection. In multiple mode each button is a tab stop.
-    addRovingFocusController<ButtonGroupMember>(this, {
-      keybindings: {
-        skip: () => this.disabled || this._isMultiple,
-        bindingDefaults: { preventDefault: true, repeat: true },
-      },
-      horizontal: () => this.alignment === 'horizontal',
-      vertical: () => this.alignment === 'vertical',
-      homeEnd: false,
-      items: () => this._enabledButtons,
-      focusItem: (button) => this._navigate(button),
     });
   }
 
@@ -373,29 +378,7 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
       }
     }
 
-    this._updateTabStop();
-  }
-
-  /**
-   * Sets the tab stop to the selected button, else to the first enabled one.
-   * A publish renders every button, so publish only on a real move.
-   */
-  private _updateTabStop(): void {
-    const enabled = this._enabledButtons;
-    const next = enabled.find((button) => button.selected) ?? firstOf(enabled);
-
-    if (next !== this._tabStop) {
-      this._tabStop = next;
-      this._provider.publish();
-    }
-  }
-
-  /**
-   * Every button is a tab stop in multiple mode. A child that the slot does
-   * not take keeps its own tab order.
-   */
-  private _isTabStop(button: ButtonGroupMember): boolean {
-    return this._isMultiple || button === this._tabStop || !button.assignedSlot;
+    this._roving.syncTabStop();
   }
 
   /**
@@ -507,9 +490,13 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
 
   //#region Form integration
 
-  /** Focuses the tab stop, as a label click does for a native control. */
+  /**
+   * Focuses the selected button, else the first enabled one, as a label click
+   * does for a native control.
+   */
   protected override _handleLabelActivation(): void {
-    this._tabStop?.focus();
+    const enabled = this._enabledButtons;
+    (enabled.find((button) => button.selected) ?? firstOf(enabled))?.focus();
   }
 
   /** The `value` attribute is a JSON array. */

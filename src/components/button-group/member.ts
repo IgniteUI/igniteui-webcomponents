@@ -14,7 +14,6 @@ import {
   type ElementInternalsController,
 } from '#internals/controllers/internals.js';
 import { sameItems } from '#internals/utils/arrays.js';
-import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import type { NativeButtonState } from '../button/native-state.js';
 
 type ButtonGroupMemberOptions = {
@@ -27,8 +26,8 @@ type ButtonGroupMemberOptions = {
 const NO_STATE: readonly unknown[] = [];
 
 /**
- * The duties of a button in a group: the tab order, the disabled state and
- * the value-state motion, and the sync of its own changes with the group.
+ * The duties of a button in a group: the disabled state and the value-state
+ * motion, and the sync of its own changes with the group.
  */
 class ButtonGroupMemberController implements ReactiveController {
   private readonly _host: ButtonGroupMember;
@@ -108,22 +107,8 @@ class ButtonGroupMemberController implements ReactiveController {
   }
 
   /** @internal */
-  public hostDisconnected(): void {
-    releaseTabIndex(this._host, this);
-  }
-
-  /** @internal */
   public hostUpdate(): void {
-    const group = this.group;
-    this._wasMember = group !== undefined;
-
-    if (group) {
-      claimTabIndex(
-        this._host,
-        group.isTabStop(this._host) ? null : '-1',
-        this
-      );
-    }
+    this._wasMember = this.group !== undefined;
 
     // The group, or a disabled fieldset around it, disables the button.
     this._internals.setState(

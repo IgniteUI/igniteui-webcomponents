@@ -1126,6 +1126,20 @@ describe('Color panel', () => {
       expect(getDeepActiveElement()).to.equal(own[0]);
     });
 
+    it('gives a swatch that leaves the panel its own tab index back', async () => {
+      const swatch = document.createElement('igc-color-swatch');
+      swatch.color = '#0000ff';
+      swatch.setAttribute('tabindex', '2');
+
+      panel.append(swatch);
+      await swatchesSettled(panel);
+      expect(swatch.getAttribute('tabindex')).to.equal('-1');
+
+      panel.after(swatch);
+      await swatchesSettled(panel);
+      expect(swatch.getAttribute('tabindex')).to.equal('2');
+    });
+
     it('names a swatch by its label, else its color name, else "No color"', () => {
       // `var(--brand)` is #123456. The alpha of #ff000080 is 50%.
       expect(children.map(nameOf)).to.eql([

@@ -57,11 +57,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### List
   - `navigation` turns on keyboard navigation, as in the Ignite UI for Angular list. The list stays one tab stop: Tab reaches the item focused last, else the first selected item, else the first item.
     - `listbox`: the list follows the ARIA listbox pattern. Up, Down, Home, End and typed letters move between the items, and Enter or Space dispatches a `click` on the focused item. Each item exposes its `selected` state to assistive technology.
-    - `grid`: the list follows the ARIA layout grid pattern, with one cell per item, for items that hold buttons, links or fields. The list takes those controls out of the tab order. Left and Right reach them, Up and Down move from a control to the next or previous item, and Escape or F2 returns to the item. A control that uses the arrow keys, such as a text field, keeps them. A group with its own tab stop, such as a single-selection button group, a radio group, tabs or a nested list with navigation, counts as one control and is entered at that tab stop, such as the selected button. When a focused control becomes disabled or hidden, the focus moves to its item.
+    - `grid`: the list follows the ARIA layout grid pattern, with one cell per item, for items that hold buttons, links or fields. The list takes those controls out of the tab order. Left and Right reach them, Up and Down move from a control to the next or previous item, and Escape or F2 returns to the item. A control that uses the arrow keys, such as a text field, keeps them. A group with its own tab stop, such as a single-selection button group, a radio group, tabs or a nested list with navigation, counts as one control and is entered at that tab stop, such as the selected button.
     - The app keeps its own selection logic: it toggles `selected` in a `click` handler and sets `aria-multiselectable` on the list.
   - An item with content in its `title` slot is named by that content, and described by its `subtitle` slot and by the header of its group. Headers are hidden from assistive technology in a list with navigation.
   - The `empty` slot renders while the list has no items, such as a "No results" message. Items with `hidden` do not count, so an app that filters with `hidden` shows it. In a list with navigation, the empty list is a tab stop, and the focus moves to the items when they arrive or lose `hidden`.
-  - When the focused item is removed or gets `hidden`, the focus moves to the next item.
+  - When the focused item is removed or gets `hidden`, the focus moves to the next item. When a focused control in an item becomes disabled or hidden, or moves, the focus moves to the item.
 - #### QR code
   - `dot-style`, `square-style` and `corner-dot-style` take `squircle`, a square with soft corners.
   - `corner-dot-style` sets the shape of the inner corner dots. When you do not set it, the inner corner dots use `dot-style`, as before.
@@ -174,14 +174,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
 - #### Banner
   - The `hidden` attribute hides the banner. Before, it still rendered.
-- #### Breadcrumb, Dropdown, Range slider, Rating, Slider, Textarea, Tree
-  - After the hydration of a server render, the component uses its slotted content: the symbols of a rating set `max`, the text of a textarea sets the value, slider labels set the scale, a tree item with child items shows its expand indicator and gives its role to a slotted link, a disabled breadcrumb takes its links out of the tab order, and the dropdown target announces the popup. Before, when the component loaded after the page, it ignored that content until the content changed. The first render also uses it, except in the breadcrumb, which already did.
+- #### Breadcrumb
+  - A disabled item takes all its content out of the tab order, slotted components included, and takes no clicks. Before, Tab and the mouse still reached slotted components.
+- #### Dropdown, Range slider, Rating, Slider, Textarea, Tree
+  - After the hydration of a server render, the component uses its slotted content: the symbols of a rating set `max`, the text of a textarea sets the value, slider labels set the scale, a tree item with child items shows its expand indicator and gives its role to a slotted link, and the dropdown target announces the popup. Before, when the component loaded after the page, it ignored that content until the content changed. The first render also uses it.
 - #### Button
   - A button whose first render is in a disabled `<fieldset>` is enabled again with the fieldset. Before, it got the `disabled` attribute and stayed disabled. This also applies to the icon button.
 - #### Button group
   - The toggle buttons of a disabled group, or of a group in a disabled `<fieldset>`, look and act disabled in Firefox and Safari too. A selected button there has the look of a selected disabled button. A click in a disabled fieldset no longer selects a button. [#2658](https://github.com/IgniteUI/igniteui-webcomponents/issues/2658)
   - A toggle button takes the role, the disabled state and the tab order of a group only while it is a child of the group. Before, a toggle button deeper in the group, or one that left the group, kept them, but the group did not select it.
   - `focus()` on a toggle button right after its group or the `<fieldset>` around the group is enabled, in the same task, focuses the button, as in a native fieldset. Before, the button stayed disabled until the next render, so the focus did not move.
+  - In the multiple mode, a button keeps a `tabindex` that the app sets, such as `-1`. Before, the group removed it.
 - #### Button, Carousel, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Icon button, Input, Mask input, Radio, Range slider, Rating, Select, Slider, Switch, Textarea, Toggle button
   - `focus()` right after a change that enables the component, such as `disabled = false`, in the same task, moves the focus, as for a native control, also when slotted content of the component has the focus. Before, the focus did not move, because the inner control stayed disabled until the next render.
 - #### Button, Icon button, Toggle button

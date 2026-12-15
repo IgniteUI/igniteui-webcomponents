@@ -21,8 +21,8 @@ import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { createTypeahead } from '#internals/typeahead.js';
-import { firstOf, isEmpty } from '#internals/utils/arrays.js';
-import { getRoot, isElement } from '#internals/utils/dom.js';
+import { isEmpty } from '#internals/utils/arrays.js';
+import { canTakeFocus, getRoot, isElement } from '#internals/utils/dom.js';
 import {
   addSafeEventListener,
   focusLeftHost,
@@ -45,6 +45,16 @@ import { styles as shared } from './themes/shared/container/list.common.css.js';
 const OWN_CHILDREN = `${IgcListItemComponent.tagName},${IgcListHeaderComponent.tagName}`;
 
 /** Whether `item` renders. The keys and the focus move skip items that do not. */
+/** What a mutation changed for the focus, read before the list takes it in. */
+type FocusMutation = {
+  /** Whether the list host had the focus, as an empty list. */
+  hostFocused: boolean;
+  /** The index of the focused item, or -1 when the items did not change. */
+  index: number;
+  /** Whether the focused element was in a removed node, also one added back. */
+  moved: boolean;
+};
+
 function isRendered(item: Element): boolean {
   return item.checkVisibility();
 }
@@ -92,16 +102,18 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
 
   private _headers = new Map<IgcListItemComponent, IgcListHeaderComponent>();
 
-  private _tabStop?: IgcListItemComponent;
   private _tabStopQueued = false;
-  private _lastFocused?: IgcListItemComponent;
 
   /**
-   * The item that has the focus or holds it in a control. Firefox and WebKit
-   * fire no `focusout` for a removed element, so it stays until the focus
-   * moves to another element.
+   * The item that has the focus or holds it in a control, the focused element
+   * and its closest list. Firefox and WebKit fire no `focusout` for a removed
+   * element, so it stays until the focus moves to another element.
    */
-  private _focused?: IgcListItemComponent;
+  private _focused?: {
+    row: IgcListItemComponent;
+    element: Element;
+    list: IgcListComponent | null;
+  };
 
   private readonly _context: ListContext = {
     navigates: (element) => this._navigable && this._owns(element),
@@ -127,6 +139,32 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
   private readonly _slots = addSlotController(this, {
     slots: setSlots('empty'),
   });
+
+  private readonly _roving = addRovingFocusController<IgcListItemComponent>(
+    this,
+    {
+      keybindings: {
+        // A Space that extends a type-ahead search is a letter, not a click.
+        skip: (node, event) =>
+          this._isNavigableItem(node)
+            ? this._typeahead.accepts(event)
+            : !this._grid.movesFromControl(node, event),
+        bindingDefaults: { preventDefault: true, repeat: true },
+      },
+      horizontal: false,
+      vertical: true,
+      wrap: false,
+      items: () => this._renderedItems,
+      focusItem: (item) => item.focus(),
+      activateItem: (item) => item.click(),
+      tabStop: {
+        active: () => this._navigable,
+        claimed: () => this._items,
+        canHold: (item) => !item.hidden,
+        selected: (item) => item.selected,
+      },
+    }
+  );
 
   private readonly _internals = addInternalsController(this, {
     initialARIA: { role: 'list' },
@@ -201,23 +239,6 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
       callback: this._handleMutations,
     });
 
-    addRovingFocusController<IgcListItemComponent>(this, {
-      keybindings: {
-        // A Space that extends a type-ahead search is a letter, not a click.
-        skip: (node, event) =>
-          this._isNavigableItem(node)
-            ? this._typeahead.accepts(event)
-            : !this._grid.movesFromControl(node, event),
-        bindingDefaults: { preventDefault: true, repeat: true },
-      },
-      horizontal: false,
-      vertical: true,
-      wrap: false,
-      items: () => this._renderedItems,
-      focusItem: (item) => item.focus(),
-      activateItem: (item) => item.click(),
-    });
-
     addSafeEventListener(this, 'keydown', this._handleTypeahead);
     addSafeEventListener(this, 'focusin', this._handleFocusIn);
     addSafeEventListener(this, 'focusout', this._handleFocusOut);
@@ -276,21 +297,19 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
   }
 
   private _handleFocusIn(event: FocusEvent): void {
-    const item = this._navigable
-      ? this._rowOf(event.target as Element)
-      : undefined;
+    const target = event.target as Element;
+    const item = this._navigable ? this._rowOf(target) : undefined;
 
     if (!item) {
       return;
     }
 
-    this._focused = item;
+    this._focused = {
+      row: item,
+      element: target,
+      list: target.closest(IgcListComponent.tagName),
+    };
     this._grid.syncCandidates(item);
-
-    if (item !== this._lastFocused) {
-      this._lastFocused = item;
-      this._updateTabStop();
-    }
   }
 
   private _handleFocusOut(event: FocusEvent): void {
@@ -301,44 +320,20 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
       return;
     }
 
-    // No `relatedTarget`: a window blur, which keeps the focus; a removal in
-    // Chromium, which the mutation handler takes; a control that can no longer
-    // take the focus, such as a disabled one; or a blur to no element.
-    const control = event.target as HTMLElement;
-
-    queueMicrotask(() => {
-      const item = this._focused;
-      const active = this._activeElement;
-
-      if (
-        !item?.isConnected ||
-        !item.contains(control) ||
-        (active && item.contains(active))
-      ) {
-        return;
-      }
-
-      this._focused = undefined;
-
-      if (this._focusIsLost()) {
-        this._grid.recoverFocus(item, control);
-      }
-    });
+    // No `relatedTarget`: a window blur, which keeps the focus; a removal or
+    // a move (Chromium); a control that can no longer take the focus, such as
+    // a disabled one; or a blur to no element. Two microtasks: the mutation
+    // callback goes first and takes a removal or a move.
+    queueMicrotask(() =>
+      queueMicrotask(() => {
+        if (this._navigable && this._focused?.row.isConnected) {
+          this._recoverFocus();
+        }
+      })
+    );
   }
 
   private _handleMutations({ changes }: MutationControllerParams): void {
-    const focused = this._focused;
-    const index = focused ? this._items.indexOf(focused) : -1;
-    // Read first: the host stops being focusable once items arrive.
-    const hostFocused = this._activeElement === this;
-
-    // A `tabindex` of the app on a claimed item or control is kept for later.
-    for (const { node, attributeName } of changes.attributes) {
-      if (attributeName === 'tabindex') {
-        syncTabIndex(node as Element);
-      }
-    }
-
     const itemsChanged =
       changes.attributes.some(
         ({ attributeName }) => attributeName === 'hidden'
@@ -347,23 +342,33 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
         this._affectsItems(node)
       );
 
+    const focused = this._focused;
+    // Read first: the host stops being focusable once items arrive, and a
+    // removed item leaves `_items`.
+    const mutation: FocusMutation = {
+      hostFocused: this._activeElement === this,
+      index: itemsChanged && focused ? this._items.indexOf(focused.row) : -1,
+      moved:
+        !!focused &&
+        changes.removed.some(({ node }) => node.contains(focused.element)),
+    };
+
+    // A `tabindex` of the app on a claimed item or control is kept for later.
+    for (const { node, attributeName } of changes.attributes) {
+      if (attributeName === 'tabindex') {
+        syncTabIndex(node as Element);
+      }
+    }
+
     if (itemsChanged) {
       this._collect();
-
-      if (this._lastFocused && !this._owns(this._lastFocused)) {
-        this._lastFocused = undefined;
-      }
-
       this._updateTabStop();
     }
 
     this._grid.handleMutations(changes, itemsChanged);
 
     if (this._navigable) {
-      this._restoreFocus(
-        { focused, index, hostFocused },
-        changes.removed.map(({ target }) => target)
-      );
+      this._recoverFocus(mutation);
     }
   }
 
@@ -400,41 +405,57 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
     );
   }
 
-  /** Puts the focus back after a mutation. `parents` hold the removed nodes. */
-  private _restoreFocus(
-    before: {
-      focused?: IgcListItemComponent;
-      index: number;
-      hostFocused: boolean;
-    },
-    parents: Element[]
-  ): void {
-    const { focused, index, hostFocused } = before;
-    // A nested list that navigates keeps the focus in its own rows.
-    const fromRow = (parent: Element): boolean => {
-      const list = parent.closest(IgcListComponent.tagName)!;
-      return (
-        this._rowOf(parent) === focused && (list === this || !list._navigable)
-      );
-    };
+  /**
+   * Puts the focus back when the focused element can no longer hold it: on
+   * its row, else on the item that took the place of the row, else on the
+   * item before it, else on the list.
+   */
+  private _recoverFocus(mutation?: FocusMutation): void {
+    const focused = this._focused;
+    const active = this._activeElement;
+    const inRow = !!active && !!focused?.row.contains(active);
 
-    // Removed or hidden.
-    if (focused && !this._shownItems.includes(focused)) {
+    // Removed or hidden. The browser moves the focus off a hidden item later.
+    if (focused && (focused.row.hidden || !this._owns(focused.row))) {
       this._focused = undefined;
 
-      // The browser moves the focus off a hidden item later. Past
-      // `_focusIsLost()`, an element has the focus.
-      if (this._focusIsLost() || focused.contains(this._activeElement!)) {
+      if (this._focusIsLost() || inRow) {
+        const start =
+          mutation && mutation.index > -1
+            ? mutation.index
+            : this._items.indexOf(focused.row);
         const next =
-          this._items.slice(index).find(isRendered) ??
-          this._items.slice(0, index).findLast(isRendered);
+          this._items.slice(start).find(isRendered) ??
+          this._items.slice(0, start).findLast(isRendered);
 
         (next ?? this).focus();
       }
-    } else if (hostFocused && this._tabStop) {
-      this._tabStop.focus();
-    } else if (focused && this._focusIsLost() && parents.some(fromRow)) {
-      focused.focus();
+      return;
+    }
+
+    // The list held the tab stop of the empty list, and items arrived.
+    if (mutation?.hostFocused) {
+      this._roving.tabStop?.focus();
+      return;
+    }
+
+    // The focus stays in the row, such as after a window blur.
+    if (!focused || inRow) {
+      return;
+    }
+
+    const { row, element, list } = focused;
+    // A nested list that navigates keeps the focus in its own rows.
+    const nested = list !== this && list?.isConnected && list._navigable;
+    const holdsFocus =
+      !mutation?.moved &&
+      element.isConnected &&
+      canTakeFocus(element as HTMLElement);
+
+    this._focused = undefined;
+
+    if (this._focusIsLost() && !nested && !holdsFocus) {
+      row.focus();
     }
   }
 
@@ -480,14 +501,6 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
       this.requestUpdate();
     }
 
-    const kept = new Set(items);
-
-    for (const item of this._items) {
-      if (!kept.has(item)) {
-        releaseTabIndex(item, this);
-      }
-    }
-
     this._items = items;
     this._shownItems = shownItems;
     this._headers = headers;
@@ -506,23 +519,9 @@ export default class IgcListComponent extends HostAriaMixin(LitElement, [
 
   /** One tab stop: an item without `hidden`, else the navigating list. */
   private _updateTabStop(): void {
-    const navigable = this._navigable;
-    const candidates = navigable ? this._shownItems : [];
+    this._roving.syncTabStop();
 
-    this._tabStop =
-      candidates.find((item) => item === this._lastFocused) ??
-      candidates.find((item) => item.selected) ??
-      firstOf(candidates);
-
-    for (const item of this._items) {
-      if (navigable) {
-        claimTabIndex(item, item === this._tabStop ? '0' : '-1', this);
-      } else {
-        releaseTabIndex(item, this);
-      }
-    }
-
-    if (navigable && isEmpty(candidates)) {
+    if (this._navigable && !this._roving.tabStop) {
       claimTabIndex(this, '0', this);
     } else {
       releaseTabIndex(this, this);
