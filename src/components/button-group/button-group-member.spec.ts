@@ -9,6 +9,7 @@ import {
   createFormAssociatedTestBed,
 } from '#internals/testing/form-testbed.spec.js';
 import {
+  allowMotion,
   expectForcedColorsFocusOutline,
   isFocused,
 } from '#internals/testing/helpers.spec.js';
@@ -17,7 +18,10 @@ import {
   simulateClick,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
-import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
+import {
+  runValueStateMotionTests,
+  transitionsAfter,
+} from '#internals/testing/value-state.spec.js';
 import IgcButtonComponent from '../button/button.js';
 import IgcInputComponent from '../input/input.js';
 import type { ButtonGroupSelection } from '../types.js';
@@ -720,12 +724,16 @@ describe('Button group members', () => {
   });
 
   describe('Member motion', () => {
+    const ONE_BUTTON = html`
+      <igc-button-group>
+        <igc-button value="left">Left</igc-button>
+      </igc-button-group>
+    `;
+    const firstButtonIn = (root: Element) =>
+      root.querySelector(IgcButtonComponent.tagName)!;
+
     runValueStateMotionTests<IgcButtonGroupComponent>({
-      template: html`
-        <igc-button-group>
-          <igc-button value="left">Left</igc-button>
-        </igc-button-group>
-      `,
+      template: ONE_BUTTON,
       changedTemplate: html`
         <igc-button-group>
           <igc-button value="left" selected>Left</igc-button>
@@ -734,8 +742,77 @@ describe('Button group members', () => {
       changeFromCode: (group) => {
         group.value = ['left'];
       },
-      changeByUser: (group) =>
-        simulateClick(group.querySelector(IgcButtonComponent.tagName)!),
+      changeByUser: (group) => simulateClick(firstButtonIn(group)),
+    });
+
+    describe('Settings and membership', () => {
+      allowMotion();
+
+      it('shows a change of `disabled` from code at once', async () => {
+        const transitions = await transitionsAfter(
+          'material',
+          ONE_BUTTON,
+          (group) => {
+            firstButtonIn(group).disabled = true;
+          }
+        );
+
+        expect(transitions).to.eql([]);
+      });
+
+      it('joins a change of `disabled` during a selection by the user', async () => {
+        const transitions = await transitionsAfter(
+          'material',
+          ONE_BUTTON,
+          (group) => {
+            group.addEventListener(
+              'igcChange',
+              () => {
+                firstButtonIn(group).disabled = true;
+              },
+              { once: true }
+            );
+            simulateClick(firstButtonIn(group));
+          }
+        );
+
+        expect(transitions).to.not.be.empty;
+      });
+
+      const JOIN_AND_LEAVE = html`
+        <div>
+          <igc-button-group>
+            <igc-button value="member">Member</igc-button>
+          </igc-button-group>
+          <igc-button value="alone">Alone</igc-button>
+        </div>
+      `;
+
+      it('shows a join of the group at once', async () => {
+        const transitions = await transitionsAfter(
+          'material',
+          JOIN_AND_LEAVE,
+          (container) => {
+            container
+              .querySelector(IgcButtonGroupComponent.tagName)!
+              .append(container.querySelector(':scope > igc-button')!);
+          }
+        );
+
+        expect(transitions).to.eql([]);
+      });
+
+      it('shows a leave of the group at once', async () => {
+        const transitions = await transitionsAfter(
+          'material',
+          JOIN_AND_LEAVE,
+          (container) => {
+            container.append(firstButtonIn(container));
+          }
+        );
+
+        expect(transitions).to.eql([]);
+      });
     });
   });
 });

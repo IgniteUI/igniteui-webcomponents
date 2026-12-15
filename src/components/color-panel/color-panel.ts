@@ -61,7 +61,7 @@ import { all } from '#themes/color-panel/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import IgcButtonGroupComponent from '../button-group/button-group.js';
-import IgcToggleButtonComponent from '../button-group/toggle-button.js';
+import IgcButtonComponent from '../button/button.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import {
   formatColorName,
@@ -229,7 +229,7 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       IgcDividerComponent,
       IgcIconButtonComponent,
       IgcButtonGroupComponent,
-      IgcToggleButtonComponent,
+      IgcButtonComponent,
       IgcColorSwatchComponent,
       IgcColorSwatchGroupComponent,
       IgcVisuallyHiddenComponent
@@ -1264,13 +1264,13 @@ export default class IgcColorPanelComponent extends HydrationMixin(
       >
         ${VIEWS.map(
           (item) => html`
-            <igc-toggle-button
+            <igc-button
               part=${partMap({ 'view-button': true, active: item === view })}
               value=${item}
               ?selected=${item === view}
             >
               ${labels[item]}
-            </igc-toggle-button>
+            </igc-button>
           `
         )}
       </igc-button-group>

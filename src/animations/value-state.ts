@@ -152,6 +152,7 @@ type FieldHost = ValueStateHost & {
   disabled: boolean;
   outlined: boolean;
   readOnly?: boolean;
+  type?: string;
 };
 
 /**
@@ -163,6 +164,12 @@ export function addFieldValueStateMotion(
   filledState: () => unknown
 ): void {
   addValueStateMotion(host, {
-    watch: () => [filledState(), host.disabled, host.outlined, host.readOnly],
+    watch: () => [
+      filledState(),
+      host.disabled,
+      host.outlined,
+      host.readOnly,
+      host.type,
+    ],
   });
 }

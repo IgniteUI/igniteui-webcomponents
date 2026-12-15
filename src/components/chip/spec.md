@@ -56,6 +56,7 @@
 |       9 | 2026-11-25 | The first render shows the slotted content |
 |      10 | 2026-11-27 | The `Default` test scenarios are `Defaults and properties`, as their `describe` block |
 |      11 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      12 | 2026-12-15 | A change of `selectable` during a selection by the user joins its animation; scenario 19 |
 
 ## Overview
 
@@ -284,7 +285,7 @@ The detail of `igcSelect` is the new `selected` state of the chip.
     from code removes the indicator at once.
 17. A change of `selectable` from code shows or removes the indicator at once.
 18. The first hover and the first focus after the render and after a change from code fade.
-19. A change from code other than `selectable` while the transitions of a selection by the user run keeps them
+19. A change from code, also of `selectable`, while the transitions of a selection by the user run keeps them
     running, a deselected indicator stays until they end, and a deselection from code plays the exit.
 20. A selection change by the user transitions the colors of the `base` part over 200 ms with the ease-in-out-quad
     easing.

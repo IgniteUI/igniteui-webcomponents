@@ -26,7 +26,6 @@ import {
   IgcSkeletonComponent,
   IgcSwitchComponent,
   IgcTextareaComponent,
-  IgcToggleButtonComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
 import { html, nothing, svg } from 'lit';
@@ -71,8 +70,7 @@ defineComponents(
   IgcSelectComponent,
   IgcSelectItemComponent,
   IgcSwitchComponent,
-  IgcTextareaComponent,
-  IgcToggleButtonComponent
+  IgcTextareaComponent
 );
 
 registerMaterialIcons(
@@ -1689,13 +1687,14 @@ export const Dashboard: Story = {
       return parts[part].value ?? dashboardPlaceholders[part];
     }
 
-    function selectPeriod(event: CustomEvent<string | undefined>): void {
-      period = Number(event.detail) as Period;
+    // A single-required group holds one value.
+    function selectPeriod(event: CustomEvent<string[]>): void {
+      period = Number(event.detail[0]) as Period;
       loadAll(PERIOD_PARTS);
     }
 
-    function selectResponseTime(event: CustomEvent<string | undefined>): void {
-      responseTime = event.detail as ResponseTime;
+    function selectResponseTime(event: CustomEvent<string[]>): void {
+      responseTime = event.detail[0] as ResponseTime;
       loadAll();
     }
 
@@ -1862,11 +1861,11 @@ export const Dashboard: Story = {
             <igc-button-group
               selection="single-required"
               aria-labelledby="db-response-label"
-              @igcSelect=${selectResponseTime}
+              @igcChange=${selectResponseTime}
             >
-              <igc-toggle-button value="fast" selected>Fast</igc-toggle-button>
-              <igc-toggle-button value="slow">Slow</igc-toggle-button>
-              <igc-toggle-button value="never">Never</igc-toggle-button>
+              <igc-button value="fast" selected>Fast</igc-button>
+              <igc-button value="slow">Slow</igc-button>
+              <igc-button value="never">Never</igc-button>
             </igc-button-group>
           </div>
           <igc-switch ?checked=${inspect} @igcChange=${toggleInspect}>
@@ -1900,16 +1899,16 @@ export const Dashboard: Story = {
                 <igc-button-group
                   selection="single-required"
                   aria-label="Period"
-                  @igcSelect=${selectPeriod}
+                  @igcChange=${selectPeriod}
                 >
                   ${PERIODS.map(
                     (days) => html`
-                      <igc-toggle-button
+                      <igc-button
                         value=${String(days)}
                         ?selected=${days === period}
                       >
                         ${days} days
-                      </igc-toggle-button>
+                      </igc-button>
                     `
                   )}
                 </igc-button-group>

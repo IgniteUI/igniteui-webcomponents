@@ -59,7 +59,7 @@ export interface ValueStateMotionConfig<T extends LitElement> {
  * The transitions that run in the fixture of `template` in `theme` once
  * `change` paints. `control` returns the control when the template wraps it.
  */
-function transitionsAfter<T extends Element>(
+export function transitionsAfter<T extends Element>(
   theme: Theme,
   template: TemplateResult,
   change: (control: T) => unknown,

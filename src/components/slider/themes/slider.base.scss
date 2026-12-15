@@ -43,22 +43,28 @@ slot {
     border-radius: inherit;
 }
 
-[part='inactive'] {
+[part~='inactive'] {
     position: absolute;
     width: 100%;
     top: rem(1px);
-    transition: background .2s ease-out;
     border-radius: inherit;
+
+    @include with-motion() {
+        transition: background .2s ease-out;
+    }
 }
 
-[part='steps'] {
+[part~='steps'] {
     position: absolute;
     width: 100%;
     height: rem(4px);
     opacity: .85;
-    transition: opacity .2s ease-out;
     top: 50%;
     transform: translateY(-50%);
+
+    @include with-motion() {
+        transition: opacity .2s ease-out;
+    }
 
     svg {
         clip-path: inset(0 rem(3px) 0 rem(3px));
@@ -132,18 +138,21 @@ slot {
 
 // The label takes no width, so it does not move the ticks, and its text centers on
 // the tick.
-[part='tick-label'] {
+[part~='tick-label'] {
     display: flex;
     justify-content: center;
     width: 0;
     white-space: nowrap;
     opacity: 1;
-    transition: opacity .2s ease-in-out;
 
     // Padding, because the type styles of the themes set the margins.
     padding-block: var(--_tick-label-offset, #{$tick-label-offset}) 0;
 
     @include type-style('caption');
+
+    @include with-motion() {
+        transition: opacity .2s ease-in-out;
+    }
 }
 
 // The thumbs share the cell of the track, and their zero height centers them on it.
@@ -163,7 +172,10 @@ slot {
     align-items: center;
     flex-direction: column;
     outline-style: none;
-    transition: transform .1s ease-out, border-radius .1s ease-out;
+
+    @include with-motion() {
+        transition: transform .1s ease-out, border-radius .1s ease-out;
+    }
 }
 
 // The label is in the top layer, so it must not take the pointer from the thumb

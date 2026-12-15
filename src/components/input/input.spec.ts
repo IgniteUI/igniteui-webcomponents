@@ -36,6 +36,7 @@ import {
 import {
   runSettingMotionTests,
   runValueStateMotionTests,
+  transitionsAfter,
 } from '#internals/testing/value-state.spec.js';
 import { preventDefault, stopPropagation } from '#internals/utils/events.js';
 import { formatString } from '#internals/utils/strings.js';
@@ -1480,5 +1481,31 @@ describe('Input component', () => {
     settings: {
       '`type`': (input) => (input.type = 'search'),
     },
+  });
+
+  describe('Setting motion during a user change', () => {
+    allowMotion();
+
+    it('joins a change of `type` while the label moves', async () => {
+      const transitions = await transitionsAfter(
+        'material',
+        html`<igc-input label="Label"></igc-input>`,
+        (input: IgcInputComponent) => {
+          input.addEventListener(
+            'igcInput',
+            () => {
+              input.type = 'search';
+            },
+            { once: true }
+          );
+          input.focus();
+          simulateInput(input.renderRoot.querySelector('input')!, {
+            value: 'Value',
+          });
+        }
+      );
+
+      expect(transitions).to.not.be.empty;
+    });
   });
 });

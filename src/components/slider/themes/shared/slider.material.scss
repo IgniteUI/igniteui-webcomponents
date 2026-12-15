@@ -35,7 +35,10 @@ $thumb-radius: math.div($thumb-size, 2);
         inset-inline-start: calc(50% - #{$ripple-radius});
         opacity: 0;
         transform: scale(0);
-        transition: transform .1s ease-out, opacity .1s ease-out;
+
+        @include with-motion() {
+            transition: transform .1s ease-out, opacity .1s ease-out;
+        }
     }
 
     &:hover::after {
