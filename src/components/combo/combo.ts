@@ -24,17 +24,7 @@ import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
 import { renderSlottedIcon } from '#internals/templates/slotted-icon.js';
-import {
-  keepUserChangeWhile,
-  markUserChange,
-  unmarkUserChange,
-} from '#internals/user-change.js';
-import {
-  asArray,
-  firstOf,
-  isEmpty,
-  sameItems,
-} from '#internals/utils/arrays.js';
+import { asArray, firstOf, isEmpty } from '#internals/utils/arrays.js';
 import {
   addSafeEventListener,
   getElementFromPath,
@@ -66,10 +56,8 @@ import { ComboActiveOption } from './controllers/active-option.js';
 import { ComboDataRequests } from './controllers/data-requests.js';
 import { DataState, isItemRecord } from './controllers/data.js';
 import { ComboNavigationController } from './controllers/navigation.js';
-import {
-  ComboSelection,
-  type ComboSelectionChange,
-} from './controllers/selection.js';
+import { ComboProposals } from './controllers/proposals.js';
+import { ComboSelection } from './controllers/selection.js';
 import { styles } from './themes/combo.base.css.js';
 import { styles as shared } from './themes/shared/combo.common.css.js';
 import type {
@@ -82,7 +70,6 @@ import type {
   ComboValue,
   FilteringOptions,
   GroupingDirection,
-  IgcComboChangeEventArgs,
   IgcComboClosingEventArgs,
   IgcComboComponentEventMap,
   Item,
@@ -258,16 +245,24 @@ export default class IgcComboComponent<
   @query('[part="list-wrapper"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
 
-  // Before the active option: its hostUpdate reads the records that this one builds.
   private readonly _state = new DataState<T>(this);
   private readonly _selection: ComboSelection<T> = new ComboSelection<T>(
     this,
     {
       read: (): ComboValue<T>[] => this._formValue.value,
-      write: (values) => this._formValue.setValueAndFormState(values),
+      write: (values) => {
+        const previous = this._formValue.value;
+        this._formValue.setValueAndFormState(values);
+        this.requestUpdate('value', previous);
+      },
     },
     this._renderRows
   );
+  private readonly _proposals = new ComboProposals<T>(this, this._selection, {
+    userWrite: (write) => this._writeFrom('user', write),
+    clearSearch: (emit) => this._clearSearchTerm(emit),
+    showText: () => this._showSelectionText(),
+  });
   private readonly _activeOption = new ComboActiveOption<T>(
     this,
     this._state,
@@ -609,7 +604,7 @@ export default class IgcComboComponent<
       return;
     }
 
-    this._applyValue(items);
+    this._selection.assign(items);
   }
 
   /**
@@ -671,7 +666,7 @@ export default class IgcComboComponent<
         toggleSelection: (index) => this._selectAt(index, true),
         hasPending: () => this._selection.hasPending,
         commit: (trigger, index) => this._commitAndClose(trigger, index),
-        clearSelection: () => this._clearSelection(),
+        clearSelection: () => this._proposals.userClear(),
       },
     });
 
@@ -811,7 +806,7 @@ export default class IgcComboComponent<
    * @returns Whether the list closes.
    */
   private async _applyAndClose(trigger: ComboCloseTrigger): Promise<boolean> {
-    return this._commitPending(true) ? this._close(trigger) : false;
+    return this._proposals.userCommit() ? this._close(trigger) : false;
   }
 
   /**
@@ -837,18 +832,6 @@ export default class IgcComboComponent<
 
   //#region Selection flow
 
-  /** Sets `value` and gives the selection its records. */
-  private _applyValue(items: ComboValue<T>[]): void {
-    this._updateValue(() => this._selection.assign(items));
-  }
-
-  /** Runs `write`, which changes `value`, then updates the host for `value`. */
-  private _updateValue(write: () => void): void {
-    const previous = this.value;
-    write();
-    this.requestUpdate('value', previous);
-  }
-
   /** In single selection, the main input shows the text of the selection. */
   private _showSelectionText(): void {
     if (this.singleSelect && this._inputRef.value) {
@@ -856,94 +839,9 @@ export default class IgcComboComponent<
     }
   }
 
-  private _emitSelectionChange(
-    { newValue, items, type }: IgcComboChangeEventArgs<T>,
-    event: 'igcChange' | 'igcPendingChange' = 'igcChange'
-  ): boolean {
-    return this.emitEvent(event, {
-      cancelable: true,
-      detail: { newValue, items, type },
-    });
-  }
-
-  /**
-   * Applies `change`. With `emit`, it sends `igcChange` first, or
-   * `igcPendingChange` for a change of the pending selection. When the app
-   * cancels the event, the change does not apply and the input shows the
-   * selection again. `keepText` keeps the text that the user types.
-   * @returns Whether the change was applied.
-   */
-  private _applyChange(
-    change: ComboSelectionChange<T>,
-    emit: boolean,
-    keepText = false
-  ): boolean {
-    if (
-      emit &&
-      !this._emitSelectionChange(
-        change,
-        this._selection.hasPending ? 'igcPendingChange' : 'igcChange'
-      )
-    ) {
-      if (!keepText) {
-        this._resync();
-      }
-
-      return false;
-    }
-
-    // Its `igcSearchInput` precedes the change, as with the clear button.
-    if (change.kind === 'records' && change.replaces) {
-      this._clearSearchTerm(emit);
-    }
-
-    if (this._selection.apply(change, { keepText }) && !keepText) {
-      this._showSelectionText();
-    }
-
-    return true;
-  }
-
-  private _resync(): void {
-    if (this._selection.resync()) {
-      this._showSelectionText();
-    }
-  }
-
-  /**
-   * Applies the pending selection to `value`. With `emit`, one `igcChange` of
-   * the `commit` type can cancel it.
-   * @returns Whether the pending selection is applied.
-   */
-  private _commitPending(emit: boolean): boolean {
-    const change = this._selection.proposeCommit();
-
-    if (!change) {
-      return true;
-    }
-
-    if (emit && !this._emitSelectionChange(change)) {
-      return false;
-    }
-
-    this._updateValue(() => this._selection.apply(change));
-    return true;
-  }
-
-  private _shownItems(): T[] {
-    // Applies a change of `data` or of the search text that no update has
-    // applied yet. The update gives the new records to the list before it
-    // renders the selection.
-    if (this._state.hostUpdate()) {
-      this.requestUpdate();
-    }
-
-    return this._state.shownItems();
-  }
-
   /**
    * Selects the item at `index`, or the items of the toggle option at `index`,
-   * with one `igcChange`. `toggle` toggles them.
+   * as a user change. `toggle` toggles them.
    * @returns Whether `index` holds an item or a toggle option.
    */
   private _selectAt(index: number, toggle: boolean): boolean {
@@ -959,76 +857,15 @@ export default class IgcComboComponent<
       return false;
     }
 
-    // Each caller is a user action, so the checkboxes and the label animate.
-    markUserChange(this);
-
-    const change = this._selection.proposeRecords(
-      items,
-      toggle ? 'toggle' : 'selection'
-    );
-
     // First, as a change listener can build new records.
     this._activeOption.set(index);
-    this._applyChange(change, true);
-    this._keepUserChangeFor(change.newValue);
-    return true;
-  }
 
-  /** Clears the selection for the clear icon and its key, as a user change. */
-  private _clearSelection(): void {
-    markUserChange(this);
-
-    if (this.singleSelect) {
-      this._clearSearchTerm(true);
-
-      if (!this._clearSingleSelection(false)) {
-        this._resync();
-      }
-    } else if (
-      this._emitSelectionChange({
-        newValue: [],
-        items: this.selection,
-        type: 'deselection',
-      })
-    ) {
-      // Clears `value`, the pending selection and the unresolved values.
-      this._applyValue([]);
-    }
-
-    this._keepUserChangeFor([]);
-  }
-
-  /**
-   * Keeps the user change only while the list shows `newValue`. The `igcChange`
-   * handler runs inside the user write, so its cancel or its value ends it here,
-   * and a later value from code ends it on the next check.
-   */
-  private _keepUserChangeFor(newValue: ComboValue<T>[]): void {
-    const shown = () => sameItems(this.pendingValue, newValue);
-
-    if (shown()) {
-      keepUserChangeWhile(this, shown);
+    if (toggle) {
+      this._proposals.userToggle(items);
     } else {
-      unmarkUserChange(this);
-    }
-  }
-
-  /**
-   * Deselects the selected value with `igcChange`, also a value without a
-   * record. `keepText`, for a clear while typing, keeps the typed text.
-   * @returns Whether a value was selected.
-   */
-  private _clearSingleSelection(keepText: boolean): boolean {
-    if (isEmpty(this.value)) {
-      return false;
+      this._proposals.userPick(items);
     }
 
-    // Without items, so a key that is an object is not read as a record.
-    this._applyChange(
-      this._selection.propose(undefined, 'deselection'),
-      true,
-      keepText
-    );
     return true;
   }
 
@@ -1051,7 +888,7 @@ export default class IgcComboComponent<
 
     // The deselection comes after the update of the typed text.
     await this.updateComplete;
-    this._clearSingleSelection(true);
+    this._proposals.userClearTyped();
   }
 
   protected override _handleBlur(): void {
@@ -1098,7 +935,7 @@ export default class IgcComboComponent<
     }
 
     // A placeholder selects nothing, so a click keeps the list open.
-    if (!this._writeFrom('user', () => this._selectAt(target.index, true))) {
+    if (!this._selectAt(target.index, true)) {
       return;
     }
 
@@ -1124,7 +961,7 @@ export default class IgcComboComponent<
 
   private _handleClearIconClick(event: PointerEvent): void {
     event.stopPropagation();
-    this._clearSelection();
+    this._proposals.userClear();
     this._activeOption.reset();
   }
 
@@ -1195,7 +1032,7 @@ export default class IgcComboComponent<
    * ```
    */
   public select(items?: Item<T> | Item<T>[]): void {
-    this._applyChange(this._selection.propose(items, 'selection'), false);
+    this._proposals.select(items);
   }
 
   /**
@@ -1222,7 +1059,7 @@ export default class IgcComboComponent<
    * ```
    */
   public deselect(items?: Item<T> | Item<T>[]): void {
-    this._applyChange(this._selection.propose(items, 'deselection'), false);
+    this._proposals.deselect(items);
   }
 
   /**
@@ -1240,10 +1077,7 @@ export default class IgcComboComponent<
       return;
     }
 
-    this._applyChange(
-      this._selection.proposeRecords(this._shownItems(), 'selection'),
-      false
-    );
+    this._proposals.selectRecords(this._state.freshShownItems());
   }
 
   /**
@@ -1256,10 +1090,7 @@ export default class IgcComboComponent<
       return;
     }
 
-    this._applyChange(
-      this._selection.proposeRecords(this._shownItems(), 'deselection'),
-      false
-    );
+    this._proposals.deselectRecords(this._state.freshShownItems());
   }
 
   /**
@@ -1267,7 +1098,7 @@ export default class IgcComboComponent<
    * emit `igcChange` or close the list.
    */
   public commitSelection(): void {
-    this._commitPending(false);
+    this._proposals.commit();
   }
 
   /**

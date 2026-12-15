@@ -81,7 +81,7 @@ export class DataState<T extends object> implements ReactiveController {
   private readonly _grouping = new GroupDataOperation<T>();
   private _compareCollator?: Intl.Collator;
 
-  /** The data source, indexed into records. See {@link hostUpdate}. */
+  /** The data source, indexed into records. See {@link refresh}. */
   private _indexed: ComboRecord<T>[] = [];
   private _source?: T[];
   /** The pipeline inputs of the last check. See {@link _inputsChanged}. */
@@ -183,13 +183,20 @@ export class DataState<T extends object> implements ReactiveController {
   }
 
   /**
-   * Runs the pipeline before render when `data`, the search term or a host
-   * field that the pipeline reads changed. The host also calls it to apply
-   * such a change before the next update.
+   * Runs {@link refresh} before render.
    * @returns Whether it built new records.
    * @internal
    */
   public hostUpdate(): boolean {
+    return this.refresh();
+  }
+
+  /**
+   * Runs the pipeline when `data`, the search term or a host field that it
+   * reads changed.
+   * @returns Whether it built new records.
+   */
+  public refresh(): boolean {
     const data = this._host.data;
     const changed = this._inputsChanged();
 
@@ -394,6 +401,19 @@ export class DataState<T extends object> implements ReactiveController {
   /** The items that the list shows. */
   public shownItems(): T[] {
     return this._itemsIn(0, this._loadedLength);
+  }
+
+  /**
+   * The shown items after a change of `data` or of the search text that no
+   * update applied yet. A rebuild requests the update. Only this read
+   * refreshes: an intent by index must read the rendered records.
+   */
+  public freshShownItems(): T[] {
+    if (this.refresh()) {
+      this._host.requestUpdate();
+    }
+
+    return this.shownItems();
   }
 
   /** The items that the toggle option at `index` toggles. See {@link isToggle}. */

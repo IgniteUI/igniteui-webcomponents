@@ -142,6 +142,17 @@ describe('Combo active option', () => {
       expect(active.moved).to.be.false;
     });
 
+    it('follows its record also when it updates before the data state', () => {
+      const { host, active, name } = setup();
+
+      active.set(1);
+      host.data = dataCities.map((city) => ({ ...city })).reverse();
+      active.hostUpdate();
+
+      expect(name()).to.equal('Plovdiv');
+      expect(active.active).to.equal(3);
+    });
+
     it('has no active option when its record goes', () => {
       const { state, active, update } = setup();
 

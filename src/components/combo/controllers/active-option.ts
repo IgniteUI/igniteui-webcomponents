@@ -65,6 +65,9 @@ export class ComboActiveOption<T extends object> implements ReactiveController {
   }
 
   public hostUpdate(): void {
+    // Refresh first, so the order of the controllers does not matter.
+    this._state.refresh();
+
     const { open, singleSelect } = this._host;
     const modeChanged =
       this._singleSelect !== undefined && this._singleSelect !== singleSelect;
