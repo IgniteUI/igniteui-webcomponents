@@ -2,7 +2,6 @@ import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
-import { addSettingMotion } from '#animations/instant.js';
 import { ariaBindings } from '#internals/controllers/aria-projection.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import {
@@ -264,11 +263,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    */
   public get selectionEnd(): number | null {
     return this._input?.selectionEnd ?? null;
-  }
-
-  constructor() {
-    super();
-    addSettingMotion(this, () => [this.type]);
   }
 
   /* blazorSuppress */

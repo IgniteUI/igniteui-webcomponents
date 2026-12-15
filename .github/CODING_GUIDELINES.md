@@ -719,7 +719,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                      |
   | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout`, and `axeReflectedRelationsOptions` |
   | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                  |
-  | `value-state.spec.js`         | `runValueStateMotionTests`, `runSettingMotionTests` and `instantMarksEnded`                      |
+  | `value-state.spec.js`         | `runValueStateMotionTests`, `runSettingMotionTests`, `instantMarksEnded` and `transitionsAfter`  |
   | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                 |
   | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                        |
   | `date-arbitraries.spec.js`    | Date arbitraries, wall clocks and `assumeWallClock` for date properties                          |

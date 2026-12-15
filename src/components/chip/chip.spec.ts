@@ -619,6 +619,28 @@ describe('Chip', () => {
       expect(getIndicator(chip)).to.be.null;
     });
 
+    it('joins a change of `selectable` during a selection by the user', async () => {
+      await withTheme('indigo', async () => {
+        const chip = await fixture<IgcChipComponent>(
+          html`<igc-chip selectable>Chip</igc-chip>`
+        );
+        const base = getBase(chip);
+        await painted();
+        chip.addEventListener(
+          'igcSelect',
+          () => {
+            chip.selectable = false;
+          },
+          { once: true }
+        );
+
+        await toggleByUser(chip);
+
+        expect(base.hasAttribute('data-instant')).to.be.false;
+        expect(transitionsOf(base)).to.not.be.empty;
+      });
+    });
+
     it('animates the colors of the chip on a selection by the user', async () => {
       await withTheme('indigo', async () => {
         const chip = await fixture<IgcChipComponent>(

@@ -132,7 +132,9 @@ export function markInstant(target: InstantTarget): void {
 
 /**
  * Shows a change of the settings in `watch`, such as `disabled` or a variant,
- * at once: only app code writes a setting.
+ * at once: only app code writes a setting. A control with value-state motion
+ * watches its settings in `ValueStateMotionController` instead, so a change
+ * during a user change joins its transitions.
  */
 export function addSettingMotion(
   host: ReactiveControllerHost & Element,

@@ -86,9 +86,13 @@ export default class IgcChipComponent extends I18nMixin(
 
   private readonly _motion = addValueStateMotion(this, {
     target: () => this._baseRef.value,
-    watch: () => [this.selected, this.variant, this.outlined, this.disabled],
-    // The indicator shows or goes at once, also during a selection by the user.
-    instant: () => [this.selectable],
+    watch: () => [
+      this.selected,
+      this.selectable,
+      this.variant,
+      this.outlined,
+      this.disabled,
+    ],
     // The indicator of a deselected chip stays until its exit ends.
     settled: () => this.requestUpdate(),
   });

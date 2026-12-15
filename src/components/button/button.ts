@@ -93,7 +93,12 @@ export default class IgcButtonComponent extends IgcButtonBaseComponent {
 
   constructor() {
     super();
-    addSettingMotion(this, () => [this.disabled, this.variant]);
+    // In a group, the member motion owns `disabled` and `variant` has no
+    // effect; a join or a leave swaps the look at once.
+    addSettingMotion(this, () => {
+      const look = groupStylesOf(this);
+      return look ? [look] : [this.disabled, this.variant];
+    });
   }
 
   //#region Lit lifecycle methods

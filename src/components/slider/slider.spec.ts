@@ -7,7 +7,7 @@ import {
   nextFrame,
   waitUntil,
 } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '@web/test-runner-commands';
+import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
 import { spy } from 'sinon';
 
 import {
@@ -34,8 +34,13 @@ import {
   createFormAssociatedTestBed,
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
-import { frameFixture, isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  allowMotion,
+  frameFixture,
+  isFocused,
+} from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateKeyboard,
   simulateLostPointerCapture,
@@ -2962,6 +2967,44 @@ describe('Slider component', () => {
         (container.querySelector(IgcRangeSliderComponent.tagName)!.disabled =
           true),
     },
+  });
+
+  describe('Reduced motion', () => {
+    allowMotion();
+
+    /** The transition durations of the parts and the Material ripple. */
+    const partDurations = (): Promise<string[]> =>
+      withTheme('material', async () => {
+        const slider = await fixture<IgcSliderComponent>(
+          html`<igc-slider
+            discrete-track
+            step="10"
+            primary-ticks="3"
+          ></igc-slider>`
+        );
+        const part = (name: string) =>
+          slider.renderRoot.querySelector(`[part~='${name}']`)!;
+        const thumb = part('thumb');
+
+        return [
+          ...[part('inactive'), part('steps'), part('tick-label'), thumb].map(
+            (element) => getComputedStyle(element).transitionDuration
+          ),
+          getComputedStyle(thumb, '::after').transitionDuration,
+        ];
+      });
+
+    const isZero = (duration: string): boolean =>
+      duration.split(',').every((value) => Number.parseFloat(value) === 0);
+
+    it('fades and moves its parts without reduced motion', async () => {
+      expect((await partDurations()).filter(isZero)).to.be.empty;
+    });
+
+    it('has no transitions of its own with reduced motion', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      expect((await partDurations()).every(isZero)).to.be.true;
+    });
   });
 });
 
