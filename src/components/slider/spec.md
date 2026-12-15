@@ -68,6 +68,7 @@
 |      15 | 2026-12-02 | `lower` follows `lowerBound` as `upper` follows `upperBound`; `null` unsets a thumb value; a meeting thumb or a value that is not a number keeps a thumb unset |
 |      16 | 2026-12-08 | Escape hides the label also in the window of an iframe |
 |      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      18 | 2026-12-15 | The first render and a hydrated slider resolve the values against the projected labels |
 
 ## Overview
 
@@ -406,6 +407,7 @@ thumb and the tick labels.
 30. No events are emitted when the snapped value stays the same.
 31. A negative step keeps the previous step.
 32. Projected labels override `min`, `max` and `step`, and the values of the author come back when the labels go.
+    The first render and a hydrated slider resolve the value against the labels.
 33. A scale where `min` equals `max` renders, and a click keeps the value.
 34. The removal of the `lower-bound` or `upper-bound` attribute, or an `undefined` bound, makes the bound follow
     `min` or `max` again, and keeps the value.
@@ -414,7 +416,8 @@ thumb and the tick labels.
     start on `lowerBound` and `upperBound`, and follow them until they are set and after the removal of their
     attributes, a `null` or an `undefined` value. A key press on one thumb keeps the other one unset, also when the
     two meet, and a drag sets the thumb that moves. The removal of a bound attribute makes the bound follow `min` or
-    `max` again, and keeps the values.
+    `max` again, and keeps the values. The first render and a hydrated range slider resolve the values against the
+    labels.
 
 ### Range ARIA
 

@@ -73,6 +73,7 @@
 |      15 | 2026-11-25 | The first render shows the slotted content |
 |      16 | 2026-11-27 | Test scenarios name the shared `Host combobox state` suite |
 |      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      18 | 2026-12-15 | The first render and a hydrated textarea take the value from the projected text |
 
 ## Overview
 
@@ -456,7 +457,7 @@ The groups below mirror the `describe` blocks of the suite.
 ### Setting value through attribute and projection
 
 5. Through the `value` attribute.
-6. Through default slot projection.
+6. Through default slot projection, also in the first render and after a hydration.
 7. Projection takes priority over the attribute binding.
 8. The value reflects later slot changes.
 9. Whitespace in the default slot around a helper text keeps the `value` attribute and a value set before the first

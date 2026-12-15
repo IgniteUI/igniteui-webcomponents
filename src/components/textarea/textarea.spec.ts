@@ -8,6 +8,11 @@ import {
 import type { TemplateResult } from 'lit';
 import { spy, stub } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   createFormAssociatedTestBed,
@@ -131,6 +136,30 @@ describe('Textarea component', () => {
     it('through slot projection', async () => {
       await createFixture(html`<igc-textarea>${value}</igc-textarea>`);
       expect(element.value).to.equal(value);
+    });
+
+    it('shows the projected text in the first render', async () => {
+      const textarea = document.createElement(IgcTextareaComponent.tagName);
+      textarea.textContent = value;
+
+      const shown = await readFirstUpdate(
+        textarea,
+        () => textarea.renderRoot.querySelector('textarea')!.value
+      );
+
+      expect(shown).to.equal(value);
+    });
+
+    it('takes the projected text as its value after a hydration', async () => {
+      const textarea = parseServerRendered(IgcTextareaComponent.tagName, value);
+
+      await waitForHydration(textarea);
+
+      expect(textarea.value).to.equal(value);
+      expect(textarea.defaultValue).to.equal(value);
+      expect(textarea.renderRoot.querySelector('textarea')!.value).to.equal(
+        value
+      );
     });
 
     it('priority of slot over attribute value binding', async () => {

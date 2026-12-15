@@ -15,6 +15,11 @@ import {
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import {
   allowMotion,
   clickWithMouse,
   finishAnimationsFor,
@@ -831,6 +836,46 @@ describe('Tree', () => {
       item.expand();
       await elementUpdated(item);
       expect(item.expanded).to.be.true;
+    });
+
+    const indicatorIcon = (item: IgcTreeItemComponent) =>
+      TreeTestFunctions.getSlot(item, SLOTS.indicator)
+        .querySelector('igc-icon')
+        ?.getAttribute('name');
+
+    it('Should render the expand indicator of a parent item in the first render', async () => {
+      const item = document.createElement('igc-tree-item');
+      item.append(document.createElement('igc-tree-item'));
+
+      const icon = await readFirstUpdate(item, () => indicatorIcon(item));
+
+      expect(icon).to.equal('tree_expand');
+    });
+
+    it('Should render the expand indicator of a parent item after a hydration', async () => {
+      const item = parseServerRendered(
+        'igc-tree-item',
+        '<igc-tree-item></igc-tree-item>'
+      );
+
+      await waitForHydration(item);
+
+      expect(item.hasChildren).to.be.true;
+      expect(indicatorIcon(item)).to.equal('tree_expand');
+    });
+
+    it('Should give the role to the slotted link after a hydration', async () => {
+      const hydrated = parseServerRendered(
+        'igc-tree-item',
+        '<a slot="label" href="#hydrated">Hydrated</a>'
+      );
+      const link = hydrated.querySelector('a')!;
+
+      await waitForHydration(hydrated);
+
+      expect(link).to.have.attribute('role', 'treeitem');
+      expect(link.tabIndex).to.equal(-1);
+      expect(hydrated).to.have.attribute('role', 'none');
     });
 
     it('Should not render a select marker without a tree', async () => {

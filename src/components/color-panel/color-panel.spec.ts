@@ -33,6 +33,7 @@ import {
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   parseServerRendered,
+  readFirstUpdate,
   waitForHydration,
 } from '#internals/testing/first-render.spec.js';
 import {
@@ -1092,6 +1093,18 @@ describe('Color panel', () => {
         'option',
         'option',
       ]);
+    });
+
+    it('shows the swatch children in the first render', async () => {
+      const host = document.createElement('igc-color-panel');
+      host.append(document.createElement('igc-color-swatch'));
+
+      const hidden = await readFirstUpdate(
+        host,
+        () => getSwatchList(host).hidden
+      );
+
+      expect(hidden).to.be.false;
     });
 
     it('renders the swatches property in front of the children', async () => {

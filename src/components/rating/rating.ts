@@ -16,12 +16,7 @@ import {
   endKey,
   homeKey,
 } from '#internals/controllers/key-bindings.js';
-import {
-  addSlotController,
-  type InferSlotNames,
-  type SlotChangeCallbackParameters,
-  setSlots,
-} from '#internals/controllers/slot.js';
+import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
@@ -132,6 +127,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   protected readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
+    initial: true,
   });
 
   protected override readonly _formValue = createFormValueState(this, {
@@ -188,7 +184,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
         : Math.max(0, asNumber(value)),
     onChange: ({ value, host }) => {
       if (value < host.value) {
-        host.value = value;
+        // A clamp of the rating's own value keeps it pristine.
+        host._writeFrom('normalize', () => {
+          host.value = value;
+        });
       }
     },
   })
@@ -372,17 +371,13 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
     }
   }
 
-  private _handleSlotChange({
-    slot,
-  }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
-    if (slot === 'symbol') {
-      this._symbols = this._slots.getAssignedElements('symbol', {
-        selector: IgcRatingSymbolComponent.tagName,
-      });
+  private _handleSlotChange(): void {
+    this._symbols = this._slots.getAssignedElements('symbol', {
+      selector: IgcRatingSymbolComponent.tagName,
+    });
 
-      if (this._hasProjectedSymbols) {
-        this.max = this._symbols.length;
-      }
+    if (this._hasProjectedSymbols) {
+      this.max = this._symbols.length;
     }
   }
 
@@ -541,8 +536,6 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   protected override render() {
     const hoverActive = this.hoverPreview && this._isInteractive;
     const valueLabelHidden = !this._slots.hasAssignedNodes('value-label', true);
-    // `_symbols` waits for the slot change. The query sees the projected
-    // symbols in the first render, so no default symbols render and go away.
     const hasProjectedSymbols = this._slots.hasAssignedElements('symbol', {
       selector: IgcRatingSymbolComponent.tagName,
     });

@@ -54,6 +54,12 @@ type SlotControllerOptions<T> = {
    * its queries in the first update report no content.
    */
   initial?: boolean;
+  /**
+   * Whether a slot change requests an update of the host. Defaults to `true`.
+   * Set it to `false` when `render()` queries no slot and `onChange` writes
+   * the state that `render()` reads.
+   */
+  requestUpdate?: boolean;
 };
 
 const DefaultSlot = '[default]';
@@ -271,7 +277,10 @@ class SlotController<T> implements ReactiveController {
 
   private _notifyChange(change: SlotChangeCallbackParameters<T>): void {
     this._options.onChange?.call(this._host, change);
-    this._host.requestUpdate();
+
+    if (this._options.requestUpdate ?? true) {
+      this._host.requestUpdate();
+    }
   }
 
   /** Runs the `initial` call, once. */

@@ -46,6 +46,7 @@
 |       1 | 2026-09-21 | Initial specification |
 |       2 | 2026-10-21 | API descriptions aligned with the JSDoc. |
 |       3 | 2026-12-07 | A disabled item shares the tab index of its content with other components, such as a list with grid navigation. |
+|       4 | 2026-12-15 | A hydrated disabled item takes its links out of the tab sequence |
 
 ## Overview
 
@@ -277,9 +278,9 @@ None applicable.
 10. Projected links leave the tab sequence while the item is disabled, and an author-provided tab index is
     restored when it is enabled again. A tab index that another component holds on a link stays until each one
     releases it.
-11. Links projected after the initialization pick up the disabled state. An element that takes the focus only by its
-    tab index stays out of the tab sequence after a slot change, also when another component holds it. An element
-    that leaves the item gets its tab index back.
+11. Links projected after the initialization pick up the disabled state, and so do the links of a hydrated item. An
+    element that takes the focus only by its tab index stays out of the tab sequence after a slot change, also when
+    another component holds it. An element that leaves the item gets its tab index back.
 
 ### Separator property
 

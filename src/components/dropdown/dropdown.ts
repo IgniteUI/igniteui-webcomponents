@@ -7,6 +7,7 @@ import {
 import { ariaBindings } from '#internals/controllers/aria-projection.js';
 import type { KeyBindingObserverCleanup } from '#internals/controllers/key-bindings.js';
 import { addListboxPopup } from '#internals/controllers/listbox-popup.js';
+import { addSlotController } from '#internals/controllers/slot.js';
 import { blazorAdditionalDependencies } from '#internals/decorators/blazorAdditionalDependencies.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
@@ -99,8 +100,12 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
 
   private _targetListeners?: KeyBindingObserverCleanup;
 
-  @query('slot[name="target"]')
-  private readonly _targetSlot!: HTMLSlotElement;
+  private readonly _slots = addSlotController(this, {
+    slots: ['target'],
+    onChange: this._updateTarget,
+    initial: true,
+    requestUpdate: false,
+  });
 
   @query('[part="base"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
@@ -112,10 +117,11 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
     return first ?? target;
   }
 
-  /** Read only after the first render. */
   private get _slottedTarget(): HTMLElement | undefined {
-    const [target] = this._targetSlot.assignedElements({ flatten: true });
-    return target as HTMLElement | undefined;
+    const [target] = this._slots.getAssignedElements<HTMLElement>('target', {
+      flatten: true,
+    });
+    return target;
   }
 
   //#endregion
@@ -387,7 +393,6 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
         name="target"
         slot="anchor"
         @click=${this._handleAnchorClick}
-        @slotchange=${this._updateTarget}
       ></slot>
       <div part="base" @click=${this._listbox.handleClick} .inert=${!this.open}>
         <slot name="header"></slot>

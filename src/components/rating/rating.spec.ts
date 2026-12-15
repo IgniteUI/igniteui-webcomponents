@@ -17,7 +17,11 @@ import {
   homeKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { readFirstUpdate } from '#internals/testing/first-render.spec.js';
+import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   createFormAssociatedTestBed,
@@ -236,6 +240,34 @@ describe('Rating component', () => {
         );
 
         expect(defaults).to.equal(0);
+      });
+
+      it('takes max from the projected symbols in the first render', async () => {
+        const rating = document.createElement(IgcRatingComponent.tagName);
+        rating.append(
+          document.createElement(IgcRatingSymbolComponent.tagName),
+          document.createElement(IgcRatingSymbolComponent.tagName)
+        );
+
+        const valueMax = await readFirstUpdate(rating, () =>
+          getRatingWrapper(rating).getAttribute('aria-valuemax')
+        );
+
+        expect(valueMax).to.equal('2');
+      });
+
+      it('takes max from the projected symbols after a hydration', async () => {
+        const rating = parseServerRendered(
+          IgcRatingComponent.tagName,
+          '<igc-rating-symbol slot="symbol">1</igc-rating-symbol><igc-rating-symbol slot="symbol">2</igc-rating-symbol>'
+        );
+
+        await waitForHydration(rating);
+
+        expect(rating.max).to.equal(2);
+        expect(getRatingWrapper(rating).getAttribute('aria-valuemax')).to.equal(
+          '2'
+        );
       });
 
       it('correctly renders either default or projected symbols', async () => {
@@ -634,6 +666,34 @@ describe('Rating component', () => {
 
       rating.defaultValue = 2;
       expect(rating.value).to.equal(4);
+    });
+
+    it('stays pristine when projected symbols lower the value', async () => {
+      const rating = await fixture<IgcRatingComponent>(html`
+        <igc-rating value="4">
+          <igc-rating-symbol slot="symbol"></igc-rating-symbol>
+          <igc-rating-symbol slot="symbol"></igc-rating-symbol>
+          <igc-rating-symbol slot="symbol"></igc-rating-symbol>
+        </igc-rating>
+      `);
+
+      expect(rating.value).to.equal(3);
+
+      rating.defaultValue = 2;
+      expect(rating.value).to.equal(2);
+    });
+
+    it('stays pristine when a lower max lowers the value', async () => {
+      const rating = await fixture<IgcRatingComponent>(
+        html`<igc-rating value="4"></igc-rating>`
+      );
+
+      rating.max = 2;
+      await elementUpdated(rating);
+      expect(rating.value).to.equal(2);
+
+      rating.defaultValue = 1;
+      expect(rating.value).to.equal(1);
     });
   });
 

@@ -47,6 +47,7 @@
     - [Views](#views-1)
     - [Contrast](#contrast-1)
     - [Display-p3 area](#display-p3-area)
+    - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -72,6 +73,7 @@
 |      13 | 2026-12-08 | The copy and the eye dropper use the clipboard and the EyeDropper of the window that holds the panel, so they work in a popout |
 |      14 | 2026-12-08 | Test scenarios for a window without an EyeDropper, a click on a group label, the row keys without a focused swatch and the readout after a hydration |
 |      15 | 2026-12-10 | A live region announces the copy result; the copy button keeps its name; a copy that ends after a move shows its result |
+|      16 | 2026-12-15 | The first render shows the slotted swatches |
 
 ## Overview
 
@@ -629,8 +631,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 ### Swatches
 
 23. The panel passes the accessibility audit with swatch groups.
-24. The swatch children show in a listbox named "Color swatches", and the swatches of the `swatches` property render in
-    front of them. A panel without swatches hides the list.
+24. The swatch children show in a listbox named "Color swatches", also in the first render, and the swatches of the
+    `swatches` property render in front of them. A panel without swatches hides the list.
 25. A swatch is named by its label, else by its color name with the alpha, else "No color". The name takes the words and
     the locale of the panel, is the color string while the color is invalid, and changes when the color changes. The
     no-color swatch takes the resource strings of the panel. A group is named by its label.
@@ -694,6 +696,12 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 53. A typed color outside sRGB stays: the hex format gives its sRGB copy, and the `oklch` format gives the color.
 54. Only the swatch of the color as given is selected, not a swatch of its sRGB copy. A swatch pick replaces the color,
     and the picked color keeps the color of the swatch.
+
+### Not covered by the suite
+
+- The slotted swatches of a hydrated panel. The suite defines the panel before it parses the server render, so a
+  swatch updates the panel by itself. In a page that defines the components after the parse, the panel reads its
+  swatches when the hydration ends.
 
 ## Assumptions and limitations
 
