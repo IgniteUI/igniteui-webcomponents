@@ -2,7 +2,11 @@ import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import { render } from 'lit';
 import { type SinonSpy, spy } from 'sinon';
 import { escapeKey } from '../controllers/key-bindings.js';
-import { catchListenerErrors, compareStyles } from '../testing/helpers.spec.js';
+import {
+  catchListenerErrors,
+  compareStyles,
+  hasCSSZoom,
+} from '../testing/helpers.spec.js';
 import {
   simulateKeyboard,
   simulateLostPointerCapture,
@@ -322,6 +326,40 @@ describe('Resizable directive', () => {
         ghostRect.right,
         ghostRect.bottom,
       ]).to.eql([x, y, right + 40, bottom + 20]);
+    });
+
+    it('should size the ghost and the target from the pointer under a zoom', async function () {
+      if (!hasCSSZoom) {
+        this.skip();
+      }
+
+      section.style.zoom = '2';
+      const { x, y, right, bottom } = instance.getBoundingClientRect();
+
+      simulatePointerDown(instance, { clientX: right, clientY: bottom });
+      simulatePointerMove(instance, {
+        clientX: right + 40,
+        clientY: bottom + 20,
+      });
+      await elementUpdated(instance);
+
+      const ghost = getGhost()!;
+      const ghostRect = ghost.getBoundingClientRect();
+      const ghostZoom = ghost.currentCSSZoom;
+
+      simulateLostPointerCapture(instance);
+      await elementUpdated(instance);
+
+      const rect = instance.getBoundingClientRect();
+
+      expect(ghostZoom).to.equal(2);
+      expect([
+        ghostRect.x,
+        ghostRect.y,
+        ghostRect.right,
+        ghostRect.bottom,
+      ]).to.eql([x, y, right + 40, bottom + 20]);
+      expect([rect.right, rect.bottom]).to.eql([right + 40, bottom + 20]);
     });
 
     it('should place the ghost over the target in a positioned body with a margin', async () => {

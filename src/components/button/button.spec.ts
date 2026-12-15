@@ -8,12 +8,14 @@ import {
 } from '#internals/testing/form-testbed.spec.js';
 import {
   expectForcedColorsFocusOutline,
+  hoverWithMouse,
   isFocused,
   resetLocation,
 } from '#internals/testing/helpers.spec.js';
 import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
 import { preventDefault } from '#internals/utils/events.js';
 import IgcDialogComponent from '../dialog/dialog.js';
@@ -1159,5 +1161,14 @@ describe('Button tests', () => {
 
       expect(role()).to.equal('radio');
     });
+  });
+
+  runSettingMotionTests<IgcButtonComponent>({
+    template: html`<igc-button>Label</igc-button>`,
+    settings: {
+      '`disabled`': (button) => (button.disabled = true),
+      '`variant`': (button) => (button.variant = 'outlined'),
+    },
+    changeByUser: (button) => hoverWithMouse(button),
   });
 });

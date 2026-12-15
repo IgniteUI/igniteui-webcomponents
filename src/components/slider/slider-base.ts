@@ -9,6 +9,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { type StyleInfo, styleMap } from 'lit/directives/style-map.js';
+import { addSettingMotion } from '#animations/instant.js';
 import {
   type ARIABindings,
   ariaBindings,
@@ -339,6 +340,7 @@ export class IgcSliderBaseComponent extends LitElement {
     super();
 
     addThemingController(this, all);
+    addSettingMotion(this, () => [this.disabled]);
 
     addSafeEventListener(this, 'pointerdown', this._pointerDown);
     addSafeEventListener(this, 'pointermove', this._pointerMove);

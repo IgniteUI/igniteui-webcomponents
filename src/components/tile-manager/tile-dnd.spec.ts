@@ -7,6 +7,7 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   allowMotion,
   expectCloseTo,
+  hasCSSZoom,
   viewTransitionComplete,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
@@ -800,6 +801,51 @@ describe('Tile drag and drop', () => {
 
       expect(layer).to.equal(document.body);
       expectCloseTo([ghostRect.x, ghostRect.y], [tileRect.x, tileRect.y], 1);
+    });
+
+    it('draws the drag ghost at the zoom of the tile and moves it with the pointer', async function () {
+      if (!hasCSSZoom) {
+        this.skip();
+      }
+
+      const container = await fixture<HTMLElement>(
+        html`<div style="zoom: 2">${createTileManager('tile')}</div>`
+      );
+      tileManager = container.querySelector('igc-tile-manager')!;
+
+      const tile = getTile(0);
+      const tileRect = tile.getBoundingClientRect();
+      const titleRect = tile.querySelector('h3')!.getBoundingClientRect();
+      const start = getCenterPoint(tile);
+
+      simulatePointerDown(tile, { clientX: start.x, clientY: start.y });
+      await elementUpdated(tile);
+
+      const ghost = document.querySelector('[data-drag-ghost]')!;
+      const ghostRect = ghost.getBoundingClientRect();
+      const ghostTitleRect = ghost.querySelector('h3')!.getBoundingClientRect();
+
+      simulatePointerMove(tile, {
+        clientX: start.x + 40,
+        clientY: start.y + 30,
+      });
+      await elementUpdated(tile);
+
+      const movedRect = ghost.getBoundingClientRect();
+      simulateLostPointerCapture(tile);
+
+      expectCloseTo(
+        [ghostRect.x, ghostRect.y, ghostRect.width, ghostRect.height],
+        [tileRect.x, tileRect.y, tileRect.width, tileRect.height],
+        1
+      );
+      // The title line is as tall as in the tile, so the text has its zoom.
+      expect(ghostTitleRect.height).to.be.closeTo(titleRect.height, 1);
+      expectCloseTo(
+        [movedRect.x - ghostRect.x, movedRect.y - ghostRect.y],
+        [40, 30],
+        1
+      );
     });
 
     it('puts the drag ghost over the tile in an open modal dialog', async () => {

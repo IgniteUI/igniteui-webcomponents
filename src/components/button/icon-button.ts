@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { addSettingMotion } from '#animations/instant.js';
 import { blazorInclude } from '#internals/decorators/blazorInclude.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { all } from '#themes/button/themes/icon-button/themes.js';
@@ -79,6 +80,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
   constructor() {
     super();
     addThemingController(this, all);
+    addSettingMotion(this, () => [this.disabled, this.variant]);
   }
 
   protected _renderContent() {

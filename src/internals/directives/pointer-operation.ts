@@ -9,6 +9,7 @@ import {
 import { createAbortHandle } from '../abort-handler.js';
 import { escapeKey, isKey } from '../controllers/keys.js';
 import {
+  getCSSZoom,
   getTopLayerAncestor,
   replaceStyles,
   roundByDPR,
@@ -20,8 +21,9 @@ import { getOrInsertComputed } from '../utils/objects.js';
 import { resolveValue } from '../utils/types.js';
 
 /**
- * Builds the look of the ghost element from the initial rectangle. The
- * directive sizes, positions and stacks it, and owns its `transform`.
+ * Builds the look of the ghost element from the initial rectangle, in the CSS
+ * pixels of the target. The directive sizes, positions and stacks it, gives it
+ * the zoom of the target, and owns its `transform`.
  */
 type GhostFactory = (initial: DOMRect) => HTMLElement;
 
@@ -30,8 +32,8 @@ export type Point = { x: number; y: number };
 type CallbackParams<TState> = { event: PointerEvent; state: TState };
 
 /**
- * The scale that the transforms of its ancestors give to `ghost`, from the
- * ghost moved by 100 pixels. A rotation or a skew is not supported.
+ * The scale of a translate of `ghost`, from the ghost moved by 100 pixels. A
+ * rotation or a skew is not supported.
  */
 function measureScale(ghost: HTMLElement): Point {
   ghost.style.transform = 'none';
@@ -132,8 +134,10 @@ export abstract class PointerOperationDirective<
   private _restoreStyles?: () => void;
   /** The last offset of `_translate`. */
   private _translation: Point = { x: 0, y: 0 };
-  /** The scale of the ghost layer, which `_translate` undoes on the ghost. */
+  /** The scale of a translate of the ghost, which `_translate` undoes. */
   private _layerScale: Point = { x: 1, y: 1 };
+  /** The zoom of the target, which the ghost also has. */
+  protected _targetZoom = 1;
 
   constructor(partInfo: PartInfo, name: string, ghostAttribute: string) {
     super(partInfo);
@@ -286,15 +290,20 @@ export abstract class PointerOperationDirective<
     const layer = getTopLayerAncestor(target) ?? doc.body;
     const ghost =
       this._options.ghostFactory?.(initial) ?? doc.createElement('div');
+    const zoom = getCSSZoom(target);
+    const layerZoom = getCSSZoom(layer);
+
+    this._targetZoom = zoom;
 
     setStyles(ghost, {
       position: 'fixed',
       left: '0px',
       top: '0px',
-      width: `${initial.width}px`,
-      height: `${initial.height}px`,
+      width: `${initial.width / zoom}px`,
+      height: `${initial.height / zoom}px`,
       zIndex: '1000',
       transformOrigin: '0 0',
+      ...(zoom !== layerZoom && { zoom: `${zoom / layerZoom}` }),
     });
     ghost.setAttribute(this._ghostAttribute, '');
     (layer.shadowRoot ?? layer).append(ghost);
@@ -314,13 +323,16 @@ export abstract class PointerOperationDirective<
   }
 
   /**
-   * Moves `element` with a `translate3d`, rounded to device pixels. A scale of
-   * the ghost layer is undone, so the ghost moves and sizes in viewport pixels.
+   * Moves `element` with a `translate3d`, rounded to device pixels. The scale
+   * of the transforms of the ghost layer is undone, but not the zoom, so the
+   * ghost moves in viewport pixels.
    */
   protected _translate(element: HTMLElement, { x, y }: Point): void {
     const { x: scaleX, y: scaleY } = this._layerScale;
+    const layerX = scaleX / this._targetZoom;
+    const layerY = scaleY / this._targetZoom;
     const scale =
-      scaleX === 1 && scaleY === 1 ? '' : ` scale(${1 / scaleX},${1 / scaleY})`;
+      layerX === 1 && layerY === 1 ? '' : ` scale(${1 / layerX},${1 / layerY})`;
 
     this._translation = {
       x: roundByDPR(x, element),

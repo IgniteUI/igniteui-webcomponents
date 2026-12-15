@@ -6,6 +6,7 @@ import type {
   ReactiveElement,
 } from 'lit';
 
+import { markInstant } from '#animations/instant.js';
 import { sheetsFor, toSheet } from '#internals/utils/element-window.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
@@ -272,10 +273,8 @@ class ThemingController implements ReactiveController {
   }
 
   private _applyTheme(theme: Theme, variant: ThemeVariant): void {
-    const changed =
-      this._sheets === NO_SHEETS ||
-      theme !== this._theme ||
-      variant !== this._variant;
+    const first = this._sheets === NO_SHEETS;
+    const changed = first || theme !== this._theme || variant !== this._variant;
 
     this._theme = theme;
     this._variant = variant;
@@ -284,6 +283,12 @@ class ThemingController implements ReactiveController {
     // A reconnect in the same theme changes nothing that the host renders.
     if (!changed) {
       return;
+    }
+
+    // A theme switch shows at once; the first styles have nothing to
+    // transition from.
+    if (!first) {
+      markInstant(this._host.shadowRoot!);
     }
 
     this._options?.themeChange?.call(this._host, this._theme);

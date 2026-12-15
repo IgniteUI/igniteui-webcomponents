@@ -1,97 +1,18 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { internalsOf } from '#internals/controllers/internals.js';
-import { requestFrame } from '#internals/timing.js';
 import { isUserChange, unmarkUserChange } from '#internals/user-change.js';
 import { sameItems } from '#internals/utils/arrays.js';
-import {
-  createDocumentStore,
-  type DocumentStore,
-} from '#internals/utils/element-window.js';
 import { getCSSTransitions, transitionsSettled } from './css-transitions.js';
+import {
+  existingInstantElementsOf,
+  type InstantElements,
+  instantElementsOf,
+} from './instant.js';
+
+export { markInstant } from './instant.js';
 
 type ValueStateHost = ReactiveControllerHost & HTMLElement;
 
 const NO_VALUES: readonly unknown[] = [];
-
-/** A host takes the `ig-instant` custom state; a shadow element, `data-instant`. */
-function setInstant(element: Element, instant: boolean): void {
-  const internals = internalsOf(element);
-
-  if (internals) {
-    internals.setState('ig-instant', instant);
-  } else {
-    element.toggleAttribute('data-instant', instant);
-  }
-}
-
-/**
- * The elements of one document with transitions off. They turn on again in the
- * first frame of its window with no change from code, so a scroll that changes
- * controls in each frame keeps them off.
- */
-class InstantElements {
-  private readonly _view: Window;
-  private readonly _elements = new Set<Element>();
-  private _changedInFrame = false;
-  private _quietFrameCheckScheduled = false;
-
-  constructor(view: Window) {
-    this._view = view;
-    // A window that goes away runs no more frames, and an element can have
-    // moved out of it.
-    view.addEventListener('pagehide', this._clear);
-  }
-
-  public add(element: Element): void {
-    setInstant(element, true);
-    this._elements.add(element);
-    this._changedInFrame = true;
-
-    if (!this._quietFrameCheckScheduled) {
-      this._quietFrameCheckScheduled = true;
-      requestFrame(this._view, this._clearInQuietFrame);
-    }
-  }
-
-  public delete(element: Element): void {
-    if (this._elements.delete(element)) {
-      setInstant(element, false);
-    }
-  }
-
-  private readonly _clearInQuietFrame = (): void => {
-    this._quietFrameCheckScheduled = this._changedInFrame;
-    this._changedInFrame = false;
-
-    if (this._quietFrameCheckScheduled) {
-      requestFrame(this._view, this._clearInQuietFrame);
-    } else {
-      this._clear();
-    }
-  };
-
-  private readonly _clear = (): void => {
-    for (const element of this._elements) {
-      setInstant(element, false);
-    }
-    this._elements.clear();
-  };
-}
-
-// Created on first use, so a control that only marks user changes does not bundle it.
-let instantElements: DocumentStore<InstantElements> | undefined;
-
-/** The elements with transitions off in the document of `node`, made on first use. */
-function instantElementsOf(node: Node): InstantElements | undefined {
-  return (instantElements ??= createDocumentStore(
-    (view) => new InstantElements(view)
-  )).ensure(node);
-}
-
-/** Shows the changes of `element` in this frame at once, until a frame with no change from code. */
-export function markInstant(element: Element): void {
-  instantElementsOf(element)?.add(element);
-}
 
 /**
  * A host waits for its shadow root, not for itself: the hosts that the user
@@ -207,7 +128,7 @@ export class ValueStateMotionController implements ReactiveController {
     let transitions: CSSTransition[] = [];
 
     if (target) {
-      instantElements?.get(target)?.delete(target);
+      existingInstantElementsOf(target)?.delete(target);
       transitions = transitionsOfTarget(target);
     }
 
@@ -230,6 +151,7 @@ export function addValueStateMotion(
 type FieldHost = ValueStateHost & {
   disabled: boolean;
   outlined: boolean;
+  readOnly?: boolean;
 };
 
 /**
@@ -241,6 +163,6 @@ export function addFieldValueStateMotion(
   filledState: () => unknown
 ): void {
   addValueStateMotion(host, {
-    watch: () => [filledState(), host.disabled, host.outlined],
+    watch: () => [filledState(), host.disabled, host.outlined, host.readOnly],
   });
 }

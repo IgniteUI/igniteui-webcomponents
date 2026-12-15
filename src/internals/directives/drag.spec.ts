@@ -8,6 +8,7 @@ import {
   allowMotion,
   catchListenerErrors,
   compareStyles,
+  hasCSSZoom,
   withoutActiveViewTransition,
 } from '../testing/helpers.spec.js';
 import {
@@ -378,6 +379,47 @@ describe('Draggable directive', () => {
         ghostRect.height,
       ]).to.eql([x + 40, y + 20, width, height]);
     });
+
+    for (const [layer, zoom] of [
+      ['the page body', () => Object.assign(section.style, { zoom: '2' })],
+      ['a zoomed top layer', () => showSectionPopover({ zoom: '2' })],
+    ] as const) {
+      it(`should give the ghost the zoom of the target in ${layer} and keep it under the pointer`, async function () {
+        if (!hasCSSZoom) {
+          this.skip();
+        }
+
+        renderDraggable({
+          ghostFactory: () => {
+            const ghost = document.createElement('div');
+            const content = document.createElement('div');
+            content.style.height = '10px';
+            ghost.append(content);
+            return ghost;
+          },
+        });
+        zoom();
+        const { x, y, width, height } = instance.getBoundingClientRect();
+
+        simulatePointerDown(instance, { clientX: x, clientY: y });
+        simulatePointerMove(instance, { clientX: x + 40, clientY: y + 20 });
+        await elementUpdated(instance);
+
+        const ghost = getGhost()!;
+        const ghostRect = ghost.getBoundingClientRect();
+
+        // The content of the ghost is drawn at the zoom of the target.
+        expect(
+          ghost.firstElementChild!.getBoundingClientRect().height
+        ).to.equal(20);
+        expect([
+          ghostRect.x,
+          ghostRect.y,
+          ghostRect.width,
+          ghostRect.height,
+        ]).to.eql([x + 40, y + 20, width, height]);
+      });
+    }
 
     it('should place the ghost over the target in a positioned body with a margin', async () => {
       Object.assign(document.body.style, {

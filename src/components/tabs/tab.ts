@@ -7,6 +7,7 @@ import {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { addSettingMotion } from '#animations/instant.js';
 import { tabsHeaderPositionContext } from '#internals/context.js';
 import {
   ariaBindings,
@@ -156,6 +157,7 @@ export default class IgcTabComponent extends EventEmitterMixin<IgcTabComponentEv
   constructor() {
     super();
     addThemingController(this, all);
+    addSettingMotion(this, () => [this.disabled]);
 
     addAsyncContextConsumer(this, tabsHeaderPositionContext, (position) =>
       this._setHeaderPosition(position)

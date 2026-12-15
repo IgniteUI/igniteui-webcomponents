@@ -1,5 +1,6 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import type IgcCardActionsComponent from './card.actions.js';
 import type IgcCardContentComponent from './card.content.js';
 import type IgcCardHeaderComponent from './card.header.js';
@@ -555,5 +556,12 @@ describe('Card Component', () => {
       expect(card).dom.to.contain.text('Content');
       expect(card).dom.to.contain.text('Title at bottom');
     });
+  });
+
+  runSettingMotionTests<IgcCardComponent>({
+    template: html`<igc-card>Content</igc-card>`,
+    settings: {
+      '`elevated`': (card) => (card.elevated = true),
+    },
   });
 });

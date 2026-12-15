@@ -49,6 +49,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
     - [Drag guards](#drag-guards)
     - [Resize tests](#resize-tests)
     - [Right-to-left resize](#right-to-left-resize)
+    - [Resize under CSS zoom](#resize-under-css-zoom)
     - [Serialization properties](#serialization-properties)
     - [Tile resize state properties](#tile-resize-state-properties)
     - [Not covered by the suite](#not-covered-by-the-suite)
@@ -83,6 +84,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      19 | 2026-12-08 | The ghosts go into the document of the tile in an iframe or a popout; a popout scenario |
 |      20 | 2026-12-08 | A resize in `hover` mode keeps its handles after the pointer leaves the tile |
 |      21 | 2026-12-08 | Property test scenario for the grid line of a position |
+|      22 | 2026-12-15 | A resize and the ghosts follow a CSS `zoom` on the manager or an ancestor; the zoom resize scenarios |
 
 ## Overview
 
@@ -635,7 +637,8 @@ The groups below mirror the `describe` blocks.
 50. The drag ghost covers the tile in the page body, in an open modal dialog and in the dialog of an open
     `igc-dialog`, and the ghost of an inner tile stays out of an outer manager in the top layer. In a top-layer
     manager, the ghost stays out of the tiles, covers a tile with grid starts, keeps the size of the tile with a theme
-    style sheet and does not scroll the grid.
+    style sheet and does not scroll the grid. Under a zoomed ancestor, the ghost covers the tile, shows its content at
+    the zoom of the tile and moves with the pointer.
 51. A drop swaps the positions of the tiles, and a drop of a tile onto itself changes nothing. A smaller tile over a
     bigger one swaps once, and the swap works in RTL and with rows, columns and spans set. The pointer swaps back in
     the top or the bottom quarter of the swapped tile, not in its middle.
@@ -683,19 +686,25 @@ The groups below mirror the `describe` blocks.
 69. In RTL, from a `dir` attribute or a CSS `direction`, the side and corner handles sit on the inline-end edge, and
     the tile and its ghost grow toward it.
 
+### Resize under CSS zoom
+
+70. Under a zoomed ancestor, a side or a bottom resize gives the spans of the tracks that the pointer covers, also for
+    an auto-placed tile in the second row, and leaves the span on the other axis. An auto-placed tile in the last
+    column keeps its span. The ghost snaps to the zoomed tracks. An engine without `currentCSSZoom` skips the group.
+
 ### Serialization properties
 
-70. For generated layouts, `loadLayout` restores what `saveLayout` returned. For any layout, with keys such as
+71. For generated layouts, `loadLayout` restores what `saveLayout` returned. For any layout, with keys such as
     `innerHTML` and `__proto__`, it applies only the serialized properties, and each tile keeps its class and
     content. A JSON value that is not a layout changes nothing.
 
 ### Tile resize state properties
 
-71. The start and the span of a computed `grid-column` placement are parsed.
-72. A computed placement without a start gives start -1, so the start comes from the place of the tile. Another
+72. The start and the span of a computed `grid-column` placement are parsed.
+73. A computed placement without a start gives start -1, so the start comes from the place of the tile. Another
     placement from author CSS, such as a negative or a named line, gives start -1 and the span of the tile.
-73. For any text, the parse gives start -1 or a line, and a positive whole span.
-74. For any tracks and gap, a position at the start of a track gives the line of the track, and a position past the
+74. For any text, the parse gives start -1 or a line, and a positive whole span.
+75. For any tracks and gap, a position at the start of a track gives the line of the track, and a position past the
     last track gives line 1.
 
 ### Not covered by the suite
@@ -727,6 +736,9 @@ A rotation of a top-layer element is not supported.
 - A tile manager moves into the document of another window of the same origin, such as an iframe or a popout, and
   back. The window that loads the library creates it. The drag and resize ghosts go into the document of the tile,
   so the iframe clips them and the styles of its page apply to the content of the drag ghost.
+- A resize and the drag and resize ghosts follow a CSS `zoom` on the manager or an ancestor. Safari before 26.4 has
+  no `currentCSSZoom`, so there a resize under a zoom snaps to the wrong tracks, and the content of the drag ghost has
+  no zoom.
 - The manager counts the responsive columns in JavaScript. A change of the width, or of `--min-col-width` or
   `--grid-gap` in a style sheet, applies in the next frame. Without JavaScript, as in a server render, the tiles do not
   fit into the responsive columns. When a lower count removes the page scrollbar and so adds a column, the tiles keep

@@ -114,8 +114,10 @@ export default class IgcSkeletonComponent extends LitElement {
   /** The size of each new target at the last measure, until its first report. */
   private _firstSizes = new Map<Element, ResizeObserverSize>();
 
+  // A shape takes the border box, so a padding or border change reports too.
   private readonly _resizeObserver = addResizeObserverController(this, {
     callback: this._handleResize,
+    options: { box: 'border-box' },
     target: null,
     requestUpdate: false,
   });

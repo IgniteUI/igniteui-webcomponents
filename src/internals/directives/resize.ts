@@ -168,11 +168,12 @@ class ResizableDirective extends PointerOperationDirective<
       direction === 'horizontal' ? initial.height : clientY - edges.y;
   }
 
+  /** Sizes the ghost or the target, both at the zoom of the target, to `current`. */
   private _applyDimensions(element: HTMLElement): void {
     const { current } = this._operation!;
     setStyles(element, {
-      width: `${current.width}px`,
-      height: `${current.height}px`,
+      width: `${current.width / this._targetZoom}px`,
+      height: `${current.height / this._targetZoom}px`,
     });
   }
 

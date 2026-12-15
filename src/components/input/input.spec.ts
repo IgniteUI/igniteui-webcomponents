@@ -33,7 +33,10 @@ import {
   type ValidationContainerTestsParams,
   ValidityHelpers,
 } from '#internals/testing/validity-helpers.spec.js';
-import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
+import {
+  runSettingMotionTests,
+  runValueStateMotionTests,
+} from '#internals/testing/value-state.spec.js';
 import { preventDefault, stopPropagation } from '#internals/utils/events.js';
 import { formatString } from '#internals/utils/strings.js';
 import { configureTheme } from '#theming/config.js';
@@ -1470,5 +1473,12 @@ describe('Input component', () => {
         expect(transitionsIn(input)).to.not.be.empty;
       });
     });
+  });
+
+  runSettingMotionTests<IgcInputComponent>({
+    template: html`<igc-input label="Label"></igc-input>`,
+    settings: {
+      '`type`': (input) => (input.type = 'search'),
+    },
   });
 });

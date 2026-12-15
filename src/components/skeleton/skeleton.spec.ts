@@ -838,6 +838,24 @@ describe('Skeleton', () => {
       );
     });
 
+    it('updates the shapes when only the padding of a source changes inside a fixed-size host', async () => {
+      const source = block(50, 20);
+      source.classList.add('skeleton-padding');
+      const el = await createSizedSkeleton(
+        { width: '200px', height: '100px' },
+        source
+      );
+
+      // The content box of the source keeps its size.
+      await withDocumentStyle(
+        '.skeleton-padding { padding: 10px !important; }',
+        async () => {
+          await settle(el);
+          expectAligned(firstOf(getShapes(el)), source);
+        }
+      );
+    });
+
     it('renders the box of an element whose children have no box', async () => {
       const select = document.createElement('select');
       select.append(new Option('United States'));

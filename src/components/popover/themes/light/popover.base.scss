@@ -125,17 +125,35 @@
     position-visibility: always;
 }
 
-// The popover flips only to the opposite side on the main axis, as the flip()
-// middleware of the fallback does. Neither one flips across the axes.
+// As the flip() middleware of the fallback: an aligned placement tries the
+// other alignment, the other side, then both; a centered one only the other
+// side. Without the alignment swap, Chromium and WebKit let an aligned
+// placement overflow a root larger than the viewport (css-align-3, 4.4.1.2).
 :host([flip]) [data-anchored] {
-    &[data-placement^='top'],
-    &[data-placement^='bottom'] {
+    &[data-placement='top'],
+    &[data-placement='bottom'] {
         position-try-fallbacks: flip-block;
     }
 
-    &[data-placement^='left'],
-    &[data-placement^='right'] {
+    &[data-placement='left'],
+    &[data-placement='right'] {
         position-try-fallbacks: flip-inline;
+    }
+
+    &[data-placement^='top-'],
+    &[data-placement^='bottom-'] {
+        position-try-fallbacks:
+            flip-inline,
+            flip-block,
+            flip-block flip-inline;
+    }
+
+    &[data-placement^='left-'],
+    &[data-placement^='right-'] {
+        position-try-fallbacks:
+            flip-block,
+            flip-inline,
+            flip-block flip-inline;
     }
 }
 

@@ -36,6 +36,7 @@ import {
   simulateClick,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import { getScaleFactor } from '#internals/utils/dom.js';
 import { preventDefault } from '#internals/utils/events.js';
@@ -3625,6 +3626,8 @@ describe('Tabs component', () => {
           try {
             const { indicator } = getTabsDOM(element);
             await elementUpdated(element);
+            // The instant mark of the switch ends in a quiet frame.
+            await painted();
 
             element.headerPosition = 'top';
             await waitUntil(
@@ -4055,6 +4058,23 @@ describe('Tabs component', () => {
       <igc-tab label="Two">Two</igc-tab>
     </igc-tabs>
   `);
+
+  runSettingMotionTests<IgcTabsComponent>({
+    template: html`<igc-tabs>
+      <igc-tab label="Tab 1">Content 1</igc-tab>
+      <igc-tab label="Tab 2">Content 2</igc-tab>
+      <igc-tab label="Tab 3">Content 3</igc-tab>
+    </igc-tabs>`,
+    settings: {
+      '`alignment`': (tabs) => (tabs.alignment = 'end'),
+      '`disabled` of a tab': (tabs) =>
+        (tabs.querySelectorAll(IgcTabComponent.tagName)[1].disabled = true),
+    },
+    changeByUser: (tabs) =>
+      simulateClick(
+        getTabDOM(tabs.querySelectorAll(IgcTabComponent.tagName)[2]).header
+      ),
+  });
 });
 
 /** Waits until the indicator lies on the `side` edge of the header of `tab`. */

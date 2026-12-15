@@ -59,6 +59,7 @@
 |       5 | 2026-11-27 | Test scenarios mirror the `Popover` block and its groups; `Fallback positioning strategy` block |
 |       6 | 2026-12-08 | A new anchor while the content shows binds in Firefox too; the Firefox limits of the native strategy |
 |       7 | 2026-12-08 | The `close` scroll strategy listens in the document of the popover, also in an iframe |
+|       8 | 2026-12-15 | With `flip`, an aligned placement swaps `-start` and `-end` at the edge of the viewport in both strategies, and in a corner it also changes the side |
 
 ## Overview
 
@@ -189,8 +190,11 @@ direction, so the `start` and `end` variants mirror in an RTL context.
 <igc-popover flip>...</igc-popover>
 ```
 
-With `flip`, the popover changes its placement along the main axis to keep the content in view. Shifting along the
-cross axis is applied by the position strategies so the content stays within the viewport.
+With `flip`, the popover changes its placement along the main axis to keep the content in view. An aligned placement
+(`-start` or `-end`) first swaps to the other alignment, and in a corner it changes the side and the alignment, as the
+`flip()` middleware of the fallback does. Neither strategy shifts the content on its own. With the native strategy,
+the browser slides content that still overflows along the cross axis into view, except on a page whose root element
+is larger than the viewport in Chromium and Safari. The fallback leaves it where the placement puts it.
 
 #### The arrow element
 
@@ -334,14 +338,16 @@ the same expectations. The groups below mirror the `describe` blocks.
 
 12. Each placement positions the container on the expected side of the anchor.
 13. The offset translates the container along the main axis.
-14. `flip` changes the placement when there is not enough room.
+14. `flip` changes the placement when there is not enough room. An aligned placement swaps `-start` and `-end` at the
+    edge of the viewport, also in RTL, and in a corner it changes the side and the alignment.
 15. `same-width` matches the container width to the anchor width.
 
 ### Arrow element tests
 
 16. The arrow is positioned against the resolved side of the placement.
 17. The arrow offset is applied.
-18. The arrow follows the placement when it flips.
+18. The arrow follows the placement when it flips, and points at the anchor after a side placement swaps its
+    alignment.
 19. An arrow that its side part sizes is centered on the anchor on the first show and after a change of the axis.
 
 ### Rectangle anchor tests
@@ -415,7 +421,13 @@ The group is skipped in a browser without native CSS anchor positioning.
   flushes the styles between them when the anchor changes while the content shows.
 - Firefox bugs that the native strategy does not work around: content whose layout parent has another direction
   than the body is placed at the wrong inline position (Firefox bug 2019601), and the content does not hide while
-  the anchor is fully clipped. The RTL placement and the anchor visibility scenarios fail in Firefox.
+  the anchor is fully clipped. The RTL placement and the anchor visibility scenarios fail in Firefox, and so does the
+  RTL alignment swap: there an aligned placement at the left edge can end up off screen.
+- Content that is taller than the room above and below a side anchor, or wider than the room on both sides of a top
+  or bottom anchor, is cut off: with the native strategy on a page whose root element is larger than the viewport,
+  in Chromium and Safari, and with the fallback on any page.
+- The offset of the arrow for an aligned placement follows the declared placement, also after the alignment swaps,
+  in both strategies. The arrow still points at an anchor that is taller than twice the offset.
 - With an aligned placement (`-start`, `-end`) and a point, the point is at the edge of the content. Both strategies
   keep the arrow inside the content there, up to half its width from the point. `arrowOffset` moves an arrow at an
   edge away from the corner, and the arrow stays inside the content.

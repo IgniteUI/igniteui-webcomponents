@@ -339,7 +339,8 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addContextProvider` / `addAsyncContextConsumer`              | `#internals/controllers/context-provider.js`, `async-consumer.js` | Sharing state between a parent and its children through Lit context |
 | `createGroupRegistry`                                         | `#internals/controllers/group.js`           | Grouping peers by key, such as radios by `name`                |
 | `addI18nController`                                           | `#internals/i18n/i18n-controller.js`        | Localized resource strings                                     |
-| `addValueStateMotion` / `markInstant`                         | `#animations/value-state.js`                | Showing a change of value state from code at once, and animating only a change by the user; `markInstant` shows the changes of one frame at once |
+| `addValueStateMotion`                                         | `#animations/value-state.js`                | Showing a change of value state from code at once, and animating only a change by the user |
+| `addSettingMotion` / `markInstant`                            | `#animations/instant.js`                    | Showing a change of a setting, such as `disabled` or a variant, at once; `markInstant` shows the changes of one frame of an element or a shadow root at once |
 | `markUserChange` / `isUserChange`                             | `#internals/user-change.js`                 | Marking the update that a user action causes                   |
 | `addCopyStatus`                                               | `#internals/controllers/copy-status.js`     | The copy result of a copy button: the latest one shows for one second and is announced after a short gap |
 
@@ -718,7 +719,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                      |
   | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout`, and `axeReflectedRelationsOptions` |
   | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                  |
-  | `value-state.spec.js`         | `runValueStateMotionTests` and `instantMarksEnded`                                               |
+  | `value-state.spec.js`         | `runValueStateMotionTests`, `runSettingMotionTests` and `instantMarksEnded`                      |
   | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                 |
   | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                        |
   | `date-arbitraries.spec.js`    | Date arbitraries, wall clocks and `assumeWallClock` for date properties                          |

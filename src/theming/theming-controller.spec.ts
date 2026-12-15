@@ -4,12 +4,14 @@ import {
   expect,
   fixture,
   html,
+  nextFrame,
   oneEvent,
   unsafeStatic,
 } from '@open-wc/testing';
 import { type CSSResult, css, LitElement, html as litHtml } from 'lit';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { sheetText } from '#internals/testing/helpers.spec.js';
+import { painted, sheetText } from '#internals/testing/helpers.spec.js';
+import { transitionsIn } from '#internals/testing/motion.spec.js';
 import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import IgcThemeProviderComponent from '../components/theme-provider/theme-provider.js';
 import { configureTheme, getTheme } from './config.js';
@@ -545,6 +547,8 @@ describe('Theming Controller', () => {
       setTimeout(() => configureTheme('material', 'dark'));
       await oneEvent(window, CHANGE_THEME_EVENT);
       await elementUpdated(el);
+      // The instant mark of the switch ends in a quiet frame.
+      await painted();
 
       expect(el.shadowRoot?.adoptedStyleSheets.length).to.be.greaterThan(0);
       expect(el.shadowRoot?.adoptedStyleSheets.length).to.equal(
@@ -567,6 +571,8 @@ describe('Theming Controller', () => {
       setTimeout(() => configureTheme('material', 'dark'));
       await oneEvent(window, CHANGE_THEME_EVENT);
       await elementUpdated(el);
+      // The instant mark of the switch ends in a quiet frame.
+      await painted();
 
       expect(Array.from(root.adoptedStyleSheets)).to.have.ordered.members([
         elementSheet,
@@ -797,6 +803,8 @@ describe('Theming Controller', () => {
 
       configureTheme('bootstrap', 'dark');
       await elementUpdated(el);
+      // The instant mark of the switch ends in a quiet frame.
+      await painted();
 
       expect(
         Array.from(el.shadowRoot!.adoptedStyleSheets)
@@ -846,5 +854,104 @@ describe('Theming Controller', () => {
         });
       }
     }
+  });
+});
+
+describe('Theming Controller theme switch', () => {
+  const colors: ComponentThemes = {
+    light: {
+      bootstrap: css`
+        div {
+          color: rgb(255, 0, 0);
+          transition: color 1s;
+        }
+      `,
+      material: css`
+        div {
+          color: rgb(0, 0, 255);
+          transition: color 1s;
+        }
+
+        div.on {
+          color: rgb(0, 128, 0);
+        }
+      `,
+    },
+    dark: {},
+  };
+  let tag: string;
+
+  before(() => {
+    defineComponents(IgcThemeProviderComponent);
+    tag = defineCE(
+      class extends LitElement {
+        constructor() {
+          super();
+          addThemingController(this, colors);
+        }
+
+        protected override render() {
+          return litHtml`<div>Text</div>`;
+        }
+      }
+    );
+  });
+
+  after(() => configureTheme('bootstrap', 'light'));
+
+  async function createSwitched(): Promise<LitElement> {
+    configureTheme('bootstrap', 'light');
+
+    const name = unsafeStatic(tag);
+    const el = await fixture<LitElement>(html`<${name}></${name}>`);
+    await nextFrame();
+
+    configureTheme('material', 'light');
+    await elementUpdated(el);
+    await nextFrame();
+    return el;
+  }
+
+  it('shows a theme switch at once', async () => {
+    const el = await createSwitched();
+    const div = el.renderRoot.querySelector('div')!;
+
+    expect(transitionsIn(el)).to.be.empty;
+    expect(getComputedStyle(div).color).to.equal('rgb(0, 0, 255)');
+  });
+
+  it('fades a later change and keeps the sheets of the theme after the switch', async () => {
+    const el = await createSwitched();
+    const div = el.renderRoot.querySelector('div')!;
+    const sheets = Array.from(el.shadowRoot!.adoptedStyleSheets);
+
+    await painted();
+    div.classList.add('on');
+
+    expect(transitionsIn(el)).to.not.be.empty;
+    expect(
+      Array.from(el.shadowRoot!.adoptedStyleSheets)
+    ).to.have.ordered.members(sheets.slice(0, -1));
+  });
+
+  it('shows a theme provider switch at once', async () => {
+    const name = unsafeStatic(tag);
+    const provider = await fixture<IgcThemeProviderComponent>(
+      html`<igc-theme-provider theme="bootstrap"
+        ><${name}></${name}
+      ></igc-theme-provider>`
+    );
+    const el = provider.firstElementChild as LitElement;
+    await painted();
+
+    provider.theme = 'material';
+    await elementUpdated(provider);
+    await elementUpdated(el);
+    await nextFrame();
+
+    expect(transitionsIn(el)).to.be.empty;
+    expect(
+      getComputedStyle(el.renderRoot.querySelector('div')!).color
+    ).to.equal('rgb(0, 0, 255)');
   });
 });

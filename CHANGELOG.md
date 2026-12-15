@@ -171,6 +171,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Fixed
 - #### All components
   - A component moved into the document of another window, such as an iframe, keeps its styles. Before, it lost them and threw `NotAllowedError`.
+  - A switch of the theme or the variant, with `configureTheme()` or a theme provider, restyles the components at once. Before, their colors and shadows faded into the new theme.
   - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
   - In Safari, the custom states of a component, which `:state()` selects, follow the component. Before, a WebKit bug could keep a removed state, so the component kept its styles for that state. [WebKit bug 303467](https://bugs.webkit.org/show_bug.cgi?id=303467)
 - #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
@@ -190,6 +191,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - In the multiple mode, a button keeps a `tabindex` that the app sets, such as `-1`. Before, the group removed it.
 - #### Button, Carousel, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Icon button, Input, Mask input, Radio, Range slider, Rating, Select, Slider, Switch, Textarea, Toggle button
   - `focus()` right after a change that enables the component, such as `disabled = false`, in the same task, moves the focus, as for a native control, also when slotted content of the component has the focus. Before, the focus did not move, because the inner control stayed disabled until the next render.
+- #### Button, Card, Date time input, Icon button, Input, Mask input, Range slider, Slider, Tabs, Textarea
+  - A change of a setting from code shows at once, as on a native control: `disabled` and `variant` of the button and the icon button, `elevated` of the card, `disabled` of the slider, the range slider and a tab, `alignment` of the tabs, `readOnly` of the input, the textarea, the mask input and the date time input, and `type` of the input. Before, the change faded with the transitions of the hover and the focus styles.
 - #### Button, Icon button, Toggle button
   - In forced colors mode, such as Windows High Contrast, a button with keyboard focus shows a 2px outline in the system highlight color. Before, forced colors removed the background and the shadow of the focus look, so the focused button showed no focus indicator.
 - #### Calendar, Carousel, Navigation drawer
@@ -223,6 +226,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Color picker, Combo, Date picker, Date range picker, Select
   - Disabling an open component closes it, also when a disabled fieldset disables it. A disabled component does not open: `show()` and `toggle()` resolve to `false`, and the `open` attribute does not apply. In dialog mode, disabling the date range picker discards a range that you did not confirm with Done, as Cancel does. Before, the popup stayed open next to the disabled control, and a click in the color picker or the select changed the value. [#2601](https://github.com/IgniteUI/igniteui-webcomponents/issues/2601)
   - In Safari, a click on an external `<label>` moves the focus into the input of the component. Before, the focus stopped on the element around the input, and the input itself did not have the focus.
+- #### Color picker, Date picker, Date range picker, Dropdown, Tooltip
+  - A popup with a `top-start`, `top-end`, `bottom-start` or `bottom-end` placement that does not fit at the left or right edge of the viewport changes to the other alignment, such as `bottom-end`. In a bottom corner, it also opens above its anchor. The dropdown does this with `flip`. Before, the popup slid along the edge, so it no longer lined up with its anchor; in a corner it covered the anchor, and in Chromium and Safari it was cut off on a page that is larger than the viewport.
 - #### Combo
   - In Firefox, the checkbox of the select-all option and of a group header of `groupSelection` gets the `indeterminate` part, as the indicator does. Before, only the indicator got it.
   - A closed list has no active option. Before, when code closed the list and opened it again, the old option was still active. When an app canceled `igcOpening` while the user typed, Arrow Down opened the list on the second match.
@@ -263,6 +268,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
   - A `mask` set when the input is created stays after the first render, and a later `mask` write shows the new format. Before, the first render replaced it with the format of the locale, and a later write did not update the shown text or the placeholder until the next focus.
+- #### Dropdown, Select, Tooltip
+  - A `left-start`, `left-end`, `right-start` or `right-end` placement that does not fit at the top or bottom edge of the viewport changes to the other alignment. The dropdown does this with `flip`. Before, on a page that scrolls, the popup was cut off at the edge in Chromium and Safari.
 - #### Dropdown, Tooltip
   - In Firefox, a new anchor while the popup is open, such as a `show(target)` of the dropdown or a new `anchor` of the tooltip, moves the popup to it. Before, the popup stayed at the old anchor.
 - #### File input
@@ -276,6 +283,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Tile manager
   - The tile transitions are styled also with a theme compiled from Sass. The tile manager adds their rules to the document instead of the theme style sheets. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
   - In `hover` resize mode, a resize in Firefox no longer cancels when the pointer leaves the tile.
+  - Under a CSS `zoom` on the tile manager or an ancestor, a resize gives the spans that the pointer covers, and the resize ghost snaps to the tracks. The drag ghost shows the content of the tile at its zoom. Before, the spans and the snapping were wrong, a resize could also change the span on the other axis, an auto-placed tile could resize from the first column, and the drag ghost drew the content at the size without the zoom.
 - #### Input, Textarea
   - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
 - #### List
