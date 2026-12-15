@@ -16,6 +16,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import type { StaticValue } from 'lit/static-html.js';
 import { formatString } from '../utils/strings.js';
 import {
+  localizeMessage,
   maxLengthValidator,
   minLengthValidator,
   requiredValidator,
@@ -495,8 +496,13 @@ describe('Form associated mixin validation messages', () => {
             return [
               {
                 key: 'badInput',
-                message: (_, localize) =>
-                  localize('min_validation_error', 'today'),
+                message: (host, formatValue) =>
+                  localizeMessage(
+                    host,
+                    formatValue,
+                    'min_validation_error',
+                    'today'
+                  ),
                 isValid: () => false,
               },
             ];

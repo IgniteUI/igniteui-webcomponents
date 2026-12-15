@@ -119,6 +119,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - #### Dropdown
   - <kbd>Enter</kbd> closes the open list also when no item is active, as in the select. Before, the list stayed open.
 - #### Form controls
+  - Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser, as in a native text field of Chromium and Safari. Before, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> submitted too.
   - `defaultValue` has the type of the default that the control keeps. Before, its type was `unknown`. The type is `string` for the input, textarea, mask input and color picker, `number` for the rating and slider, `string | undefined` for the select, `ComboValue<T>[]` for the combo, `Date | null` for the date time input and date picker, `DateRangeValue | null` for the date range picker, and `null` for the file input. As for `value`, the date controls also accept a string. In TypeScript, a write of another type is now an error.
 - #### Library
   - The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The fallbacks for older browsers are removed, and the styles no longer have vendor prefixes for them.
@@ -159,6 +160,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - `selectedItems` and the `selected-items` attribute. Use the `value` property instead.
   - `igcSelect` and `igcDeselect`. Use the `igcChange` event instead.
   - `igc-toggle-button`. Use `igc-button` in the group instead. The next major version removes it.
+- #### Date time input
+  - `mask` and the `mask` attribute. Use the `inputFormat` property instead. Until the next major version removes it, `mask` sets and gets the input format. When both are set before the first render, `inputFormat` takes priority.
 
 ### Removed
 - #### Themes
@@ -259,6 +262,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+  - A `mask` set when the input is created stays after the first render, and a later `mask` write shows the new format. Before, the first render replaced it with the format of the locale, and a later write did not update the shown text or the placeholder until the next focus.
 - #### Dropdown, Tooltip
   - In Firefox, a new anchor while the popup is open, such as a `show(target)` of the dropdown or a new `anchor` of the tooltip, moves the popup to it. Before, the popup stayed at the old anchor.
 - #### File input

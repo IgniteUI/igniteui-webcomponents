@@ -23,8 +23,6 @@ defineComponents(IgcDateTimeInputComponent);
   new default also sets the value. The `value` attribute also sets it.
 - `readOnly`: `boolean`. Default: `false`. Attribute: `readonly`, reflected.
   Whether the control is read-only. The user cannot change its value.
-- `mask`: `string`. Attribute: `mask`.
-  The mask pattern of the component.
 - `prompt`: `string`. Default: `'_'`. Attribute: `prompt`.
   The prompt symbol for the unfilled parts of the mask pattern.
 - `selectionStart`: `number`. Read-only. No attribute.
@@ -61,6 +59,8 @@ defineComponents(IgcDateTimeInputComponent);
 - `inputFormat`: `string`. Attribute: `input-format`.
   The date format of the input while the user edits the value.
   Without it, the input uses the input format of the locale.
+- `mask`: `string`. Attribute: `mask`. Deprecated: since 7.6.0. Use the `inputFormat` property instead.
+  An alias of `inputFormat`. When both are set before the first render, `inputFormat` takes priority.
 - `min`: `Date | null`. Attribute: `min`.
   The minimum value required for the input to remain valid.
 - `max`: `Date | null`. Attribute: `max`.

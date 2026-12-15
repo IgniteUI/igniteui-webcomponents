@@ -29,10 +29,10 @@ export const stringValidators: Validator<IgcInputComponent>[] = [
           return true;
       }
     },
-    message: (host, localize) =>
+    message: (host, formatValue) =>
       (host.type === 'email' ? emailValidator : urlValidator).message(
         host,
-        localize
+        formatValue
       ),
   },
 ];

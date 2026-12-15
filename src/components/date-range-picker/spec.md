@@ -124,6 +124,7 @@
 |      39 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 |      40 | 2026-12-08 | Test scenarios for a clear before the first connect, the max message, an edit when code sets or clears the range, a custom range without dates, editors that read an empty root, and a format without date parts |
 |      41 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      42 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -611,7 +612,7 @@ When an input part is focused:
 | <kbd>Alt</kbd> + <kbd>Arrow Down</kbd>                    | Opens the calendar.                                                           |
 | <kbd>Alt</kbd> + <kbd>Arrow Up</kbd>                      | Closes the calendar.                                                          |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd> | Undoes and redoes the masked edit.                                  |
-| <kbd>Enter</kbd>                                          | Submits the owning form as a native text field does, if the picker is valid.  |
+| <kbd>Enter</kbd>                                          | Submits the owning form as a native text field does, if the picker is valid. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 When focus is within the calendar, the [keyboard interactions of the calendar](../calendar/spec.md#keyboard-interactions)
 apply.

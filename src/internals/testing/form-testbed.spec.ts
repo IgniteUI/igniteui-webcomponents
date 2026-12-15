@@ -143,15 +143,18 @@ class FormAssociatedTestBed<T extends IgcFormControl> {
   }
 
   /**
-   * Focuses `target`, or the component, and presses a real `Enter`. Resolves
-   * with the submit count after one task.
+   * Focuses `target`, or the component, and presses a real `Enter`, or another
+   * `key` such as `Shift+Enter`. Resolves with the submit count after one task.
    */
-  public async pressEnter(target: HTMLElement = this.element): Promise<number> {
+  public async pressEnter(
+    target: HTMLElement = this.element,
+    key: string = enterKey
+  ): Promise<number> {
     let count = 0;
 
     target.focus();
     const stop = recordSubmits(this.form, () => count++);
-    await sendKeys({ press: enterKey });
+    await sendKeys({ press: key });
     await aTimeout(0);
     stop();
     return count;

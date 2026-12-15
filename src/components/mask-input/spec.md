@@ -77,6 +77,7 @@
 |      20 | 2026-11-27 | Test scenarios mirror the `Mask parser` blocks and the property suite; the unit suites move to the suite list |
 |      21 | 2026-12-08 | Test scenario for the mask validation message |
 |      22 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      23 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -337,7 +338,7 @@ the UI. The `label`, `placeholder` and helper text are provided by the applicati
 | <kbd>Tab</kbd>                                        | Moves focus to the control and selects its text.                      |
 | <kbd>Backspace</kbd>                                  | Clears the previous non-literal position and restores its prompt.     |
 | <kbd>Delete</kbd>                                     | Clears the next non-literal position and restores its prompt.         |
-| <kbd>Enter</kbd>                                      | Submits the associated form, if any, as a native text field does.     |
+| <kbd>Enter</kbd>                                      | Submits the associated form, if any, as a native text field does. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Cmd</kbd> + <kbd>Z</kbd> | Undoes the last edit step.                                   |
 | <kbd>Ctrl</kbd> + <kbd>Y</kbd>                        | Redoes the last undone step.                                          |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> / <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Redoes the last undone step. |
