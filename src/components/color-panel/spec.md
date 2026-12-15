@@ -74,6 +74,7 @@
 |      14 | 2026-12-08 | Test scenarios for a window without an EyeDropper, a click on a group label, the row keys without a focused swatch and the readout after a hydration |
 |      15 | 2026-12-10 | A live region announces the copy result; the copy button keeps its name; a copy that ends after a move shows its result |
 |      16 | 2026-12-15 | The first render shows the slotted swatches |
+|      17 | 2026-12-15 | A swatch that leaves the panel gets its own tab index back |
 
 ## Overview
 
@@ -453,7 +454,8 @@ In the contrast strings, `{0}` is the ratio, in the number format of the locale,
 
 The arrow keys in the swatch list move the focus only; they do not pick. The tab stop of the list is the focused
 swatch, else the selected swatch, else the first swatch. The rows come from the layout, so a group and a theme that
-changes the column count count.
+changes the column count count. The panel keeps the tab index of the app on a swatch and gives it back when the swatch
+leaves the panel.
 
 The hue and alpha sliders are native range inputs and keep their keys.
 
@@ -641,7 +643,8 @@ covers the panel in the popup through the picker. The groups below mirror the `d
 27. A `var()` swatch resolves from its context, and again when the panel shows.
 28. A pick of a child swatch emits `igcInput` and `igcChange`, and a pick of the no-color swatch clears the value. A
     pick of a swatch with an invalid color and a click on a group label do nothing.
-29. The list follows the swatch children that the app adds and removes.
+29. The list follows the swatch children that the app adds and removes. A swatch that leaves the panel gets its own
+    tab index back.
 
 ### Swatch keyboard
 

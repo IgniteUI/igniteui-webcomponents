@@ -3,9 +3,7 @@ import { property } from 'lit/decorators.js';
 import { breadcrumbsContext } from '#internals/context.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
-import { addSlotController, DefaultSlot } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import { getTabbables } from '#internals/utils/dom.js';
 import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import { all } from '#themes/breadcrumb/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -63,15 +61,6 @@ export default class IgcBreadcrumbComponent extends LitElement {
     breadcrumbsContext
   );
 
-  private readonly _slots = addSlotController(this, {
-    slots: [DefaultSlot],
-    onChange: this._syncTabbable,
-    initial: true,
-  });
-
-  /** The slotted tabbables that this item claims. */
-  private _claimedTabbables: HTMLElement[] = [];
-
   private get _separator(): string {
     return this._separatorConsumer.value ?? 'tree_expand';
   }
@@ -119,7 +108,14 @@ export default class IgcBreadcrumbComponent extends LitElement {
       this._internals.setARIA({
         ariaDisabled: this.disabled ? 'true' : null,
       });
-      this._syncTabbable();
+
+      // A `-1` on the host also takes its shadow tree and slotted content out
+      // of the tab order.
+      if (this.disabled) {
+        claimTabIndex(this, '-1', this);
+      } else {
+        releaseTabIndex(this, this);
+      }
     }
 
     super.update(changedProperties);
@@ -138,40 +134,6 @@ export default class IgcBreadcrumbComponent extends LitElement {
         </slot>
       </span>
     `;
-  }
-
-  //#endregion
-
-  //#region Internal API
-
-  /**
-   * Keeps the slotted tabbables out of the tab sequence while disabled.
-   * `pointer-events: none` alone does not stop Tab.
-   */
-  private _syncTabbable(): void {
-    const assigned = this.disabled
-      ? this._slots.getAssignedElements<HTMLElement>(DefaultSlot)
-      : [];
-
-    // Keep the claims on projected content: the query misses a claimed
-    // `tabindex`-only element.
-    const kept: HTMLElement[] = [];
-
-    for (const element of this._claimedTabbables) {
-      if (assigned.some((root) => root.contains(element))) {
-        kept.push(element);
-      } else {
-        releaseTabIndex(element, this);
-      }
-    }
-
-    this._claimedTabbables = [
-      ...new Set([...kept, ...assigned.flatMap(getTabbables)]),
-    ];
-
-    for (const element of this._claimedTabbables) {
-      claimTabIndex(element, '-1', this);
-    }
   }
 
   //#endregion

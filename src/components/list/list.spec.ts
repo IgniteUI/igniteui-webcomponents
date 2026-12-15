@@ -746,6 +746,22 @@ describe('List', () => {
         expect(isFocused(items[2])).to.be.true;
       });
 
+      it('moves the focus to the item when a control in it can no longer take the focus', async () => {
+        const button = document.createElement('button');
+        button.textContent = 'Call';
+        items[1].append(button);
+        await settle();
+
+        button.focus();
+        button.disabled = true;
+        await waitUntil(() => isFocused(items[1]));
+
+        button.disabled = false;
+        button.focus();
+        button.hidden = true;
+        await waitUntil(() => isFocused(items[1]));
+      });
+
       it('moves the focus to the list when no item is left', async () => {
         items[0].focus();
         for (const item of items) {
@@ -1693,6 +1709,16 @@ describe('List', () => {
           turnOff();
           await waitUntil(() => isFocused(items[0]));
         }
+      });
+
+      it('moves the focus to the row when a focused control moves', async () => {
+        call.focus();
+        items[0].append(call);
+        await waitUntil(() => isFocused(items[0]));
+
+        call.focus();
+        list.after(call);
+        await waitUntil(() => isFocused(items[0]));
       });
 
       it('moves the focus to the row when a focused control becomes inert or invisible', async () => {

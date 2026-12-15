@@ -5,20 +5,29 @@ import {
   html,
   nextFrame,
 } from '@open-wc/testing';
+import { resetMouse, sendKeys } from '@web/test-runner-commands';
+import type { TemplateResult } from 'lit';
 import { internalsOf } from '#internals/controllers/internals.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
   parseServerRendered,
   waitForHydration,
 } from '#internals/testing/first-render.spec.js';
+import { clickWithMouse, isFocused } from '#internals/testing/helpers.spec.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
+import IgcButtonComponent from '../button/button.js';
+import IgcIconButtonComponent from '../button/icon-button.js';
 import IgcBreadcrumbComponent from './breadcrumb.js';
 import IgcBreadcrumbsComponent from './breadcrumbs.js';
 
 describe('Breadcrumbs', () => {
   before(() => {
-    defineComponents(IgcBreadcrumbsComponent);
+    defineComponents(
+      IgcBreadcrumbsComponent,
+      IgcButtonComponent,
+      IgcIconButtonComponent
+    );
   });
 
   const createDefaultBreadcrumbs = () => html`
@@ -248,60 +257,143 @@ describe('Breadcrumbs', () => {
       expect(internals.getARIA('ariaDisabled')).to.be.null;
     });
 
-    it('removes slotted links from the tab sequence while disabled', async () => {
-      const item = await fixture<IgcBreadcrumbComponent>(html`
+    /** Renders an item between the `#before` and `#after` buttons. */
+    const inTabOrder = async (template: TemplateResult) => {
+      const root = await fixture<HTMLElement>(html`
+        <div>
+          <button id="before" type="button">Before</button>
+          ${template}
+          <button id="after" type="button">After</button>
+        </div>
+      `);
+
+      return {
+        root,
+        item: root.querySelector(IgcBreadcrumbComponent.tagName)!,
+      };
+    };
+
+    /** The ids of the elements that Tab reaches between `#before` and `#after`. */
+    const tabSequence = async (root: Element): Promise<string[]> => {
+      root.querySelector<HTMLElement>('#before')!.focus();
+      const reached: string[] = [];
+
+      // A bound, so that a Tab order that never reaches `#after` ends.
+      for (let step = 0; step < 10; step++) {
+        await sendKeys({ press: 'Tab' });
+        const active = document.activeElement;
+
+        if (!active || active.id === 'after') {
+          break;
+        }
+
+        reached.push(active.id);
+      }
+
+      return reached;
+    };
+
+    it('takes the slotted content out of the tab sequence while disabled', async () => {
+      const { root, item } = await inTabOrder(html`
         <igc-breadcrumb>
-          <a href="#">Home</a>
-          <span><button type="button">Menu</button></span>
+          <a id="link" href="#">Home</a>
+          <span><button id="menu" type="button">Menu</button></span>
         </igc-breadcrumb>
       `);
-      const anchor = item.querySelector('a')!;
-      const button = item.querySelector('button')!;
 
-      expect(anchor.hasAttribute('tabindex')).to.be.false;
+      expect(await tabSequence(root)).to.deep.equal(['link', 'menu']);
 
       item.disabled = true;
       await elementUpdated(item);
-      expect(anchor.tabIndex).to.equal(-1);
-      expect(button.tabIndex).to.equal(-1);
+      expect(await tabSequence(root)).to.be.empty;
+
+      root.querySelector<HTMLElement>('#after')!.focus();
+      await sendKeys({ press: 'Shift+Tab' });
+      expect(isFocused(root.querySelector('#before')!)).to.be.true;
 
       item.disabled = false;
       await elementUpdated(item);
-      expect(anchor.hasAttribute('tabindex')).to.be.false;
-      expect(button.hasAttribute('tabindex')).to.be.false;
+      expect(await tabSequence(root)).to.deep.equal(['link', 'menu']);
+      expect(item.hasAttribute('tabindex')).to.be.false;
     });
 
-    it('restores an author-provided tabindex when re-enabled', async () => {
+    it('takes slotted components out of the tab sequence while disabled', async () => {
+      const { root, item } = await inTabOrder(html`
+        <igc-breadcrumb disabled>
+          <igc-icon-button id="icon" aria-label="Menu"></igc-icon-button>
+          <igc-button id="button">Open</igc-button>
+        </igc-breadcrumb>
+      `);
+
+      expect(await tabSequence(root)).to.be.empty;
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(await tabSequence(root)).to.deep.equal(['icon', 'button']);
+    });
+
+    it('takes no clicks on slotted components while disabled', async () => {
       const item = await fixture<IgcBreadcrumbComponent>(html`
         <igc-breadcrumb disabled>
-          <a href="#" tabindex="0">Home</a>
+          <igc-icon-button aria-label="Menu"></igc-icon-button>
+        </igc-breadcrumb>
+      `);
+      const button = item.querySelector(IgcIconButtonComponent.tagName)!;
+      let clicks = 0;
+
+      button.addEventListener('click', () => clicks++);
+
+      await clickWithMouse(button);
+      expect(clicks).to.equal(0);
+
+      item.disabled = false;
+      await elementUpdated(item);
+      await clickWithMouse(button);
+      expect(clicks).to.equal(1);
+
+      await resetMouse();
+    });
+
+    it('leaves the tab index of the content to the author', async () => {
+      const { root, item } = await inTabOrder(html`
+        <igc-breadcrumb disabled>
+          <a id="link" href="#" tabindex="0">Home</a>
         </igc-breadcrumb>
       `);
       const anchor = item.querySelector('a')!;
 
-      expect(anchor.tabIndex).to.equal(-1);
+      expect(await tabSequence(root)).to.be.empty;
+      expect(anchor.getAttribute('tabindex')).to.equal('0');
 
       item.disabled = false;
       await elementUpdated(item);
+      expect(await tabSequence(root)).to.deep.equal(['link']);
       expect(anchor.getAttribute('tabindex')).to.equal('0');
     });
 
-    it('applies the disabled state to links slotted after initialization', async () => {
-      const item = await fixture<IgcBreadcrumbComponent>(
-        html`<igc-breadcrumb disabled></igc-breadcrumb>`
+    it('keeps content projected after the initialization out of the tab sequence', async () => {
+      const { root, item } = await inTabOrder(
+        html`<igc-breadcrumb disabled><span></span></igc-breadcrumb>`
       );
-      const anchor = document.createElement('a');
-      anchor.href = '#';
-      anchor.textContent = 'Late';
+      const late = (id: string): HTMLAnchorElement =>
+        Object.assign(document.createElement('a'), { id, href: '#' });
 
-      item.append(anchor);
+      item.append(late('slotted'));
       await elementUpdated(item);
       await nextFrame();
 
-      expect(anchor.tabIndex).to.equal(-1);
+      // No slot change.
+      item.querySelector('span')!.append(late('nested'));
+      await nextFrame();
+
+      expect(await tabSequence(root)).to.be.empty;
+
+      item.disabled = false;
+      await elementUpdated(item);
+      expect(await tabSequence(root)).to.deep.equal(['nested', 'slotted']);
     });
 
-    it('removes slotted links from the tab sequence after a hydration', async () => {
+    it('takes the content out of the tab sequence after a hydration', async () => {
       const item = parseServerRendered(
         IgcBreadcrumbComponent.tagName,
         '<a href="#">Home</a>'
@@ -310,63 +402,58 @@ describe('Breadcrumbs', () => {
       item.disabled = true;
       await waitForHydration(item);
 
-      expect(item.querySelector('a')!.tabIndex).to.equal(-1);
+      expect(item.getAttribute('tabindex')).to.equal('-1');
     });
 
     it('keeps an element with only a tabindex out of the tab sequence after a slot change', async () => {
-      const item = await fixture<IgcBreadcrumbComponent>(html`
+      const { root, item } = await inTabOrder(html`
         <igc-breadcrumb disabled>
-          <span tabindex="0">Home</span>
+          <span id="span" tabindex="0">Home</span>
         </igc-breadcrumb>
       `);
-      const span = item.querySelector('span')!;
 
-      item.append(document.createElement('a'));
+      item.append(document.createElement('span'));
       await elementUpdated(item);
       await nextFrame();
-      expect(span.getAttribute('tabindex')).to.equal('-1');
+      expect(await tabSequence(root)).to.be.empty;
 
       item.disabled = false;
       await elementUpdated(item);
-      expect(span.getAttribute('tabindex')).to.equal('0');
+      expect(await tabSequence(root)).to.deep.equal(['span']);
     });
 
-    it('keeps the claim on an element with only a tabindex that another owner also holds', async () => {
+    it('keeps an element out of the tab sequence that another owner claimed first', async () => {
       const owner = {};
-      const item = await fixture<IgcBreadcrumbComponent>(html`
-        <igc-breadcrumb disabled>
-          <span tabindex="0">Home</span>
+      const { root, item } = await inTabOrder(html`
+        <igc-breadcrumb>
+          <span id="span" tabindex="0">Home</span>
         </igc-breadcrumb>
       `);
       const span = item.querySelector('span')!;
 
       claimTabIndex(span, '-1', owner);
-      item.append(document.createElement('a'));
+      item.disabled = true;
       await elementUpdated(item);
-      await nextFrame();
       releaseTabIndex(span, owner);
-      expect(span.getAttribute('tabindex')).to.equal('-1');
 
-      item.disabled = false;
-      await elementUpdated(item);
       expect(span.getAttribute('tabindex')).to.equal('0');
+      expect(await tabSequence(root)).to.be.empty;
     });
 
-    it('gives the tabindex back to an element that leaves the disabled item', async () => {
-      const item = await fixture<IgcBreadcrumbComponent>(html`
+    it('gives the tab sequence back to an element that leaves the disabled item', async () => {
+      const { root, item } = await inTabOrder(html`
         <igc-breadcrumb disabled>
-          <span tabindex="0">Home</span>
+          <span id="span" tabindex="0">Home</span>
         </igc-breadcrumb>
       `);
-      const span = item.querySelector('span')!;
 
-      span.remove();
+      item.after(item.querySelector('span')!);
       await elementUpdated(item);
-      await nextFrame();
-      expect(span.getAttribute('tabindex')).to.equal('0');
+
+      expect(await tabSequence(root)).to.deep.equal(['span']);
     });
 
-    it('shares the tabindex of a slotted link with another owner', async () => {
+    it('leaves the tab index that another owner holds on the content', async () => {
       const owner = {};
       const item = await fixture<IgcBreadcrumbComponent>(html`
         <igc-breadcrumb>
@@ -383,13 +470,7 @@ describe('Breadcrumbs', () => {
       await elementUpdated(item);
       expect(anchor.getAttribute('tabindex')).to.equal('-1');
 
-      item.disabled = true;
-      await elementUpdated(item);
       releaseTabIndex(anchor, owner);
-      expect(anchor.getAttribute('tabindex')).to.equal('-1');
-
-      item.disabled = false;
-      await elementUpdated(item);
       expect(anchor.hasAttribute('tabindex')).to.be.false;
     });
   });

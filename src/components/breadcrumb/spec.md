@@ -47,6 +47,7 @@
 |       2 | 2026-10-21 | API descriptions aligned with the JSDoc. |
 |       3 | 2026-12-07 | A disabled item shares the tab index of its content with other components, such as a list with grid navigation. |
 |       4 | 2026-12-15 | A hydrated disabled item takes its links out of the tab sequence |
+|       5 | 2026-12-15 | A disabled item takes all its content out of the tab sequence through a `-1` tab index on its host, also slotted components and content added later, and takes no pointer input. The limitation about a tab index that another component holds is removed. |
 
 ## Overview
 
@@ -170,10 +171,12 @@ at runtime updates the whole trail.
 
 #### Disabled items
 
-`disabled` sets `aria-disabled="true"` on the item and takes the projected content out of the tab sequence. A tab
-index the author set is restored when the item is enabled again, and content projected after the initialization
-picks up the state as well. Another component, such as a list with grid navigation, can also take the content out of
-the tab sequence. The content stays out until each one releases it.
+`disabled` sets `aria-disabled="true"` on the item and takes the projected content out of the tab sequence with a
+`-1` tab index on the item itself. A host with a negative tab index takes its shadow tree and its slotted content out
+of sequential focus navigation, so this covers slotted components, such as icon buttons, and content added later,
+also inside projected elements. The item leaves the tab index of the content alone, so a value that the author or
+another component sets stays as it is. The disabled item takes no pointer input either: `pointer-events: none` on
+the item reaches all its content.
 
 #### Programmatic control
 
@@ -198,7 +201,7 @@ projected content.
 
 | Keys                                               | Description                                                       |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Moves between the interactive elements projected into the items.   |
+| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Moves between the interactive elements projected into the items. Skips the content of a disabled item. |
 | <kbd>Enter</kbd> / <kbd>Space</kbd>                | Activates the focused element, as that element natively behaves.   |
 
 ## API
@@ -275,17 +278,19 @@ None applicable.
 ### Disabled property
 
 9. The `disabled` attribute is reflected, and `aria-disabled` is toggled through the element internals.
-10. Projected links leave the tab sequence while the item is disabled, and an author-provided tab index is
-    restored when it is enabled again. A tab index that another component holds on a link stays until each one
-    releases it.
-11. Links projected after the initialization pick up the disabled state, and so do the links of a hydrated item. An
-    element that takes the focus only by its tab index stays out of the tab sequence after a slot change, also when
-    another component holds it. An element that leaves the item gets its tab index back.
+10. Tab and Shift+Tab skip the projected content while the item is disabled, slotted components included, and reach
+    it again when the item is enabled. A disabled item takes no clicks on a slotted component.
+11. The item leaves the tab index of its content alone: the value of the author, and the value that another
+    component holds, stay as they are. An element that another component took out of the tab sequence first stays
+    out after that component releases it.
+12. Content projected after the initialization, also inside a projected element, stays out of the tab sequence,
+    and a hydrated item takes its content out as well. An element that takes the focus only by its tab index stays
+    out after a slot change, and an element that leaves the item is back in the tab sequence.
 
 ### Separator property
 
-12. The separator defaults to the `tree_expand` icon, and the attribute is reflected.
-13. The separator reaches the child items, and a change of the property updates their icons.
+13. The separator defaults to the `tree_expand` icon, and the attribute is reflected.
+14. The separator reaches the child items, and a change of the property updates their icons.
 
 ### Not covered by the suite
 
@@ -303,10 +308,7 @@ None applicable.
 - The separator of an item is decided by the context of the container and by the `separator` slot of that item;
   there is no per-item separator property.
 - The trail wraps rather than collapsing; there is no overflow or truncation behavior.
-- A `-1` tab index from any component wins over the others. A disabled item does not take out an element that takes
-  the focus only by its tab index when another component holds it before the item does, such as before the item
-  becomes disabled. When that component releases the element, the element is back in the tab sequence, also while the
-  item is disabled.
+- A disabled item can take the focus from `focus()`, because of the `-1` tab index on it.
 
 ## Accessibility
 

@@ -1214,6 +1214,24 @@ describe('Button Group', () => {
         expect(second).not.to.have.attribute('tabindex');
       });
 
+      it('keeps the tab order the author gave a button in the multiple mode', async () => {
+        await setup(html`
+          <igc-button-group>
+            <igc-toggle-button value="left">Left</igc-toggle-button>
+            <igc-toggle-button value="center" tabindex="-1"
+              >Center</igc-toggle-button
+            >
+            <igc-toggle-button value="right">Right</igc-toggle-button>
+          </igc-button-group>
+        `);
+
+        group.selection = 'multiple';
+        await elementUpdated(group);
+
+        expect(getTabStops()).to.eql([items[0], items[2]]);
+        expect(items[1]).to.have.attribute('tabindex', '-1');
+      });
+
       it('keeps the tab order the author gave a button that leaves the group', async () => {
         await setup(html`
           <igc-button-group>

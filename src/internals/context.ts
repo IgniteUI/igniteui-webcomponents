@@ -33,8 +33,6 @@ export type ButtonGroupContext = {
    * moves off a button that can no longer hold it.
    */
   syncState: (button: ButtonGroupMember) => void;
-  /** Whether `button` is the tab stop of the group. */
-  isTabStop: (button: ButtonGroupMember) => boolean;
 };
 
 /** The roles of a list with keyboard navigation and of its items. */
