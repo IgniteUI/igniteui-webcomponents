@@ -100,6 +100,7 @@
 |      29 | 2026-12-08 | In WebKit, a click on an external label focuses the input, not the input component around it |
 |      30 | 2026-12-08 | Test scenarios mirror the `Validation messages` block, with the max message |
 |      31 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      32 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -551,7 +552,7 @@ When the input part of the component is focused:
 | <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>;</kbd>           | Sets the current date as the value of the component.                          |
 | <kbd>Alt</kbd> + <kbd>Arrow Down</kbd>                    | Opens the calendar picker.                                                    |
 | <kbd>Alt</kbd> + <kbd>Arrow Up</kbd>                      | Closes the calendar picker and returns focus to the input part.               |
-| <kbd>Enter</kbd>                                          | Submits the owning form as a native text field does, if the picker is valid.  |
+| <kbd>Enter</kbd>                                          | Submits the owning form as a native text field does, if the picker is valid. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 All of the above are no-ops while the component is `readonly` or `disabled`; the editing subset is additionally a
 no-op while the component is `non-editable` or in **dialog** mode. A key that an IME handles, such as the <kbd>Enter</kbd> that commits a composition, does nothing here.

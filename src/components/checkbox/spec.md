@@ -73,6 +73,7 @@ This directory hosts two form-associated components that share the same base imp
 |      18 | 2026-12-08 | The checkbox and switch themes match the parts by token, and a stylelint rule keeps it so. A checked indeterminate checkbox keeps its styles |
 |      19 | 2026-12-08 | Test scenario for the required validation message |
 |      20 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      21 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -255,7 +256,8 @@ mechanism.
 - <kbd>Enter</kbd> on the control submits the form, as for a native checkbox: the first submit button of the form
   gets a click, and the click submits the form. A form with no submit button, or with a disabled first submit button,
   does not submit. A `keydown` or `keypress` listener that calls `preventDefault()`, or a listener that disables the
-  control, stops the submission.
+  control, stops the submission. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with
+  <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not.
 
 As for a native control, a failed submit or `form.reportValidity()` moves the focus to the first invalid control of
 the form, and `reportValidity()` moves it to the control when it is invalid. `form.checkValidity()` and
@@ -273,7 +275,7 @@ application and localized by it.
 | ---------------- | --------------------------------------------------- |
 | <kbd>Tab</kbd>   | Moves focus to the control, and away from it.       |
 | <kbd>Space</kbd> | Toggles the checked state of the control.           |
-| <kbd>Enter</kbd> | Clicks the first submit button of the form, if any. |
+| <kbd>Enter</kbd> | Clicks the first submit button of the form, if any. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 ## API
 

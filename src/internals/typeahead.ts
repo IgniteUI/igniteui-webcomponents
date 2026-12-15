@@ -1,4 +1,4 @@
-import { isKey, spaceBar } from './controllers/keys.js';
+import { hasCommandModifier, isKey, spaceBar } from './controllers/keys.js';
 import { normalizedTextContent } from './utils/dom.js';
 
 /** The pause, in milliseconds, after which the next key starts a new search. */
@@ -85,12 +85,7 @@ class Typeahead<T extends Element> {
 
   /** Whether `event` is a key of a search. */
   public accepts(event: KeyboardEvent): boolean {
-    if (
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      !PRINTABLE.test(event.key)
-    ) {
+    if (hasCommandModifier(event) || !PRINTABLE.test(event.key)) {
       return false;
     }
 

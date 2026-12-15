@@ -98,6 +98,8 @@
 |      26 | 2026-11-27 | Test scenarios mirror the `With the default format` block and its groups, the `Validation messages` block and each block of the unit suites; the unit suites move to the suite list |
 |      27 | 2026-12-08 | Test scenario for the year width of a format without a long year |
 |      28 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      29 | 2026-12-15 | `mask` is a deprecated alias of `inputFormat`: a `mask` set at creation stays after the first render, a later write shows the new format, and `inputFormat` takes priority when both are set before the first render |
+|      30 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -317,6 +319,9 @@ In a `yyyy` part, one or two typed digits resolve like `yy`. Three or four typed
 <!-- Date and 12-hour time -->
 <igc-date-time-input input-format="MM/dd/yyyy hh:mm tt"></igc-date-time-input>
 ```
+
+The `mask` property and attribute are a deprecated alias of `inputFormat`. When both are set before the first render,
+`inputFormat` takes priority; after it, the last write wins.
 
 Setting `prompt` changes the character used for the positions that are not filled in yet:
 
@@ -627,7 +632,7 @@ localized by the application.
 | <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>;</kbd>                       | Sets the current date and time as the value of the editor.                                 |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Cmd</kbd> + <kbd>Z</kbd>        | Undoes the last edit step.                                                                 |
 | <kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Redoes the last undone step.                                                  |
-| <kbd>Enter</kbd>                                                      | Submits the owning form as a native text field does, if the editor is valid.               |
+| <kbd>Enter</kbd>                                                      | Submits the owning form as a native text field does, if the editor is valid. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 All of the above are no-ops while the editor is `readonly`. Modified arrow presses other than the ones listed - for
 example <kbd>Alt</kbd> + <kbd>Arrow Up</kbd> - are ignored, so they stay available to composing components.
@@ -656,7 +661,7 @@ A key that an IME handles, such as the <kbd>Enter</kbd> that commits a compositi
 | invalid           | invalid        | No        | `boolean`                   | false             | Whether the control shows the invalid state. It changes only the visual state, not the validity.                    |
 | name              | name           | Yes       | `string`                    | -                 | The name of the control, submitted with the form data.                      |
 | locale            | locale         | No        | `string`                    | the inherited or global locale | The locale used to format the display value.                                |
-| mask              | mask           | No        | `string`                    | from the format   | The mask pattern of the component. Inherited; set `inputFormat` instead.    |
+| mask              | mask           | No        | `string`                    | from the locale   | Deprecated since 7.6.0, use `inputFormat`. An alias of `inputFormat`. When both are set before the first render, `inputFormat` takes priority. |
 | defaultValue      | -              | No        | `Date \| null`              | -                 | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it.                 |
 | form              | -              | No        | `HTMLFormElement \| null`   | -                 | Read-only. The form that the control is associated with, or `null`.                           |
 | validity          | -              | No        | `ValidityState`             | -                 | Read-only. The validity state of the control.                               |
@@ -776,120 +781,122 @@ The groups follow the nested `describe` blocks of `With the default format`.
 5. Updates the mask according to the `inputFormat` on focus when a value is set - issue #1320.
 6. Emits `igcChange` on blur after an incomplete mask has been parsed - issue #1695.
 7. Switches correctly between the predefined date formats.
+8. `mask` is an alias of `inputFormat`. A `mask` attribute stays after the first render, a later write shows the new
+   format, and `inputFormat` takes priority when both are set before the first render.
 
 #### Value and spinning
 
-8. `clear` empties the editor.
-9. Sets the value through the attribute, the property, a string property binding, and a time-only portion.
-10. `stepUp` and `stepDown` initialize a new date when the value is empty, and spin correctly otherwise.
-11. `setRangeText` replaces the range and re-applies the mask.
-12. `selectionStart` and `selectionEnd` report the selection.
-13. Respects `spinDelta`. `stepUp` and `stepDown` switch AM/PM also while the display format differs from the input
+9. `clear` empties the editor.
+10. Sets the value through the attribute, the property, a string property binding, and a time-only portion.
+11. `stepUp` and `stepDown` initialize a new date when the value is empty, and spin correctly otherwise.
+12. `setRangeText` replaces the range and re-applies the mask.
+13. `selectionStart` and `selectionEnd` report the selection.
+14. Respects `spinDelta`. `stepUp` and `stepDown` switch AM/PM also while the display format differs from the input
     format.
 
 #### Keyboard, wheel and pointer
 
-14. The mouse wheel spins the part under the caret, and is a no-op without focus and while read-only.
-15. <kbd>Arrow Up</kbd> and <kbd>Arrow Down</kbd> spin the focused part, and are a no-op while read-only and when
+15. The mouse wheel spins the part under the caret, and is a no-op without focus and while read-only.
+16. <kbd>Arrow Up</kbd> and <kbd>Arrow Down</kbd> spin the focused part, and are a no-op while read-only and when
     an IME handles them.
-16. A year past 9999 shows every digit while the editor has focus, also through an edit of another part, and a spin
+17. A year past 9999 shows every digit while the editor has focus, also through an edit of another part, and a spin
     or <kbd>Ctrl</kbd> + <kbd>;</kbd> into the year range narrows the year part at once and keeps it selected, also
     before another part. Typing in such a year keeps at most four digits.
-17. <kbd>Alt</kbd> + arrow presses are a no-op.
-18. No change event is emitted while read-only.
-19. The caret does not move away from the focused part when `stepUp` or `stepDown` are invoked, and the value
+18. <kbd>Alt</kbd> + arrow presses are a no-op.
+19. No change event is emitted while read-only.
+20. The caret does not move away from the focused part when `stepUp` or `stepDown` are invoked, and the value
     updates at once, also for a part that is not in the input format and over a keyboard draft.
-20. <kbd>Ctrl</kbd> + <kbd>Arrow Left</kbd> and <kbd>Arrow Right</kbd> navigate to the beginning and the end of a date
+21. <kbd>Ctrl</kbd> + <kbd>Arrow Left</kbd> and <kbd>Arrow Right</kbd> navigate to the beginning and the end of a date
     section, stop at each part edge in a format without separators, and skip a separator of more than one character.
-21. An arrow key does not spin while the caret is inside a literal.
-22. Non-filled parts get their default value on blur; an invalid date sets a `null` value on blur; a complete input
+22. An arrow key does not spin while the caret is inside a literal.
+23. Non-filled parts get their default value on blur; an invalid date sets a `null` value on blur; a complete input
     commits its value.
-23. <kbd>Ctrl</kbd> + <kbd>;</kbd> sets the current date.
-24. Respects `spinLoop`.
-25. Drag enter, drag leave with and without focus, and drop behavior.
+24. <kbd>Ctrl</kbd> + <kbd>;</kbd> sets the current date.
+25. Respects `spinLoop`.
+26. Drag enter, drag leave with and without focus, and drop behavior.
 
 #### Validity and events
 
-26. `min` and `max` set the validity of the value. `required` makes an empty editor invalid, but not while it is
+27. `min` and `max` set the validity of the value. `required` makes an empty editor invalid, but not while it is
     disabled.
-27. The arrow keys and the mouse wheel emit `igcInput`, and a blur after a change emits `igcChange`, also after typed
+28. The arrow keys and the mouse wheel emit `igcInput`, and a blur after a change emits `igcChange`, also after typed
     input.
 
 #### Uncommitted edits
 
 Grouped as `Uncommitted edits - issue #1346` in the suite.
 
-28. Does not mutate `value` while typing, neither partially nor fully.
-29. Exposes the typed date through `igcInput` while `value` stays put.
-30. Re-applying an equal value while typing does not reset the mask.
-31. Emits a single `igcChange` on blur, carrying the committed value.
-32. A genuinely different value assigned while typing still wins. An empty value assigned while focused replaces the
+29. Does not mutate `value` while typing, neither partially nor fully.
+30. Exposes the typed date through `igcInput` while `value` stays put.
+31. Re-applying an equal value while typing does not reset the mask.
+32. Emits a single `igcChange` on blur, carrying the committed value.
+33. A genuinely different value assigned while typing still wins. An empty value assigned while focused replaces the
     text of the old value.
-33. Does not report a value set from code while focused, also over a typed draft.
-34. Does not report `clear()` while focused.
-35. Reports an edit against the last value set from code.
-36. Emptying the mask commits an empty value, not a date filled from the defaults.
+34. Does not report a value set from code while focused, also over a typed draft.
+35. Does not report `clear()` while focused.
+36. Reports an edit against the last value set from code.
+37. Emptying the mask commits an empty value, not a date filled from the defaults.
 
 #### Undo and redo
 
 Grouped as `Undo / redo` in the suite.
 
-37. Restores the mask without committing the value, and commits the restored draft on blur.
-38. Redoes a restored draft.
-39. Emits no `igcChange` when undone back to the value the editor was focused with.
-40. Keeps consecutive spins as separate steps. An undo after a spin into the year range restores the wider year.
-41. Emits `igcInput` when a step is restored.
-42. Does nothing while read-only, and drops the history when the input format changes.
+38. Restores the mask without committing the value, and commits the restored draft on blur.
+39. Redoes a restored draft.
+40. Emits no `igcChange` when undone back to the value the editor was focused with.
+41. Keeps consecutive spins as separate steps. An undo after a spin into the year range restores the wider year.
+42. Emits `igcInput` when a step is restored.
+43. Does nothing while read-only, and drops the history when the input format changes.
 
 ### Form integration
 
 Driven by `createFormAssociatedTestBed`.
 
-43. Is form associated, and is not associated on submit without a value.
-44. Is associated on submit.
-45. Is correctly reset on form reset, and resets to the new default after a `setAttribute` call. A reset while focused
+44. Is form associated, and is not associated on submit without a value.
+45. Is associated on submit.
+46. Is correctly reset on form reset, and resets to the new default after a `setAttribute` call. A reset while focused
     discards the typed text and shows the empty mask or the default, the next blur keeps the restored value, and a
     reset that empties the value shows the empty mask.
-46. Is correctly submitted on <kbd>Enter</kbd>, and does not submit while the value is invalid. A real <kbd>Enter</kbd>
+47. Is correctly submitted on <kbd>Enter</kbd>, and does not submit while the value is invalid. A real <kbd>Enter</kbd>
     submits once.
-47. Reflects the disabled state of an ancestor `fieldset`.
-48. Fulfils the required, min, max - both as dates and as string property bindings - and custom constraints.
+48. Reflects the disabled state of an ancestor `fieldset`.
+49. Fulfils the required, min, max - both as dates and as string property bindings - and custom constraints.
 
 The focus after the form checks and the `invalid` event rules come from the form-associated mixin. The
 [input suite](../input/spec.md#form-validity-checks) covers them.
 
 ### defaultValue
 
-49. Form integration - correct initial state, correct submission and correct reset.
-50. Validation - fails and passes required validation, and fails and passes the min and max validation.
+50. Form integration - correct initial state, correct submission and correct reset.
+51. Validation - fails and passes required validation, and fails and passes the min and max validation.
 
 ### Validation message slots
 
 Generated by `runValidationContainerTests`.
 
-51. `value-missing`, `range-underflow`, `range-overflow`, `custom-error` and `invalid` render for their matching
+52. `value-missing`, `range-underflow`, `range-overflow`, `custom-error` and `invalid` render for their matching
     constraint.
 
 ### Validation messages
 
-52. The validation message formats a bound as the input displays it, in the locale of the input.
+53. The validation message formats a bound as the input displays it, in the locale of the input.
 
 ### External label association
 
 Generated by `runExternalLabelAssociationTests`.
 
-53. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
+54. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
     `ariaLabelledByElements`, and clicking it focuses the control. A `label` added after the first render names the
     control from the first focus, an axe audit passes with only an external `label`, and the host `aria-labelledby` and
     `aria-label` follow the [naming order](../input/spec.md#naming-order).
 
 ### Host ARIA
 
-54. The shared host description suite: the host `aria-describedby` describes the native control after the helper
+55. The shared host description suite: the host `aria-describedby` describes the native control after the helper
     text, and follows a change and a removal. `required` sets `aria-required`.
-55. The shared host combobox suite (`runHostComboboxTests`): the cases of the
+56. The shared host combobox suite (`runHostComboboxTests`): the cases of the
     [input](../input/spec.md#host-combobox-state), without the projection case.
-56. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+57. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
     the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
     that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
     takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
@@ -899,94 +906,94 @@ Generated by `runExternalLabelAssociationTests`.
 
 Generated by `runValueStateMotionTests` in the Material theme.
 
-57. A focus and an <kbd>ArrowUp</kbd> spin start transitions.
-58. A change from code starts none.
-59. A first render in the changed state starts none.
-60. With reduced motion, a focus and an <kbd>ArrowUp</kbd> spin start none.
+58. A focus and an <kbd>ArrowUp</kbd> spin start transitions.
+59. A change from code starts none.
+60. A first render in the changed state starts none.
+61. With reduced motion, a focus and an <kbd>ArrowUp</kbd> spin start none.
 
 ### DatePart Classes - createDatePart factory
 
-61. `createDatePart` creates the year, month, date, hours, minutes, seconds, AM/PM and literal parts, and throws for
+62. `createDatePart` creates the year, month, date, hours, minutes, seconds, AM/PM and literal parts, and throws for
     an unknown part type.
 
 ### DatePart Classes - getValue formatting
 
-62. `getValue` formats each part by its token: a full (`yyyy`) or a two-digit (`yy`) year, a padded month, date,
+63. `getValue` formats each part by its token: a full (`yyyy`) or a two-digit (`yy`) year, a padded month, date,
     minutes and seconds, 24-hour (`HH`) and 12-hour (`hh`) hours, AM or PM, and the format string of a literal.
 
 ### DatePart Classes - validate ranges
 
-63. `validate` accepts any integer year, also a negative one, the months 0 to 11, the dates 1 to 31 or the days of the
+64. `validate` accepts any integer year, also a negative one, the months 0 to 11, the dates 1 to 31 or the days of the
     month and year of the context, the hours 0 to 23, and the minutes and seconds 0 to 59. An AM/PM part and a literal
     always validate.
 
 ### DatePart Classes - spin of each part
 
-64. The year spins up and down, adjusts the date for a leap year, stops at the years 1 and 9999 also with `spinLoop`,
+65. The year spins up and down, adjusts the date for a leap year, stops at the years 1 and 9999 also with `spinLoop`,
     and moves a year outside 1 to 9999 only toward that range.
-65. The month spins up and down, loops from December to January with `spinLoop`, stops at December without it, and
+66. The month spins up and down, loops from December to January with `spinLoop`, stops at December without it, and
     clamps the date to the last day of the target month.
-66. The date, the hours, the minutes and the seconds spin up, and the date spins down. The date and the hours loop
+67. The date, the hours, the minutes and the seconds spin up, and the date spins down. The date and the hours loop
     with `spinLoop`.
-67. AM/PM toggles both ways, does nothing without an AM/PM value, and restores the original date when the toggle rolls
+68. AM/PM toggles both ways, does nothing without an AM/PM value, and restores the original date when the toggle rolls
     over the day. A literal does nothing when spun.
 
 ### DateTimeMaskParser - Format Parsing
 
-68. Parses date, time and AM/PM formats into parts with their positions.
-69. Widens a year format other than `yy` to `yyyy` in the mask and the parts, with its case kept. Keeps a literal
+69. Parses date, time and AM/PM formats into parts with their positions.
+70. Widens a year format other than `yy` to `yyyy` in the mask and the parts, with its case kept. Keeps a literal
     that is a mask flag, and the UTF-16 part positions after an astral literal.
 
 ### DateTimeMaskParser - Mask Application
 
-70. Generates the empty mask, and applies complete, partial and time input.
+71. Generates the empty mask, and applies complete, partial and time input.
 
 ### DateTimeMaskParser - Date Formatting
 
-71. Formats a date with leading zeros, 24-hour time and 12-hour time with AM/PM, and gives the empty mask for a `null`
+72. Formats a date with leading zeros, 24-hour time and 12-hour time with AM/PM, and gives the empty mask for a `null`
     date.
-72. The year part widens for a year past 9999 and narrows again for a year in the range. A year before 1 shows with a
+73. The year part widens for a year past 9999 and narrows again for a year in the range. A year before 1 shows with a
     sign and keeps it through an edit of another part. A widened year part keeps at most four typed digits, and is
     complete with four. A format without a long year fits no year width to its text.
 
 ### DateTimeMaskParser - Date Parsing
 
-73. Parses a date, a time and AM/PM, also an AM/PM marker in a format without hours, and gives `null` for an invalid
+74. Parses a date, a time and AM/PM, also an AM/PM marker in a format without hours, and gives `null` for an invalid
     month or date.
-74. A two-digit year uses the century threshold, also for each year part by its own digits and for a partially typed
+75. A two-digit year uses the century threshold, also for each year part by its own digits and for a partially typed
     `yyyy` year. A four-digit year below 100 stays as typed, and uses the calendar of that year for the days of the
     month.
 
 ### DateTimeMaskParser - Edit Parsing
 
-75. The edit parse for a picker calendar gives the date of a complete mask, the previous date for an incomplete or
+76. The edit parse for a picker calendar gives the date of a complete mask, the previous date for an incomplete or
     invalid date, and `null` for a blank mask. A complete mask parses strictly also when a literal is the prompt.
 
 ### DateTimeMaskParser - Part Queries
 
-76. Gets the part at a caret position, tells the date parts from the time parts, and gets the first date part and a
+77. Gets the part at a caret position, tells the date parts from the time parts, and gets the first date part and a
     part by its type.
 
 ### DateTimeMaskParser - Mask Change
 
-77. A change of mask parses the date parts again.
+78. A change of mask parses the date parts again.
 
 ### Date-time mask parser properties - Parsing and formatting
 
-78. For generated formats: a complete mask parses the same in the strict and the lenient value parse, a partial mask
+79. For generated formats: a complete mask parses the same in the strict and the lenient value parse, a partial mask
     gives `null` when strict, and a blank mask gives `null`. The prompt is read only in the parts, so a prompt that is
     also a literal parses and edits like the default prompt.
-79. A date from year 0 to 9999 round-trips through `formatValue` and `parseDate`, and a two-digit year resolves to the
+80. A date from year 0 to 9999 round-trips through `formatValue` and `parseDate`, and a two-digit year resolves to the
     1950 to 2049 range. No string throws or parses to an invalid date, and the parts tile the mask and agree with the
     format-level part queries.
 
 ### Date-time mask parser properties - Part editing
 
-80. A step uses the delta, else `spinDelta`, else 1, in the direction of the request. An empty value gets a copy of the
+81. A step uses the delta, else `spinDelta`, else 1, in the direction of the request. An empty value gets a copy of the
     seed without a step, and AM/PM switches to the other half of the same day.
-81. A complete mask spins its date, and a partial mask gets the seed. The default part is the date, else the hours,
+82. A complete mask spins its date, and a partial mask gets the seed. The default part is the date, else the hours,
     else the first part.
-82. <kbd>Ctrl</kbd> + arrow visits every part edge in order, moves to the edges of the part at the caret, and stops at
+83. <kbd>Ctrl</kbd> + arrow visits every part edge in order, moves to the edges of the part at the caret, and stops at
     the literal edges when one character separates each part.
 
 ## Assumptions and limitations
@@ -1005,8 +1012,8 @@ Generated by `runValueStateMotionTests` in the Material theme.
   Code can set a year outside them, and the focused editor shows all its digits.
 - A single-character token - `d`, `M`, `h` - yields a single editable position; use the doubled token when a
   zero-padded, two-position section is required.
-- The `mask` and `prompt` members are inherited from the shared masked editor behavior. Only `prompt` is supported
-  here; `inputFormat` is the supported way of setting the pattern.
+- `prompt` comes from the shared masked editor behavior. `mask` is a deprecated alias of `inputFormat`: when both are
+  set before the first render, `inputFormat` takes priority, and after it the last write wins.
 - Only one date and time value is edited per component; ranges are covered by
   [`igc-date-range-picker`](../date-range-picker/spec.md).
 

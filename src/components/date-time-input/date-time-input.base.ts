@@ -105,6 +105,9 @@ export abstract class IgcDateTimeInputBaseComponent<
   protected _displayFormat?: string;
   protected _inputFormat?: string;
 
+  /** Whether `inputFormat` was set. Before the first render, `mask` does not replace it. */
+  private _inputFormatWasSet = false;
+
   protected get _defaultDisplayFormat(): string {
     return getLocaleDateTimeFormats(this.locale).display;
   }
@@ -176,10 +179,25 @@ export abstract class IgcDateTimeInputBaseComponent<
 
   public set inputFormat(val: string) {
     if (val) {
-      this._applyMask(val);
-      this._inputFormat = val;
-      this._updateMaskDisplay();
+      this._inputFormatWasSet = true;
+      this._setInputFormat(val);
     }
+  }
+
+  /**
+   * An alias of `inputFormat`. When both are set before the first render, `inputFormat` takes priority.
+   * @attr
+   * @deprecated since 7.6.0. Use the `inputFormat` property instead.
+   */
+  @property()
+  public override set mask(value: string) {
+    if (value && (this.hasUpdated || !this._inputFormatWasSet)) {
+      this._setInputFormat(value);
+    }
+  }
+
+  public override get mask(): string {
+    return this.inputFormat;
   }
 
   /**
@@ -562,6 +580,13 @@ export abstract class IgcDateTimeInputBaseComponent<
   protected override _resetValidationState(): void {
     this._discardEdit();
     super._resetValidationState();
+  }
+
+  /** Sets an explicit input format and shows it. */
+  private _setInputFormat(value: string): void {
+    this._applyMask(value);
+    this._inputFormat = value;
+    this._updateMaskDisplay();
   }
 
   /** Sets the input format. A placeholder that showed the old format follows it. */

@@ -1,4 +1,5 @@
 import {
+  localizeMessage,
   maxDateValidator,
   minDateValidator,
   requiredValidator,
@@ -13,8 +14,13 @@ export const datePickerValidators: Validator<IgcDatePickerComponent>[] = [
   maxDateValidator,
   {
     key: 'badInput',
-    message: ({ value }, localize) =>
-      localize('disabled_date_validation_error', value),
+    message: (host, formatValue) =>
+      localizeMessage(
+        host,
+        formatValue,
+        'disabled_date_validation_error',
+        host.value
+      ),
     isValid: ({ value, disabledDates }) =>
       value && disabledDates ? !isDateInRanges(value, disabledDates) : true,
   },

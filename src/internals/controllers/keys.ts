@@ -43,3 +43,8 @@ export function isKey(event: KeyboardEvent, key: string): boolean {
 export function isComposingKey(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
 }
+
+/** Whether Ctrl, Alt or Meta is down. Shift does not count. */
+export function hasCommandModifier(event: KeyboardEvent): boolean {
+  return event.ctrlKey || event.altKey || event.metaKey;
+}

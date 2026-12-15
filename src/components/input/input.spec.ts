@@ -1277,6 +1277,22 @@ describe('Input component', () => {
       expect(await spec.pressEnter()).to.equal(1);
     });
 
+    it('submits on Shift + Enter', async () => {
+      expect(spec.submitWithEnter(input, { shiftKey: true })).to.be.true;
+      expect(await spec.pressEnter(spec.element, 'Shift+Enter')).to.equal(1);
+    });
+
+    it('does not submit on Enter with Ctrl, Alt or Meta', () => {
+      for (const init of [
+        { ctrlKey: true },
+        { altKey: true },
+        { metaKey: true },
+      ]) {
+        expect(spec.submitWithEnter(input, init), JSON.stringify(init)).to.be
+          .false;
+      }
+    });
+
     it('does not submit on a real Enter when a listener cancels the keydown or the keypress', async () => {
       for (const type of ['keydown', 'keypress']) {
         spec.element.addEventListener(type, preventDefault, { once: true });

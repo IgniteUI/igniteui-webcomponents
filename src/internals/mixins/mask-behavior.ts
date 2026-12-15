@@ -282,20 +282,6 @@ export function MaskBehaviorMixin<
     public readOnly = false;
 
     /**
-     * The mask pattern of the component.
-     *
-     * @attr
-     */
-    @property()
-    public set mask(value: string) {
-      this._parser.mask = value;
-    }
-
-    public get mask(): string {
-      return this._parser.mask;
-    }
-
-    /**
      * The prompt symbol for the unfilled parts of the mask pattern.
      *
      * @attr

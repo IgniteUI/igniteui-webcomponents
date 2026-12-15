@@ -392,6 +392,58 @@ describe('Date Time Input component', () => {
         await elementUpdated(element);
         expect(input.value).to.equal(formattedDate);
       });
+
+      it('`mask` is an alias of `inputFormat`', async () => {
+        element.mask = 'yyyy-MM-dd';
+        await elementUpdated(element);
+
+        expect(element.mask).to.equal('yyyy-MM-dd');
+        expect(element.inputFormat).to.equal('yyyy-MM-dd');
+      });
+
+      it('keeps a `mask` attribute after the first render', async () => {
+        const editor = await fixture<IgcDateTimeInputComponent>(
+          html`<igc-date-time-input mask="yyyy-MM-dd"></igc-date-time-input>`
+        );
+        const native = editor.renderRoot.querySelector('input')!;
+
+        expect(editor.inputFormat).to.equal('yyyy-MM-dd');
+        expect(native.placeholder).to.equal('yyyy-MM-dd');
+      });
+
+      it('shows a later `mask` write', async () => {
+        element.value = new Date(2020, 2, 3);
+        await elementUpdated(element);
+
+        element.mask = 'yyyy-MM-dd';
+        await elementUpdated(element);
+
+        expect(input.placeholder).to.equal('yyyy-MM-dd');
+        expect(input.value).to.equal('2020-03-03');
+      });
+
+      it('`inputFormat` takes priority over `mask` before the first render', async () => {
+        const maskLast = await fixture<IgcDateTimeInputComponent>(
+          html`<igc-date-time-input
+            input-format="dd.MM.yyyy"
+            mask="yyyy-MM-dd"
+          ></igc-date-time-input>`
+        );
+        const maskFirst = await fixture<IgcDateTimeInputComponent>(
+          html`<igc-date-time-input
+            mask="yyyy-MM-dd"
+            input-format="dd.MM.yyyy"
+          ></igc-date-time-input>`
+        );
+
+        expect(maskLast.inputFormat).to.equal('dd.MM.yyyy');
+        expect(maskFirst.inputFormat).to.equal('dd.MM.yyyy');
+
+        maskLast.mask = 'yyyy-MM-dd';
+        await elementUpdated(maskLast);
+
+        expect(maskLast.inputFormat).to.equal('yyyy-MM-dd');
+      });
     });
 
     describe('Value and spinning', () => {

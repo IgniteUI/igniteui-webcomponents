@@ -1,5 +1,4 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
-import IgcDateTimeInputComponent from '../../components/date-time-input/date-time-input.js';
 import IgcMaskInputComponent from '../../components/mask-input/mask-input.js';
 import { defineComponents } from '../definitions/defineComponents.js';
 import { simulateInput, simulateKeyboard } from '../testing/simulate.spec.js';
@@ -136,20 +135,5 @@ describe('Mask behavior', () => {
       expect(input.value).to.equal('abc');
       expect(element.value).to.equal('12');
     });
-  });
-});
-
-describe('Mask behavior without a `mask` accessor of the host', () => {
-  before(() => defineComponents(IgcDateTimeInputComponent));
-
-  it('gives the mask to the parser', async () => {
-    const element = await fixture<IgcDateTimeInputComponent>(
-      html`<igc-date-time-input></igc-date-time-input>`
-    );
-
-    element.mask = 'yyyy-MM-dd';
-
-    expect(element.mask).to.equal('yyyy-MM-dd');
-    expect(element.inputFormat).to.equal('yyyy-MM-dd');
   });
 });

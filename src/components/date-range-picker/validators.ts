@@ -2,6 +2,7 @@ import { isEmpty } from '#internals/utils/arrays.js';
 import {
   createMaxDateTimeValidator,
   createMinDateTimeValidator,
+  localizeMessage,
   requiredValidator,
   type Validator,
 } from '#internals/validators.js';
@@ -29,8 +30,13 @@ const requiredDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
 
 const badInputDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
   key: 'badInput',
-  message: (host, localize) =>
-    localize('disabled_date_validation_error', host.value),
+  message: (host, formatValue) =>
+    localizeMessage(
+      host,
+      formatValue,
+      'disabled_date_validation_error',
+      host.value
+    ),
   isValid: (host) => {
     const { value, disabledDates } = host;
 

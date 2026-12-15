@@ -6,9 +6,13 @@ import {
   addInternalsController,
   internalsOf,
 } from '../../controllers/internals.js';
-import { enterKey, isComposingKey, isKey } from '../../controllers/keys.js';
+import {
+  enterKey,
+  hasCommandModifier,
+  isComposingKey,
+  isKey,
+} from '../../controllers/keys.js';
 import type { CoercedPropertyConfig } from '../../decorators/coerced-property.js';
-import { getHostLocale } from '../../i18n/i18n-controller.js';
 import { startTimeout } from '../../timing.js';
 import { isHTMLElement, setOrRemoveAttribute } from '../../utils/dom.js';
 import {
@@ -18,7 +22,7 @@ import {
 } from '../../utils/events.js';
 import { getOrInsertComputed } from '../../utils/objects.js';
 import { isFunction, isString } from '../../utils/types.js';
-import { createLocalizeMessage, type Validator } from '../../validators.js';
+import type { Validator } from '../../validators.js';
 import type { Constructor, LitElementConstructor } from '../constructor.js';
 import { HostAriaMixin } from '../host-aria.js';
 import type { FormValue } from './form-value.js';
@@ -521,6 +525,8 @@ function BaseFormAssociated<T extends LitElementConstructor>(
         event.target !== event.currentTarget ||
         !this.form ||
         !isKey(event, enterKey) ||
+        // Only Enter and Shift + Enter submit, as in Chromium and Safari.
+        hasCommandModifier(event) ||
         event.repeat ||
         isComposingKey(event)
       ) {
@@ -617,11 +623,8 @@ function BaseFormAssociated<T extends LitElementConstructor>(
       const message = validator?.message ?? '';
 
       return isFunction(message)
-        ? message(
-            this,
-            createLocalizeMessage(getHostLocale(this), (value, locale) =>
-              this._formatValidationValue(value, locale)
-            )
+        ? message(this, (value, locale) =>
+            this._formatValidationValue(value, locale)
           )
         : message;
     }

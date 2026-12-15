@@ -70,6 +70,7 @@
 |      15 | 2026-11-25 | The first render shows the slotted label |
 |      16 | 2026-11-27 | Test scenarios mirror the `With a label` and `Regressions` blocks |
 |      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      18 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -249,7 +250,8 @@ For the radios that join or leave the group later, see
 - <kbd>Enter</kbd> on the control submits the form, as for a native radio: the first submit button of the form
   gets a click, and the click submits the form. A form with no submit button, or with a disabled first submit button,
   does not submit. A `keydown` or `keypress` listener that calls `preventDefault()`, or a listener that disables the
-  control, stops the submission.
+  control, stops the submission. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with
+  <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not.
 
 As for a native control, a failed submit or `form.reportValidity()` moves the focus to the first invalid control of
 the form, and `reportValidity()` moves it to the control when it is invalid. `form.checkValidity()` and
@@ -269,7 +271,7 @@ application and localized by it.
 | <kbd>Arrow Down</kbd> / <kbd>Arrow Right</kbd> | Moves focus to the next enabled radio of the group and selects it, wrapping at the end. |
 | <kbd>Arrow Up</kbd> / <kbd>Arrow Left</kbd>    | Moves focus to the previous enabled radio of the group and selects it, wrapping at the start. |
 | <kbd>Space</kbd>                               | Selects the focused radio.                                                          |
-| <kbd>Enter</kbd>                               | Clicks the first submit button of the form, if any.                                 |
+| <kbd>Enter</kbd> | Clicks the first submit button of the form, if any. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 The horizontal arrow keys follow the writing direction, so they are mirrored in an RTL context.
 

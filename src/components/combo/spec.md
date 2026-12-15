@@ -139,6 +139,7 @@
 |      42 | 2026-12-08 | The checkbox exports `indeterminate` one-to-one, so the part reaches the box in Firefox; an external label focuses the input in WebKit; the Tab cases that close the list skip in Firefox |
 |      43 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 |      44 | 2026-12-11 | The skeletons of `totalItemCount` have the look of the skeleton shapes: they breathe, the bar is as tall as the font size with the skeleton radius of the theme, and forced colors outline them; `--ig-skeleton-shape-color` and `--ig-skeleton-border-radius`; scenario 36 under `Motion` |
+|      45 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 

@@ -5,17 +5,19 @@ import {
 } from 'igniteui-i18n-core';
 import { isDateExceedingMax, isDateLessThanMin } from './date/compare.js';
 import { CalendarDay } from './date/model.js';
+import { getHostLocale } from './i18n/i18n-controller.js';
 import { asNumber, numberOfDecimals, roundPrecise } from './utils/math.js';
 import { formatString } from './utils/strings.js';
 import { isDefined } from './utils/types.js';
 
-type LocalizeMessage = (
-  key: keyof IValidationResourceStrings,
-  ...values: unknown[]
-) => string;
+/** Formats a message value that is not a number, such as a date bound. */
+type MessageValueFormatter = (value: unknown, locale: string) => string;
 
 type ValidatorHandler<T> = (host: T) => boolean;
-type ValidatorMessageFormat<T> = (host: T, localize: LocalizeMessage) => string;
+type ValidatorMessageFormat<T> = (
+  host: T & Node,
+  formatValue: MessageValueFormatter
+) => string;
 
 /** @hidden */
 export interface Validator<T = any> {
@@ -24,24 +26,31 @@ export interface Validator<T = any> {
   isValid: ValidatorHandler<T>;
 }
 
-export function createLocalizeMessage(
-  locale: string,
-  format: (value: unknown, locale: string) => string
-): LocalizeMessage {
+/**
+ * The validation message `key` in the locale of the host. A number takes the
+ * number format of the locale, any other value goes through `formatValue`. It lives
+ * here, so a control without validators does not bundle the strings.
+ */
+export function localizeMessage(
+  host: Node,
+  formatValue: MessageValueFormatter,
+  key: keyof IValidationResourceStrings,
+  ...values: unknown[]
+): string {
+  const locale = getHostLocale(host);
   const strings = getI18nManager().getCurrentResourceStrings(locale);
 
-  return (key, ...values) =>
-    formatString(
-      strings[key] || ValidationResourceStringsEN[key]!,
-      ...values.map((value) =>
-        typeof value === 'number'
-          ? value.toLocaleString(locale, {
-              useGrouping: false,
-              maximumFractionDigits: 20,
-            })
-          : format(value, locale)
-      )
-    );
+  return formatString(
+    strings[key] || ValidationResourceStringsEN[key]!,
+    ...values.map((value) =>
+      typeof value === 'number'
+        ? value.toLocaleString(locale, {
+            useGrouping: false,
+            maximumFractionDigits: 20,
+          })
+        : formatValue(value, locale)
+    )
+  );
 }
 
 const emailRegex =
@@ -52,7 +61,8 @@ export const requiredValidator: Validator<{
   value?: unknown;
 }> = {
   key: 'valueMissing',
-  message: (_, localize) => localize('required_validation_error'),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'required_validation_error'),
   isValid: ({ required, value }) => (required ? !!value : true),
 };
 
@@ -61,7 +71,8 @@ export const requiredBooleanValidator: Validator<{
   checked: boolean;
 }> = {
   key: 'valueMissing',
-  message: (_, localize) => localize('required_validation_error'),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'required_validation_error'),
   isValid: ({ required, checked }) => (required ? checked : true),
 };
 
@@ -70,8 +81,13 @@ export const minLengthValidator: Validator<{
   value: string;
 }> = {
   key: 'tooShort',
-  message: ({ minLength }, localize) =>
-    localize('min_length_validation_error', minLength),
+  message: (host, formatValue) =>
+    localizeMessage(
+      host,
+      formatValue,
+      'min_length_validation_error',
+      host.minLength
+    ),
   isValid: ({ minLength, value }) =>
     minLength && value ? value.length >= asNumber(minLength) : true,
 };
@@ -81,8 +97,13 @@ export const maxLengthValidator: Validator<{
   value: string;
 }> = {
   key: 'tooLong',
-  message: ({ maxLength }, localize) =>
-    localize('max_length_validation_error', maxLength),
+  message: (host, formatValue) =>
+    localizeMessage(
+      host,
+      formatValue,
+      'max_length_validation_error',
+      host.maxLength
+    ),
   isValid: ({ maxLength, value }) =>
     maxLength && value ? value.length <= asNumber(maxLength) : true,
 };
@@ -102,7 +123,8 @@ function compilePattern(pattern: string): RegExp | null {
 export const patternValidator: Validator<{ pattern?: string; value: string }> =
   {
     key: 'patternMismatch',
-    message: (_, localize) => localize('pattern_validation_error'),
+    message: (host, formatValue) =>
+      localizeMessage(host, formatValue, 'pattern_validation_error'),
     isValid: ({ pattern, value }) =>
       pattern && value ? (compilePattern(pattern)?.test(value) ?? true) : true,
   };
@@ -112,7 +134,8 @@ export const minValidator: Validator<{
   value: number | string;
 }> = {
   key: 'rangeUnderflow',
-  message: ({ min }, localize) => localize('min_validation_error', min),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'min_validation_error', host.min),
   isValid: ({ min, value }) =>
     isDefined(value) && value !== '' && isDefined(min)
       ? asNumber(value) >= asNumber(min)
@@ -124,7 +147,8 @@ export const maxValidator: Validator<{
   value: number | string;
 }> = {
   key: 'rangeOverflow',
-  message: ({ max }, localize) => localize('max_validation_error', max),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'max_validation_error', host.max),
   isValid: ({ max, value }) =>
     isDefined(value) && value !== '' && isDefined(max)
       ? asNumber(value) <= asNumber(max)
@@ -137,7 +161,8 @@ export const stepValidator: Validator<{
   value: number | string;
 }> = {
   key: 'stepMismatch',
-  message: (_, localize) => localize('step_validation_error'),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'step_validation_error'),
   isValid: ({ min, step, value }) => {
     if (isDefined(value) && value !== '' && isDefined(step)) {
       const _value = asNumber(value) - asNumber(min);
@@ -156,13 +181,15 @@ export const stepValidator: Validator<{
 
 export const emailValidator = {
   key: 'typeMismatch',
-  message: (_, localize) => localize('email_validation_error'),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'email_validation_error'),
   isValid: ({ value }) => (value ? emailRegex.test(value) : true),
 } satisfies Validator<{ value: string }>;
 
 export const urlValidator = {
   key: 'typeMismatch',
-  message: (_, localize) => localize('url_validation_error'),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'url_validation_error'),
   isValid: ({ value }) => (value ? URL.canParse(value) : true),
 } satisfies Validator<{ value: string }>;
 
@@ -171,7 +198,8 @@ export const minDateValidator: Validator<{
   min?: Date | null;
 }> = {
   key: 'rangeUnderflow',
-  message: ({ min }, localize) => localize('min_validation_error', min),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'min_validation_error', host.min),
   isValid: ({ value, min }) =>
     value && min ? CalendarDay.compare(value, min) >= 0 : true,
 };
@@ -181,7 +209,8 @@ export const maxDateValidator: Validator<{
   max?: Date | null;
 }> = {
   key: 'rangeOverflow',
-  message: ({ max }, localize) => localize('max_validation_error', max),
+  message: (host, formatValue) =>
+    localizeMessage(host, formatValue, 'max_validation_error', host.max),
   isValid: ({ value, max }) =>
     value && max ? CalendarDay.compare(value, max) <= 0 : true,
 };
@@ -230,7 +259,8 @@ export function createMinDateTimeValidator<
 >(resolveValues: (host: T) => (Date | null | undefined)[]): Validator<T> {
   return {
     key: 'rangeUnderflow',
-    message: (host, localize) => localize('min_validation_error', host.min),
+    message: (host, formatValue) =>
+      localizeMessage(host, formatValue, 'min_validation_error', host.min),
     isValid: (host) =>
       isWithinBound(host, host.min, resolveValues(host), isDateLessThanMin),
   };
@@ -245,7 +275,8 @@ export function createMaxDateTimeValidator<
 >(resolveValues: (host: T) => (Date | null | undefined)[]): Validator<T> {
   return {
     key: 'rangeOverflow',
-    message: (host, localize) => localize('max_validation_error', host.max),
+    message: (host, formatValue) =>
+      localizeMessage(host, formatValue, 'max_validation_error', host.max),
     isValid: (host) =>
       isWithinBound(host, host.max, resolveValues(host), isDateExceedingMax),
   };
