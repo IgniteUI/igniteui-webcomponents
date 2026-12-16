@@ -23,5 +23,6 @@ export const datePickerValidators: Validator<IgcDatePickerComponent>[] = [
       ),
     isValid: ({ value, disabledDates }) =>
       value && disabledDates ? !isDateInRanges(value, disabledDates) : true,
+    reads: ['disabledDates'],
   },
 ];

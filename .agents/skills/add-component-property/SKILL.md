@@ -104,9 +104,9 @@ initializer, because `onChange` does not run for it. Keep hand-written accessors
 computed getter.
 
 In a form-associated control, a property that is part of constraint validation (`min`,
-`pattern`, `maxLength`, …) must re-validate on change. Reuse the static
-`_revalidate` config (`onChange: ({ host }) => host._validate()`) as
-`src/components/input/input.ts` does.
+`pattern`, `maxLength`, …) is a constraint. Each validator that reads it lists it in `reads`
+(see `src/internals/validators.ts`), and the change validates again at once. Do not call
+`_validate()` from its setter.
 
 The browser reads the `readonly` attribute of a form-associated control at once: a control
 with it is not validated. Declare `readOnly` with

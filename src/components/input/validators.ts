@@ -34,6 +34,7 @@ export const stringValidators: Validator<IgcInputComponent>[] = [
         host,
         formatValue
       ),
+    reads: ['type'],
   },
 ];
 

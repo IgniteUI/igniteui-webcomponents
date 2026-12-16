@@ -14,6 +14,7 @@ import {
 } from '../../controllers/keys.js';
 import type { CoercedPropertyConfig } from '../../decorators/coerced-property.js';
 import { startTimeout } from '../../timing.js';
+import { sameItems } from '../../utils/arrays.js';
 import { isHTMLElement, setOrRemoveAttribute } from '../../utils/dom.js';
 import {
   addSafeEventListener,
@@ -52,6 +53,14 @@ export function requestOwnerUpdate(editor: Element): void {
 }
 
 const noEditors: readonly (IgcFormControl | undefined)[] = [];
+
+/** Whether one of `validators` reads the constraint `name`. */
+function readsConstraint(
+  validators: readonly Validator[],
+  name: PropertyKey
+): boolean {
+  return validators.some(({ reads }) => reads?.includes(name as string));
+}
 
 /**
  * The event emitter of the host. This mixin cannot see the event-emitter
@@ -266,14 +275,15 @@ function BaseFormAssociated<T extends LitElementConstructor>(
     private _isReportingValidity = false;
     private _touched = false;
     private __pristine = true;
-    /** Set at the first connect. */
-    private __submitsOnChange = false;
+    /** Set at the first connect, which submits and validates for the earlier writes. */
+    private __hasConnected = false;
     private _writeOrigin: WriteOrigin = 'code';
     /** The value of the last `igcChange`, or of the last write that needs no report. */
     private __reported: unknown;
     private _isExternalInvalid = false;
     /** The message is built on read, so it follows the locale. */
     private __failedValidator?: Validator;
+    private __lastValidators?: Validator[];
 
     private get __owner(): EditorOwner | undefined {
       return editorOwners.get(this);
@@ -421,8 +431,8 @@ function BaseFormAssociated<T extends LitElementConstructor>(
 
       // The constructor and the attributes can change what the submission reads in any order.
       const resubmit =
-        !this.__submitsOnChange && Boolean(this._formValue?.readsHost);
-      this.__submitsOnChange = true;
+        !this.__hasConnected && Boolean(this._formValue?.readsHost);
+      this.__hasConnected = true;
 
       if (resubmit) {
         this.__resubmit();
@@ -450,16 +460,25 @@ function BaseFormAssociated<T extends LitElementConstructor>(
       }
 
       // Lit calls this from the setter of each reactive property, at once.
+      if (!this.__hasConnected || name === undefined) {
+        return;
+      }
+
+      const submits = this._formValue?.readsProperty(name);
+      const validators = this.__validators;
+
       if (
-        this.__submitsOnChange &&
-        name !== undefined &&
-        this._formValue?.readsProperty(name) &&
+        (submits ||
+          // A changed list, such as after an input `type` change, validates too.
+          !sameItems(validators, this.__lastValidators) ||
+          readsConstraint(validators, name)) &&
         !Object.is(
           (this as unknown as Record<PropertyKey, unknown>)[name],
           oldValue
         )
       ) {
-        this.__resubmit();
+        // The submission validates too, so one write validates once.
+        submits ? this.__resubmit() : this._validate();
       }
     }
 
@@ -605,8 +624,10 @@ function BaseFormAssociated<T extends LitElementConstructor>(
     } {
       let validity: ValidityStateFlags = {};
       let failed: Validator | undefined;
+      const validators = this.__validators;
+      this.__lastValidators = validators;
 
-      for (const validator of this.__validators) {
+      for (const validator of validators) {
         const isValid = validator.isValid(this);
 
         validity[validator.key] = !isValid;
