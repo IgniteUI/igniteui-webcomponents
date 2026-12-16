@@ -40,6 +40,7 @@ import type IgcButtonComponent from '../button/button.js';
 import IgcCalendarComponent, { showDate } from '../calendar/calendar.js';
 import { DateRangeType } from '../calendar/types.js';
 import IgcChipComponent from '../chip/chip.js';
+import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import IgcDialogComponent from '../dialog/dialog.js';
 import IgcPopoverComponent from '../popover/popover.js';
@@ -2530,6 +2531,35 @@ describe('Date range picker - common tests for single and two inputs mode', () =
             checkSelectedRange(picker, value, useTwoInputs);
           });
 
+          it('keeps an edit and its calendar selection through a change to dialog mode', async () => {
+            const initial = {
+              start: new Date(2025, 0, 10),
+              end: new Date(2025, 2, 20),
+            };
+            const typed = [new Date(2025, 0, 12), initial.end];
+            const calendarValues = () =>
+              picker.renderRoot.querySelector(IgcCalendarComponent.tagName)!
+                .values;
+
+            picker.value = initial;
+            await elementUpdated(picker);
+
+            startEditor().focus();
+            await elementUpdated(picker);
+
+            // The day of the start.
+            typeAt(startInput(), '2', 4);
+            await elementUpdated(picker);
+            expect(calendarValues()).to.eql(typed);
+
+            picker.mode = 'dialog';
+            await elementUpdated(picker);
+
+            expect(startEditor()[editorEdit].selection()).to.not.be.undefined;
+            expect(calendarValues()).to.eql(typed);
+            expect(picker.value).to.eql(initial);
+          });
+
           it('should modify value only through calendar selection and not input when nonEditable is true', async () => {
             const eventSpy = spy(picker, 'emitEvent');
             picker.nonEditable = true;
@@ -2816,6 +2846,27 @@ describe('Date range picker - common tests for single and two inputs mode', () =
             expect(eventSpy).not.calledWith('igcChange');
             expect(picker.value).to.eql(value);
             checkSelectedRange(picker, value, !useTwoInputs);
+          });
+
+          it('ends the edit of an editor that a layout change removes, also without a blur', async () => {
+            picker.value = value;
+            await elementUpdated(picker);
+
+            const editor = startEditor();
+            const input = startInput();
+            editor.focus();
+            input.setSelectionRange(0, 0);
+            simulateKeyboard(input, arrowUp);
+            await elementUpdated(picker);
+            expect(editor[editorEdit].selection()).to.not.be.undefined;
+
+            const eventSpy = spy(picker, 'emitEvent');
+            picker.useTwoInputs = !useTwoInputs;
+            await elementUpdated(picker);
+
+            expect(editor[editorEdit].selection()).to.be.undefined;
+            expect(eventSpy).not.calledWith('igcChange');
+            expect(picker.value).to.eql(value);
           });
 
           it('should toggle the calendar with keyboard combinations and keep focus', async () => {

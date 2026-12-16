@@ -16,7 +16,6 @@ import type { DateRangeValue } from '../types.js';
 import {
   DateRangeMaskParser,
   type DateRangePart,
-  type DateRangePosition,
 } from './date-range-mask-parser.js';
 
 export interface IgcDateRangeInputComponentEventMap {
@@ -100,14 +99,13 @@ export default class IgcDateRangeInputComponent extends EventEmitterMixin<
     this._parser.prompt = this.prompt;
   }
 
-  // #endregion
-}
+  /** The typed end at the caret. The separator has no end. */
+  protected override _typedDate(): Date | null {
+    const position = this._parser.partAt(this._inputSelection.start)?.position;
+    return position ? (this._uncommittedValue?.[position] ?? null) : null;
+  }
 
-/** The end of the range at the caret of `input`, or `undefined` in the separator. */
-export function typedPosition(
-  input: IgcDateRangeInputComponent
-): DateRangePosition | undefined {
-  return input['_parser'].partAt(input['_inputSelection'].start)?.position;
+  // #endregion
 }
 
 declare global {

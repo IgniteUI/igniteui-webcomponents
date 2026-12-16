@@ -54,6 +54,24 @@ const Slots = setSlots(
   'invalid'
 );
 
+/** The key of the member that gives the edit of an editor to the picker that owns it. */
+export const editorEdit = Symbol();
+
+/** The edit of an editor, as the picker that owns the editor reads it. */
+export interface EditorEdit<T> {
+  /**
+   * The edit selection: the last value that the edit spells out in full, `null` for a blank edit. `undefined` without
+   * an edit.
+   */
+  selection(): T | null | undefined;
+  /** The value that the edit spells out in full, `null` while it is incomplete. Without an edit, the value. */
+  typed(): T | null;
+  /** The date of `typed()` at the caret: the date, or the end of a range. */
+  typedDate(): Date | null;
+  /** Ends the edit: the editor drops the typed text and shows its value. */
+  end(): void;
+}
+
 /* blazorIndirectRender */
 /* blazorSupportsVisualChildren */
 /* omitModule */
@@ -121,27 +139,29 @@ export abstract class IgcDateTimeInputBaseComponent<
   /** Whether the edit began while the editor was editable. Its commit reports, also after `readOnly` is set. */
   private _editReports = false;
 
-  /**
-   * The strict parse of the edit, else the committed value.
-   *
-   * @hidden @internal
-   */
-  public get _uncommittedValue(): T | null {
+  /** The edit selection. Each change of the edit folds into it, so an incomplete date keeps the last complete one. */
+  private _editSelection: T | null = null;
+
+  /** The strict parse of the edit, else the committed value. */
+  protected get _uncommittedValue(): T | null {
     return this._isEditing
       ? this._parser.parseValue(this._maskedValue, true)
       : this.value;
   }
 
   /**
-   * The calendar selection of a picker during an edit (see `parseEdit`), else the committed value.
+   * The edit, for the picker that owns the editor.
    *
    * @hidden @internal
    */
-  public _parseEdit(previous: T | null): T | null {
-    return this._isEditing
-      ? this._parser.parseEdit(this._maskedValue, previous)
-      : this.value;
-  }
+  public readonly [editorEdit]: EditorEdit<T> = {
+    selection: () => (this._isEditing ? this._editSelection : undefined),
+    typed: () => this._uncommittedValue,
+    typedDate: () => this._typedDate(),
+    end: () => {
+      if (this._isEditing) this._discardEdit();
+    },
+  };
 
   // #endregion
 
@@ -418,8 +438,7 @@ export abstract class IgcDateTimeInputBaseComponent<
 
       // The value cannot hold a partial range end, so its typed text stays as an edit.
       if (masked !== undefined && masked !== this._maskedValue) {
-        this._markEditing();
-        this._maskedValue = masked;
+        this._setEdit(masked);
       }
     }
 
@@ -487,17 +506,22 @@ export abstract class IgcDateTimeInputBaseComponent<
     const next = masked ?? this._parser.formatValue(value);
 
     this._recordHistory('atomic', next, this._inputSelection.start);
-
-    this._markEditing();
-    this._maskedValue = next;
+    this._setEdit(next);
   }
 
-  /** Marks the masked text as an edit. Only an edit that begins while the editor is editable reports its commit. */
-  private _markEditing(): void {
+  /**
+   * Shows `masked` as the edit. An edit starts from the value, and only one that starts while the editor is editable
+   * reports its commit. The edit selection takes each complete date of the edit.
+   */
+  private _setEdit(masked: string): void {
     if (!this._isEditing) {
+      this._isEditing = true;
       this._editReports = !this.readOnly;
+      this._editSelection = this.value;
     }
-    this._isEditing = true;
+
+    this._maskedValue = masked;
+    this._editSelection = this._parser.parseEdit(masked, this._editSelection);
   }
 
   /** The date that `Ctrl + ;` sets and that an empty value spins to: now. */
@@ -574,14 +598,14 @@ export abstract class IgcDateTimeInputBaseComponent<
   protected override _commitMaskedValue(value: string): void {
     // A restored edit can have another year width than the last formatted value.
     this._parser.fitToText(value);
-    this._maskedValue = value;
 
     if (this._focused) {
-      this._markEditing();
+      this._setEdit(value);
       return;
     }
 
     // A change outside an edit, such as a drop on an unfocused input, gets no blur.
+    this._maskedValue = value;
     this._applyEdit();
   }
 
@@ -746,6 +770,9 @@ export abstract class IgcDateTimeInputBaseComponent<
   public abstract set value(value: T | null);
 
   protected abstract _buildDisplayValue(): string;
+
+  /** The date of the typed value at the caret: the date, or the end of a range. */
+  protected abstract _typedDate(): Date | null;
 
   /* blazorSuppress */
   /** Returns whether the input format has a date part: day, month or year. */

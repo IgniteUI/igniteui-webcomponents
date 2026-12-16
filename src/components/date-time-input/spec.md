@@ -103,6 +103,7 @@
 |      30 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 |      31 | 2026-12-15 | A change of `readOnly` from code shows at once; the gap in its test |
 |      32 | 2026-12-16 | A blur commits and reports a date that the user typed before `readOnly` was set, as a native input does |
+|      33 | 2026-12-16 | The editor alone keeps the edit and gives its owner picker the edit selection, the typed date and an end of the edit |
 
 ## Overview
 
@@ -602,6 +603,10 @@ The component is the text-entry surface of [`igc-date-picker`](../date-picker/sp
 [`igc-date-range-picker`](../date-range-picker/spec.md). Those hosts own the popover, the calendar and the ARIA
 semantics, and they forward their format, locale and constraint properties to the editor.
 
+The editor alone keeps the edit. Its owner picker reads it through an internal member: the edit selection (the last
+date that the edit spells out in full, which the calendar shows; nothing for a blank edit), the typed date, and a call
+that ends the edit and shows the value. A pick in the calendar ends the edit this way.
+
 ### Localization
 
 The component has no static text of its own, so nothing needs to be translated. Everything locale-dependent is
@@ -834,7 +839,9 @@ The groups follow the nested `describe` blocks of `With the default format`.
 Grouped as `Uncommitted edits - issue #1346` in the suite.
 
 29. Does not mutate `value` while typing, neither partially nor fully.
-30. Exposes the typed date through `igcInput` while `value` stays put.
+30. Exposes the typed date through `igcInput` while `value` stays put. Gives its owner an edit selection that starts
+    from the value, takes each complete date and keeps it while the date is incomplete, is nothing for a blank edit,
+    and ends on blur. Ending the edit for the owner shows the value, and the blur then commits nothing.
 31. Re-applying an equal value while typing does not reset the mask.
 32. Emits a single `igcChange` on blur, carrying the committed value.
 33. A genuinely different value assigned while typing still wins. An empty value assigned while focused replaces the

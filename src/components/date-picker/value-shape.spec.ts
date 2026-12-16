@@ -20,6 +20,11 @@ describe('Picker value shapes', () => {
       expect(dateShape.fromCalendar([])).to.be.null;
     });
 
+    it('reports a value as it is', () => {
+      expect(dateShape.normalize(june1)).to.equal(june1);
+      expect(dateShape.normalize(null)).to.be.null;
+    });
+
     it('closes on each pick', () => {
       expect(dateShape.closesOnPick([june5])).to.be.true;
     });

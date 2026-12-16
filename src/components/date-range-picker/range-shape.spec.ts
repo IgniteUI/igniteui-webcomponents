@@ -46,6 +46,10 @@ describe('Picker value shapes', () => {
         ).to.eql({ start: june5Morning, end: june5Evening });
       });
 
+      it('is the normalize of the shape', () => {
+        expect(rangeShape.normalize).to.equal(normalizeRange);
+      });
+
       it('fills a missing end with null', () => {
         expect(
           normalizeRange({ start: june1 } as unknown as DateRangeValue)

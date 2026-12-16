@@ -16,7 +16,6 @@ import { I18nMixin } from '#internals/mixins/i18n.js';
 import { isEmpty } from '#internals/utils/arrays.js';
 import { bindIf } from '#internals/utils/lit.js';
 import { asNumber, clamp } from '#internals/utils/math.js';
-import { equal } from '#internals/utils/objects.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/date-range-picker/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -28,7 +27,6 @@ import type { CommitPolicy } from '../date-picker/commit-session.js';
 import {
   IgcDatePickerBaseComponent,
   type IgcPickerBaseEventMap,
-  type PickerEditor,
   pickerDependencies,
 } from '../date-picker/date-picker.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
@@ -49,12 +47,7 @@ import {
   type RangeSelectEvent,
 } from './predefined-ranges.js';
 import { type RangeEditors, rangeEditors } from './range-editors.js';
-import {
-  isSameDays,
-  normalizeRange,
-  rangeShape,
-  rangeTransformers,
-} from './range-shape.js';
+import { isSameDays, rangeShape, rangeTransformers } from './range-shape.js';
 import { styles as shared } from './themes/shared/date-range-picker.common.css.js';
 import { dateRangeValidators } from './validators.js';
 
@@ -313,15 +306,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   /** The key of a chip, for the write of its range. */
   private _chipKey?: string;
 
-  private get _editors(): RangeEditors {
-    return rangeEditors(this.renderRoot, this.useTwoInputs);
-  }
-
-  protected override get _ownedEditors(): PickerEditor[] {
-    // The render root is created on the first connect.
-    return this.renderRoot ? this._editors.editors() : [];
-  }
-
   private get _committedRange(): DateRangeValue | null {
     return this._reportedValue as DateRangeValue | null;
   }
@@ -366,20 +350,9 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     return this.resourceStrings;
   }
 
-  /** With two inputs, the editor of an end that keeps its date keeps its edit. */
-  protected override _editAfterValueChange(
-    previous: DateRangeValue | null
-  ): { value: DateRangeValue | null } | undefined {
-    if (!(this.useTwoInputs && this._editValue)) return undefined;
-
-    const edit = this._editValue.value;
-    const value = this._value;
-    const end = (key: keyof DateRangeValue): Date | null =>
-      equal(previous?.[key] ?? null, value?.[key] ?? null)
-        ? (edit?.[key] ?? null)
-        : (value?.[key] ?? null);
-
-    return { value: { start: end('start'), end: end('end') } };
+  /** The render root is created on the first connect. */
+  protected override get _editors(): RangeEditors {
+    return rangeEditors(this.renderRoot, this.useTwoInputs);
   }
 
   protected override _formatValidationValue(
@@ -397,10 +370,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
       .filter((date) => date !== null)
       .map((date) => super._formatValidationValue(date, locale))
       .join(` ${this.resourceStrings.date_range_picker_date_separator} `);
-  }
-
-  protected override _focusAndSelectInput(): void {
-    this._editors.focusAfterPick();
   }
 
   protected override _commitPolicy(): CommitPolicy {
@@ -597,12 +566,9 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   }
 
   protected override willUpdate(changedProperties: PropertyValues<this>): void {
-    // The render swaps the editors, so an edit goes with them.
-    if (
-      changedProperties.has('useTwoInputs') ||
-      changedProperties.has('mode')
-    ) {
-      this._editValue = undefined;
+    // The render swaps the layouts, and `cache` keeps the editors that it removes, so their edit ends.
+    if (this.hasUpdated && changedProperties.has('useTwoInputs')) {
+      rangeEditors(this.renderRoot, !this.useTwoInputs).endEdit();
     }
 
     super.willUpdate(changedProperties);
@@ -647,30 +613,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
 
   protected _dialogDone() {
     this._closeWith(() => this._session.confirm());
-  }
-
-  protected _handleEditorInput(event: Event): void {
-    if (!this._acceptEditorEvent(event)) return;
-
-    if (this.nonEditable) {
-      event.preventDefault();
-      return;
-    }
-
-    const editors = this._editors;
-    const typed = normalizeRange(editors.typed());
-    const typedDate = editors.typedDate(event.target as PickerEditor);
-
-    this._editValue = { value: editors.edit(this._calendarValue) };
-    this._setCalendarActiveDate(typedDate ?? typed?.start ?? typed?.end);
-
-    this.emitEvent('igcInput', { detail: typed });
-  }
-
-  protected _handleEditorChange(event: Event): void {
-    if (this._acceptEditorEvent(event)) {
-      this._commitEditorValue(this._editors.committed());
-    }
   }
 
   // #endregion

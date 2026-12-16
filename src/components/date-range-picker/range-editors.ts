@@ -1,35 +1,22 @@
 import { firstOf } from '#internals/utils/arrays.js';
-import type { PickerEditor } from '../date-picker/date-picker.base.js';
+import type {
+  PickerEditor,
+  PickerEditors,
+} from '../date-picker/date-picker.base.js';
+import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import type { DateRangeValue } from '../types.js';
-import IgcDateRangeInputComponent, {
-  typedPosition,
-} from './date-range-input.js';
+import IgcDateRangeInputComponent from './date-range-input.js';
 
 /** The editors of the active range picker layout. Each instance reads its render root once. */
-export interface RangeEditors {
-  /** The editors, the start editor first. */
-  editors(): PickerEditor[];
-  /** The range as the user types it. A single input gives `null` until both ends are complete. */
-  typed(): DateRangeValue | null;
-  /** The date that the user types in `target`; in a range input, the end at the caret. */
-  typedDate(target: PickerEditor): Date | null;
-  /**
-   * The range that the calendar selects while the user types. An incomplete end keeps the end of `previous`, a blank
-   * end is `null`. The ends keep the typed order.
-   */
-  edit(previous: DateRangeValue | null): DateRangeValue | null;
-  /** The range that the editors hold. */
-  committed(): DateRangeValue | null;
-  /** Gives the focus back to the start editor after a calendar pick. */
-  focusAfterPick(): void;
-}
+export type RangeEditors = PickerEditors<DateRangeValue>;
 
 class SingleInputEditors implements RangeEditors {
   private readonly _input: IgcDateRangeInputComponent | null;
 
-  constructor(root: ParentNode) {
-    this._input = root.querySelector(IgcDateRangeInputComponent.tagName);
+  constructor(root: ParentNode | undefined) {
+    this._input =
+      root?.querySelector(IgcDateRangeInputComponent.tagName) ?? null;
   }
 
   public editors(): PickerEditor[] {
@@ -37,24 +24,34 @@ class SingleInputEditors implements RangeEditors {
     return input ? [input] : [];
   }
 
+  /** `null` until both ends are complete. */
   public typed(): DateRangeValue | null {
-    return this._input?._uncommittedValue ?? null;
+    return this._input?.[editorEdit].typed() ?? null;
   }
 
+  /** The end at the caret. */
   public typedDate(): Date | null {
-    const input = this._input;
-    if (!input) return null;
-
-    const position = typedPosition(input);
-    return position ? (input._uncommittedValue?.[position] ?? null) : null;
+    return this._input?.[editorEdit].typedDate() ?? null;
   }
 
-  public edit(previous: DateRangeValue | null): DateRangeValue | null {
-    return this._input?._parseEdit(previous) ?? null;
+  /** An incomplete end keeps its last complete date, a blank end is `null`. The ends keep the typed order. */
+  public selection(value: DateRangeValue | null): DateRangeValue | null {
+    const selection = this._input?.[editorEdit].selection();
+    return selection === undefined ? value : selection;
   }
 
   public committed(): DateRangeValue | null {
     return this._input?.value ?? null;
+  }
+
+  public write(value: DateRangeValue | null): void {
+    if (this._input) {
+      this._input.value = value;
+    }
+  }
+
+  public endEdit(): void {
+    this._input?.[editorEdit].end();
   }
 
   public focusAfterPick(): void {
@@ -65,10 +62,10 @@ class SingleInputEditors implements RangeEditors {
 class TwoInputEditors implements RangeEditors {
   private readonly _inputs: IgcDateTimeInputComponent[];
 
-  constructor(root: ParentNode) {
-    this._inputs = Array.from(
-      root.querySelectorAll(IgcDateTimeInputComponent.tagName)
-    );
+  constructor(root: ParentNode | undefined) {
+    this._inputs = root
+      ? Array.from(root.querySelectorAll(IgcDateTimeInputComponent.tagName))
+      : [];
   }
 
   private _readEnds(
@@ -88,25 +85,50 @@ class TwoInputEditors implements RangeEditors {
     return this._inputs;
   }
 
-  /** Without a previous range, the edit of a date-time input is its strict parse. */
+  /** An incomplete end is `null`. */
   public typed(): DateRangeValue {
-    return this.edit(null);
+    return this._readEnds((input) => input[editorEdit].typed());
   }
 
   public typedDate(target: PickerEditor): Date | null {
     return (
-      this._inputs.find((input) => input === target)?._uncommittedValue ?? null
+      this._inputs.find((input) => input === target)?.[editorEdit].typed() ??
+      null
     );
   }
 
-  public edit(previous: DateRangeValue | null): DateRangeValue {
-    return this._readEnds((input, end) =>
-      input._parseEdit(previous?.[end] ?? null)
-    );
+  /** Each end that has an edit takes its edit selection. */
+  public selection(value: DateRangeValue | null): DateRangeValue | null {
+    const edits = this._inputs.map((input) => input[editorEdit].selection());
+
+    if (edits.every((edit) => edit === undefined)) {
+      return value;
+    }
+
+    const [start, end] = edits;
+    return {
+      start: start === undefined ? (value?.start ?? null) : start,
+      end: end === undefined ? (value?.end ?? null) : end,
+    };
   }
 
   public committed(): DateRangeValue {
     return this._readEnds((input) => input.value);
+  }
+
+  public write(value: DateRangeValue | null): void {
+    const [start, end] = this._inputs;
+
+    if (start && end) {
+      start.value = value?.start ?? null;
+      end.value = value?.end ?? null;
+    }
+  }
+
+  public endEdit(): void {
+    for (const input of this._inputs) {
+      input[editorEdit].end();
+    }
   }
 
   public focusAfterPick(): void {
@@ -116,7 +138,7 @@ class TwoInputEditors implements RangeEditors {
 
 /** The editors in `root` of the layout that `useTwoInputs` selects. */
 export function rangeEditors(
-  root: ParentNode,
+  root: ParentNode | undefined,
   useTwoInputs: boolean
 ): RangeEditors {
   return useTwoInputs

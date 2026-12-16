@@ -18,6 +18,7 @@ import {
 } from '#internals/testing/simulate.spec.js';
 import { ValidityHelpers } from '#internals/testing/validity-helpers.spec.js';
 import IgcCalendarComponent from '../calendar/calendar.js';
+import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import IgcDateRangeInputComponent from './date-range-input.js';
 import IgcDateRangePickerComponent from './date-range-picker.js';
@@ -362,8 +363,8 @@ describe('Date range picker - two inputs', () => {
 
         // Spinning is an uncommitted edit, so only the draft has the date. See #1346.
         expect(dateTimeInputs[0].value).to.be.null;
-        expect(dateTimeInputs[0]._uncommittedValue).to.not.be.null;
-        checkDatesEqual(dateTimeInputs[0]._uncommittedValue!, expectedValue);
+        expect(dateTimeInputs[0][editorEdit].typed()).to.not.be.null;
+        checkDatesEqual(dateTimeInputs[0][editorEdit].typed()!, expectedValue);
 
         dateTimeInputs[0].blur();
         await elementUpdated(picker);
@@ -491,7 +492,7 @@ describe('Date range picker - two inputs', () => {
         expect(eventSpy).calledWith('igcInput');
         expect(eventSpy).not.calledWith('igcChange');
         eventSpy.resetHistory();
-        checkDatesEqual(dateTimeInputs[0]._uncommittedValue!, now.native);
+        checkDatesEqual(dateTimeInputs[0][editorEdit].typed()!, now.native);
         // typing a single date does not select a range in the calendar
         checkSelectedRange(
           picker,
@@ -520,7 +521,7 @@ describe('Date range picker - two inputs', () => {
 
         expect(eventSpy).calledWith('igcInput');
         eventSpy.resetHistory();
-        checkDatesEqual(dateTimeInputs[1]._uncommittedValue!, now.native);
+        checkDatesEqual(dateTimeInputs[1][editorEdit].typed()!, now.native);
         // typing the end date as well results in a selected range of a single date
         checkSelectedRange(
           picker,
@@ -538,8 +539,11 @@ describe('Date range picker - two inputs', () => {
           detail: { start: aMonthAgo.native, end: now.native },
         });
         eventSpy.resetHistory();
-        checkDatesEqual(dateTimeInputs[0]._uncommittedValue!, now.native);
-        checkDatesEqual(dateTimeInputs[1]._uncommittedValue!, aMonthAgo.native);
+        checkDatesEqual(dateTimeInputs[0][editorEdit].typed()!, now.native);
+        checkDatesEqual(
+          dateTimeInputs[1][editorEdit].typed()!,
+          aMonthAgo.native
+        );
         // changing the end date while typing alters the selected range
         // the active date is set to the typed date, in this case the end one
         expect(calendar.values).lengthOf(2);

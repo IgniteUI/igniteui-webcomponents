@@ -15,6 +15,7 @@ import {
 import { equal } from '#internals/utils/objects.js';
 import IgcCalendarComponent from '../calendar/calendar.js';
 import type { PickerEditor } from '../date-picker/date-picker.base.js';
+import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import type { DateRangeValue } from '../types.js';
 import IgcDateRangeInputComponent from './date-range-input.js';
@@ -73,7 +74,7 @@ export const checkSelectedRange = (
       IgcDateTimeInputComponent.tagName
     );
     const readValue = (input: IgcDateTimeInputComponent) =>
-      uncommitted ? input._uncommittedValue : input.value;
+      uncommitted ? input[editorEdit].typed() : input.value;
 
     if (expectedValue?.start) {
       checkDatesEqual(readValue(inputs[0])!, expectedValue.start);

@@ -1263,6 +1263,31 @@ describe('Date picker', () => {
       checkDatesEqual(picker.value!, january1);
       checkDatesEqual(calendar.value!, january1);
     });
+
+    it('ends the edit on a pick of the same date while the input keeps the focus', async () => {
+      await typeOver('1010');
+      expect(input.value).to.equal('10/10/____');
+
+      const eventSpy = spy(picker, 'emitEvent');
+
+      // A pick that does not move the focus, such as a click on an element that takes no focus.
+      calendar.dispatchEvent(new CustomEvent('igcChange', { detail: march3 }));
+      await elementUpdated(picker);
+      await elementUpdated(dateTimeInput);
+
+      expect(input.value).to.equal('03/03/2020');
+      checkDatesEqual(calendar.value!, march3);
+
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      const changes = eventSpy
+        .getCalls()
+        .filter((call) => call.args[0] === 'igcChange');
+
+      checkDatesEqual(picker.value!, march3);
+      expect(changes).lengthOf(1);
+    });
   });
 
   describe('Calendar view', () => {
