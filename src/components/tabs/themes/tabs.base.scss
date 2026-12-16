@@ -83,7 +83,7 @@ $panel-column: auto;
 // Take the `max-height` of the tabs in any unit that does not depend on the parent,
 // for a column with an auto height. The box clips the probe, so that it sizes and
 // scrolls nothing. Without a `max-height`, the probe is as tall as `NO_MAX_HEIGHT` in
-// tab-dom.ts.
+// header-strip.ts.
 [data-max-height] {
     block-size: 0;
     overflow: hidden;

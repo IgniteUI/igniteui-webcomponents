@@ -5,13 +5,8 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
-import {
-  eventOptions,
-  property,
-  queryAssignedElements,
-} from 'lit/decorators.js';
+import { property, queryAssignedElements } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
-import { ref } from 'lit/directives/ref.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { addChangeMotion } from '#animations/change-motion.js';
 import { markInstant } from '#animations/instant.js';
@@ -22,14 +17,11 @@ import {
   createMutationController,
   type MutationControllerParams,
 } from '#internals/controllers/mutation-observer.js';
-import { addResizeObserverController } from '#internals/controllers/resize-observer.js';
 import { addRovingFocusController } from '#internals/controllers/roving-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { partMap } from '#internals/part-map.js';
-import { createFrame } from '#internals/timing.js';
 import { firstOf, sameItems } from '#internals/utils/arrays.js';
-import { isLTR } from '#internals/utils/dom.js';
 import { getElementFromPath, getEventOrigin } from '#internals/utils/events.js';
 import { isString } from '#internals/utils/types.js';
 import { all } from '#themes/tabs/themes/tabs-themes.js';
@@ -42,12 +34,12 @@ import type {
   TabsAlignment,
   TabsHeaderPosition,
 } from '../types.js';
+import { addHeaderStrip } from './header-strip.js';
 import {
   getTabHeader,
   isColumn,
   opensElsewhere,
   TAB_HEADER,
-  TabsHelpers,
 } from './tab-dom.js';
 import IgcTabComponent from './tab.js';
 import { styles as shared } from './themes/shared/tabs/tabs.common.css.js';
@@ -92,12 +84,12 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
 
   //#region Private state & properties
 
-  /** Observes the scroll container, the probes and each tab header. */
-  private readonly _resizeController = addResizeObserverController(this, {
-    callback: this._handleResize,
-    options: { box: 'border-box' },
-    target: null,
-    requestUpdate: false,
+  private readonly _strip = addHeaderStrip(this, {
+    tabs: () => this._tabs,
+    selected: () => this._activeTab,
+    focused: () => this._focusedTab,
+    position: () => this.headerPosition,
+    alignment: () => this.alignment,
   });
 
   /** Observes the state of the tabs, also of tabs projected through another slot. */
@@ -107,28 +99,8 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     config: { attributeFilter: ['selected', 'disabled'] },
   });
 
-  /** The width and the height of the container at the last resize. */
-  private _containerSize = [-1, -1];
-
-  /** The heights of the probes at the last resize, else 0. */
-  private readonly _probeHeights = new WeakMap<Element, number>();
-
-  /** The headers that the observer reported, so that a later report is a change of size. */
-  private readonly _reportedHeaders = new WeakSet<Element>();
-
-  /** The frame request of a layout that waits for the next frame. */
-  private readonly _layoutFrame = createFrame(
-    () => this.isConnected && this._refreshLayout(),
-    this
-  );
-
   /** The tabs at the last change of the slot. */
   private _knownTabs: IgcTabComponent[] = [];
-
-  private readonly _domHelpers = new TabsHelpers(this);
-
-  /** The direction at the last update, to move the indicator when it changes. */
-  private _isLeftToRight = false;
 
   @queryAssignedElements({ selector: IgcTabComponent.tagName, flatten: true })
   private _tabs!: IgcTabComponent[];
@@ -142,6 +114,10 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     return this._enabledTabs.filter((tab) =>
       getTabHeader(tab)?.checkVisibility({ visibilityProperty: true })
     );
+  }
+
+  private get _isColumn(): boolean {
+    return isColumn(this.headerPosition);
   }
 
   /** `activeElement` misses tabs slotted through another shadow root. */
@@ -223,7 +199,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     addInternalsController(this, {
       initialARIA: { role: 'tablist' },
       aria: () => ({
-        ariaOrientation: isColumn(this) ? 'vertical' : 'horizontal',
+        ariaOrientation: this._isColumn ? 'vertical' : 'horizontal',
       }),
       reflectRole: true,
     });
@@ -239,15 +215,15 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
 
     addRovingFocusController(this, {
       keybindings: {
-        ref: this._domHelpers.containerRef,
+        ref: this._strip.container,
         skip: this._skipKeyboard,
       },
       items: () => this._navigableTabs,
       current: () => this._focusedTab,
       focusItem: this._keyboardActivateTab,
       activateItem: this._activateTab,
-      horizontal: () => !isColumn(this),
-      vertical: () => isColumn(this),
+      horizontal: () => !this._isColumn,
+      vertical: () => this._isColumn,
       missingCurrent: 'wrap',
     });
   }
@@ -268,15 +244,9 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   }
 
   protected override update(props: PropertyValues<this>): void {
-    const ltr = isLTR(this);
-
-    if (props.has('alignment') || ltr !== this._isLeftToRight) {
-      this._isLeftToRight = ltr;
-      this._domHelpers.setIndicator(this._activeTab);
-    }
-
-    if (props.has('headerPosition') && this.hasUpdated) {
-      this._applyHeaderPosition();
+    // Also a position that changes and changes back before the update, which only Lit sees.
+    if (props.has('headerPosition')) {
+      this._strip.positionChanged();
     }
 
     super.update(props);
@@ -285,67 +255,6 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   //#endregion
 
   //#region Event handlers
-
-  private _handleResize(entries: ResizeObserverEntry[]): void {
-    const container = this._domHelpers.containerRef.value;
-    const column = isColumn(this);
-    // The height of a column moves the headers that `alignment` centers or ends.
-    const moves =
-      column && (this.alignment === 'center' || this.alignment === 'end');
-    let resized = false;
-    let moved = false;
-    let replaced = false;
-    let headerResized = false;
-
-    for (const { target, borderBoxSize } of entries) {
-      const [{ inlineSize, blockSize }] = borderBoxSize;
-
-      if (target === container) {
-        const [width, height] = this._containerSize;
-
-        // Hidden tabs cannot scroll, so the selected tab scrolls into view when they show.
-        this._domHelpers.scrollOnLayout ||= width === 0 && inlineSize > 0;
-
-        // The panels also size the container, so a row measures only its width.
-        resized ||= !column && inlineSize !== width;
-        moved ||= moves && blockSize !== height;
-        this._containerSize = [inlineSize, blockSize];
-      } else if (
-        target.matches('[data-height-probe], [data-max-height-probe]')
-      ) {
-        // Only a column limits the panels, to a definite height or a `max-height`.
-        resized ||=
-          column && blockSize !== (this._probeHeights.get(target) ?? 0);
-        this._probeHeights.set(target, blockSize);
-      } else if (target.matches(TAB_HEADER)) {
-        resized = true;
-        // A header that a render replaced reports a zero size on removal.
-        replaced ||= !target.isConnected;
-        headerResized ||= this._reportedHeaders.has(target);
-        this._reportedHeaders.add(target);
-      } else {
-        // The direction probe.
-        resized = true;
-      }
-    }
-
-    if (replaced) {
-      this._observeHeaders();
-    }
-
-    // After a header changes size, such as a tab that hides or shows, the refresh can
-    // size the other headers through the tab count and the scroll buttons. In a column,
-    // the height limit of the panels and the scroll buttons also size the container.
-    // The observer reports a loop when that happens in this frame. The first report of
-    // a header comes before any change, so it refreshes at once.
-    if (resized && (column || headerResized)) {
-      this._layoutFrame.start();
-    } else if (resized) {
-      this._refreshLayout();
-    } else if (moved) {
-      this._domHelpers.setIndicator(this._activeTab);
-    }
-  }
 
   private _mutationCallback({
     changes: { attributes },
@@ -379,8 +288,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     }
 
     this._syncSelection(tabs.some((tab) => !known.includes(tab)));
-    this._observeHeaders();
-    this._refreshLayout();
+    this._strip.tabsChanged();
   }
 
   protected _handleClick(event: MouseEvent): void {
@@ -407,81 +315,9 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
     }
   }
 
-  @eventOptions({ passive: true })
-  protected _handleScroll(): void {
-    this._domHelpers.setScrollPositionState();
-  }
-
   //#endregion
 
   //#region Private API
-
-  private _refreshLayout(): void {
-    this._domHelpers.updateLayout();
-    this._domHelpers.setIndicator(this._activeTab);
-
-    if (this._domHelpers.scrollOnLayout) {
-      this._domHelpers.scrollOnLayout = false;
-      this._domHelpers.scrollTabIntoView(this._activeTab);
-    }
-  }
-
-  /**
-   * Lays the tabs out again once a change between a row and a column renders. An
-   * axis with hidden overflow keeps its scroll offset, so both start over. The
-   * indicator changes axis at once.
-   */
-  private async _applyHeaderPosition(): Promise<void> {
-    await this.updateComplete;
-
-    const focused = this._focusedTab;
-
-    this._domHelpers.containerRef.value?.scrollTo({
-      top: 0,
-      left: 0,
-      behavior: 'instant',
-    });
-    await this._domHelpers.scrollTabIntoView(focused ?? this._activeTab);
-    this._domHelpers.setIndicator(this._activeTab, false);
-  }
-
-  /** Observes the `max-height` probe, which is outside the container. */
-  private _observeMaxHeight(probe?: Element): void {
-    if (probe) {
-      this._resizeController.observe(probe);
-    }
-  }
-
-  /**
-   * Observes the container and the probes. A ref callback, because a ref gets no
-   * element while the host renders disconnected (#2416).
-   */
-  private _observeContainer(container?: Element): void {
-    if (container) {
-      this._resizeController.observe(container);
-
-      for (const probe of container.querySelectorAll(
-        '[data-direction-probe], [data-height-probe]'
-      )) {
-        this._resizeController.observe(probe);
-      }
-    }
-  }
-
-  /** Observes the header of each tab once the tabs render, and stops for the old ones. */
-  private async _observeHeaders(): Promise<void> {
-    await Promise.all(this._tabs.map((tab) => tab.updateComplete));
-
-    const controller = this._resizeController;
-    const others = [...controller.targets].filter(
-      (target) => !target.matches(TAB_HEADER)
-    );
-
-    controller.sync([
-      ...others,
-      ...this._tabs.map(getTabHeader).filter((header) => !!header),
-    ]);
-  }
 
   /**
    * A tab that turned selected wins, then the active tab while it stays selected.
@@ -541,7 +377,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
       each._setTabState(index + 1, tabs.length, each === tabStop);
 
       // The first render shows the selected header at once.
-      if (this._domHelpers.firstRender) {
+      if (this._strip.firstRender) {
         markInstant(each);
       }
     }
@@ -550,8 +386,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
       return;
     }
 
-    this._domHelpers.scrollTabIntoView(tab);
-    this._domHelpers.setIndicator(tab);
+    this._strip.selectionChanged();
 
     if (tab && emit) {
       this.emitEvent('igcChange', { detail: tab });
@@ -565,7 +400,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
 
     // A selection change scrolls the tab into view itself.
     if (!select || tab === this._activeTab) {
-      this._domHelpers.scrollTabIntoView(tab);
+      this._strip.scrollIntoView(tab);
     }
 
     getTabHeader(tab)?.focus({ preventScroll: true });
@@ -635,7 +470,7 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
 
   protected _renderScrollButton(direction: 'start' | 'end'): unknown {
     return cache(
-      this._domHelpers.hasScrollButtons
+      this._strip.hasScrollButtons
         ? html`
             <igc-icon-button
               tabindex="-1"
@@ -644,8 +479,8 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
               part="${direction}-scroll-button"
               exportparts="icon"
               name=${direction === 'start' ? 'prev' : 'next'}
-              ?disabled=${this._domHelpers.scrollButtonsDisabled[direction]}
-              @click=${() => this._domHelpers.scrollTabs(direction)}
+              ?disabled=${this._strip.scrollButtonsDisabled[direction]}
+              @click=${() => this._strip.scrollTabs(direction)}
             >
             </igc-icon-button>
           `
@@ -654,22 +489,15 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
   }
 
   protected override render(): TemplateResult {
+    const strip = this._strip;
+
     return html`
-      <div
-        ${ref(this._domHelpers.containerRef)}
-        ${ref(this._observeContainer)}
-        part="tabs"
-        style=${styleMap(this._domHelpers.styleProperties)}
-        @scroll=${this._handleScroll}
-      >
-        <span data-direction-probe></span>
-        <span data-height-probe ${ref(this._domHelpers.heightProbeRef)}></span>
+      <div ${strip.refs.container} part="tabs" style=${styleMap(strip.styles)}>
+        <span data-direction-probe ${strip.refs.directionProbe}></span>
+        <span data-height-probe ${strip.refs.heightProbe}></span>
         <div
-          ${ref(this._domHelpers.innerRef)}
-          part=${partMap({
-            inner: true,
-            scrollable: this._domHelpers.hasScrollButtons,
-          })}
+          ${strip.refs.inner}
+          part=${partMap({ inner: true, scrollable: strip.hasScrollButtons })}
         >
           <div part="header"></div>
           ${this._renderScrollButton('start')}
@@ -679,16 +507,12 @@ export default class IgcTabsComponent extends EventEmitterMixin<IgcTabsComponent
           ></slot>
           ${this._renderScrollButton('end')}
           <div part="selected-indicator">
-            <span ${ref(this._domHelpers.indicatorRef)}></span>
+            <span ${strip.refs.indicator}></span>
           </div>
         </div>
       </div>
       <div data-max-height>
-        <span
-          data-max-height-probe
-          ${ref(this._domHelpers.maxHeightProbeRef)}
-          ${ref(this._observeMaxHeight)}
-        ></span>
+        <span data-max-height-probe ${strip.refs.maxHeightProbe}></span>
       </div>
     `;
   }
