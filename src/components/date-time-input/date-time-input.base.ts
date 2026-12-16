@@ -118,6 +118,9 @@ export abstract class IgcDateTimeInputBaseComponent<
    */
   protected _isEditing = false;
 
+  /** Whether the edit began while the editor was editable. Its commit reports, also after `readOnly` is set. */
+  private _editReports = false;
+
   /**
    * The strict parse of the edit, else the committed value.
    *
@@ -415,7 +418,7 @@ export abstract class IgcDateTimeInputBaseComponent<
 
       // The value cannot hold a partial range end, so its typed text stays as an edit.
       if (masked !== undefined && masked !== this._maskedValue) {
-        this._isEditing = true;
+        this._markEditing();
         this._maskedValue = masked;
       }
     }
@@ -485,8 +488,16 @@ export abstract class IgcDateTimeInputBaseComponent<
 
     this._recordHistory('atomic', next, this._inputSelection.start);
 
-    this._isEditing = true;
+    this._markEditing();
     this._maskedValue = next;
+  }
+
+  /** Marks the masked text as an edit. Only an edit that begins while the editor is editable reports its commit. */
+  private _markEditing(): void {
+    if (!this._isEditing) {
+      this._editReports = !this.readOnly;
+    }
+    this._isEditing = true;
   }
 
   /** The date that `Ctrl + ;` sets and that an empty value spins to: now. */
@@ -529,8 +540,13 @@ export abstract class IgcDateTimeInputBaseComponent<
     this._updateMaskDisplay();
   }
 
-  /** Commits the edit to the public value. Emits `igcChange` if the value differs from the reported value. */
+  /**
+   * Commits the edit to the public value. Emits `igcChange` if the value differs from the reported value. A read-only
+   * editor reports only an edit that the user began before `readOnly` was set, as a native input does.
+   */
   protected _commitEdit(): void {
+    const reports = !this.readOnly || (this._isEditing && this._editReports);
+
     // Only a real edit is parsed again. A display-formatted mask parses wrong
     // under the input format.
     if (this._isEditing) {
@@ -546,7 +562,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     // The assignments skip an unchanged value, so restore the display format here.
     this._updateMaskDisplay();
 
-    if (!this.readOnly) {
+    if (reports) {
       this._reportChange(this.value);
     }
   }
@@ -561,7 +577,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     this._maskedValue = value;
 
     if (this._focused) {
-      this._isEditing = true;
+      this._markEditing();
       return;
     }
 

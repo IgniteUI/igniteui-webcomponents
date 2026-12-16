@@ -847,6 +847,25 @@ describe('Date Time Input component', () => {
         expect(eventSpy.getCalls()).empty;
       });
 
+      it('commits and reports on blur a date typed before readOnly is set', async () => {
+        element.focus();
+        await elementUpdated(element);
+
+        simulateInput(input, { value: '10102020', inputType: 'insertText' });
+        await elementUpdated(element);
+
+        element.readOnly = true;
+        await elementUpdated(element);
+
+        const eventSpy = spy(element, 'emitEvent');
+        element.blur();
+        await elementUpdated(element);
+
+        const typed = new Date(2020, 9, 10);
+        checkDatesEqual(element.value!, typed);
+        expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
+      });
+
       it('should not move input selection (caret) from a focused part when stepUp/stepDown are invoked', async () => {
         element.inputFormat = 'yyyy/MM/dd';
         element.value = new Date(2023, 5, 1);

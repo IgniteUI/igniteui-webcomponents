@@ -58,6 +58,7 @@ import {
   getInput,
   NEW_RANGE_KEYS,
   selectDates,
+  typeAt,
 } from './date-range-picker.utils.spec.js';
 import IgcPredefinedRangesAreaComponent from './predefined-ranges-area.js';
 
@@ -2892,6 +2893,37 @@ describe('Date range picker - common tests for single and two inputs mode', () =
 
             expect(picker.open).to.be.false;
             expect(eventSpy).not.called;
+          });
+
+          it('commits and reports on blur a date typed before readOnly is set', async () => {
+            picker.readOnly = false;
+            picker.value = {
+              start: new Date(2025, 0, 10),
+              end: new Date(2025, 2, 20),
+            };
+            await elementUpdated(picker);
+
+            startEditor().focus();
+            await elementUpdated(picker);
+
+            // The day of the start.
+            typeAt(startInput(), '2', 4);
+            await elementUpdated(picker);
+
+            picker.readOnly = true;
+            await elementUpdated(picker);
+            expect(startEditor().readOnly).to.be.true;
+
+            const eventSpy = spy(picker, 'emitEvent');
+            startEditor().blur();
+            await elementUpdated(picker);
+
+            const typed = {
+              start: new Date(2025, 0, 12),
+              end: new Date(2025, 2, 20),
+            };
+            expect(picker.value).to.eql(typed);
+            expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
           });
         });
       });

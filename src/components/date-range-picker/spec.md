@@ -125,6 +125,7 @@
 |      40 | 2026-12-08 | Test scenarios for a clear before the first connect, the max message, an edit when code sets or clears the range, a custom range without dates, editors that read an empty root, and a format without date parts |
 |      41 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 |      42 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
+|      43 | 2026-12-16 | A date that the user typed before `readOnly` is set commits on blur and emits `igcChange`, in both layouts |
 
 ## Overview
 
@@ -559,7 +560,9 @@ restore: the selected range stays the value, with no `igcChange`. The date picke
 
 **Readonly.** Keyboard navigation, toggling the calendar and clearing through the clear icon are all disabled, and
 the calendar and clear icons appear visually disabled. A read-only picker that opens from code ignores a click in the
-calendar, and its range chips are disabled.
+calendar, and its range chips are disabled. A date that the user typed before the editors become read-only, through
+`readOnly`, `nonEditable` or a change to dialog mode, still commits on blur and emits `igcChange`, as in a native
+input.
 
 ### Localization
 
@@ -878,7 +881,8 @@ The same scenarios run for the single input and for two inputs.
 25. Interactions with the inputs and the open and clear buttons - a click on the input, and the clear icon with and
     without a render before the blur; the keyboard toggle; the input and change events of slotted content, which the
     picker leaves alone; an edit that a layout change drops.
-26. Readonly state - a click on the input and on the clear icon of a read-only picker.
+26. Readonly state - a click on the input and on the clear icon of a read-only picker; a date typed before `readOnly`
+    is set commits on blur and emits `igcChange`.
 
 ### Single input properties
 

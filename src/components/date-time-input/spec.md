@@ -102,6 +102,7 @@
 |      29 | 2026-12-15 | `mask` is a deprecated alias of `inputFormat`: a `mask` set at creation stays after the first render, a later write shows the new format, and `inputFormat` takes priority when both are set before the first render |
 |      30 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 |      31 | 2026-12-15 | A change of `readOnly` from code shows at once; the gap in its test |
+|      32 | 2026-12-16 | A blur commits and reports a date that the user typed before `readOnly` was set, as a native input does |
 
 ## Overview
 
@@ -427,6 +428,9 @@ of the old value.
 A value set from code is not a user change, so it emits no `igcChange`, also while the editor is focused. This
 applies to `value`, `clear()`, `stepUp()`, `stepDown()`, `setRangeText()` and a form reset. The next commit compares
 the edit of the user with that value.
+
+A read-only editor emits no `igcChange`, with one exception. A date that the user typed before `readOnly` was set
+still commits on blur and emits `igcChange`, as a native input does.
 
 The value accepts a `Date`, an ISO string, or `null`:
 
@@ -805,7 +809,8 @@ The groups follow the nested `describe` blocks of `With the default format`.
     or <kbd>Ctrl</kbd> + <kbd>;</kbd> into the year range narrows the year part at once and keeps it selected, also
     before another part. Typing in such a year keeps at most four digits.
 18. <kbd>Alt</kbd> + arrow presses are a no-op.
-19. No change event is emitted while read-only.
+19. No change event is emitted while read-only, except for a date that the user typed before `readOnly` was set: the
+    blur commits and reports it.
 20. The caret does not move away from the focused part when `stepUp` or `stepDown` are invoked, and the value
     updates at once, also for a part that is not in the input format and over a keyboard draft.
 21. <kbd>Ctrl</kbd> + <kbd>Arrow Left</kbd> and <kbd>Arrow Right</kbd> navigate to the beginning and the end of a date

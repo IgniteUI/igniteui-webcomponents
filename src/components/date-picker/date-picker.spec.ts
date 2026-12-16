@@ -547,6 +547,35 @@ describe('Date picker', () => {
       checkDatesEqual(picker.value as Date, otherDate);
     });
 
+    for (const [reason, makeReadOnly] of [
+      ['readOnly is set', () => (picker.readOnly = true)],
+      ['the mode changes to dialog', () => (picker.mode = 'dialog')],
+    ] as const) {
+      it(`commits and reports on blur a date typed before ${reason}`, async () => {
+        picker.inputFormat = 'MM/dd/yyyy';
+        picker.value = new Date(2020, 2, 3);
+        dateTimeInput.focus();
+        await elementUpdated(picker);
+
+        const input = dateTimeInput.renderRoot.querySelector('input')!;
+        dateTimeInput.setSelectionRange(0, input.value.length);
+        simulateInput(input, { value: '10102020', inputType: 'insertText' });
+        await elementUpdated(picker);
+
+        makeReadOnly();
+        await elementUpdated(picker);
+        expect(dateTimeInput.readOnly).to.be.true;
+
+        const eventSpy = spy(picker, 'emitEvent');
+        dateTimeInput.blur();
+        await elementUpdated(picker);
+
+        const typed = new Date(2020, 9, 10);
+        checkDatesEqual(picker.value!, typed);
+        expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
+      });
+    }
+
     it('should set properties of the calendar correctly', async () => {
       const props = {
         weekStart: 'friday',
