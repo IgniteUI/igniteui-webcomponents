@@ -7,6 +7,7 @@ import {
   unsafeStatic,
 } from '@open-wc/testing';
 import { LitElement } from 'lit';
+import { property } from 'lit/decorators.js';
 import { spy } from 'sinon';
 import type { Constructor } from '../mixins/constructor.js';
 import { EventEmitterMixin } from '../mixins/event-emitter.js';
@@ -14,6 +15,7 @@ import {
   addToggleController,
   type ToggleController,
   type ToggleEventMap,
+  toggleState,
 } from './toggle.js';
 
 describe('Toggle controller', () => {
@@ -109,43 +111,36 @@ describe('Toggle controller', () => {
       }
     );
 
-    // Mirrors the dialog/banner shape with `sync()`: the `open` setter reports
-    // each change, and the exit stops when its signal aborts.
-    syncTag = defineCE(
-      class extends ToggleTestBase {
-        private _open = false;
-        public readonly signals: AbortSignal[] = [];
+    // Mirrors the dialog/banner shape: the exit stops when its signal aborts.
+    class SyncHost extends ToggleTestBase {
+      public readonly signals: AbortSignal[] = [];
 
-        public readonly toggleController = addToggleController(this, {
-          transition: async (open, signal) => {
-            this.signals.push(signal);
+      public readonly toggleController = addToggleController(this, {
+        transition: async (open, signal) => {
+          this.signals.push(signal);
 
-            if (open) {
-              this.open = true;
-              return true;
-            }
-
-            await nextFrame();
-
-            if (signal.aborted) {
-              return false;
-            }
-
-            this.open = false;
+          if (open) {
+            this.open = true;
             return true;
-          },
-        });
+          }
 
-        public get open(): boolean {
-          return this._open;
-        }
+          await nextFrame();
 
-        public set open(value: boolean) {
-          this._open = value;
-          this.toggleController.sync(value);
-        }
-      }
-    );
+          if (signal.aborted) {
+            return false;
+          }
+
+          this.open = false;
+          return true;
+        },
+      });
+
+      @property({ type: Boolean })
+      @toggleState()
+      public open = false;
+    }
+
+    syncTag = defineCE(SyncHost);
   });
 
   async function createInstance<
@@ -414,6 +409,20 @@ describe('Toggle controller', () => {
       expect(host.signals[0].aborted).to.be.true;
       expect(host.signals[1].aborted).to.be.false;
       await Promise.all([closing, opening]);
+    });
+  });
+
+  describe('Hosts without a controller', () => {
+    it('should store `open` on a host without a controller', () => {
+      class Bare {
+        @toggleState()
+        public open = false;
+      }
+
+      const bare = new Bare();
+      bare.open = true;
+
+      expect(bare.open).to.be.true;
     });
   });
 });

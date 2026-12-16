@@ -16,8 +16,10 @@ import {
   arrowUp,
 } from '#internals/controllers/key-bindings.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
-import { addToggleController } from '#internals/controllers/toggle.js';
-import { coercedProperty } from '#internals/decorators/coerced-property.js';
+import {
+  addToggleController,
+  toggleState,
+} from '#internals/controllers/toggle.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
@@ -109,9 +111,7 @@ export default class IgcExpansionPanelComponent extends EventEmitterMixin<IgcExp
    * @attr
    */
   @property({ type: Boolean, reflect: true })
-  @coercedProperty<boolean, IgcExpansionPanelComponent>({
-    onChange: ({ host, value }) => host._toggleController.sync(value),
-  })
+  @toggleState()
   public open = false;
 
   /**
