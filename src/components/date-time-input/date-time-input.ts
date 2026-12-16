@@ -138,6 +138,10 @@ export default class IgcDateTimeInputComponent extends EventEmitterMixin<
       : '';
   }
 
+  protected override _typedDate(): Date | null {
+    return this._uncommittedValue;
+  }
+
   /** The `igcInput` detail is the parsed value as an ISO string (the legacy contract). */
   protected override _emitInputEvent(): void {
     this._emitTouchedEvent('igcInput', {

@@ -114,6 +114,20 @@ describe('igc-datepicker form integration', () => {
       spec.assertSubmitHasValue(today.native.toISOString());
     });
 
+    it('resets a picker before its first render', () => {
+      const picker = document.createElement(IgcDatePickerComponent.tagName);
+      picker.defaultValue = today.native;
+      picker.value = today.add('day', 1).native;
+      spec.form.append(picker);
+
+      // The first render waits for a microtask.
+      expect(picker.hasUpdated).to.be.false;
+      spec.form.reset();
+
+      checkDatesEqual(picker.value!, today);
+      picker.remove();
+    });
+
     it('should clear the invalid styles of the inner editor on form reset', async () => {
       // Regression: a focus + blur before a reset left the inner editor invalid.
       spec.setProperties({ required: true });

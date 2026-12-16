@@ -98,6 +98,7 @@ export const rangeShape: PickerValueShape<DateRangeValue> = {
   }),
   fromCalendar: (dates) =>
     isEmpty(dates) ? null : { start: firstOf(dates), end: lastOf(dates) },
+  normalize: normalizeRange,
   // The first pick gives one date, the second every date of the range, and a pick of the start again none.
   closesOnPick: (dates) => dates.length > 1,
 };

@@ -547,6 +547,31 @@ describe('Date picker', () => {
       checkDatesEqual(picker.value as Date, otherDate);
     });
 
+    for (const [reason, makeReadOnly] of [
+      ['readOnly is set', () => (picker.readOnly = true)],
+      ['nonEditable is set', () => (picker.nonEditable = true)],
+      ['the mode changes to dialog', () => (picker.mode = 'dialog')],
+    ] as const) {
+      it(`commits and reports on blur a date typed before ${reason}`, async () => {
+        picker.inputFormat = 'MM/dd/yyyy';
+        picker.value = new Date(2020, 2, 3);
+        await elementUpdated(picker);
+
+        await simulateTypingOver(dateTimeInput, '10102020');
+        makeReadOnly();
+        await elementUpdated(picker);
+        expect(dateTimeInput.readOnly).to.be.true;
+
+        const eventSpy = spy(picker, 'emitEvent');
+        dateTimeInput.blur();
+        await elementUpdated(picker);
+
+        const typed = new Date(2020, 9, 10);
+        checkDatesEqual(picker.value!, typed);
+        expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
+      });
+    }
+
     it('should set properties of the calendar correctly', async () => {
       const props = {
         weekStart: 'friday',
@@ -1233,6 +1258,27 @@ describe('Date picker', () => {
 
       checkDatesEqual(picker.value!, january1);
       checkDatesEqual(calendar.value!, january1);
+    });
+
+    it('ends the edit on a pick of the same date while the input keeps the focus', async () => {
+      await typeOver('1010');
+      expect(input.value).to.equal('10/10/____');
+
+      const eventSpy = spy(picker, 'emitEvent');
+
+      // A pick that does not move the focus, such as a click on an element that takes no focus.
+      calendar.dispatchEvent(new CustomEvent('igcChange', { detail: march3 }));
+      await elementUpdated(picker);
+      await elementUpdated(dateTimeInput);
+
+      expect(input.value).to.equal('03/03/2020');
+      checkDatesEqual(calendar.value!, march3);
+
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      checkDatesEqual(picker.value!, march3);
+      expect(eventSpy.withArgs('igcChange')).calledOnce;
     });
   });
 

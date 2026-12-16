@@ -25,6 +25,7 @@ import {
 } from '#internals/testing/simulate.spec.js';
 import IgcCalendarComponent from '../calendar/calendar.js';
 import { DatePart } from '../date-time-input/date-part.js';
+import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateRangeInputComponent from './date-range-input.js';
 import { DateRangePosition } from './date-range-mask-parser.js';
 import IgcDateRangePickerComponent from './date-range-picker.js';
@@ -476,7 +477,7 @@ describe('Date range picker - single input', () => {
       expect(input.value).to.equal('01/15/2025 - 01/16/2025');
       expect(eventSpy).not.calledWith('igcChange');
       expect(inputEventSpy).not.calledWith('igcInput');
-      expect(rangeInput._uncommittedValue).to.deep.equal(picker.value);
+      expect(rangeInput[editorEdit].typed()).to.deep.equal(picker.value);
     });
   });
   describe('Single input interactions', () => {
@@ -663,7 +664,7 @@ describe('Date range picker - single input', () => {
 
           await spinAt(16);
 
-          expect(rangeInput._uncommittedValue).to.deep.equal({
+          expect(rangeInput[editorEdit].typed()).to.deep.equal({
             start: new Date(2025, 3, 22),
             end: today.native,
           });
@@ -682,6 +683,13 @@ describe('Date range picker - single input', () => {
         });
 
         it('stepUp commits the typed start and keeps the partial text of the other end', async () => {
+          // A range input of its own: in a picker, the next render writes the value of the picker back.
+          rangeInput = await fixture<IgcDateRangeInputComponent>(
+            html`<igc-date-range-input
+              input-format="MM/dd/yyyy"
+            ></igc-date-range-input>`
+          );
+          input = rangeInput.renderRoot.querySelector('input')!;
           await typeText('04/22/2025 - 05');
 
           input.setSelectionRange(3, 3);

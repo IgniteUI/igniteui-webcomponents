@@ -13,6 +13,8 @@ export interface PickerValueShape<T> {
 
   /** The value for a calendar selection, which comes in ascending order. */
   fromCalendar(dates: Date[]): T | null;
+  /** The value in the order that the picker reports, such as a range with its ends in order. */
+  normalize(value: T | null): T | null;
 
   /** Whether a calendar selection is complete, so that the picker can close. */
   closesOnPick(dates: Date[]): boolean;
@@ -25,5 +27,6 @@ export const dateShape: PickerValueShape<Date> = {
   selection: 'single',
   toCalendar: (value) => ({ value, values: noDates }),
   fromCalendar: (dates) => firstOf(dates) ?? null,
+  normalize: (value) => value,
   closesOnPick: () => true,
 };

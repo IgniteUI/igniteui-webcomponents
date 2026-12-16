@@ -41,10 +41,15 @@ const INVALID_STATE = 'ig-invalid';
 type EditorOwner = Pick<
   FormAssociatedElementInterface,
   'invalid' | 'checkValidity' | 'reportValidity'
->;
+> & { requestUpdate(): void };
 
 /** The owner of each owned editor, see `_ownedEditors`. */
 const editorOwners = new WeakMap<Element, EditorOwner>();
+
+/** Renders the owner of `editor` again, for a change of the editor that the owner shows. */
+export function requestOwnerUpdate(editor: Element): void {
+  editorOwners.get(editor)?.requestUpdate();
+}
 
 const noEditors: readonly (IgcFormControl | undefined)[] = [];
 

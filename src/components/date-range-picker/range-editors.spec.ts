@@ -4,12 +4,10 @@ import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { isFocused } from '#internals/testing/helpers.spec.js';
 import { simulateBackspaceOver } from '#internals/testing/simulate.spec.js';
 import type { PickerEditor } from '../date-picker/date-picker.base.js';
+import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import type { DateRangeValue } from '../types.js';
-import IgcDateRangeInputComponent, {
-  typedPosition,
-} from './date-range-input.js';
-import { DateRangePosition } from './date-range-mask-parser.js';
+import IgcDateRangeInputComponent from './date-range-input.js';
 import { typeAt } from './date-range-picker.utils.spec.js';
 import { rangeEditors } from './range-editors.js';
 
@@ -103,7 +101,7 @@ describe('Range picker editors', () => {
 
           expect(empty.typed()).to.eql(none);
           expect(empty.typedDate(editors[0])).to.be.null;
-          expect(empty.edit({ start, end })).to.eql(none);
+          expect(empty.selection({ start, end })).to.eql({ start, end });
           expect(empty.committed()).to.eql(none);
         });
 
@@ -124,16 +122,13 @@ describe('Range picker editors', () => {
           expect(subject().committed()).to.eql({ start, end });
         });
 
-        it('gives the range of the editors as the edit without an edit', () => {
-          expect(subject().edit({ start: june10, end: june10 })).to.eql({
-            start,
-            end,
-          });
+        it('gives the value as the selection without an edit', () => {
+          const value = { start: june10, end: june10 };
+          expect(subject().selection(value)).to.eql(value);
         });
 
-        it('gives an edit that keeps the typed order, the previous end while incomplete and no end while blank', async () => {
-          const august1 = new Date(2025, 7, 1);
-          const previous = { start: august1, end: august1 };
+        it('gives an edit selection that keeps the typed order, the last complete end while incomplete and no end while blank', async () => {
+          const value = { start, end };
           const input = nativeInput(editors[0]);
 
           editors[0].focus();
@@ -142,15 +137,14 @@ describe('Range picker editors', () => {
           // June 10 is after the end.
           typeAt(input, '6', 1);
           await elementUpdated(editors[0]);
-          expect(subject().edit(null)).to.eql({ start: june10, end });
+          expect(subject().selection(value)).to.eql({ start: june10, end });
 
           // The year of the start.
           await simulateBackspaceOver(editors[0], 6, 10);
-          expect(subject().edit(previous)).to.eql({ start: august1, end });
-          expect(subject().edit(null)).to.eql({ start: null, end });
+          expect(subject().selection(value)).to.eql({ start: june10, end });
 
           await simulateBackspaceOver(editors[0], 0, 10);
-          expect(subject().edit(previous)).to.eql({ start: null, end });
+          expect(subject().selection(value)).to.eql({ start: null, end });
         });
 
         it('gives the focus to the start editor after a pick', () => {
@@ -180,21 +174,23 @@ describe('Range picker editors', () => {
         input = nativeInput(editor);
       });
 
-      it('names the end at the caret, also at the edge of a part', () => {
+      it('gives the end at the caret, also at the edge of a part', () => {
         const cases = [
-          [0, DateRangePosition.Start],
-          [10, DateRangePosition.Start],
-          [11, undefined],
-          [12, undefined],
-          [13, DateRangePosition.End],
-          [23, DateRangePosition.End],
+          [0, start],
+          [10, start],
+          [11, null],
+          [12, null],
+          [13, end],
+          [23, end],
         ] as const;
 
         expect(input.value).to.equal('01/10/2025 - 03/20/2025');
 
-        for (const [caret, position] of cases) {
+        for (const [caret, date] of cases) {
           input.setSelectionRange(caret, caret);
-          expect(typedPosition(editor), `caret at ${caret}`).to.equal(position);
+          expect(editor[editorEdit].typedDate(), `caret at ${caret}`).to.eql(
+            date
+          );
         }
       });
 

@@ -5,6 +5,7 @@ import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spe
 import {
   simulateClick,
   simulateInput,
+  simulateTypingOver,
 } from '#internals/testing/simulate.spec.js';
 import {
   runValidationContainerTests,
@@ -506,6 +507,26 @@ describe('Date range picker - Form integration', () => {
 
             expect(picker.invalid).to.be.false;
             await checkEditorsInvalid(picker, false);
+          });
+
+          it('becomes touched while the user types, so a validation during the edit shows the invalid state', async () => {
+            const picker = await fixture<IgcDateRangePickerComponent>(
+              html`<igc-date-range-picker
+                required
+                ?use-two-inputs=${useTwoInputs}
+              ></igc-date-range-picker>`
+            );
+
+            await simulateTypingOver(getEditors(picker)[0], '1');
+            await elementUpdated(picker);
+
+            expect(picker.value).to.be.null;
+            expect(picker.invalid).to.be.true;
+
+            // A validation that runs while the user types.
+            picker.min = new Date(2000, 0, 1);
+            await checkEditorsInvalid(picker, true);
+            ValidityHelpers.hasInvalidStyles(picker).to.be.true;
           });
         });
 

@@ -1,6 +1,6 @@
 import type { ICalendarResourceStrings } from 'igniteui-i18n-core';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { IgcComboBoxBaseLikeComponent } from '#internals/bases/combo-box.js';
@@ -38,7 +38,6 @@ import {
   preventDefault,
 } from '#internals/utils/events.js';
 import { bindIf } from '#internals/utils/lit.js';
-import { equal } from '#internals/utils/objects.js';
 import type { ThemingController } from '#theming/theming-controller.js';
 import IgcCalendarComponent, {
   focusActiveDate,
@@ -111,15 +110,35 @@ export type PickerEditor =
   | IgcDateTimeInputComponent
   | IgcDateRangeInputComponent;
 
+/** The editors of a picker layout. Each picker supplies its own, so the base imports no editor. */
+export interface EditorLayout<T> {
+  /** The editors, the start editor first. */
+  editors(): PickerEditor[];
+  /** The value that the editors spell out in full. An incomplete date is `null`. */
+  typed(): T | null;
+  /** The date that the user types in `target`, which the calendar brings into view. */
+  typedDate(target: PickerEditor): Date | null;
+  /** `value`, with the edit selection of each editor that has an edit. */
+  selection(value: T | null): T | null;
+  /** The value that the editors hold. */
+  committed(): T | null;
+  /** Writes `value` to the editors. An editor whose value changes ends its edit. */
+  write(value: T | null): void;
+  /** Ends the edit of each editor, also when its value stays. */
+  endEdit(): void;
+  /** Gives the focus back to the editors after a calendar pick. */
+  focusAfterPick(): void;
+}
+
 /* blazorIndirectRender */
 /* omitModule */
 /**
  * Common behavior for the pickers which drive an `igc-calendar` from an editor -
  * {@link IgcDatePickerComponent} and {@link IgcDateRangePickerComponent}.
  *
- * It owns the calendar and editor facing properties, the open/close plumbing and the
- * picker chrome - calendar, popover/dialog, icons and actions. The value itself, its
- * form state and the editors are left to the concrete pickers.
+ * It owns the calendar and editor facing properties, the open/close plumbing, the
+ * picker chrome (calendar, popover or dialog, icons and actions) and the editor events.
+ * Each concrete picker supplies its editors, its value and its form state.
  */
 export abstract class IgcDatePickerBaseComponent<
   T extends Date | DateRangeValue,
@@ -144,16 +163,12 @@ export abstract class IgcDatePickerBaseComponent<
     read: () => this._value,
     write: (value) =>
       this._writeFrom('edit', () => {
-        // A pick or a commit replaces the edit, also with the same value.
-        this._editValue = undefined;
         this._value = value;
+        // A pick or a commit replaces the edit, also with the same value.
+        this._editors.endEdit();
       }),
     report: (force) => this._reportChange(this._value, force),
   });
-
-  /** The calendar selection while the user types. Wrapped, so a blank edit (`null`) differs from no edit. */
-  @state({ hasChanged: (value, old) => !equal(value, old) })
-  protected _editValue?: { value: T | null };
 
   protected _activeDate: Date | null = null;
   protected _min: Date | null = null;
@@ -170,12 +185,8 @@ export abstract class IgcDatePickerBaseComponent<
   @query(IgcDialogComponent.tagName)
   private readonly _dialog?: IgcDialogComponent;
 
-  protected get _calendarValue(): T | null {
-    return this._editValue ? this._editValue.value : this._value;
-  }
-
   private get _calendarSelection(): CalendarBinding {
-    return this._shape.toCalendar(this._calendarValue);
+    return this._shape.toCalendar(this._editors.selection(this._value));
   }
 
   private get _startDate(): Date | null {
@@ -190,10 +201,8 @@ export abstract class IgcDatePickerBaseComponent<
   protected set _value(value: T | null) {
     const previous = this._value;
     this._formValue.setValueAndFormState(value);
-    // A same-value write, such as a re-render, keeps the edit, as the editor does.
-    if (!this._formValue.isSameValue(previous, this._value)) {
-      this._editValue = this._editAfterValueChange(previous);
-    }
+    // At once, before the render reads the calendar selection. A same-value write keeps the edit.
+    this._editors.write(this._value);
     if (!this._activeDate) {
       this._setCalendarActiveDate(this._startDate);
     }
@@ -240,24 +249,19 @@ export abstract class IgcDatePickerBaseComponent<
 
   declare protected readonly _formValue: FormValue<T | null>;
 
-  protected abstract override get _ownedEditors(): (PickerEditor | undefined)[];
+  /** The editors of the current layout. */
+  protected abstract get _editors(): EditorLayout<T>;
 
   /** The strings the picker forwards to its calendar. */
   protected abstract get _calendarResourceStrings(): IgcCalendarResourceStrings &
     Required<ICalendarResourceStrings>;
 
-  /** Restores focus to the editor after a calendar selection. */
-  protected abstract _focusAndSelectInput(): void;
-
   //#endregion
 
   //#region Overridable hooks
 
-  /** The edit after a value change. The editor drops its edit for a new value, so the calendar shows the value. */
-  protected _editAfterValueChange(
-    _previous: T | null
-  ): { value: T | null } | undefined {
-    return undefined;
+  protected override get _ownedEditors(): PickerEditor[] {
+    return this._editors.editors();
   }
 
   protected get _calendarIconTitle(): string | undefined {
@@ -521,17 +525,6 @@ export abstract class IgcDatePickerBaseComponent<
       .set(escapeKey, this._onEscapeKey, { when: () => this.open });
   }
 
-  protected override createRenderRoot(): HTMLElement | DocumentFragment {
-    const root = super.createRenderRoot();
-
-    // Any editor blur ends the edit, also a commit that emits nothing. Focus moves inside the picker never reach the host.
-    root.addEventListener('focusout', () => {
-      this._editValue = undefined;
-    });
-
-    return root;
-  }
-
   protected override willUpdate(props: PropertyValues): void {
     super.willUpdate(props);
 
@@ -559,12 +552,6 @@ export abstract class IgcDatePickerBaseComponent<
       locale,
       getDateTimeFormat(this.displayFormat)
     );
-  }
-
-  /** A reset discards the edit of the editors, also when the restored value is the same. */
-  protected override formResetCallback(): void {
-    super.formResetCallback();
-    this._editValue = undefined;
   }
 
   protected _setDateConstraints(): void {
@@ -632,7 +619,7 @@ export abstract class IgcDatePickerBaseComponent<
     }
 
     if (await this._hide(true)) {
-      this._focusAndSelectInput();
+      this._editors.focusAfterPick();
     }
   }
 
@@ -657,17 +644,12 @@ export abstract class IgcDatePickerBaseComponent<
    * change removes commits nothing, as its typed text goes with it. The events of slotted content go on to the
    * application.
    */
-  protected _acceptEditorEvent(event: Event): boolean {
+  private _acceptEditorEvent(event: Event): boolean {
     const target = event.target as PickerEditor;
     if (target.getRootNode() !== this.renderRoot) return false;
 
     event.stopPropagation();
     return this._ownedEditors.includes(target);
-  }
-
-  /** Commits a value from an editor. An edit back to the reported value emits nothing. */
-  protected _commitEditorValue(value: T | null): void {
-    this._writeFrom('user', () => this._session.commitEdit(value));
   }
 
   /**
@@ -708,7 +690,7 @@ export abstract class IgcDatePickerBaseComponent<
 
     // The editors report nothing; the picker reports the clear on blur.
     for (const editor of this._ownedEditors) {
-      editor?.clear();
+      editor.clear();
     }
   }
 
@@ -740,6 +722,35 @@ export abstract class IgcDatePickerBaseComponent<
     if (focusLeftHost(this, event)) {
       this._handleBlur();
       this._session.blur();
+    }
+  }
+
+  /** Brings the typed date into view and reports the date that the edit spells out in full. */
+  protected _handleEditorInput(event: Event): void {
+    if (!this._acceptEditorEvent(event)) return;
+
+    if (this.nonEditable) {
+      event.preventDefault();
+      return;
+    }
+
+    const editors = this._editors;
+    const typed = this._shape.normalize(editors.typed());
+    const { value, values } = this._shape.toCalendar(typed);
+
+    this._setCalendarActiveDate(
+      editors.typedDate(event.target as PickerEditor) ??
+        value ??
+        firstOf(values)
+    );
+    this._emitTouchedEvent('igcInput', { detail: typed });
+  }
+
+  /** Commits the value of the editors. An edit back to the reported value emits nothing. */
+  protected _handleEditorChange(event: Event): void {
+    if (this._acceptEditorEvent(event)) {
+      const committed = this._editors.committed();
+      this._writeFrom('user', () => this._session.commitEdit(committed));
     }
   }
 
