@@ -1,9 +1,0 @@
-@use 'theme' as *;
-@use 'igniteui-theming/sass/themes/schemas' as *;
-@use 'igniteui-theming/sass/typography/presets/bootstrap' as *;
-
-@mixin root-styles($palette, $variant) {
-    $schema: if(sass($variant == 'dark'): $dark-bootstrap-schema; else: $light-bootstrap-schema);
-
-    @include global-theme($palette, $schema, $typeface, $type-scale);
-}

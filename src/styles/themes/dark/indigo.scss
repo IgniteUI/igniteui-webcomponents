@@ -1,4 +1,4 @@
-@use 'igniteui-theming/sass/color/presets/dark/indigo' as *;
-@use '../base/indigo' as base;
+@use 'igniteui-theming/sass/presets/indigo' as *;
+@use '../base/theme' as *;
 @use '../third-party/grid/indigo.dark' as grid;
-@include base.root-styles($palette, 'dark');
+@include global-theme(preset(dark));

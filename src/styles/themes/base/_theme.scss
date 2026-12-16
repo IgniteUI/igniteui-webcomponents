@@ -1,12 +1,14 @@
+@use 'sass:map';
 @use 'igniteui-theming/sass/themes/global-theme' as ig;
 @use 'igniteui-theming/sass/typography/mixins' as type;
 
 /// The global part of a theme: `core()`, `typography()` and `theme()` from igniteui-theming,
 /// which also styles the `.ig-scrollbar` class, and the RTL direction.
-@mixin global-theme($palette, $schema, $typeface, $type-scale) {
+/// @param {Map} $preset - A design system preset of igniteui-theming, such as `preset(dark)`.
+@mixin global-theme($preset) {
     @include ig.core();
-    @include type.typography($font-family: $typeface, $type-scale: $type-scale, $allow-exclusion: true);
-    @include ig.theme($palette: $palette, $schema: $schema);
+    @include type.typography($allow-exclusion: true, map.get($preset, typography)...);
+    @include ig.theme(map.get($preset, theme)...);
 
     body:dir(rtl) {
         --ig-dir: -1;
