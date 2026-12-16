@@ -110,8 +110,8 @@ export type PickerEditor =
   | IgcDateTimeInputComponent
   | IgcDateRangeInputComponent;
 
-/** The editors of a picker layout. Each picker supplies the adapter of its layouts, so the base imports no editor. */
-export interface PickerEditors<T> {
+/** The editors of a picker layout. Each picker supplies its own, so the base imports no editor. */
+export interface EditorLayout<T> {
   /** The editors, the start editor first. */
   editors(): PickerEditor[];
   /** The value that the editors spell out in full. An incomplete date is `null`. */
@@ -137,9 +137,8 @@ export interface PickerEditors<T> {
  * {@link IgcDatePickerComponent} and {@link IgcDateRangePickerComponent}.
  *
  * It owns the calendar and editor facing properties, the open/close plumbing, the
- * picker chrome - calendar, popover/dialog, icons and actions - and the events of the
- * editors. The editors own the edit; each concrete picker supplies the adapter of its
- * editors, its value and its form state.
+ * picker chrome (calendar, popover or dialog, icons and actions) and the editor events.
+ * Each concrete picker supplies its editors, its value and its form state.
  */
 export abstract class IgcDatePickerBaseComponent<
   T extends Date | DateRangeValue,
@@ -165,9 +164,8 @@ export abstract class IgcDatePickerBaseComponent<
     write: (value) =>
       this._writeFrom('edit', () => {
         this._value = value;
-        // A pick or a commit replaces the edit, also with the same value, which renders nothing.
+        // A pick or a commit replaces the edit, also with the same value.
         this._editors.endEdit();
-        this.requestUpdate();
       }),
     report: (force) => this._reportChange(this._value, force),
   });
@@ -187,7 +185,6 @@ export abstract class IgcDatePickerBaseComponent<
   @query(IgcDialogComponent.tagName)
   private readonly _dialog?: IgcDialogComponent;
 
-  /** The value, with the edit selection of each editor that has an edit. */
   private get _calendarSelection(): CalendarBinding {
     return this._shape.toCalendar(this._editors.selection(this._value));
   }
@@ -204,8 +201,7 @@ export abstract class IgcDatePickerBaseComponent<
   protected set _value(value: T | null) {
     const previous = this._value;
     this._formValue.setValueAndFormState(value);
-    // Before the render reads the calendar selection: an editor whose value changes ends its edit, and a same-value
-    // write, such as a framework re-render, keeps it.
+    // At once, before the render reads the calendar selection. A same-value write keeps the edit.
     this._editors.write(this._value);
     if (!this._activeDate) {
       this._setCalendarActiveDate(this._startDate);
@@ -253,8 +249,8 @@ export abstract class IgcDatePickerBaseComponent<
 
   declare protected readonly _formValue: FormValue<T | null>;
 
-  /** The editors of the current layout. The editors own the edit. */
-  protected abstract get _editors(): PickerEditors<T>;
+  /** The editors of the current layout. */
+  protected abstract get _editors(): EditorLayout<T>;
 
   /** The strings the picker forwards to its calendar. */
   protected abstract get _calendarResourceStrings(): IgcCalendarResourceStrings &
@@ -529,16 +525,6 @@ export abstract class IgcDatePickerBaseComponent<
       .set(escapeKey, this._onEscapeKey, { when: () => this.open });
   }
 
-  protected override createRenderRoot(): HTMLElement | DocumentFragment {
-    const root = super.createRenderRoot();
-
-    // An editor blur ends its edit, also with a commit that emits nothing, so the calendar shows the value again.
-    // Focus moves inside the picker never reach the host.
-    root.addEventListener('focusout', () => this.requestUpdate());
-
-    return root;
-  }
-
   protected override willUpdate(props: PropertyValues): void {
     super.willUpdate(props);
 
@@ -566,12 +552,6 @@ export abstract class IgcDatePickerBaseComponent<
       locale,
       getDateTimeFormat(this.displayFormat)
     );
-  }
-
-  /** A reset discards the edit of the editors, also when it keeps the value, which renders nothing. */
-  protected override formResetCallback(): void {
-    super.formResetCallback();
-    this.requestUpdate();
   }
 
   protected _setDateConstraints(): void {
@@ -664,7 +644,7 @@ export abstract class IgcDatePickerBaseComponent<
    * change removes commits nothing, as its typed text goes with it. The events of slotted content go on to the
    * application.
    */
-  protected _acceptEditorEvent(event: Event): boolean {
+  private _acceptEditorEvent(event: Event): boolean {
     const target = event.target as PickerEditor;
     if (target.getRootNode() !== this.renderRoot) return false;
 
@@ -710,7 +690,7 @@ export abstract class IgcDatePickerBaseComponent<
 
     // The editors report nothing; the picker reports the clear on blur.
     for (const editor of this._ownedEditors) {
-      editor?.clear();
+      editor.clear();
     }
   }
 
@@ -745,7 +725,7 @@ export abstract class IgcDatePickerBaseComponent<
     }
   }
 
-  /** The calendar shows the edit selection and brings the typed date into view; `igcInput` reports the typed value. */
+  /** Brings the typed date into view and reports the date that the edit spells out in full. */
   protected _handleEditorInput(event: Event): void {
     if (!this._acceptEditorEvent(event)) return;
 
@@ -758,8 +738,6 @@ export abstract class IgcDatePickerBaseComponent<
     const typed = this._shape.normalize(editors.typed());
     const { value, values } = this._shape.toCalendar(typed);
 
-    // The calendar reads the edit selection from the editors.
-    this.requestUpdate();
     this._setCalendarActiveDate(
       editors.typedDate(event.target as PickerEditor) ??
         value ??

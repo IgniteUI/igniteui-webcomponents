@@ -683,6 +683,13 @@ describe('Date range picker - single input', () => {
         });
 
         it('stepUp commits the typed start and keeps the partial text of the other end', async () => {
+          // A range input of its own: in a picker, the next render writes the value of the picker back.
+          rangeInput = await fixture<IgcDateRangeInputComponent>(
+            html`<igc-date-range-input
+              input-format="MM/dd/yyyy"
+            ></igc-date-range-input>`
+          );
+          input = rangeInput.renderRoot.querySelector('input')!;
           await typeText('04/22/2025 - 05');
 
           input.setSelectionRange(3, 3);

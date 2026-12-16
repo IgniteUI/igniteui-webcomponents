@@ -1,9 +1,9 @@
 import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import type IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
-import type { PickerEditor, PickerEditors } from './date-picker.base.js';
+import type { EditorLayout, PickerEditor } from './date-picker.base.js';
 
-/** The editor of the date picker: one date-time input, or none before the first render. */
-class DateEditors implements PickerEditors<Date> {
+/** The one date-time input of the date picker, none before the first render. */
+export class DateEditors implements EditorLayout<Date> {
   private readonly _input: IgcDateTimeInputComponent | null;
 
   constructor(input: IgcDateTimeInputComponent | null) {
@@ -19,12 +19,11 @@ class DateEditors implements PickerEditors<Date> {
   }
 
   public typedDate(): Date | null {
-    return this.typed();
+    return this._input?.[editorEdit].typedDate() ?? null;
   }
 
   public selection(value: Date | null): Date | null {
-    const selection = this._input?.[editorEdit].selection();
-    return selection === undefined ? value : selection;
+    return this._input ? this._input[editorEdit].selection(value) : value;
   }
 
   public committed(): Date | null {
@@ -45,11 +44,4 @@ class DateEditors implements PickerEditors<Date> {
     this._input?.focus();
     this._input?.select();
   }
-}
-
-/** The editors of a date picker with `input`. */
-export function dateEditors(
-  input: IgcDateTimeInputComponent | null
-): PickerEditors<Date> {
-  return new DateEditors(input);
 }

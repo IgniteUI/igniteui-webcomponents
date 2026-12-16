@@ -101,8 +101,8 @@
 |      30 | 2026-12-08 | Test scenarios mirror the `Validation messages` block, with the max message |
 |      31 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 |      32 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
-|      33 | 2026-12-16 | A date that the user typed before `readOnly` is set, or before a change to dialog mode, commits on blur and emits `igcChange` |
-|      34 | 2026-12-16 | A pick in the calendar ends the edit of the input, also a pick of the same date while the input keeps the focus; typing marks the picker touched only when it emits `igcInput` |
+|      33 | 2026-12-16 | A date that the user typed before `readOnly` or `nonEditable` is set, or before a change to dialog mode, commits on blur and emits `igcChange` |
+|      34 | 2026-12-16 | A pick in the calendar ends the edit of the input, also a pick of the same date while the input keeps the focus; typing marks the picker touched only when it emits `igcInput`; a reset before the first render (scenario 53); the date value shape reports a value as it is (scenario 71) |
 
 ## Overview
 
@@ -742,7 +742,7 @@ fade, except in the dialog mode transition specs.
 14. Does not close the calendar on an outside click when `keepOpenOnOutsideClick` is set.
 15. With `nonEditable`, the value changes only through calendar selection and not through the input.
 16. With `readOnly`, the value changes neither through selection nor through typing. A date typed before `readOnly`
-    is set, or before a change to dialog mode, commits on blur and emits `igcChange`.
+    or `nonEditable` is set, or before a change to dialog mode, commits on blur and emits `igcChange`.
 17. Sets the properties of the composed calendar and of the composed input correctly.
 18. Renders the label correctly for non-material themes.
 19. Active date - defaults to the current date, falls back to the value when only the value is set, and is settable.

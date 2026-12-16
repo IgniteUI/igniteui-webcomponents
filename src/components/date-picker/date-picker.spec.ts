@@ -549,19 +549,15 @@ describe('Date picker', () => {
 
     for (const [reason, makeReadOnly] of [
       ['readOnly is set', () => (picker.readOnly = true)],
+      ['nonEditable is set', () => (picker.nonEditable = true)],
       ['the mode changes to dialog', () => (picker.mode = 'dialog')],
     ] as const) {
       it(`commits and reports on blur a date typed before ${reason}`, async () => {
         picker.inputFormat = 'MM/dd/yyyy';
         picker.value = new Date(2020, 2, 3);
-        dateTimeInput.focus();
         await elementUpdated(picker);
 
-        const input = dateTimeInput.renderRoot.querySelector('input')!;
-        dateTimeInput.setSelectionRange(0, input.value.length);
-        simulateInput(input, { value: '10102020', inputType: 'insertText' });
-        await elementUpdated(picker);
-
+        await simulateTypingOver(dateTimeInput, '10102020');
         makeReadOnly();
         await elementUpdated(picker);
         expect(dateTimeInput.readOnly).to.be.true;
@@ -1281,12 +1277,8 @@ describe('Date picker', () => {
       dateTimeInput.blur();
       await elementUpdated(picker);
 
-      const changes = eventSpy
-        .getCalls()
-        .filter((call) => call.args[0] === 'igcChange');
-
       checkDatesEqual(picker.value!, march3);
-      expect(changes).lengthOf(1);
+      expect(eventSpy.withArgs('igcChange')).calledOnce;
     });
   });
 

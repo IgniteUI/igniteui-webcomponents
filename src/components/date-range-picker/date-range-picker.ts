@@ -350,7 +350,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     return this.resourceStrings;
   }
 
-  /** The render root is created on the first connect. */
   protected override get _editors(): RangeEditors {
     return rangeEditors(this.renderRoot, this.useTwoInputs);
   }
@@ -566,11 +565,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   }
 
   protected override willUpdate(changedProperties: PropertyValues<this>): void {
-    // The render swaps the layouts, and `cache` keeps the editors that it removes, so their edit ends.
-    if (this.hasUpdated && changedProperties.has('useTwoInputs')) {
-      rangeEditors(this.renderRoot, !this.useTwoInputs).endEdit();
-    }
-
     super.willUpdate(changedProperties);
 
     // Before the first render, a key from code follows the settings set after it, such as `weekStart`.
@@ -580,6 +574,15 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     ) {
       this._selectRangeKey(this._rangeKey);
     }
+  }
+
+  protected override update(changedProperties: PropertyValues<this>): void {
+    // Before the render swaps the layouts: `cache` keeps the editors that it removes, so their edit ends here.
+    if (changedProperties.has('useTwoInputs')) {
+      rangeEditors(this.renderRoot, !this.useTwoInputs).endEdit();
+    }
+
+    super.update(changedProperties);
   }
 
   // #endregion

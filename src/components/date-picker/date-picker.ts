@@ -28,11 +28,11 @@ import type { DatePart } from '../date-time-input/date-part.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
 import type { RangeTextSelectMode, SelectionRangeDirection } from '../types.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
-import { dateEditors } from './date-editors.js';
+import { DateEditors } from './date-editors.js';
 import {
   IgcDatePickerBaseComponent,
   type IgcPickerBaseEventMap,
-  type PickerEditors,
+  type EditorLayout,
   pickerDependencies,
 } from './date-picker.base.js';
 import { styles } from './themes/date-picker.base.css.js';
@@ -226,8 +226,8 @@ export default class IgcDatePickerComponent extends I18nMixin(
     return this._calendarIconTitle;
   }
 
-  protected override get _editors(): PickerEditors<Date> {
-    return dateEditors(this._input);
+  protected override get _editors(): EditorLayout<Date> {
+    return new DateEditors(this._input);
   }
 
   //#endregion
@@ -294,16 +294,6 @@ export default class IgcDatePickerComponent extends I18nMixin(
 
   //#endregion
 
-  //#region Internal API
-
-  /** Takes the value of the input after a call that ends its edit, also when it keeps the value. */
-  private _takeInputValue(): void {
-    this.value = this._input.value;
-    this.requestUpdate();
-  }
-
-  //#endregion
-
   //#region Public methods
 
   /**
@@ -312,7 +302,7 @@ export default class IgcDatePickerComponent extends I18nMixin(
    */
   public stepUp(datePart?: DatePart, delta?: number): void {
     this._input.stepUp(datePart, delta);
-    this._takeInputValue();
+    this.value = this._input.value;
   }
 
   /**
@@ -321,7 +311,7 @@ export default class IgcDatePickerComponent extends I18nMixin(
    */
   public stepDown(datePart?: DatePart, delta?: number): void {
     this._input.stepDown(datePart, delta);
-    this._takeInputValue();
+    this.value = this._input.value;
   }
 
   /** Selects the text in the input of the component. */
@@ -351,7 +341,7 @@ export default class IgcDatePickerComponent extends I18nMixin(
     mode?: RangeTextSelectMode
   ): void {
     this._input.setRangeText(replacement, start, end, mode);
-    this._takeInputValue();
+    this.value = this._input.value;
   }
 
   //#endregion

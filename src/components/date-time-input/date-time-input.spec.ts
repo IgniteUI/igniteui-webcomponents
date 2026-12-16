@@ -850,11 +850,7 @@ describe('Date Time Input component', () => {
       });
 
       it('commits and reports on blur a date typed before readOnly is set', async () => {
-        element.focus();
-        await elementUpdated(element);
-
-        simulateInput(input, { value: '10102020', inputType: 'insertText' });
-        await elementUpdated(element);
+        await simulateTypingOver(element, '10102020');
 
         element.readOnly = true;
         await elementUpdated(element);
@@ -1369,59 +1365,52 @@ describe('Date Time Input component', () => {
       it('gives its owner an edit selection that keeps the last complete date while the date is incomplete', async () => {
         const initial = new Date(2020, 2, 3);
         const typed = new Date(2020, 9, 10);
+        // The fallback of `selection`, which shows that there is no edit.
+        const noEdit = new Date(0);
         const edit = element[editorEdit];
         element.value = initial;
         element.focus();
         await elementUpdated(element);
 
-        expect(edit.selection()).to.be.undefined;
+        expect(edit.selection(noEdit)).to.equal(noEdit);
         expect(edit.typed()).to.eql(initial);
 
         // An incomplete date starts from the value.
-        element.setSelectionRange(0, input.value.length);
-        simulateInput(input, { value: '10', inputType: 'insertText' });
-        await elementUpdated(element);
-
+        await simulateTypingOver(element, '10');
         expect(input.value).to.equal('10/__/____');
-        expect(edit.selection()).to.eql(initial);
+        expect(edit.selection(noEdit)).to.eql(initial);
         expect(edit.typed()).to.be.null;
 
-        element.setSelectionRange(0, input.value.length);
-        simulateInput(input, { value: '10102020', inputType: 'insertText' });
-        await elementUpdated(element);
+        await simulateTypingOver(element, '10102020');
 
-        expect(edit.selection()).to.eql(typed);
+        expect(edit.selection(noEdit)).to.eql(typed);
         expect(edit.typedDate()).to.eql(typed);
 
         // The year.
         await simulateBackspaceOver(element, 6, 10);
         expect(input.value).to.equal('10/10/____');
-        expect(edit.selection()).to.eql(typed);
+        expect(edit.selection(noEdit)).to.eql(typed);
         expect(edit.typed()).to.be.null;
 
         await simulateBackspaceOver(element, 0, 10);
-        expect(edit.selection()).to.be.null;
+        expect(edit.selection(noEdit)).to.be.null;
 
         element.blur();
         await elementUpdated(element);
-        expect(edit.selection()).to.be.undefined;
+        expect(edit.selection(noEdit)).to.equal(noEdit);
       });
 
       it('ends the edit for its owner, with the value in the input', async () => {
         const initial = new Date(2020, 2, 3);
         element.value = initial;
-        element.focus();
-        await elementUpdated(element);
-
-        element.setSelectionRange(0, input.value.length);
-        simulateInput(input, { value: '1010', inputType: 'insertText' });
-        await elementUpdated(element);
+        await simulateTypingOver(element, '1010');
 
         element[editorEdit].end();
         await elementUpdated(element);
 
+        const noEdit = new Date(0);
         expect(input.value).to.equal('03/03/2020');
-        expect(element[editorEdit].selection()).to.be.undefined;
+        expect(element[editorEdit].selection(noEdit)).to.equal(noEdit);
 
         const eventSpy = spy(element, 'emitEvent');
         element.blur();

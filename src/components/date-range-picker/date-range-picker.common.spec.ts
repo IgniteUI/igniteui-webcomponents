@@ -2431,6 +2431,22 @@ describe('Date range picker - common tests for single and two inputs mode', () =
         const startEditor = () => getEditors(picker)[0];
         const startInput = () => getInput(picker);
 
+        const january10 = new Date(2025, 0, 10);
+        const january12 = new Date(2025, 0, 12);
+        const march20 = new Date(2025, 2, 20);
+
+        /** Types January 12 over the start of a January 10 to March 20 range, and keeps the focus. */
+        const typeStartDay = async () => {
+          picker.value = { start: january10, end: march20 };
+          await elementUpdated(picker);
+
+          startEditor().focus();
+          await elementUpdated(picker);
+
+          typeAt(startInput(), '2', 4);
+          await elementUpdated(picker);
+        };
+
         const isPopupOpen = (tag: 'igc-popover' | 'igc-dialog') =>
           picker.renderRoot.querySelector(tag)!.hasAttribute('open');
 
@@ -2532,32 +2548,20 @@ describe('Date range picker - common tests for single and two inputs mode', () =
           });
 
           it('keeps an edit and its calendar selection through a change to dialog mode', async () => {
-            const initial = {
-              start: new Date(2025, 0, 10),
-              end: new Date(2025, 2, 20),
-            };
-            const typed = [new Date(2025, 0, 12), initial.end];
             const calendarValues = () =>
               picker.renderRoot.querySelector(IgcCalendarComponent.tagName)!
                 .values;
 
-            picker.value = initial;
-            await elementUpdated(picker);
-
-            startEditor().focus();
-            await elementUpdated(picker);
-
-            // The day of the start.
-            typeAt(startInput(), '2', 4);
-            await elementUpdated(picker);
-            expect(calendarValues()).to.eql(typed);
+            await typeStartDay();
+            expect(calendarValues()).to.eql([january12, march20]);
 
             picker.mode = 'dialog';
             await elementUpdated(picker);
 
-            expect(startEditor()[editorEdit].selection()).to.not.be.undefined;
-            expect(calendarValues()).to.eql(typed);
-            expect(picker.value).to.eql(initial);
+            // A complete edit selection, which no value of `null` gives.
+            expect(startEditor()[editorEdit].selection(null)).to.not.be.null;
+            expect(calendarValues()).to.eql([january12, march20]);
+            expect(picker.value).to.eql({ start: january10, end: march20 });
           });
 
           it('should modify value only through calendar selection and not input when nonEditable is true', async () => {
@@ -2858,13 +2862,13 @@ describe('Date range picker - common tests for single and two inputs mode', () =
             input.setSelectionRange(0, 0);
             simulateKeyboard(input, arrowUp);
             await elementUpdated(picker);
-            expect(editor[editorEdit].selection()).to.not.be.undefined;
+            expect(editor[editorEdit].selection(null)).to.not.be.null;
 
             const eventSpy = spy(picker, 'emitEvent');
             picker.useTwoInputs = !useTwoInputs;
             await elementUpdated(picker);
 
-            expect(editor[editorEdit].selection()).to.be.undefined;
+            expect(editor[editorEdit].selection(null)).to.be.null;
             expect(eventSpy).not.calledWith('igcChange');
             expect(picker.value).to.eql(value);
           });
@@ -2946,36 +2950,28 @@ describe('Date range picker - common tests for single and two inputs mode', () =
             expect(eventSpy).not.called;
           });
 
-          it('commits and reports on blur a date typed before readOnly is set', async () => {
-            picker.readOnly = false;
-            picker.value = {
-              start: new Date(2025, 0, 10),
-              end: new Date(2025, 2, 20),
-            };
-            await elementUpdated(picker);
+          for (const [reason, makeReadOnly] of [
+            ['readOnly is set', () => (picker.readOnly = true)],
+            ['nonEditable is set', () => (picker.nonEditable = true)],
+            ['the mode changes to dialog', () => (picker.mode = 'dialog')],
+          ] as const) {
+            it(`commits and reports on blur a date typed before ${reason}`, async () => {
+              picker.readOnly = false;
+              await typeStartDay();
 
-            startEditor().focus();
-            await elementUpdated(picker);
+              makeReadOnly();
+              await elementUpdated(picker);
+              expect(startEditor().readOnly).to.be.true;
 
-            // The day of the start.
-            typeAt(startInput(), '2', 4);
-            await elementUpdated(picker);
+              const eventSpy = spy(picker, 'emitEvent');
+              startEditor().blur();
+              await elementUpdated(picker);
 
-            picker.readOnly = true;
-            await elementUpdated(picker);
-            expect(startEditor().readOnly).to.be.true;
-
-            const eventSpy = spy(picker, 'emitEvent');
-            startEditor().blur();
-            await elementUpdated(picker);
-
-            const typed = {
-              start: new Date(2025, 0, 12),
-              end: new Date(2025, 2, 20),
-            };
-            expect(picker.value).to.eql(typed);
-            expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
-          });
+              const typed = { start: january12, end: march20 };
+              expect(picker.value).to.eql(typed);
+              expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
+            });
+          }
         });
       });
     }

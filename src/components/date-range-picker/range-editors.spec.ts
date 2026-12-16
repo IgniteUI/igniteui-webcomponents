@@ -124,7 +124,7 @@ describe('Range picker editors', () => {
 
         it('gives the value as the selection without an edit', () => {
           const value = { start: june10, end: june10 };
-          expect(subject().selection(value)).to.equal(value);
+          expect(subject().selection(value)).to.eql(value);
         });
 
         it('gives an edit selection that keeps the typed order, the last complete end while incomplete and no end while blank', async () => {

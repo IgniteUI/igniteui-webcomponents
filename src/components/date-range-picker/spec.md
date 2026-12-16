@@ -125,8 +125,8 @@
 |      40 | 2026-12-08 | Test scenarios for a clear before the first connect, the max message, an edit when code sets or clears the range, a custom range without dates, editors that read an empty root, and a format without date parts |
 |      41 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 |      42 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
-|      43 | 2026-12-16 | A date that the user typed before `readOnly` is set commits on blur and emits `igcChange`, in both layouts |
-|      44 | 2026-12-16 | Typing marks the picker touched, as in the date picker; an edit keeps its calendar selection through a change to dialog mode; a layout change ends the edit of the editors that it removes, also without a blur; the range editors suite reads the edit selection of the editors |
+|      43 | 2026-12-16 | A date that the user typed before `readOnly` or `nonEditable` is set, or before a change to dialog mode, commits on blur and emits `igcChange`, in both layouts |
+|      44 | 2026-12-16 | Typing marks the picker touched, as in the date picker; an edit keeps its calendar selection through a change to dialog mode; a layout change ends the edit of the editors that it removes, also without a blur; the range editors suite reads the edit selection of the editors; the `stepUp` scenario of a range with one typed end runs on a range input of its own, because a picker render writes the value of the picker back; the range value shape reports a range normalized (scenario 62) |
 
 ## Overview
 
@@ -247,8 +247,9 @@ As a developer, I expect to be able to:
   ends the edit of the editors that it removes.
 - In single input mode the field is editable in dropdown mode and read-only in dialog mode. Each end spins like a
   date-time input, with the same step rules and the day of the start date as the default part. A spin while you
-  type reads the typed text of its end and keeps the text of the other end, also a `stepUp` or `stepDown` from code,
-  which commits the value at once. An empty range spins to today at both
+  type reads the typed text of its end and keeps the text of the other end, also a `stepUp` or `stepDown` of a range
+  input of its own, which commits its value at once. In the picker, the next render writes the value of the picker
+  back to the input. An empty range spins to today at both
   ends, and an empty end to today, both without a step.
 
 **Motion.** A range that the user picks from the calendar or a chip, or types, animates the inputs, such as the Material
@@ -885,7 +886,7 @@ The same scenarios run for the single input and for two inputs.
     without a render before the blur; the keyboard toggle; the input and change events of slotted content, which the
     picker leaves alone; an edit that a layout change drops, also without a blur.
 26. Readonly state - a click on the input and on the clear icon of a read-only picker; a date typed before `readOnly`
-    is set commits on blur and emits `igcChange`.
+    or `nonEditable` is set, or before a change to dialog mode, commits on blur and emits `igcChange`.
 
 ### Single input properties
 
@@ -914,8 +915,9 @@ The same scenarios run for the single input and for two inputs.
 ### Single input interactions
 
 34. Interactions with the input and the open and clear buttons. A closed picker does not cancel
-    <kbd>Escape</kbd>. <kbd>Ctrl</kbd> + arrow stops at each part edge, also without separators. Arrow keys and `stepUp`
-    in a range with one typed end spin that end and keep the text of the other end. Typing or a spin in the end brings
+    <kbd>Escape</kbd>. <kbd>Ctrl</kbd> + arrow stops at each part edge, also without separators. Arrow keys, and
+    `stepUp` on a range input of its own, in a range with one typed end spin that end and keep the text of the other
+    end. Typing or a spin in the end brings
     the end into view; an edit with the caret in the separator brings the start into view. The calendar selects a
     complete typed end, keeps the selected end while the typed end is incomplete, also a start typed after the end,
     and drops a blank end.

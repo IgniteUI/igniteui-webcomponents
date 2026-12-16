@@ -603,9 +603,9 @@ The component is the text-entry surface of [`igc-date-picker`](../date-picker/sp
 [`igc-date-range-picker`](../date-range-picker/spec.md). Those hosts own the popover, the calendar and the ARIA
 semantics, and they forward their format, locale and constraint properties to the editor.
 
-The editor alone keeps the edit. Its owner picker reads it through an internal member: the edit selection (the last
-date that the edit spells out in full, which the calendar shows; nothing for a blank edit), the typed date, and a call
-that ends the edit and shows the value. A pick in the calendar ends the edit this way.
+Inside a picker, the editor alone keeps the edit. The calendar of the picker shows its edit selection: the last date
+that the edit spells out in full, or no date for a blank edit. A pick in the calendar ends the edit, and the editor
+shows the value.
 
 ### Localization
 

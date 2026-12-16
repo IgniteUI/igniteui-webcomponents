@@ -1,7 +1,7 @@
 import { firstOf } from '#internals/utils/arrays.js';
 import type {
+  EditorLayout,
   PickerEditor,
-  PickerEditors,
 } from '../date-picker/date-picker.base.js';
 import { editorEdit } from '../date-time-input/date-time-input.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
@@ -9,7 +9,7 @@ import type { DateRangeValue } from '../types.js';
 import IgcDateRangeInputComponent from './date-range-input.js';
 
 /** The editors of the active range picker layout. Each instance reads its render root once. */
-export type RangeEditors = PickerEditors<DateRangeValue>;
+export type RangeEditors = EditorLayout<DateRangeValue>;
 
 class SingleInputEditors implements RangeEditors {
   private readonly _input: IgcDateRangeInputComponent | null;
@@ -34,10 +34,9 @@ class SingleInputEditors implements RangeEditors {
     return this._input?.[editorEdit].typedDate() ?? null;
   }
 
-  /** An incomplete end keeps its last complete date, a blank end is `null`. The ends keep the typed order. */
+  /** The ends keep the typed order. */
   public selection(value: DateRangeValue | null): DateRangeValue | null {
-    const selection = this._input?.[editorEdit].selection();
-    return selection === undefined ? value : selection;
+    return this._input ? this._input[editorEdit].selection(value) : value;
   }
 
   public committed(): DateRangeValue | null {
@@ -69,15 +68,12 @@ class TwoInputEditors implements RangeEditors {
   }
 
   private _readEnds(
-    read: (
-      input: IgcDateTimeInputComponent,
-      end: keyof DateRangeValue
-    ) => Date | null
+    read: (input: IgcDateTimeInputComponent) => Date | null
   ): DateRangeValue {
     const [start, end] = this._inputs;
     return {
-      start: start ? read(start, 'start') : null,
-      end: end ? read(end, 'end') : null,
+      start: start ? read(start) : null,
+      end: end ? read(end) : null,
     };
   }
 
@@ -92,24 +88,28 @@ class TwoInputEditors implements RangeEditors {
 
   public typedDate(target: PickerEditor): Date | null {
     return (
-      this._inputs.find((input) => input === target)?.[editorEdit].typed() ??
-      null
+      this._inputs
+        .find((input) => input === target)
+        ?.[editorEdit].typedDate() ?? null
     );
   }
 
-  /** Each end that has an edit takes its edit selection. */
   public selection(value: DateRangeValue | null): DateRangeValue | null {
-    const edits = this._inputs.map((input) => input[editorEdit].selection());
+    const [startInput, endInput] = this._inputs;
 
-    if (edits.every((edit) => edit === undefined)) {
+    if (!(startInput && endInput)) {
       return value;
     }
 
-    const [start, end] = edits;
-    return {
-      start: start === undefined ? (value?.start ?? null) : start,
-      end: end === undefined ? (value?.end ?? null) : end,
+    const start = value?.start ?? null;
+    const end = value?.end ?? null;
+    const range = {
+      start: startInput[editorEdit].selection(start),
+      end: endInput[editorEdit].selection(end),
     };
+
+    // Without an edit, each end is the end of `value`.
+    return range.start === start && range.end === end ? value : range;
   }
 
   public committed(): DateRangeValue {
