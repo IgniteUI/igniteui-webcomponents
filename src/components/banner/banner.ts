@@ -6,8 +6,10 @@ import { growVerIn, growVerOut } from '#animations/presets/grow/index.js';
 import { addToggleCommands } from '#internals/controllers/command.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
-import { addToggleController } from '#internals/controllers/toggle.js';
-import { coercedProperty } from '#internals/decorators/coerced-property.js';
+import {
+  addToggleController,
+  toggleState,
+} from '#internals/controllers/toggle.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { all } from '#themes/banner/themes/themes.js';
@@ -97,9 +99,7 @@ export default class IgcBannerComponent extends EventEmitterMixin<IgcBannerCompo
    * @default false
    */
   @property({ type: Boolean, reflect: true })
-  @coercedProperty<boolean, IgcBannerComponent>({
-    onChange: ({ host, value }) => host._toggleController.sync(value),
-  })
+  @toggleState()
   public open = false;
 
   constructor() {

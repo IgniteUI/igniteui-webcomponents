@@ -9,8 +9,7 @@ import type {
 import { addToggleCommands } from '../controllers/command.js';
 import { addInternalsController } from '../controllers/internals.js';
 import { createMutationController } from '../controllers/mutation-observer.js';
-import { addToggleController } from '../controllers/toggle.js';
-import { coercedProperty } from '../decorators/coerced-property.js';
+import { addToggleController, toggleState } from '../controllers/toggle.js';
 import { createTimer } from '../timing.js';
 import { getVisibleAncestor, isPopoverOpen } from '../utils/dom.js';
 import { addSafeEventListeners, getEventOrigin } from '../utils/events.js';
@@ -128,9 +127,7 @@ export abstract class IgcBaseAlertLikeComponent extends LitElement {
    * @default false
    */
   @property({ type: Boolean, reflect: true })
-  @coercedProperty<boolean, IgcBaseAlertLikeComponent>({
-    onChange: ({ host, value }) => host._toggleController.sync(value),
-  })
+  @toggleState()
   public open = false;
 
   /**

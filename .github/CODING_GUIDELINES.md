@@ -326,7 +326,7 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addKeybindings`                                              | `#internals/controllers/key-bindings.js`    | Keyboard interaction. The key constants are in `keys.js`.      |
 | `addRovingFocusController`                                    | `#internals/controllers/roving-focus.js`    | Arrow-key focus movement between items (roving tab index)      |
 | `addAriaTarget` / `addAriaProjector` / `ariaBindings` / `hostAria` | `#internals/controllers/aria-projection.js` | Projecting composite ARIA across shadow roots, and forwarding the host name and description |
-| `addToggleController`                                         | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts         |
+| `addToggleController` / `@toggleState`                        | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts; the decorator reports `open` writes |
 | `addToggleCommands`                                           | `#internals/controllers/command.js`         | The `--show`, `--hide` and `--toggle` invoker commands         |
 | `addIdRefResolver`                                            | `#internals/controllers/id-resolver.js`     | Resolving IDREF attributes to elements                         |
 | `addRootClickController`                                      | `#internals/controllers/root-click.js`      | Closing overlays on an outside click                           |
@@ -829,7 +829,9 @@ A parser, converter or serializer that takes user or stored input also gets prop
   Use hand-written accessors only for a computed getter or for storage outside the instance.
   To share a config between the properties of one class, put it in a static field, as
   `IgcHighlightComponent._search` does. To share a config between classes, export it from
-  a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does.
+  a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does. When the
+  config needs state that is private to a module, export a decorator factory from that
+  module, as `toggleState()` in `#internals/controllers/toggle.js` does.
 
 ## Custom Events
 
