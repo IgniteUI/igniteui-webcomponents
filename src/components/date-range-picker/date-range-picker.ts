@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
@@ -293,58 +293,12 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
 
   private _placeholder?: string;
 
-  /** The key of the range that set the value. */
-  @state()
-  private _rangeKey: string | null = null;
-
-  /** The key at the last commit. */
-  private _committedRangeKey: string | null = null;
-
-  /** Whether `_rangeKey` waits for `customRanges`. */
-  private _rangeKeyPending = false;
-
-  /** The key of a chip, for the write of its range. */
-  private _chipKey?: string;
-
-  private get _committedRange(): DateRangeValue | null {
-    return this._reportedValue as DateRangeValue | null;
-  }
+  /** A key from code that waits for `customRanges`. */
+  private _pendingKey: string | null = null;
 
   // #endregion
 
   // #region Base class hooks
-
-  protected override get _value(): DateRangeValue | null {
-    return super._value;
-  }
-
-  /** A chip sets its key. The committed dates bring back the committed key; other dates clear it. */
-  protected override set _value(value: DateRangeValue | null) {
-    const chipKey = this._chipKey;
-    this._chipKey = undefined;
-
-    if ((chipKey ?? this._rangeKey ?? this._committedRangeKey) === null) {
-      super._value = value;
-      return;
-    }
-
-    const previous = this.value;
-    const committed = this._committedRange;
-    super._value = value;
-
-    const key =
-      chipKey ??
-      (this._formValue.isSameValue(this.value, committed)
-        ? this._committedRangeKey
-        : this._formValue.isSameValue(this.value, previous)
-          ? this._rangeKey
-          : null);
-
-    if (key !== this._rangeKey) {
-      this._rangeKey = key;
-      this._rangeKeyPending = false;
-    }
-  }
 
   protected override get _calendarResourceStrings() {
     return this.resourceStrings;
@@ -375,23 +329,21 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
     return this._isDropDown ? 'at-once' : 'on-confirm';
   }
 
-  /** Emits `igcSelectedRangeChange` before `igcChange`, also when only the key changed. */
-  protected override _reportChange(detail: unknown, force = false): void {
-    const key = this._rangeKey;
+  protected override _keyChanged(): void {
+    super._keyChanged();
+    // Another key ends the wait for good.
+    if (this._session.key !== this._pendingKey) this._pendingKey = null;
+  }
 
-    if (key !== this._committedRangeKey) {
-      this._committedRangeKey = key;
-      this.emitEvent('igcSelectedRangeChange', {
-        detail: {
-          key,
-          label:
-            key === null ? null : (findRangeChip(this, key)?.label ?? null),
-          value: this.value,
-        },
-      });
-    }
-
-    super._reportChange(detail, force);
+  /** Emits `igcSelectedRangeChange`. */
+  protected override _reportKey(key: string | null): void {
+    this.emitEvent('igcSelectedRangeChange', {
+      detail: {
+        key,
+        label: key === null ? null : (findRangeChip(this, key)?.label ?? null),
+        value: this.value,
+      },
+    });
   }
 
   // #endregion
@@ -405,10 +357,7 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
    */
   @property({ converter: convertToDateRange })
   public set value(value: DateRangeValue | string | null | undefined) {
-    this._value = convertToDateRange(value);
-    this._session.endDraft();
-    // A set from code commits its key without an event.
-    this._committedRangeKey = this._rangeKey;
+    this._session.setFromCode(convertToDateRange(value));
   }
 
   public get value(): DateRangeValue | null {
@@ -478,7 +427,7 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   }
 
   public get selectedRange(): string | null {
-    return this._rangeKey;
+    return this._session.key;
   }
 
   /**
@@ -567,12 +516,15 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   protected override willUpdate(changedProperties: PropertyValues<this>): void {
     super.willUpdate(changedProperties);
 
+    const key = this._session.key;
+    const pending = key !== null && key === this._pendingKey;
+
     // Before the first render, a key from code follows the settings set after it, such as `weekStart`.
     if (
-      (!this.hasUpdated && this._rangeKey !== null) ||
-      (this._rangeKeyPending && changedProperties.has('customRanges'))
+      (!this.hasUpdated && key !== null) ||
+      (pending && changedProperties.has('customRanges'))
     ) {
-      this._selectRangeKey(this._rangeKey);
+      this._selectRangeKey(key);
     }
   }
 
@@ -626,34 +578,28 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   private _selectRangeKey(key: string | null): void {
     const range = key === null ? undefined : findRangeChip(this, key);
     const value = range?.getDateRange() ?? null;
-    this._rangeKeyPending = key !== null && !range;
+    this._pendingKey = key !== null && !range ? key : null;
 
-    // A framework sets the key on each render, so the current or the committed key with its days keeps a draft.
+    // A framework sets the key on each render, so the current or the reported key with its days keeps a draft.
     // Days, not times: a custom range can end at the current time.
     const keeps = (current: DateRangeValue | null) =>
       !value || isSameDays(value, current);
 
-    if (
-      (key === this._rangeKey && keeps(this.value)) ||
-      (key === this._committedRangeKey && keeps(this._committedRange))
-    ) {
-      return;
-    }
+    if (this._session.holdsKey(key, keeps)) return;
 
-    // Another key ends a draft, as a value from code does. The same days keep the times of the value.
+    // Another key ends a draft as a value from code does. The same days keep the times.
     if (value) {
-      this.value = keeps(this.value) ? this.value : value;
+      this._session.setFromCode(keeps(this.value) ? this.value : value, key);
+    } else {
+      this._session.setKeyFromCode(key);
     }
-    this._rangeKey = this._committedRangeKey = key;
   }
 
   /** Applies a range chip like a calendar selection, with its key. In dialog mode, Done commits it. */
   private _handleRangeSelect({ detail, key }: RangeSelectEvent): void {
     if (this._isClosing) return;
 
-    // The write of the pick takes the key.
-    this._chipKey = key;
-    this._writeFrom('user', () => this._session.pick(detail));
+    this._writeFrom('user', () => this._session.pick(detail, key));
 
     if (this._commitPolicy() === 'at-once' && !this.keepOpenOnSelect) {
       this._hide(true);
@@ -692,7 +638,7 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
             .predefinedRanges=${this.predefinedRanges}
             .customRanges=${this.customRanges}
             .weekStart=${this.weekStart}
-            .selectedRange=${this._rangeKey}
+            .selectedRange=${this._session.key}
             .dateConstraints=${this.open ? this._dateConstraints : noConstraints}
             .disabled=${this.readOnly}
             .resourceStrings=${this.resourceStrings}
