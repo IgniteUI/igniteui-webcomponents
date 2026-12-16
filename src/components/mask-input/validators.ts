@@ -12,5 +12,6 @@ export const maskValidators: Validator<IgcMaskInputComponent>[] = [
     message: (host, formatValue) =>
       localizeMessage(host, formatValue, 'mask_validation_error'),
     isValid: (host) => host.isValidMaskPattern(),
+    reads: ['mask', 'prompt'],
   },
 ];

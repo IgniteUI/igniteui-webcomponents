@@ -816,17 +816,19 @@ A parser, converter or serializer that takes user or stored input also gets prop
   import { coercedProperty } from '#internals/decorators/coerced-property.js';
 
   @property({ type: Number })
-  @coercedProperty<number, IgcRatingComponent>({
-    transform: ({ value }) => clamp(value, 0, 100), // coerces each incoming value
-    onChange: ({ host }) => host._validate(),       // runs after each later set
+  @coercedProperty<number, IgcTileComponent>({
+    transform: ({ value }) => Math.trunc(asNumber(value)), // coerces each incoming value
+    onChange: ({ value, host }) => {                       // runs after each later set
+      host.style.order = value.toString();
+    },
   })
-  public max = 100;
+  public position = -1;
   ```
 
   Keep the field initializer. It gives the default value, and `onChange` does not run for it.
   Use hand-written accessors only for a computed getter or for storage outside the instance.
   To share a config between the properties of one class, put it in a static field, as
-  `IgcInputComponent._revalidate` does. To share a config between classes, export it from
+  `IgcHighlightComponent._search` does. To share a config between classes, export it from
   a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does.
 
 ## Custom Events
@@ -947,9 +949,12 @@ public get value(): string {
 **Validation lifecycle.** The mixins copy the native lifecycle. Use their hooks and do not
 duplicate them:
 
-- `_validate()` runs the validators and updates the validity. Properties that affect
-  constraints (`minLength`, `pattern`, `min`, …) call it through
-  `@coercedProperty({ onChange })`.
+- `_validate()` runs the validators and updates the validity. The first connect, a value write
+  and a constraint change run it. A validator lists the constraints that it reads in `reads`:
+  the host properties other than the value, such as `required`, `minLength` or `type`. A change
+  of a listed constraint, or of the list that `__validators` returns, validates again at once.
+  Do not call `_validate()` from a constraint setter. When a validator reads private state, such
+  as the radio group state, the control calls `_validate()` when that state changes.
 - The `ig-invalid` custom state applies the invalid styles, but only after the control is
   touched: a blur or a failed submit. A disabled control is not validated and never shows
   invalid styles.

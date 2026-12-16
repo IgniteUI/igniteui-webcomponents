@@ -377,7 +377,6 @@ export abstract class IgcDatePickerBaseComponent<
   public set min(value: Date | string | null | undefined) {
     this._min = convertToDate(value);
     this._setDateConstraints();
-    this._validate();
   }
 
   public get min(): Date | null {
@@ -393,7 +392,6 @@ export abstract class IgcDatePickerBaseComponent<
   public set max(value: Date | string | null | undefined) {
     this._max = convertToDate(value);
     this._setDateConstraints();
-    this._validate();
   }
 
   public get max(): Date | null {
@@ -406,10 +404,7 @@ export abstract class IgcDatePickerBaseComponent<
    */
   @property({ attribute: false })
   @coercedProperty<DateRangeDescriptor[], IgcDatePickerBaseComponent<T>>({
-    onChange: ({ host }) => {
-      host._setDateConstraints();
-      host._validate();
-    },
+    onChange: ({ host }) => host._setDateConstraints(),
   })
   public disabledDates: DateRangeDescriptor[] = [];
 

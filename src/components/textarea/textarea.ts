@@ -153,9 +153,6 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
   /** The text of the default slot that was applied last. */
   private _projectedValue = '';
 
-  private _maxLength!: number;
-  private _minLength!: number;
-
   protected override get __validators() {
     return textAreaValidators;
   }
@@ -212,14 +209,7 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
    * @attr maxlength
    */
   @property({ type: Number, attribute: 'maxlength' })
-  public set maxLength(value: number) {
-    this._maxLength = value;
-    this._validate();
-  }
-
-  public get maxLength(): number {
-    return this._maxLength;
-  }
+  public maxLength!: number;
 
   /**
    * The minimum number of characters (UTF-16 code units) that the value must have.
@@ -227,14 +217,7 @@ export default class IgcTextareaComponent extends FormAssociatedRequiredMixin(
    * @attr minlength
    */
   @property({ type: Number, attribute: 'minlength' })
-  public set minLength(value: number) {
-    this._minLength = value;
-    this._validate();
-  }
-
-  public get minLength(): number {
-    return this._minLength;
-  }
+  public minLength!: number;
 
   /**
    * Whether the control has an outlined appearance.

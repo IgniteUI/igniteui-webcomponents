@@ -1,11 +1,10 @@
 import { isEmpty } from '#internals/utils/arrays.js';
 import {
-  createMaxDateTimeValidator,
-  createMinDateTimeValidator,
   localizeMessage,
   requiredValidator,
   type Validator,
 } from '#internals/validators.js';
+import { createDateBoundValidators } from '../date-time-input/validators.js';
 import type IgcDateRangePickerComponent from './date-range-picker.js';
 import { isCompleteDateRange, rangeOverlaps } from './range-shape.js';
 
@@ -14,15 +13,8 @@ function rangeEnds({ value }: IgcDateRangePickerComponent) {
   return [value?.start, value?.end];
 }
 
-const minDateRangeValidator =
-  createMinDateTimeValidator<IgcDateRangePickerComponent>(rangeEnds);
-
-const maxDateRangeValidator =
-  createMaxDateTimeValidator<IgcDateRangePickerComponent>(rangeEnds);
-
 const requiredDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
-  key: 'valueMissing',
-  message: requiredValidator.message,
+  ...requiredValidator,
   isValid: (host) => {
     return host.required ? isCompleteDateRange(host.value) : true;
   },
@@ -50,11 +42,11 @@ const badInputDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
 
     return !rangeOverlaps(value, disabledDates);
   },
+  reads: ['disabledDates'],
 };
 
 export const dateRangeValidators: Validator<IgcDateRangePickerComponent>[] = [
   requiredDateRangeValidator,
-  minDateRangeValidator,
-  maxDateRangeValidator,
+  ...createDateBoundValidators(rangeEnds),
   badInputDateRangeValidator,
 ];

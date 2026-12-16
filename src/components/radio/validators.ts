@@ -10,7 +10,8 @@ export function isGroupValueMissing(state?: RadioGroupState): boolean {
 export const radioValidators: Validator<IgcRadioComponent>[] = [
   {
     ...requiredValidator,
-    // The group sync keeps the state, so the check reads no other radio.
+    // The group sync keeps the private state and validates on its change.
+    reads: [],
     isValid: (host) => !isGroupValueMissing(host['_groupState']),
   },
 ];

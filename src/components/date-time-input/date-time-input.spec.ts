@@ -1733,6 +1733,62 @@ describe('Date Time Input component', () => {
     return formatter.format(date);
   };
 
+  describe('Constraint changes', () => {
+    const morning = new Date(2026, 0, 1, 10, 0);
+    const noon = new Date(2026, 0, 1, 12, 0);
+
+    const createEditor = () =>
+      fixture<IgcDateTimeInputComponent>(
+        html`<igc-date-time-input
+          input-format="dd/MM/yyyy"
+          .value=${morning}
+          .min=${noon}
+        ></igc-date-time-input>`
+      );
+
+    it('a change of `inputFormat` validates the bounds at once', async () => {
+      const editor = await createEditor();
+
+      expect(editor.validity.rangeUnderflow).to.be.false;
+
+      editor.inputFormat = 'dd/MM/yyyy HH:mm';
+      expect(editor.validity.rangeUnderflow).to.be.true;
+
+      editor.inputFormat = 'dd/MM/yyyy';
+      expect(editor.validity.rangeUnderflow).to.be.false;
+
+      editor.min = null;
+      editor.max = morning;
+      editor.value = noon;
+      expect(editor.validity.rangeOverflow).to.be.false;
+
+      editor.inputFormat = 'dd/MM/yyyy HH:mm';
+      expect(editor.validity.rangeOverflow).to.be.true;
+    });
+
+    it('a change of `inputFormat` that drops the date parts validates the bounds at once', async () => {
+      const editor = await fixture<IgcDateTimeInputComponent>(
+        html`<igc-date-time-input
+          input-format="dd/MM/yyyy HH:mm"
+          .value=${new Date(2026, 0, 2, 10, 0)}
+          .min=${noon}
+        ></igc-date-time-input>`
+      );
+
+      expect(editor.validity.rangeUnderflow).to.be.false;
+
+      editor.inputFormat = 'HH:mm';
+      expect(editor.validity.rangeUnderflow).to.be.true;
+    });
+
+    it('a change of the deprecated `mask` validates the bounds at once', async () => {
+      const editor = await createEditor();
+
+      editor.mask = 'dd/MM/yyyy HH:mm';
+      expect(editor.validity.rangeUnderflow).to.be.true;
+    });
+  });
+
   describe('Form integration', () => {
     const today = CalendarDay.today;
     const spec = createFormAssociatedTestBed<IgcDateTimeInputComponent>(

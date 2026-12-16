@@ -620,6 +620,36 @@ describe('Date range picker - Form integration', () => {
     }
   });
 
+  describe('Constraint changes', () => {
+    for (const useTwoInputs of [false, true]) {
+      it(`a change of \`inputFormat\` validates the bounds at once - ${useTwoInputs ? 'two inputs' : 'single input'}`, async () => {
+        const picker = await fixture<IgcDateRangePickerComponent>(
+          html`<igc-date-range-picker
+            input-format="dd/MM/yyyy"
+            ?use-two-inputs=${useTwoInputs}
+            .value=${{
+              start: new Date(2026, 0, 1, 10, 0),
+              end: new Date(2026, 0, 2, 14, 0),
+            }}
+            .min=${new Date(2026, 0, 1, 12, 0)}
+            .max=${new Date(2026, 0, 2, 12, 0)}
+          ></igc-date-range-picker>`
+        );
+
+        expect(picker.validity.rangeUnderflow).to.be.false;
+        expect(picker.validity.rangeOverflow).to.be.false;
+
+        picker.inputFormat = 'dd/MM/yyyy HH:mm';
+        expect(picker.validity.rangeUnderflow).to.be.true;
+        expect(picker.validity.rangeOverflow).to.be.true;
+
+        picker.inputFormat = 'dd/MM/yyyy';
+        expect(picker.validity.rangeUnderflow).to.be.false;
+        expect(picker.validity.rangeOverflow).to.be.false;
+      });
+    }
+  });
+
   describe('Single input form integration', () => {
     const spec = createFormAssociatedTestBed<IgcDateRangePickerComponent>(
       html`<igc-date-range-picker name="rangePicker"></igc-date-range-picker>`

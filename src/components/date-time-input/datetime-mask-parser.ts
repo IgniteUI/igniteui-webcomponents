@@ -238,12 +238,12 @@ export abstract class DateFormatMaskParser<
 
   /** Whether the format contains a day, month or year part. */
   public hasDateParts(): boolean {
-    return this.parts.some((part) => DATE_PART_TYPES.has(part.type));
+    return formatHasDateParts(this.mask);
   }
 
   /** Whether the format contains an hours, minutes or seconds part. */
   public hasTimeParts(): boolean {
-    return this.parts.some((part) => TIME_PART_TYPES.has(part.type));
+    return formatHasTimeParts(this.mask);
   }
 
   /**
