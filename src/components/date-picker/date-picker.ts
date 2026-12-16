@@ -247,8 +247,7 @@ export default class IgcDatePickerComponent extends I18nMixin(
    */
   @property({ converter: convertToDate })
   public set value(value: Date | string | null | undefined) {
-    this._value = convertToDate(value);
-    this._session.endDraft();
+    this._session.setFromCode(convertToDate(value));
   }
 
   public get value(): Date | null {

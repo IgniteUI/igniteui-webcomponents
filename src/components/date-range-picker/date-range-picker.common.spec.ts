@@ -1568,6 +1568,15 @@ describe('Date range picker - common tests for single and two inputs mode', () =
         await elementUpdated(picker);
       }
 
+      /** Commits the chip in dialog mode, waits for the close, and clears the recorded events. */
+      async function commitInDialog(label: string) {
+        picker.mode = 'dialog';
+        await clickChip(label);
+        await clickDone();
+        await waitUntil(() => !picker.open);
+        eventSpy.resetHistory();
+      }
+
       it('reports the key of a chip before `igcChange` and shows the chip as selected', async () => {
         await clickChip('Last 7 Days');
 
@@ -1650,11 +1659,7 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       });
 
       it('does not report on Done a key that a value from code cleared (dialog)', async () => {
-        picker.mode = 'dialog';
-        await clickChip('Sprint');
-        await clickDone();
-        await waitUntil(() => !picker.open);
-        eventSpy.resetHistory();
+        await commitInDialog('Sprint');
 
         await picker.show();
         picker.value = last7Days;
@@ -1782,6 +1787,87 @@ describe('Date range picker - common tests for single and two inputs mode', () =
         expect(valueEvents()).to.be.empty;
       });
 
+      it('ends the draft when code sets no key, and keeps its dates (dialog)', async () => {
+        await commitInDialog('Sprint');
+
+        await clickChip('Last 7 Days');
+        picker.selectedRange = null;
+        await elementUpdated(picker);
+        expect(getChip('Last 7 Days').selected).to.be.false;
+
+        await clickCancel();
+
+        expect(picker.selectedRange).to.be.null;
+        expect(picker.value).to.eql(last7Days);
+        expect(valueEvents()).to.be.empty;
+      });
+
+      it('keeps the picker pristine when code sets a key that waits for `customRanges`, or no key', async () => {
+        expect(picker['_isPristine']).to.be.true;
+
+        picker.selectedRange = 'quarter';
+        picker.selectedRange = null;
+
+        expect(picker.selectedRange).to.be.null;
+        expect(picker['_isPristine']).to.be.true;
+      });
+
+      it('ends the wait of a key when another key replaces it, also after Cancel (dialog)', async () => {
+        picker.mode = 'dialog';
+        picker.selectedRange = 'quarter';
+        const value = picker.value;
+
+        await clickChip('Sprint');
+        await clickCancel();
+        expect(picker.selectedRange).to.equal('quarter');
+
+        picker.customRanges = [
+          ...customRanges,
+          { key: 'quarter', label: 'Quarter', dateRange: lastQuarter },
+        ];
+        await elementUpdated(picker);
+
+        expect(picker.selectedRange).to.equal('quarter');
+        expect(picker.value).to.eql(value);
+      });
+
+      it('reports in `igcChange` the value that an `igcSelectedRangeChange` handler sets', async () => {
+        picker.addEventListener(
+          'igcSelectedRangeChange',
+          () => {
+            picker.value = sprint;
+          },
+          { once: true }
+        );
+
+        await clickChip('Last 7 Days');
+
+        expect(picker.value).to.eql(sprint);
+        expect(valueEvents()).to.eql(['igcSelectedRangeChange', 'igcChange']);
+        expect(eventSpy).calledWith('igcChange', { detail: sprint });
+      });
+
+      it('ends the draft when code sets a key that waits for `customRanges`, and keeps its dates (dialog)', async () => {
+        await commitInDialog('Sprint');
+
+        await clickChip('Last 7 Days');
+        picker.selectedRange = 'quarter';
+        await clickDone();
+
+        expect(picker.selectedRange).to.equal('quarter');
+        expect(picker.value).to.eql(last7Days);
+        expect(valueEvents()).to.be.empty;
+
+        picker.customRanges = [
+          ...customRanges,
+          { key: 'quarter', label: 'Quarter', dateRange: lastQuarter },
+        ];
+        await elementUpdated(picker);
+
+        expect(picker.selectedRange).to.equal('quarter');
+        expect(picker.value).to.eql(lastQuarter);
+      });
+
       it('keeps the value when the key is set again and a custom range ends at the current time', () => {
         picker.customRanges = [
           {
@@ -1837,11 +1923,7 @@ describe('Date range picker - common tests for single and two inputs mode', () =
       });
 
       it('reports a key change with the same dates without `igcChange` (dialog)', async () => {
-        picker.mode = 'dialog';
-        await clickChip('Sprint');
-        await clickDone();
-        await waitUntil(() => !picker.open);
-        eventSpy.resetHistory();
+        await commitInDialog('Sprint');
 
         await clickChip('Iteration');
         await clickDone();

@@ -127,6 +127,7 @@
 |      42 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 |      43 | 2026-12-16 | A date that the user typed before `readOnly` or `nonEditable` is set, or before a change to dialog mode, commits on blur and emits `igcChange`, in both layouts |
 |      44 | 2026-12-16 | Typing marks the picker touched, as in the date picker; an edit keeps its calendar selection through a change to dialog mode; a layout change ends the edit of the editors that it removes, also without a blur; the range editors suite reads the edit selection of the editors; the `stepUp` scenario of a range with one typed end runs on a range input of its own, because a picker render writes the value of the picker back; the range value shape reports a range normalized (scenario 62) |
+|      45 | 2026-12-16 | Code that sets `selectedRange` to `null`, or to a key that waits for `customRanges`, ends a dialog draft and keeps its dates, as another key does, and without a draft changes only the key, so the picker stays pristine; another key ends the wait of a key for good, also when Cancel brings it back; `igcChange` carries the value that an `igcSelectedRangeChange` handler sets |
 
 ## Overview
 
@@ -382,10 +383,12 @@ each time it opens, so it calls `getDateRange` then too, but only while `min`, `
 
 Each range has a key: the key of a built-in range, and the `key` of a custom range, else its label. `selectedRange` is the key of the range that set the value, and the chip of
 that key shows as selected. A user commit that changes the key emits `igcSelectedRangeChange`, with the `key`, the
-`label` and the `value`, before `igcChange`. The event is the two-way binding of `selectedRange`.
+`label` and the `value`, before `igcChange`. The event is the two-way binding of `selectedRange`. When its handler
+sets the value, `igcChange` carries that value.
 
 Setting `selectedRange` selects the range at once and sets its value, with no events. It finds a built-in range also
-while it does not show. A key that no custom range has yet waits for the next `customRanges`. Keys
+while it does not show. A key that no custom range has yet waits for the next `customRanges`; another key ends
+the wait, also when Cancel brings the key back. Keys
 should be unique; the chips that show come first, in their order. Bind `value` or `selectedRange`, not both: the last
 write wins.
 
@@ -548,7 +551,8 @@ each click, as a calendar selection does. A value from code is committed at once
 Setting the current or the committed key again sets the value again only when its days moved, for example after
 midnight; otherwise it does nothing, also during a draft in the dialog. The days count, not the times, so a custom
 range that ends at the current time keeps its value. Another key ends a draft, as a value from code does, also when
-its days are the same. A value from code with the committed dates brings back the committed key. So a framework that sets `selectedRange` on each render does not reset an edit in progress, but a
+its days are the same. A key without dates, `null` or a key that waits for `customRanges`, also ends a draft and keeps
+its dates; without a draft it changes only the key, so the picker stays pristine. A value from code with the committed dates brings back the committed key. So a framework that sets `selectedRange` on each render does not reset an edit in progress, but a
 `value` from code ends the draft. Before the first render, a key from code follows the settings set after it, such as
 `weekStart` and `customRanges`. The chip of a key whose days moved stays selected until the application sets the key
 again.
@@ -836,7 +840,9 @@ The focus after the form checks and the `invalid` event rules come from the form
     that show come first, and a key waits for `customRanges`; the same key, value and ranges on each render change
     nothing, and setting the draft key again keeps the draft; the same key after midnight moves the dates, and a
     custom range that ends at the current time keeps its value; another key with the same dates ends a draft, so
-    Cancel keeps it and Done reports nothing; a read-only picker disables the chips; a form reset to other dates
+    Cancel keeps it and Done reports nothing, and `null` or a key that waits for `customRanges` ends a draft and keeps
+    its dates, and without a draft keeps the picker pristine; another key ends the wait of a key, also after Cancel;
+    `igcChange` carries the value that an `igcSelectedRangeChange` handler sets; a read-only picker disables the chips; a form reset to other dates
     clears the key.
 12. Built-in ranges - the default of `predefinedRanges`, the same as on the ranges area, and its order before the
     custom ranges, `lastWeek` with the `weekStart` of the picker, a built-in range that does not show, a custom range

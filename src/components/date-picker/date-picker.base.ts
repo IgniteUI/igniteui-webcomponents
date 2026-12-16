@@ -158,15 +158,19 @@ export abstract class IgcDatePickerBaseComponent<
 
   //#region Internal state and properties
 
-  protected readonly _session = new CommitSession<T>({
+  protected readonly _session = new CommitSession<T, string>({
     policy: () => this._commitPolicy(),
     read: () => this._value,
     write: (value) =>
       this._writeFrom('edit', () => {
-        this._value = value;
+        this._setValue(value);
         // A pick or a commit replaces the edit, also with the same value.
         this._editors.endEdit();
       }),
+    assign: (value) => this._setValue(value),
+    same: (a, b) => this._formValue.isSameValue(a, b),
+    keyChanged: () => this._keyChanged(),
+    reportKey: (key) => this._reportKey(key),
     report: (force) => this._reportChange(this._value, force),
   });
 
@@ -196,17 +200,6 @@ export abstract class IgcDatePickerBaseComponent<
 
   protected get _value(): T | null {
     return this._formValue.value;
-  }
-
-  protected set _value(value: T | null) {
-    const previous = this._value;
-    this._formValue.setValueAndFormState(value);
-    // At once, before the render reads the calendar selection. A same-value write keeps the edit.
-    this._editors.write(this._value);
-    if (!this._activeDate) {
-      this._setCalendarActiveDate(this._startDate);
-    }
-    this.requestUpdate('value', previous);
   }
 
   protected get _isDropDown(): boolean {
@@ -276,6 +269,14 @@ export abstract class IgcDatePickerBaseComponent<
   /** When a calendar selection is committed. */
   protected _commitPolicy(): CommitPolicy {
     return 'at-once';
+  }
+
+  /** Reports a range key change. A single date has none. */
+  protected _reportKey(_key: string | null): void {}
+
+  /** Runs after the range key changes. */
+  protected _keyChanged(): void {
+    this.requestUpdate();
   }
 
   //#endregion
@@ -538,6 +539,18 @@ export abstract class IgcDatePickerBaseComponent<
   //#endregion
 
   //#region Internal API
+
+  /** Only the commit session writes the value. */
+  private _setValue(value: T | null): void {
+    const previous = this._value;
+    this._formValue.setValueAndFormState(value);
+    // At once, before the render reads the calendar selection. A same-value write keeps the edit.
+    this._editors.write(this._value);
+    if (!this._activeDate) {
+      this._setCalendarActiveDate(this._startDate);
+    }
+    this.requestUpdate('value', previous);
+  }
 
   protected _focusInput(): void {
     firstOf(this._ownedEditors)?.focus();
