@@ -23,6 +23,8 @@
 10. Give functions and methods explicit return types, unless the type is obvious or adds noise.
     A public getter of a component always has one, and so does a public field whose initializer
     is an imported constant: without it the manifest has no type, and `npm run check` fails.
+    For the same reason, a parameter of a public method with a default value has a type:
+    `stepUp(n: number = 1)`.
 11. Do not use native private fields (`#field`). Use TypeScript `private` with a `_` prefix.
 
 ## Browser Support

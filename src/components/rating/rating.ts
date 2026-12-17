@@ -478,7 +478,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    * Increments the value of the control by `n` steps multiplied by the
    * step factor.
    */
-  public stepUp(n = 1): void {
+  public stepUp(n: number = 1): void {
     this.value = this._normalize(this.value + n * this.step);
   }
 
@@ -486,7 +486,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    * Decrements the value of the control by `n` steps multiplied by
    * the step factor.
    */
-  public stepDown(n = 1): void {
+  public stepDown(n: number = 1): void {
     this.value = this._normalize(this.value - n * this.step);
   }
 

@@ -22,7 +22,7 @@
     "typescript/no-namespace": "error",
     "typescript/prefer-as-const": "error",
     "typescript/prefer-enum-initializers": "error",
-    "typescript/no-inferrable-types": "error",
+    "typescript/no-inferrable-types": ["error", { "ignoreParameters": true }],
     "typescript/consistent-type-imports": "error",
     "no-lonely-if": "error",
     "no-else-return": "error",
