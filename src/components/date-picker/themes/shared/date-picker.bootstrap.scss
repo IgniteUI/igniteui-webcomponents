@@ -49,6 +49,6 @@ $theme: input-theme.$bootstrap;
     }
 }
 
-[part='actions'] {
+[part~='actions'] {
     min-height: #{sizable(rem(47px), rem(54px), rem(64px))};
 }

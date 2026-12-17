@@ -5,14 +5,14 @@
     font-family: var(--ig-font-family);
 }
 
-[part='base'] {
+[part~='base'] {
     overflow: hidden auto;
     min-width: rem(112px);
     z-index: 10005;
 }
 
 @media (forced-colors: active) {
-    :host [part='base'] {
+    :host [part~='base'] {
         border: rem(1px) solid CanvasText;
     }
 }

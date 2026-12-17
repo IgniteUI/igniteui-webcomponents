@@ -23,7 +23,7 @@
     font: inherit;
 }
 
-[part='content'] {
+[part~='content'] {
     @include ellipsis();
 
     display: block;
@@ -31,8 +31,8 @@
     align-items: center;
 }
 
-[part='prefix'],
-[part='suffix'] {
+[part~='prefix'],
+[part~='suffix'] {
     display: flex;
     align-items: center;
     justify-content: center;

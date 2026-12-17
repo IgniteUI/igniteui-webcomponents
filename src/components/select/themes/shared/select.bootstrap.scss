@@ -28,7 +28,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
     }
 }
 
-[part='base'] {
+[part~='base'] {
     border: rem(1px) solid var-get($dropdown-theme, 'border-color');
     padding: pad-block(rem(8px)) 0;
 }

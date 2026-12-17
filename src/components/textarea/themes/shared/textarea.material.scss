@@ -38,7 +38,7 @@ textarea {
     z-index: 1;
 }
 
-[part='label'] {
+[part~='label'] {
     position: relative;
     transform-origin: top left;
     inset-block-start: calc((var(--block-padding)) - #{rem(2px)});
@@ -114,8 +114,8 @@ textarea {
         }
     }
 
-    [part~='placeholder'] [part='label'],
-    [part~='filled'] [part='label'] {
+    [part~='placeholder'] [part~='label'],
+    [part~='filled'] [part~='label'] {
         @extend %label-filled;
     }
 }
@@ -211,8 +211,8 @@ textarea {
     }
 }
 
-[part='start'],
-[part='end'] {
+[part~='start'],
+[part~='end'] {
     display: flex;
     align-items: center;
     min-width: pad(rem(8px), rem(10px), rem(12px));
@@ -220,11 +220,11 @@ textarea {
     overflow: hidden;
 }
 
-[part='start'] {
+[part~='start'] {
     grid-area: 1 / 1;
 }
 
-[part='notch'] {
+[part~='notch'] {
     display: flex;
     align-items: flex-start;
     width: auto;
@@ -235,11 +235,11 @@ textarea {
     padding-inline: pad-inline(rem(4px));
 }
 
-[part='filler'] {
+[part~='filler'] {
     grid-area: 1 / 3;
 }
 
-[part='end'] {
+[part~='end'] {
     grid-area: 1 / 4;
 }
 
@@ -278,17 +278,17 @@ textarea {
 
     [part~='container'][part~='filled'],
     [part~='container'][part~='placeholder'] {
-        [part='notch'] {
+        [part~='notch'] {
             border-block-start: rem(2px) solid transparent;
         }
     }
 
-    [part~='placeholder'] [part='label'],
-    [part~='filled'] [part='label'] {
+    [part~='placeholder'] [part~='label'],
+    [part~='filled'] [part~='label'] {
         @extend %label-outlined-filled;
     }
 
-    [part='start'] {
+    [part~='start'] {
         width: auto;
         border: {
             color: var-get($theme, 'border-color');
@@ -310,7 +310,7 @@ textarea {
         }
     }
 
-    [part='filler'] {
+    [part~='filler'] {
         border: {
             width: rem(1px);
             style: solid;
@@ -320,7 +320,7 @@ textarea {
         }
     }
 
-    [part='notch'] {
+    [part~='notch'] {
         border-block: rem(1px) solid var-get($theme, 'border-color');
         padding: 0 pad-inline(rem(4px));
 
@@ -329,7 +329,7 @@ textarea {
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         display: flex;
         justify-content: flex-end;
         flex-grow: 1;
@@ -357,27 +357,27 @@ textarea {
 }
 
 :host(:not([readonly], :focus-within)[outlined]:hover) {
-    [part='notch'],
-    [part='start'],
-    [part='end'],
-    [part='filler'] {
+    [part~='notch'],
+    [part~='start'],
+    [part~='end'],
+    [part~='filler'] {
         border-color: var-get($theme, 'hover-border-color');
     }
 
     [part~='container'][part~='filled'],
     [part~='container'][part~='placeholder'] {
-        [part='notch'] {
+        [part~='notch'] {
             border-block-start-color: transparent;
         }
     }
 }
 
 :host(:not([readonly])[outlined]:focus-within) {
-    [part='label'] {
+    [part~='label'] {
         @extend %label-outlined-filled;
     }
 
-    [part='notch'] {
+    [part~='notch'] {
         border-block-start-color: transparent;
     }
 }
@@ -385,41 +385,41 @@ textarea {
 :host([readonly][outlined]) {
     [part~='container'][part~='filled'],
     [part~='container'][part~='placeholder'] {
-        [part='label'] {
+        [part~='label'] {
             @extend %label-outlined-filled;
         }
 
-        [part='notch'] {
+        [part~='notch'] {
             border-block-start-color: transparent;
         }
     }
 }
 
 :host([readonly][outlined]:focus-within) {
-    [part='label'] {
+    [part~='label'] {
         inset-block-start: calc(var(--block-padding) - #{rem(3px)});
     }
 
-    [part='notch'] {
+    [part~='notch'] {
         border-block-start-color: var-get($theme, 'focused-border-color');
     }
 }
 
 :host([outlined]:focus-within) {
-    [part='filler'],
-    [part='notch'] {
+    [part~='filler'],
+    [part~='notch'] {
         border-block-width: rem(2px);
     }
 
-    [part='filler'] {
+    [part~='filler'] {
         border-block-color: var-get($theme, 'focused-border-color');
     }
 
-    [part='notch'] {
+    [part~='notch'] {
         border-block-end-color: var-get($theme, 'focused-border-color');
     }
 
-    [part='start'] {
+    [part~='start'] {
         border: {
             color: var-get($theme, 'focused-border-color');
             inline: {
@@ -433,7 +433,7 @@ textarea {
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         border: {
             color: var-get($theme, 'focused-border-color');
             inline: {
@@ -460,17 +460,17 @@ textarea {
 :host(:state(ig-invalid)[outlined]:not(:disabled,[readonly]):focus-within),
 :host(:state(ig-invalid)[outlined]:not([disabled],[readonly])),
 :host(:state(ig-invalid)[outlined]:not([disabled],[readonly]):focus-within) {
-    [part='start'],
-    [part='filler'],
-    [part='end'],
-    [part='notch'] {
+    [part~='start'],
+    [part~='filler'],
+    [part~='end'],
+    [part~='notch'] {
         border-color: var-get($theme, 'error-secondary-color');
     }
 }
 
 :host(:state(ig-invalid)[outlined]:not([disabled],[readonly]):focus-within),
 :host(:state(ig-invalid)[outlined]:not([disabled],[readonly])) [part~='placeholder'] {
-    [part='notch'] {
+    [part~='notch'] {
         border-block-start-color: transparent;
     }
 }
@@ -481,10 +481,10 @@ textarea {
         background: var-get($theme, 'border-disabled-background');
     }
 
-    [part='start'],
-    [part='filler'],
-    [part='notch'],
-    [part='end'] {
+    [part~='start'],
+    [part~='filler'],
+    [part~='notch'],
+    [part~='end'] {
         border-color: var-get($theme, 'disabled-border-color');
     }
 }
@@ -502,7 +502,7 @@ textarea {
         }
     }
 
-    :host([outlined]:focus-within) [part='notch'] {
+    :host([outlined]:focus-within) [part~='notch'] {
         border-block-start-color: Highlight !important;
     }
 
@@ -520,8 +520,8 @@ textarea {
         }
     }
 
-    :host([outlined]:not(:focus-within)) [part~='container'][part~='filled'] [part='notch'],
-    :host([outlined]:not(:focus-within)) [part~='container'][part~='placeholder'] [part='notch'] {
+    :host([outlined]:not(:focus-within)) [part~='container'][part~='filled'] [part~='notch'],
+    :host([outlined]:not(:focus-within)) [part~='container'][part~='placeholder'] [part~='notch'] {
         border-block-start-width: rem(1px);
     }
 

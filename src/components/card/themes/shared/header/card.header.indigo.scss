@@ -1,7 +1,7 @@
 @use 'styles/utilities' as *;
 
 :host {
-    [part='header'] {
+    [part~='header'] {
         gap: rem(2px);
     }
 }

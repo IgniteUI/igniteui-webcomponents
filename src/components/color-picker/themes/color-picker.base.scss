@@ -6,7 +6,7 @@
     // Keeps the z-index of the parts inside the component.
     isolation: isolate;
 
-    [part='color-picker'] {
+    [part~='color-picker'] {
         display: inline-grid;
         grid-template-columns: auto auto 1fr;
         align-items: center;
@@ -28,7 +28,7 @@
         cursor: pointer;
     }
 
-    [part='picker'] {
+    [part~='picker'] {
         display: grid;
         width: var(--_picker-popover-size);
         min-height: rem(192px);
@@ -100,7 +100,7 @@
         }
     }
 
-    [part='label'] {
+    [part~='label'] {
         user-select: none;
     }
 }
@@ -110,13 +110,13 @@
 :host([mode='input']) {
     display: block;
 
-    [part='color-picker'] {
+    [part~='color-picker'] {
         display: grid;
         grid-template-columns: 1fr;
     }
 }
 
-:host([required]) [part='label']::after {
+:host([required]) [part~='label']::after {
     @include required-asterisk();
 }
 

@@ -3,13 +3,13 @@
 
 $theme: $material;
 
-[part='attachment-header'],
-[part='attachment-content'],
-[part='attachment-content sent'] {
+[part~='attachment-header']:where(:not([part~='sent'])),
+[part~='attachment-content']:where(:not([part~='sent'])),
+[part~='attachment-content']:where([part~='sent']) {
     border: rem(1px) solid var-get($theme, 'image-border');
 }
 
-[part='attachment-header'] {
+[part~='attachment-header']:where(:not([part~='sent'])) {
     background: var-get($theme, 'image-background');
     border-block-end: none;
 }
@@ -18,7 +18,7 @@ $theme: $material;
     background: var-get($theme, 'file-background');
 }
 
-[part='attachment-content'] {
+[part~='attachment-content']:where(:not([part~='sent'])) {
     border-block-start: none;
 }
 
@@ -26,7 +26,7 @@ $theme: $material;
     color: var-get($theme, 'image-attachment-icon');
 }
 
-[part="file-attachment-icon"] {
+[part~='file-attachment-icon'] {
     --color: #{var-get($theme, 'file-icon-color')};
     --accent-color: #{var-get($theme, 'file-icon-accent-color')};
 }

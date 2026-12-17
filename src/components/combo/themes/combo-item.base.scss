@@ -30,7 +30,7 @@ $dropdown-theme: dropdown-theme.$material;
 }
 
 // The combo sets the indent under a group header option.
-[part='prefix'] {
+[part~='prefix'] {
     margin-inline-start: var(--_combo-item-indent, 0);
 }
 

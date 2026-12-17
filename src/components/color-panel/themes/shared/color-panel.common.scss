@@ -123,13 +123,13 @@ $theme: $material;
         cursor: pointer;
     }
 
-    [part='hue'] {
+    [part~='hue'] {
         @include slider(var(--_current-color)) {
             background: var(--_hue-slider-track);
         }
     }
 
-    [part='alpha'] {
+    [part~='alpha'] {
         @include slider(var(--_alpha-color)) {
             background-image: var(--_alpha-slider-track);
             background-position: var(--_alpha-track-position);
@@ -137,15 +137,15 @@ $theme: $material;
         }
     }
 
-    [part='main-row'],
-    [part='alpha-row'],
-    [part='inputs-row'] {
+    [part~='main-row'],
+    [part~='alpha-row'],
+    [part~='inputs-row'] {
         padding-inline: var(--_picker-rows-inline-spacing);
         column-gap: var(--_picker-column-gap);
     }
     
-    [part='main-row'],
-    [part='alpha-row'] {
+    [part~='main-row'],
+    [part~='alpha-row'] {
         grid-template-columns: var(--_picker-rows-grid-template-columns);
         
         input {
@@ -170,7 +170,7 @@ $theme: $material;
         }
     }
 
-    [part='swatches'] {
+    [part~='swatches'] {
         grid-template-columns: repeat(8, var-get($theme, 'swatch-size'));
     }
 
@@ -187,7 +187,7 @@ $theme: $material;
         border-color: color('error', 500);
     }
 
-    [part='picker-canvas'] {
+    [part~='picker-canvas'] {
         border-color: var-get($theme, 'picker-canvas-border-color');
         border-radius: var-get($theme, 'picker-border-radius');
 
@@ -196,7 +196,7 @@ $theme: $material;
         }
     }
 
-    [part='buttons'] {
+    [part~='buttons'] {
         column-gap: var(--_picker-buttons-gap);
     }
 }

@@ -8,7 +8,7 @@ $theme: $bootstrap;
 :host {
     @include css-vars-from-theme(diff($base, $theme));
 
-    [part='base'] {
+    [part~='base'] {
         @include css-vars-from-theme($dropdown-theme);
     }
 }

@@ -12,7 +12,7 @@ $theme: $indigo;
     --_picker-buttons-gap: #{sizable(rem(8px), rem(4px), rem(4px))};
     --_picker-column-gap: #{sizable(rem(12px), rem(12px), rem(16px))};
 
-    [part='inputs-row'] {
+    [part~='inputs-row'] {
         grid-template-columns: min(sizable(rem(96px), rem(104px), rem(112px))) 1fr;
     }
 
@@ -22,7 +22,7 @@ $theme: $indigo;
         }
     }
 
-    [part='swatches'] {
+    [part~='swatches'] {
         padding-block-start: 0;
     }
 }

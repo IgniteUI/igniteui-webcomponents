@@ -26,8 +26,7 @@ igc-button::part(focused):hover {
     padding: pad(rem(6px));
 }
 
-[part='label indicators'],
-[part='label indicators start'] {
+[part~='label']:where([part~='indicators']) {
     padding: pad-block(rem(4px)) pad-inline(rem(6px));
     min-width: rem(28px);
     border-radius: rem(2px);
@@ -55,7 +54,7 @@ igc-button::part(focused):hover {
     }
 }
 
-[part='dot active'] {
+[part~='dot']:where([part~='active']) {
     border: rem(2px) solid var-get($theme, 'indicator-active-border-color');
     box-shadow: 0 0 0 rem(3px) var(--dot-shadow-color);
 
@@ -77,18 +76,16 @@ igc-button::part(focused):hover {
         padding: pad-block(rem(6px));
     }
 
-    [part='label indicators'],
-    [part='label indicators start'] {
+    [part~='label']:where([part~='indicators']) {
         padding: pad-block(rem(4px)) pad-inline(rem(6px));
     }
 
     [part~='indicators'],
-    [part='label indicators'] {
+    [part~='label']:where([part~='indicators']:not([part~='start'])) {
         margin-inline-end: rem(16px);
     }
 
-    [part='indicators start'],
-    [part='label indicators start'] {
+    [part~='indicators']:where([part~='start']) {
         margin-inline-start: rem(16px);
     }
 }

@@ -13,7 +13,7 @@ $theme: $indigo;
     }
 }
 
-:host(:not(:empty, [dot])) [part='base'] {
+:host(:not(:empty, [dot])) [part~='base']:where(:not([part~='icon'])) {
     padding-inline: pad-inline(rem(4px), rem(6px), rem(6px));
 }
 

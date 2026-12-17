@@ -3,7 +3,7 @@
 
 $theme: $material;
 
-[part='tab-header'] {
+[part~='tab-header'] {
     --_border-width: #{rem(1px)};
 
     color: var-get($theme, 'item-text-color');
@@ -28,7 +28,7 @@ $theme: $material;
 }
 
 :host([selected]) {
-    [part='tab-header'] {
+    [part~='tab-header'] {
         color: var-get($theme, 'item-active-color');
         background: var-get($theme, 'item-active-background');
 
@@ -48,15 +48,15 @@ $theme: $material;
     }
 }
 
-[part='tab-header'],
-:host([selected]) [part='tab-header'] {
+[part~='tab-header'],
+:host([selected]) [part~='tab-header'] {
     &:focus-within {
         outline: none;
     }
 }
 
 :host([disabled]) {
-    [part='tab-header'] {
+    [part~='tab-header'] {
         color: var-get($theme, 'item-disabled-color');
 
         ::slotted(igc-icon) {

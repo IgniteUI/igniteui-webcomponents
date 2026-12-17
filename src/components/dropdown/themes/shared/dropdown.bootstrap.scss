@@ -8,6 +8,6 @@ $theme: $bootstrap;
     --dropdown-size: var(--component-size);
 }
 
-[part='base'] {
+[part~='base'] {
     border: rem(1px) solid var-get($theme, 'border-color');
 }

@@ -75,8 +75,8 @@ $theme-file-input: file-input.$bootstrap;
 :host(:not([disabled]):state(ig-invalid)) {
     --input-border-color: #{var-get($theme, 'error-secondary-color')};
 
-    [part='prefix'],
-    [part='suffix'],
+    [part~='prefix'],
+    [part~='suffix'],
     [part~='file-names'] {
         border-color: var-get($theme, 'error-secondary-color');
     }

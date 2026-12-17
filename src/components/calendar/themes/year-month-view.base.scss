@@ -10,8 +10,8 @@
     box-sizing: border-box;
 }
 
-[part='months-row'],
-[part='years-row'] {
+[part~='months-row'],
+[part~='years-row'] {
     display: flex;
     gap: rem(8px);
 }

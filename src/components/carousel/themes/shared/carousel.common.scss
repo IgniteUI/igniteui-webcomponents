@@ -54,8 +54,7 @@ igc-button[disabled]::part(base) {
     }
 }
 
-[part='label indicators'],
-[part='label indicators start'] {
+[part~='label']:where([part~='indicators']) {
     box-shadow: none;
     border-radius: rem(4px);
     color: var-get($theme, 'indicator-color');
@@ -78,7 +77,7 @@ igc-button[disabled]::part(base) {
     }
 }
 
-[part='dot active'] {
+[part~='dot']:where([part~='active']) {
     border: rem(2px) solid var(--indicator-border-active-color);
 
     &::after {

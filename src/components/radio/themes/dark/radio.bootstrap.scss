@@ -10,7 +10,7 @@ $theme: $bootstrap;
 
 :host([disabled]),
 :host(:disabled) {
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         background: color('surface')
     }
 }

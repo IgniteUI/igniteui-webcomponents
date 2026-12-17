@@ -21,7 +21,7 @@ $outlined-theme: $material-outlined;
         }
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']) {
         &:active {
             background: var-get($flat-theme, 'active-background');
             color: var-get($flat-theme, 'active-foreground');
@@ -41,7 +41,7 @@ $outlined-theme: $material-outlined;
         }
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']) {
         &:active {
             background: var-get($contained-theme, 'active-background');
             color: var-get($contained-theme, 'active-foreground');
@@ -71,7 +71,7 @@ $outlined-theme: $material-outlined;
         }
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']) {
         border: none;
 
         &::after {

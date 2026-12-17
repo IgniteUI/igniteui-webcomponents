@@ -6,6 +6,6 @@
     min-height: rem(44px);
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('body-2');
 }

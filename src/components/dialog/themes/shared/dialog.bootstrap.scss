@@ -7,8 +7,8 @@ $theme: $bootstrap;
     min-width: rem(288px);
 }
 
-[part='title'],
-[part='footer'] {
+[part~='title'],
+[part~='footer'] {
     @include type-style('h5') {
         margin: 0;
     }
@@ -16,14 +16,14 @@ $theme: $bootstrap;
     padding: pad(rem(16px));
 }
 
-[part='content'] {
+[part~='content'] {
     padding: pad(rem(16px));
 }
 
-[part='title'] {
+[part~='title'] {
     border-block-end: 1px solid var-get($theme, 'border-color');
 }
 
-[part='footer'] {
+[part~='footer'] {
     border-block-start: 1px solid var-get($theme, 'border-color');
 }

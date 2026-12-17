@@ -13,10 +13,10 @@ $theme: $base;
     flex-shrink: 0;
     font-family: var(--ig-font-family);
 
-    // The exact `[part='mini']` match skips the empty mini variant (`mini hidden`),
-    // so it takes no space and has no transitions.
-    [part='base'],
-    [part='mini'] {
+    // The `hidden` guard skips the empty mini variant (`mini hidden`), so it
+    // takes no space and has no transitions.
+    [part~='base'],
+    [part~='mini']:where(:not([part~='hidden'])) {
         --_duration: var(--transition-duration);
 
         // Does not inherit from the host.
@@ -31,7 +31,7 @@ $theme: $base;
         transition-timing-function: var(--transition-function);
     }
 
-    [part='mini'] {
+    [part~='mini']:where(:not([part~='hidden'])) {
         width: var-get($theme, 'size--mini');
         transition-behavior: allow-discrete;
         transition-property: display, translate, overlay;
@@ -41,7 +41,7 @@ $theme: $base;
         }
     }
 
-    [part='base'] {
+    [part~='base'] {
         box-sizing: border-box;
         width: var-get($theme, 'size');
         padding: unset;
@@ -50,14 +50,14 @@ $theme: $base;
         @include modal-backdrop(var(--_duration), var(--transition-function));
     }
 
-    [part='main'] {
+    [part~='main'] {
         width: 100%;
     }
 }
 
 :host([position='start']) {
-    [part='base'],
-    [part='mini'] {
+    [part~='base'],
+    [part~='mini']:where(:not([part~='hidden'])) {
         border: none;
         border-inline-end-style: solid;
         border-inline-end-width: rem(1px);
@@ -66,8 +66,8 @@ $theme: $base;
 }
 
 :host([position='end']) {
-    [part='base'],
-    [part='mini'] {
+    [part~='base'],
+    [part~='mini']:where(:not([part~='hidden'])) {
         border: none;
         border-inline-start-style: solid;
         border-inline-start-width: rem(1px);
@@ -87,14 +87,14 @@ $theme: $base;
 
 :host([position='top']),
 :host([position='bottom']) {
-    [part='base'] {
+    [part~='base'] {
         height: var(--menu-height);
         min-height: initial;
         min-width: 100vw;
         margin: revert;
     }
 
-    [part='mini'] {
+    [part~='mini']:where(:not([part~='hidden'])) {
         display: none;
         transition: none;
     }
@@ -103,7 +103,7 @@ $theme: $base;
 :host([position='top']) {
     --_closed-translate: 0 calc(var(--menu-height) * -1);
 
-    [part='base'] {
+    [part~='base'] {
         top: 0;
         bottom: auto;
         border: none;
@@ -115,7 +115,7 @@ $theme: $base;
 :host([position='bottom']) {
     --_closed-translate: 0 var(--menu-height);
 
-    [part='base'] {
+    [part~='base'] {
         top: auto;
         bottom: 0;
         border: none;
@@ -135,15 +135,15 @@ $theme: $base;
 // The state comes from the host, because the dialog stays open until the exit
 // ends. The shown state is `translate: none`, because any other value makes the
 // part the containing block of fixed content.
-:host(:not([position='relative'])) [part='base'] {
+:host(:not([position='relative'])) [part~='base'] {
     translate: var(--_closed-translate);
 }
 
-:host(:not([open])) [part='base']::backdrop {
+:host(:not([open])) [part~='base']::backdrop {
     opacity: 0;
 }
 
-:host([open]:not([position='relative'])) [part='base'] {
+:host([open]:not([position='relative'])) [part~='base'] {
     translate: none;
 
     @starting-style {
@@ -159,11 +159,11 @@ $theme: $base;
     // The other positions are in the top layer.
     isolation: isolate;
 
-    &:has([part='mini']) {
+    &:has([part~='mini']:where(:not([part~='hidden']))) {
         --transition-duration: 0.2s;
     }
 
-    [part='base'] {
+    [part~='base'] {
         position: relative;
         box-shadow: none;
         border-inline-end-style: solid;
@@ -171,7 +171,7 @@ $theme: $base;
         transition-property: margin, border;
     }
 
-    [part='mini'] {
+    [part~='mini']:where(:not([part~='hidden'])) {
         position: relative;
         border-inline-end-width: rem(1px);
         border-inline-end-style: solid;
@@ -182,23 +182,23 @@ $theme: $base;
 }
 
 :host(:not([open])[position='relative']) {
-    [part='base'] {
+    [part~='base'] {
         margin-inline-start: calc(#{var-get($theme, 'size')} * -1);
         border-color: transparent;
         overflow: hidden;
     }
 
-    [part='mini'] {
+    [part~='mini']:where(:not([part~='hidden'])) {
         transition-delay: var(--_duration);
     }
 }
 
 :host([open][position='relative']) {
-    [part='base']:has(+ [part='mini']) {
+    [part~='base']:has(+ [part~='mini']:where(:not([part~='hidden']))) {
         transition-delay: var(--_duration);
     }
 
-    [part='mini'] {
+    [part~='mini']:where(:not([part~='hidden'])) {
         width: 0;
         min-width: 0;
         padding-inline: 0;
@@ -208,8 +208,8 @@ $theme: $base;
 
 @media (prefers-reduced-motion: reduce) {
     :host {
-        [part='base'],
-        [part='mini'] {
+        [part~='base'],
+        [part~='mini']:where(:not([part~='hidden'])) {
             --_duration: 0s;
         }
     }

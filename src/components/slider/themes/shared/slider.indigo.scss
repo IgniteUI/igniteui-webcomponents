@@ -9,7 +9,7 @@ $thumb-scale-hover: calc(16 / 12);
 $thumb-label-width: rem(36px);
 $thumb-label-height: rem(22px);
 
-[part='ticks'] {
+[part~='ticks'] {
     --_ticks-inset: #{rem(3px)};
     --_tick-label-offset: #{rem(20px)};
 }
@@ -30,28 +30,28 @@ $thumb-label-height: rem(22px);
     height: $thumb-label-height;
 }
 
-[part='base']:hover {
-    [part='inactive'] {
+[part~='base']:hover {
+    [part~='inactive'] {
         background: var-get($theme, 'base-track-hover-color');
     }
 
-    [part='fill'] {
+    [part~='fill'] {
         background: var-get($theme, 'track-hover-color');
     }
 }
 
-[part='track'] {
+[part~='track'] {
     @include border-radius(rem(4px));
 }
 
-[part='track'],
-[part='fill'],
-[part='inactive'] {
+[part~='track'],
+[part~='fill'],
+[part~='inactive'] {
     height: rem(2px);
     top: initial;
 }
 
-[part='steps'] {
+[part~='steps'] {
     height: rem(2px);
 
     line {
@@ -60,7 +60,7 @@ $thumb-label-height: rem(22px);
     }
 }
 
-[part='tick-label'] {
+[part~='tick-label'] {
     @include type-style('body-2');
 
     color: var-get($theme, 'tick-label-color');
@@ -89,11 +89,11 @@ $thumb-label-height: rem(22px);
 
 :host([disabled]),
 :host(:disabled) {
-    [part='fill'] {
+    [part~='fill'] {
         background: var-get($theme, 'disabled-fill-track-color');
     }
 
-    [part='steps'] {
+    [part~='steps'] {
         color: transparent;
     }
 
@@ -101,11 +101,11 @@ $thumb-label-height: rem(22px);
         border-color: var-get($theme, 'thumb-disabled-border-color');
     }
 
-    [part='tick'] {
+    [part~='tick'] {
         background: var-get($theme, 'disabled-base-track-color');
     }
 
-    [part='tick-label'] {
+    [part~='tick-label'] {
         color: var-get($theme, 'disabled-base-track-color');
     }
 }

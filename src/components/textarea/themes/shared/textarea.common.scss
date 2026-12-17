@@ -69,8 +69,8 @@ textarea {
 }
 
 :host([readonly]) {
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         color: var-get($theme, 'disabled-text-color');
     }
 }
@@ -123,8 +123,8 @@ textarea {
 :host([disabled]) {
     color: var-get($theme, 'disabled-text-color');
 
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         color: var-get($theme, 'disabled-text-color');
         background: inherit;
     }

@@ -56,7 +56,7 @@ $input-theme: input-theme.$material;
         var-get($theme, 'transparency-grid-even')
     )};
 
-    [part='picker'] {
+    [part~='picker'] {
         background: var-get($theme, 'picker-background');
         border-radius: var-get($theme, 'picker-border-radius');
         border: rem(1px) solid var-get($theme, 'picker-border-color');
@@ -92,7 +92,7 @@ $input-theme: input-theme.$material;
         border-end-end-radius: var-get($theme, 'anchor-border-radius');
     }
 
-    [part='label'] {
+    [part~='label'] {
         @include type-style('subtitle-1');
 
         margin-inline-start: var(--_label-spacing);

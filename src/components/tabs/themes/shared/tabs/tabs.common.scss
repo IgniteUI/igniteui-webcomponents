@@ -3,8 +3,8 @@
 
 $theme: $material;
 
-[part='start-scroll-button'],
-[part='end-scroll-button'] {
+[part~='start-scroll-button'],
+[part~='end-scroll-button'] {
     --foreground: #{var-get($theme, 'button-color')};
     --background: #{var-get($theme, 'button-background')};
     --hover-foreground: #{var-get($theme, 'button-hover-color')};

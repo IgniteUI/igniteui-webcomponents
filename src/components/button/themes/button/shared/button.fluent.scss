@@ -35,7 +35,7 @@ $outlined-btn-indent: rem(2px);
     transition-duration: .1s;
 }
 
-[part='base focused'] {
+[part~='base']:where([part~='focused']) {
     &::after {
         content: '';
         position: absolute;
@@ -47,8 +47,8 @@ $outlined-btn-indent: rem(2px);
     }
 }
 
-:host(:not([disabled])[variant='flat']) [part='base focused'],
-:host(:not(:disabled)[variant='flat']) [part='base focused'] {
+:host(:not([disabled])[variant='flat']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='flat']) [part~='base']:where([part~='focused']) {
     &,
     &:hover {
         border: rem(1px) solid var-get($flat-theme, 'active-border-color');
@@ -72,8 +72,8 @@ $outlined-btn-indent: rem(2px);
     }
 }
 
-:host(:not([disabled])[variant='outlined']) [part='base focused'],
-:host(:not(:disabled)[variant='outlined']) [part='base focused'] {
+:host(:not([disabled])[variant='outlined']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='outlined']) [part~='base']:where([part~='focused']) {
     &,
     &:active {
         border: rem(1px) solid var-get($outlined-theme, 'focus-border-color');
@@ -88,8 +88,8 @@ $outlined-btn-indent: rem(2px);
     }
 }
 
-:host(:not([disabled])[variant='contained']) [part='base focused'],
-:host(:not(:disabled)[variant='contained']) [part='base focused'] {
+:host(:not([disabled])[variant='contained']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='contained']) [part~='base']:where([part~='focused']) {
     border: rem(1px) solid var-get($contained-theme, 'active-border-color');
     position: relative;
 
@@ -98,8 +98,8 @@ $outlined-btn-indent: rem(2px);
     }
 }
 
-:host(:not([disabled])[variant='fab']) [part='base focused'],
-:host(:not(:disabled)[variant='fab']) [part='base focused'] {
+:host(:not([disabled])[variant='fab']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='fab']) [part~='base']:where([part~='focused']) {
     border: rem(1px) solid var-get($fab-theme, 'active-border-color');
     position: relative;
 

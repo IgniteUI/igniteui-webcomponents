@@ -44,21 +44,21 @@
     }
 }
 
-[part='label'] {
+[part~='label'] {
     display: inline-block;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
 }
 
-[part='inputs'] {
+[part~='inputs'] {
     display: flex;
     flex-direction: row;
     align-items: flex-end;
     gap: rem(8px)
 }
 
-[part='actions'] {
+[part~='actions'] {
     display: flex;
     justify-content: flex-end;
     padding: pad(rem(8px));
@@ -70,7 +70,7 @@
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     display: flex;;
     align-items: center;
 }

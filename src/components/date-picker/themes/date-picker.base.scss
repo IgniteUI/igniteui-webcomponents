@@ -36,19 +36,19 @@
 }
 
 :host([required]) {
-    [part='label']::after {
+    [part~='label']::after {
         @include required-asterisk();
     }
 }
 
-[part='label'] {
+[part~='label'] {
     display: block;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
 }
 
-[part='actions'] {
+[part~='actions'] {
     display: flex;
     justify-content: flex-end;
     padding: pad(rem(8px));

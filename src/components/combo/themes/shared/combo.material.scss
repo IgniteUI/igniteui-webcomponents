@@ -34,7 +34,7 @@ $dropdown-theme: dropdown-theme.$material;
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     background: var-get($dropdown-theme, 'background-color');
     border-radius: var-get($dropdown-theme, 'border-radius');
 
@@ -86,7 +86,7 @@ $dropdown-theme: dropdown-theme.$material;
         background: var(--_toggle-focus-background);
     }
 
-    [part='toggle-icon filled'] {
+    [part~='toggle-icon']:where([part~='filled']) {
         color: var-get($theme, 'toggle-button-foreground-filled');
     }
 }
@@ -96,7 +96,7 @@ $dropdown-theme: dropdown-theme.$material;
         background: var-get($theme, 'toggle-button-background-focus--border');
     }
 
-    [part='toggle-icon filled'] {
+    [part~='toggle-icon']:where([part~='filled']) {
         color: var-get($theme, 'toggle-button-foreground-filled');
     }
 }

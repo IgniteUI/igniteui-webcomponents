@@ -55,8 +55,8 @@ $outlined-theme: $indigo-outlined;
     }
 }
 
-:host(:not([disabled])[variant='flat']) [part='base focused'],
-:host(:not(:disabled)[variant='flat']) [part='base focused'] {
+:host(:not([disabled])[variant='flat']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='flat']) [part~='base']:where([part~='focused']) {
     box-shadow: 0 0 0 rem(3px) var-get($flat-theme, 'shadow-color');
 
     ::slotted(igc-icon) {
@@ -80,8 +80,8 @@ $outlined-theme: $indigo-outlined;
     }
 }
 
-:host(:not([disabled])[variant='outlined']) [part='base focused'],
-:host(:not(:disabled)[variant='outlined']) [part='base focused'] {
+:host(:not([disabled])[variant='outlined']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='outlined']) [part~='base']:where([part~='focused']) {
     box-shadow: 0 0 0 rem(3px) var-get($outlined-theme, 'shadow-color');
 
     ::slotted(igc-icon) {
@@ -110,8 +110,8 @@ $outlined-theme: $indigo-outlined;
     }
 }
 
-:host(:not([disabled])[variant='contained']) [part='base focused'],
-:host(:not(:disabled)[variant='contained']) [part='base focused'] {
+:host(:not([disabled])[variant='contained']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='contained']) [part~='base']:where([part~='focused']) {
     box-shadow: 0 0 0 rem(3px) var-get($contained-theme, 'shadow-color');
 
     ::slotted(igc-icon) {
@@ -143,8 +143,8 @@ $outlined-theme: $indigo-outlined;
     }
 }
 
-:host(:not([disabled])[variant='fab']) [part='base focused'],
-:host(:not(:disabled)[variant='fab']) [part='base focused'] {
+:host(:not([disabled])[variant='fab']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='fab']) [part~='base']:where([part~='focused']) {
     box-shadow: 0 0 0 rem(3px) var-get($fab-theme, 'shadow-color');
 
     ::slotted(igc-icon) {

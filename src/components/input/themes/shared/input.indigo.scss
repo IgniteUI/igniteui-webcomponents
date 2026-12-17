@@ -26,8 +26,8 @@ $transition-duration: .25s;
         grid-auto-rows: minmax(rem(15px), auto);
     }
 
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         // transition-duration is needed here because of a bug in safari
         // https://github.com/IgniteUI/igniteui-webcomponents/pull/881
         @include with-motion() {
@@ -45,7 +45,7 @@ $transition-duration: .25s;
         }
     }
 
-    [part='prefix'] {
+    [part~='prefix'] {
         border-start-start-radius: var-get($theme, 'box-border-radius');
         grid-area: 1 / 1;
 
@@ -54,7 +54,7 @@ $transition-duration: .25s;
         }
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         border-start-end-radius: var-get($theme, 'box-border-radius');
         grid-area: 1 / 3;
 
@@ -70,7 +70,7 @@ $transition-duration: .25s;
         margin-block-end: rem(4px);
     }
 
-    [part='label']:has(+ [part~='filled']) {
+    [part~='label']:has(+ [part~='filled']) {
         color: var-get($theme, 'filled-secondary-color');
     }
 
@@ -149,8 +149,8 @@ $transition-duration: .25s;
 }
 
 :host(:focus-within) {
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         // transition-duration is needed here because of a bug in safari
         // https://github.com/IgniteUI/igniteui-webcomponents/pull/881
         @include with-motion() {
@@ -164,7 +164,7 @@ $transition-duration: .25s;
         }
     }
 
-    [part='label'] {
+    [part~='label'] {
         color: var-get($theme, 'focused-secondary-color');
     }
 }
@@ -237,9 +237,9 @@ $transition-duration: .25s;
         border-color: var-get($theme, 'disabled-bottom-line-color');
     }
 
-    [part='prefix'],
-    [part='suffix'],
-    [part='label'],
+    [part~='prefix'],
+    [part~='suffix'],
+    [part~='label'],
     [part~='input'],
     ::part(helper-text) {
         color: var-get($theme, 'disabled-text-color');

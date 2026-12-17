@@ -29,7 +29,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     border: var-get($dropdown-theme, 'border-width') solid
         var-get($dropdown-theme, 'border-color');
     background: var-get($dropdown-theme, 'background-color');
@@ -73,7 +73,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
         border-radius: 0;
     }
 
-    [part='search-input'] {
+    [part~='search-input'] {
         [part~='case-icon'] {
             border-block-end: rem(1px) solid color(gray, 400);
             border-inline: none;
@@ -91,7 +91,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
     }
 }
 
-[part='clear-icon'] {
+[part~='clear-icon'] {
     border-inline-end: rem(1px) solid var-get($input-theme, 'border-color');
 }
 

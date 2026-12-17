@@ -17,12 +17,12 @@ $week-number-radius: var-get($theme, 'week-number-border-radius');
     height: var-get($theme, 'size');
 }
 
-[part='week-number-inner first'] {
+[part~='week-number-inner']:where([part~='first']) {
     border-top-left-radius: $week-number-radius;
     border-top-right-radius: $week-number-radius;
 }
 
-[part='week-number-inner last'] {
+[part~='week-number-inner']:where([part~='last']) {
     border-bottom-left-radius: $week-number-radius;
     border-bottom-right-radius: $week-number-radius;
 }

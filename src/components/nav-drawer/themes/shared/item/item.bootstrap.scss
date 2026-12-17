@@ -10,6 +10,6 @@
     min-width: rem(56px);
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('body-2');
 }

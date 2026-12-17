@@ -134,7 +134,7 @@ four themes in light and dark mode.
 | Change does not show              | `build:styles` did not run, or the filename is outside the glob    |
 | Change is gone after a build      | A `.css.ts` file was edited. Edit the `.scss`.                     |
 | Applies in one theme only         | It is in a theme file, not in `shared/[component].common.scss`     |
-| Part selector stopped matching    | `[part='x']` with a multi-name `partMap`                           |
+| Part selector stopped matching    | `[part='x']` with a multi-name `partMap`. Stylelint rejects it.    |
 | `var-get()` emits nothing         | The key is not in the schema                                       |
 | Dark looks like light             | The dark file is empty, or its entry is missing in `themes.ts`     |
 | Dark repeats the light values     | The dark file uses `diff()`, not `dark-overrides()`                |
