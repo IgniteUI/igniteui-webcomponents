@@ -44,6 +44,11 @@
       "version": "6.0.0",
       "description": "PoC only, real 6.0.0 change: moves igc-tab-panel content into its igc-tab and the tab header into its label",
       "factory": "./6.0.0/tabs-panel-to-tab-content.js"
+    },
+    "native-focus-blur-events": {
+      "version": "5.0.0",
+      "description": "PoC only, real 5.0.0 change: replaces the removed igcFocus and igcBlur events by the native focus and blur",
+      "factory": "./5.0.0/native-focus-blur-events.js"
     }
   }
 }
