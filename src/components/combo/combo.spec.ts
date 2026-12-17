@@ -33,7 +33,6 @@ import {
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
 import {
-  axeReflectedRelationsOptions,
   isFocused,
   keyMicrotasksRunFirst,
   suppressResizeObserverLoopError,
@@ -170,10 +169,8 @@ describe('Combo', () => {
         await elementUpdated(combo);
         await layoutComplete(combo);
 
-        await expect(combo).shadowDom.to.be.accessible(
-          axeReflectedRelationsOptions
-        );
-        await expect(combo).to.be.accessible(axeReflectedRelationsOptions);
+        await expect(combo).shadowDom.to.be.accessible();
+        await expect(combo).to.be.accessible();
       });
 
       it('picks up items appended to the data array in place', async () => {
@@ -2318,10 +2315,8 @@ describe('Combo', () => {
     });
 
     it('is accessible.', async () => {
-      await expect(combo).shadowDom.to.be.accessible(
-        axeReflectedRelationsOptions
-      );
-      await expect(combo).to.be.accessible(axeReflectedRelationsOptions);
+      await expect(combo).shadowDom.to.be.accessible();
+      await expect(combo).to.be.accessible();
     });
 
     it('moves with Tab from the search input through the header, the list and the footer', async () => {

@@ -42,8 +42,8 @@ type ElementInternalsConfig = {
    * content attribute of the host element.
    *
    * @remarks
-   * Workaround: axe reads content attributes only and does not see
-   * `ElementInternals` ARIA. A `role` attribute from the author always wins.
+   * For an axe run without the hook of `axe-internals.spec.ts`, such as one in
+   * an app. A `role` attribute from the author always wins.
    */
   reflectRole?: boolean;
   /**
@@ -353,6 +353,16 @@ export function internalsOf(
   element: Element
 ): ElementInternalsController | undefined {
   return registry.get(element);
+}
+
+/**
+ * The `ElementInternals` of `element`, or `undefined`, for the axe hook in
+ * `axe-internals.spec.ts`. The package entry point must not export it.
+ */
+export function elementInternalsOf(
+  element: Element
+): ElementInternals | undefined {
+  return registry.get(element)?.['_internals'];
 }
 
 /** The role of `element`, from its attribute, else from the internals of a library component. */

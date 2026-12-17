@@ -11,6 +11,7 @@ import {
 } from 'igniteui-i18n-resources';
 import { type CSSResult, html } from 'lit';
 import { action } from 'storybook/actions';
+import '../src/internals/testing/axe-internals.spec.js';
 import { configureTheme } from '../src/theming/config.js';
 import { THEME_VARIANTS, THEMES } from '../src/theming/types.js';
 

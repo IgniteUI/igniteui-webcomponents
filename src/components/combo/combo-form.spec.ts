@@ -9,10 +9,7 @@ import {
   openComboPopover,
 } from '#internals/testing/combo.spec.js';
 import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spec.js';
-import {
-  axeReflectedRelationsOptions,
-  suppressResizeObserverLoopError,
-} from '#internals/testing/helpers.spec.js';
+import { suppressResizeObserverLoopError } from '#internals/testing/helpers.spec.js';
 import { simulateBlur } from '#internals/testing/simulate.spec.js';
 import {
   runValidationContainerTests,
@@ -234,10 +231,8 @@ describe('Combo', () => {
       await elementUpdated(spec.element);
       expect(spec.element.invalid).to.be.true;
 
-      await expect(spec.element).shadowDom.to.be.accessible(
-        axeReflectedRelationsOptions
-      );
-      await expect(spec.element).to.be.accessible(axeReflectedRelationsOptions);
+      await expect(spec.element).shadowDom.to.be.accessible();
+      await expect(spec.element).to.be.accessible();
     });
   });
 

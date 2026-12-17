@@ -563,8 +563,9 @@ WCAG 2.1 Level AA.
   this._internals.setARIA({ ariaExpanded: `${this.open}` });
   ```
 
-- If tooling that reads only content attributes (such as axe) must see the role, set
-  `reflectRole: true`. Do not write `this.role = '…'`. The controller writes the role
+- If tooling that reads only content attributes must see the role, set `reflectRole: true`.
+  axe in an application is such a tool. The specs and Storybook let axe read the internals
+  through `src/internals/testing/axe-internals.spec.ts`. Do not write `this.role = '…'`. The controller writes the role
   attribute on connect and on each `setARIA()` role change. It does not override a `role`
   attribute that the author sets.
 - To reach the internals of another component (composite hosts, specs), use `internalsOf()`.
@@ -678,9 +679,6 @@ Testing cross-root ARIA:
   For other components, use `runHostAriaTests` from `src/internals/testing/host-aria.spec.ts`.
 - Check reflected relations by identity (`input.ariaControlsElements[0] === list`), not by
   the attribute. Reflection clears the attribute.
-- For the same reason, axe reports `aria-required-attr` for `aria-controls` on
-  `role="combobox"` editors. Suppress only that rule with `axeReflectedRelationsOptions` from
-  `#internals/testing/helpers.spec.js`, next to a test that checks the real relation.
 
 ## Testing
 

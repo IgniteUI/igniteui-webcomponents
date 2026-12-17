@@ -16,7 +16,7 @@ import {
 } from '#internals/controllers/internals.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
-  axeListInternalsRolesOptions,
+  axeTitleOnlyNameOptions,
   clickWithMouse,
   hoverWithMouse,
   isFocused,
@@ -320,9 +320,11 @@ describe('List', () => {
       });
 
       it('is accessible', async () => {
-        await expect(list).to.be.accessible();
-        await expect(list).shadowDom.to.be.accessible();
-        await expect(items[0]).shadowDom.to.be.accessible();
+        await expect(list).to.be.accessible(axeTitleOnlyNameOptions);
+        await expect(list).shadowDom.to.be.accessible(axeTitleOnlyNameOptions);
+        await expect(items[0]).shadowDom.to.be.accessible(
+          axeTitleOnlyNameOptions
+        );
       });
     });
 
@@ -717,10 +719,8 @@ describe('List', () => {
       });
 
       it('is accessible', async () => {
-        await expect(list).to.be.accessible(axeListInternalsRolesOptions);
-        await expect(list).shadowDom.to.be.accessible(
-          axeListInternalsRolesOptions
-        );
+        await expect(list).to.be.accessible();
+        await expect(list).shadowDom.to.be.accessible();
         expect(aria(list, 'role')).to.equal('listbox');
       });
     });
@@ -1192,13 +1192,9 @@ describe('List', () => {
       });
 
       it('is accessible', async () => {
-        await expect(list).to.be.accessible(axeListInternalsRolesOptions);
-        await expect(list).shadowDom.to.be.accessible(
-          axeListInternalsRolesOptions
-        );
-        await expect(items[0]).shadowDom.to.be.accessible(
-          axeListInternalsRolesOptions
-        );
+        await expect(list).to.be.accessible();
+        await expect(list).shadowDom.to.be.accessible();
+        await expect(items[0]).shadowDom.to.be.accessible();
       });
     });
 

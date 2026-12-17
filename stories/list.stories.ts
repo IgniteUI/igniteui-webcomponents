@@ -64,11 +64,12 @@ const metadata: Meta<IgcListComponent> = {
   title: 'List',
   component: 'igc-list',
   parameters: {
-    // A list with navigation sets its roles through ElementInternals, which axe
-    // does not read, so axe sees a grid cell or the empty option without its
-    // parent. See `axeListInternalsRolesOptions` in the spec helpers.
+    // As `axeTitleOnlyNameOptions` in the specs: the title alone names an item
+    // with navigation, and its subtitle describes it.
     a11y: {
-      config: { rules: [{ id: 'aria-required-parent', enabled: false }] },
+      config: {
+        rules: [{ id: 'label-content-name-mismatch', enabled: false }],
+      },
     },
   },
 };
