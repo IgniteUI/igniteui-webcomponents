@@ -362,9 +362,9 @@ The detail of `igcSelect` is the new `selected` state of the chip.
 - A theme change fades the colors of the chips.
 - The Bootstrap focus ring is an outline and does not fade. The Bootstrap chip of Ignite UI for Angular draws it
   with `box-shadow`, which fades.
-- An `igc-icon` in a slot of the chip gets the size of the chip, and an `igc-avatar` gets the avatar size of the
-  chip. `--ig-icon-size` and `--ig-size` on the icon, and `--ig-avatar-size` on the avatar, have priority over
-  these sizes. On an ancestor, they do not.
+- An `igc-icon` in a slot of the chip takes its size from the chip, through `--ig-size`, and in Indigo also through
+  `--ig-icon-size`. An `igc-avatar` takes its size through `--ig-avatar-size`. These tokens on the icon or the
+  avatar have priority over the values of the chip. On an ancestor, they do not.
 
 ## Accessibility
 

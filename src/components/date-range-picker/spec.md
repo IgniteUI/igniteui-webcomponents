@@ -1128,8 +1128,9 @@ The groups run in each layout:
   range itself, through `value`. The selected range stays unconfirmed: after a new open, Done reports it and Cancel or
   <kbd>Escape</kbd> restores the range from before it.
 - `clear()` acts like the clear icon: the picker reports the clear with `igcChange`, although it is a method call.
-- An `igc-icon` in a `prefix` or `suffix` slot gets the size of the picker. `--ig-icon-size` and `--ig-size` on the
-  icon have priority over this size. On an ancestor, they do not.
+- An `igc-icon` in a `prefix` or `suffix` slot takes its size from the picker, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the picker. On an
+  ancestor, they do not.
 
 ## Accessibility
 

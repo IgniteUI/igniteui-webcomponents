@@ -3,7 +3,7 @@ import {
   expect,
   fixture,
   html,
-  nextFrame,
+  unsafeStatic,
 } from '@open-wc/testing';
 import { resetMouse, sendMouse } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
@@ -12,25 +12,27 @@ import {
   definedTags,
   fixtureTag,
 } from '#internals/testing/defined-tags.spec.js';
-import { hoverWithMouse } from '#internals/testing/helpers.spec.js';
+import { enterState } from '#internals/testing/helpers.spec.js';
 import { withTheme } from '#internals/testing/motion.spec.js';
 import { configureTheme } from '#theming/config.js';
 import { type Theme, THEMES } from '#theming/types.js';
 import { registerIconFromText } from './icon/icon.registry.js';
 import type IgcListItemComponent from './list/list-item.js';
 
-/** A state of the parent: how to enter it, and the check that it is entered. */
 interface ParentState {
   enter: (container: HTMLElement) => Promise<void>;
   entered: (container: HTMLElement) => boolean;
+  /** Undoes what `enter` changed outside the fixture, such as the mouse. */
+  leave?: () => Promise<void>;
 }
 
 /**
- * A component rule that styles a slotted child. A token that the app sets on
- * the child must win over the value of the rule.
+ * The child value with the token on an ancestor of the parent: the token, the
+ * parent value, or `same` when the parent follows the token too (not checked).
  */
+type AncestorResult = 'token' | 'parent' | 'same';
+
 interface SlottedToken {
-  /** Names the case in the test titles. */
   name: string;
   /** The parent with the child in its slot. `style` goes on the child. */
   render: (style: string) => TemplateResult;
@@ -38,21 +40,14 @@ interface SlottedToken {
   read: (container: HTMLElement) => string;
   token: string;
   value: string;
-  /**
-   * Whether a token set on an ancestor of the parent also wins, or the parent
-   * value stays. `null` when the parent follows the ancestor token too, so
-   * both give the same value.
-   */
-  ancestorWins: boolean | null;
-  /** The themes with a parent rule for the value. The ancestor check runs in these. */
-  themes: readonly Theme[];
-  /** States of the parent that change the value of its rule. */
-  states: Record<string, ParentState>;
+  ancestor: AncestorResult;
+  /** The themes with a parent rule for the value, for the ancestor check. All by default. */
+  themes?: readonly Theme[];
+  /** States of the parent, other than idle, that change the value of its rule. */
+  states?: Record<string, ParentState>;
 }
 
-const IDLE: Record<string, ParentState> = {
-  idle: { enter: async () => {}, entered: () => true },
-};
+const IDLE: ParentState = { enter: async () => {}, entered: () => true };
 
 const ICON_COLLECTION = 'slotted-tokens';
 
@@ -69,6 +64,16 @@ function iconOf(container: HTMLElement): HTMLElement {
   return container.querySelector('igc-icon')!;
 }
 
+function iconSvgOf(container: HTMLElement): SVGSVGElement {
+  return iconOf(container).shadowRoot!.querySelector('svg')!;
+}
+
+function avatarBaseOf(container: HTMLElement): HTMLElement {
+  return container
+    .querySelector('igc-avatar')!
+    .shadowRoot!.querySelector('[part~="base"]')!;
+}
+
 function listItemOf(container: HTMLElement): IgcListItemComponent {
   return container.querySelector('igc-list-item')!;
 }
@@ -76,63 +81,63 @@ function listItemOf(container: HTMLElement): IgcListItemComponent {
 /** The parent of a size case. `host` is the style of the parent element. */
 type Parent = (child: TemplateResult, host: string) => TemplateResult;
 
+/** A parent with the child, then `text`, as its content. */
+function wrap(tag: string, text = ''): Parent {
+  const parent = unsafeStatic(tag);
+  return (child, host) =>
+    html`<${parent} style=${host}>${child}${text}</${parent}>`;
+}
+
 const PARENTS = {
-  badge: (child, host) => html`<igc-badge style=${host}>${child}</igc-badge>`,
-  button: (child, host) =>
-    html`<igc-button style=${host}>${child}Button</igc-button>`,
+  badge: wrap('igc-badge'),
+  button: wrap('igc-button', 'Button'),
   buttonGroup: (child, host) =>
     html`<igc-button-group style=${host}>
       <igc-toggle-button value="a">${child}</igc-toggle-button>
     </igc-button-group>`,
-  chip: (child, host) => html`<igc-chip style=${host}>${child}Chip</igc-chip>`,
-  combo: (child, host) => html`<igc-combo style=${host}>${child}</igc-combo>`,
-  datePicker: (child, host) =>
-    html`<igc-date-picker style=${host}>${child}</igc-date-picker>`,
-  dateRangePicker: (child, host) =>
-    html`<igc-date-range-picker style=${host}>${child}</igc-date-range-picker>`,
-  dropdownItem: (child, host) =>
-    html`<igc-dropdown-item style=${host}>${child}Item</igc-dropdown-item>`,
-  input: (child, host) => html`<igc-input style=${host}>${child}</igc-input>`,
-  select: (child, host) =>
-    html`<igc-select style=${host}>${child}</igc-select>`,
+  chip: wrap('igc-chip', 'Chip'),
+  combo: wrap('igc-combo'),
+  datePicker: wrap('igc-date-picker'),
+  dateRangePicker: wrap('igc-date-range-picker'),
+  dropdownItem: wrap('igc-dropdown-item', 'Item'),
+  input: wrap('igc-input'),
+  select: wrap('igc-select'),
   tab: (child, host) =>
     html`<igc-tabs style=${host}>
       <igc-tab>${child}<span slot="label">Tab</span></igc-tab>
     </igc-tabs>`,
-  textarea: (child, host) =>
-    html`<igc-textarea style=${host}>${child}</igc-textarea>`,
+  textarea: wrap('igc-textarea'),
 } satisfies Record<string, Parent>;
 
 /** `--ig-icon-size` on an icon in `slot` of the parent, which sets the size in `themes`. */
-function iconSize(
+function igIconSizeCase(
   name: string,
   parent: Parent,
   slot?: string,
-  themes: readonly Theme[] = THEMES
+  themes?: readonly Theme[]
 ): SlottedToken {
   return {
-    name: `${name} icon size`,
+    name: `${name} icon --ig-icon-size`,
     render: (style) => parent(icon(style, slot), ''),
-    read: (container) =>
-      getComputedStyle(iconOf(container).shadowRoot!.querySelector('svg')!)
-        .fontSize,
+    read: (container) => getComputedStyle(iconSvgOf(container)).fontSize,
     token: '--ig-icon-size',
     value: '40px',
-    ancestorWins: false,
+    ancestor: 'parent',
     themes,
-    states: IDLE,
   };
 }
 
 /**
  * `--ig-size` on an icon in `slot` of the parent. The parent is small, so its
- * rule gives another size than the token.
+ * rule gives another size than the token. The icon reads `--ig-size` into
+ * `--component-size`, and the public token stays intact under the old rules,
+ * so the case reads `--component-size`.
  */
-function iconScale(
+function igSizeCase(
   name: string,
   parent: Parent,
   slot?: string,
-  ancestorWins: boolean | null = null
+  ancestor: AncestorResult = 'same'
 ): SlottedToken {
   return {
     name: `${name} icon --ig-size`,
@@ -143,11 +148,15 @@ function iconScale(
         .trim(),
     token: '--ig-size',
     value: '3',
-    ancestorWins,
-    themes: THEMES,
-    states: IDLE,
+    ancestor,
   };
 }
+
+const HOVERED: ParentState = {
+  enter: (container) => enterState('hovered', listItemOf(container)),
+  entered: (container) => listItemOf(container).matches(':hover'),
+  leave: resetMouse,
+};
 
 const CASES: SlottedToken[] = [
   {
@@ -164,20 +173,16 @@ const CASES: SlottedToken[] = [
     read: (container) => getComputedStyle(iconOf(container)).color,
     token: '--ig-avatar-icon-color',
     value: 'rgb(255, 0, 255)',
-    ancestorWins: true,
-    themes: THEMES,
+    ancestor: 'token',
     states: {
-      ...IDLE,
-      hovered: {
-        enter: (container) => hoverWithMouse(listItemOf(container)),
-        entered: (container) => listItemOf(container).matches(':hover'),
-      },
+      hovered: HOVERED,
       active: {
         enter: async (container) => {
-          await hoverWithMouse(listItemOf(container));
+          await HOVERED.enter(container);
           await sendMouse({ type: 'down' });
         },
         entered: (container) => listItemOf(container).matches(':active'),
+        leave: resetMouse,
       },
       selected: {
         enter: async (container) => {
@@ -190,7 +195,7 @@ const CASES: SlottedToken[] = [
     },
   },
   {
-    name: 'Chip avatar size',
+    name: 'Chip avatar --ig-avatar-size',
     render: (style) =>
       PARENTS.chip(
         html`<igc-avatar
@@ -200,48 +205,43 @@ const CASES: SlottedToken[] = [
         ></igc-avatar>`,
         ''
       ),
-    read: (container) =>
-      getComputedStyle(
-        container
-          .querySelector('igc-avatar')!
-          .shadowRoot!.querySelector('[part~="base"]')!
-      ).width,
+    read: (container) => getComputedStyle(avatarBaseOf(container)).width,
     token: '--ig-avatar-size',
     value: '40px',
-    ancestorWins: false,
-    themes: THEMES,
-    states: IDLE,
+    ancestor: 'parent',
   },
-  iconSize('Badge', PARENTS.badge),
-  iconSize('Button group', PARENTS.buttonGroup),
-  iconSize('Chip', PARENTS.chip, 'prefix', ['indigo']),
-  iconSize('Combo', PARENTS.combo, 'prefix', ['indigo']),
-  iconSize('Date picker', PARENTS.datePicker, 'prefix', ['indigo']),
-  iconSize('Date range picker', PARENTS.dateRangePicker, 'prefix', ['indigo']),
-  iconSize('Dropdown item', PARENTS.dropdownItem, 'prefix', [
+  igIconSizeCase('Badge', PARENTS.badge),
+  igIconSizeCase('Button group', PARENTS.buttonGroup),
+  igIconSizeCase('Chip', PARENTS.chip, 'prefix', ['indigo']),
+  igIconSizeCase('Combo', PARENTS.combo, 'prefix', ['indigo']),
+  igIconSizeCase('Date picker', PARENTS.datePicker, 'prefix', ['indigo']),
+  igIconSizeCase('Date range picker', PARENTS.dateRangePicker, 'prefix', [
+    'indigo',
+  ]),
+  igIconSizeCase('Dropdown item', PARENTS.dropdownItem, 'prefix', [
     'bootstrap',
     'indigo',
   ]),
-  iconSize('Input', PARENTS.input, 'prefix', ['indigo']),
-  iconSize('Select', PARENTS.select, 'prefix', ['indigo']),
-  iconSize('Tab', PARENTS.tab, 'prefix', ['material']),
-  iconSize('Textarea', PARENTS.textarea, 'prefix', ['indigo']),
-  iconScale('Badge', PARENTS.badge),
-  iconScale('Button', PARENTS.button, 'prefix', false),
-  iconScale('Chip', PARENTS.chip, 'prefix'),
-  iconScale('Combo', PARENTS.combo, 'prefix'),
-  iconScale('Date picker', PARENTS.datePicker, 'prefix'),
-  iconScale('Date range picker', PARENTS.dateRangePicker, 'prefix'),
-  iconScale('Dropdown item prefix', PARENTS.dropdownItem, 'prefix'),
-  iconScale('Dropdown item suffix', PARENTS.dropdownItem, 'suffix'),
-  iconScale('Input', PARENTS.input, 'prefix'),
+  igIconSizeCase('Input', PARENTS.input, 'prefix', ['indigo']),
+  igIconSizeCase('Select', PARENTS.select, 'prefix', ['indigo']),
+  igIconSizeCase('Tab', PARENTS.tab, 'prefix', ['material']),
+  igIconSizeCase('Textarea', PARENTS.textarea, 'prefix', ['indigo']),
+  igSizeCase('Badge', PARENTS.badge),
+  igSizeCase('Button', PARENTS.button, 'prefix', 'parent'),
+  igSizeCase('Chip', PARENTS.chip, 'prefix'),
+  igSizeCase('Combo', PARENTS.combo, 'prefix'),
+  igSizeCase('Date picker', PARENTS.datePicker, 'prefix'),
+  igSizeCase('Date range picker', PARENTS.dateRangePicker, 'prefix'),
+  igSizeCase('Dropdown item prefix', PARENTS.dropdownItem, 'prefix'),
+  igSizeCase('Dropdown item suffix', PARENTS.dropdownItem, 'suffix'),
+  igSizeCase('Input', PARENTS.input, 'prefix'),
 ];
 
 /**
  * The `::slotted()` rules that keep a private variable of the child, with the
  * reason. The key is `<tag> ::slotted(<argument>) <property>`.
  */
-const KEPT = new Map([
+const KEPT_PRIVATE_RULES = new Map([
   [
     'igc-rating-symbol ::slotted(igc-icon) --size',
     'The partial value clips the symbol box, so the icon has the symbol size.',
@@ -277,6 +277,11 @@ function* styleRules(rules: CSSRuleList): Generator<CSSStyleRule> {
   }
 }
 
+/** How `char` changes the parenthesis depth of a selector. */
+function depthChange(char: string): number {
+  return char === '(' ? 1 : char === ')' ? -1 : 0;
+}
+
 /** Splits a selector list at its top-level commas. */
 function selectorsOf(selectorText: string): string[] {
   const selectors: string[] = [];
@@ -284,10 +289,9 @@ function selectorsOf(selectorText: string): string[] {
   let start = 0;
 
   for (let i = 0; i < selectorText.length; i++) {
-    const char = selectorText[i];
-    depth += char === '(' ? 1 : char === ')' ? -1 : 0;
+    depth += depthChange(selectorText[i]);
 
-    if (char === ',' && depth === 0) {
+    if (selectorText[i] === ',' && depth === 0) {
       selectors.push(selectorText.slice(start, i).trim());
       start = i + 1;
     }
@@ -307,7 +311,7 @@ function slottedArgument(selector: string): string | null {
   let depth = 0;
 
   for (let i = start + '::slotted'.length; i < selector.length; i++) {
-    depth += selector[i] === '(' ? 1 : selector[i] === ')' ? -1 : 0;
+    depth += depthChange(selector[i]);
 
     if (depth === 0) {
       return selector.slice(start + '::slotted('.length, i);
@@ -317,7 +321,6 @@ function slottedArgument(selector: string): string | null {
   return null;
 }
 
-/** The custom properties that a style rule sets, with their values. */
 function customProperties(rule: CSSStyleRule): [string, string][] {
   return [...rule.style]
     .filter((property) => property.startsWith('--'))
@@ -341,10 +344,13 @@ function scanStyles(
 
   for (const sheet of root.adoptedStyleSheets) {
     for (const rule of styleRules(sheet.cssRules)) {
+      const properties = customProperties(rule);
+
       for (const selector of selectorsOf(rule.selectorText)) {
         const argument = slottedArgument(selector);
+        const isHost = selector.startsWith(':host') && !selector.includes(' ');
 
-        for (const [property, value] of customProperties(rule)) {
+        for (const [property, value] of properties) {
           if (argument !== null && !property.startsWith('--ig-')) {
             slotted.push({
               key: `${tag} ::slotted(${argument}) ${property}`,
@@ -354,14 +360,10 @@ function scanStyles(
             });
           }
 
-          // `css-vars-from-theme()` reads each token into a private variable on the host.
+          // A host variable that reads a token, as `css-vars-from-theme()` and `--component-size` do.
           const token = /^var\((--ig-[\w-]+)/.exec(value.trim())?.[1];
 
-          if (
-            selector.startsWith(':host') &&
-            !selector.includes(' ') &&
-            token
-          ) {
+          if (isHost && token) {
             tokens.set(property, token);
           }
         }
@@ -387,47 +389,50 @@ describe('Slotted tokens', () => {
     );
   });
 
-  afterEach(async () => {
-    await sendMouse({ type: 'up' });
-    await resetMouse();
-  });
-
   for (const theme of THEMES) {
     describe(`${theme} theme`, () => {
-      for (const row of CASES) {
-        for (const [state, { enter, entered }] of Object.entries(row.states)) {
-          it(`${row.name}: a token on the child wins (${state})`, () =>
+      for (const tokenCase of CASES) {
+        const states = { idle: IDLE, ...tokenCase.states };
+
+        for (const [state, { enter, entered, leave }] of Object.entries(
+          states
+        )) {
+          it(`${tokenCase.name}: a token on the child wins (${state})`, () =>
             withTheme(theme, async () => {
               const container = await fixture<HTMLElement>(
-                row.render(`${row.token}: ${row.value}`)
+                tokenCase.render(`${tokenCase.token}: ${tokenCase.value}`)
               );
 
-              await nextFrame();
-              await enter(container);
+              try {
+                await enter(container);
 
-              expect(entered(container), state).to.be.true;
-              expect(row.read(container)).to.equal(row.value);
+                expect(entered(container), state).to.be.true;
+                expect(tokenCase.read(container)).to.equal(tokenCase.value);
+              } finally {
+                await leave?.();
+              }
             }));
         }
 
-        if (row.ancestorWins === null || !row.themes.includes(theme)) {
+        if (
+          tokenCase.ancestor === 'same' ||
+          !(tokenCase.themes ?? THEMES).includes(theme)
+        ) {
           continue;
         }
 
-        it(`${row.name}: a token on an ancestor ${row.ancestorWins ? 'wins' : 'keeps the parent value'}`, () =>
+        it(`${tokenCase.name}: a token on an ancestor ${tokenCase.ancestor === 'token' ? 'wins' : 'keeps the parent value'}`, () =>
           withTheme(theme, async () => {
             const container = await fixture<HTMLElement>(
-              html`<div style=${`${row.token}: ${row.value}`}>
-                ${row.render('')}
+              html`<div style=${`${tokenCase.token}: ${tokenCase.value}`}>
+                ${tokenCase.render('')}
               </div>`
             );
 
-            await nextFrame();
-
-            if (row.ancestorWins) {
-              expect(row.read(container)).to.equal(row.value);
+            if (tokenCase.ancestor === 'token') {
+              expect(tokenCase.read(container)).to.equal(tokenCase.value);
             } else {
-              expect(row.read(container)).to.not.equal(row.value);
+              expect(tokenCase.read(container)).to.not.equal(tokenCase.value);
             }
           }));
       }
@@ -443,23 +448,22 @@ describe('Slotted tokens', () => {
             </igc-rating>
           `);
 
-          await nextFrame();
-
           const symbol = rating.querySelector('igc-rating-symbol')!;
-          const { fontSize } = getComputedStyle(
-            iconOf(rating).shadowRoot!.querySelector('svg')!
-          );
+          const { fontSize } = getComputedStyle(iconSvgOf(rating));
 
           expect(fontSize).to.not.equal('40px');
           expect(fontSize).to.equal(getComputedStyle(symbol).width);
         }));
 
-      it('no component rule hides a token of a slotted child', async () => {
-        configureTheme(theme);
+      describe('Scan', () => {
+        // No palette: it changes the layout, and the mount of every tag then
+        // raises a ResizeObserver loop error.
+        before(() => configureTheme(theme));
+        after(() => configureTheme('bootstrap'));
 
-        try {
+        it('no component rule hides a token of a slotted child', async () => {
           const slotted: SlottedDeclaration[] = [];
-          const tokens = new Map<string, Map<string, string>>();
+          const tokensByTag = new Map<string, Map<string, string>>();
 
           for (const tag of tags) {
             const { element } = await fixtureTag(tag);
@@ -467,33 +471,33 @@ describe('Slotted tokens', () => {
             if (element.shadowRoot) {
               const scan = scanStyles(tag, element.shadowRoot);
               slotted.push(...scan.slotted);
-              tokens.set(tag, scan.tokens);
+              tokensByTag.set(tag, scan.tokens);
             }
           }
 
-          const anyChild = [...tokens.values()];
+          const everyChildTokens = [...tokensByTag.values()];
           const hidden = slotted.filter(({ key, child, property, value }) => {
-            const read = (child ? [tokens.get(child)] : anyChild)
-              .map((map) => map?.get(property))
+            const childTokens = (
+              child ? [tokensByTag.get(child)] : everyChildTokens
+            )
+              .map((tokens) => tokens?.get(property))
               .filter((token) => token !== undefined);
 
             return (
-              read.length > 0 &&
-              !read.some((token) => value.includes(`var(${token}`)) &&
-              !KEPT.has(key)
+              childTokens.length > 0 &&
+              !childTokens.some((token) => value.includes(`var(${token}`)) &&
+              !KEPT_PRIVATE_RULES.has(key)
             );
           });
 
-          const kept = new Set(slotted.map(({ key }) => key));
+          const found = new Set(slotted.map(({ key }) => key));
 
           expect(hidden.map(({ key }) => key)).to.eql([]);
           expect(
-            [...KEPT.keys()].filter((key) => !kept.has(key)),
-            'stale KEPT entries'
+            [...KEPT_PRIVATE_RULES.keys()].filter((key) => !found.has(key)),
+            'stale KEPT_PRIVATE_RULES entries'
           ).to.eql([]);
-        } finally {
-          configureTheme('bootstrap');
-        }
+        });
       });
     });
   }

@@ -476,8 +476,8 @@ button in a group are scenarios 60-62 of the [button group](../button-group/spec
 - An icon button that shows only an icon needs an `aria-label` of its own.
 - The host `aria-controls`, `aria-labelledby` and `aria-describedby` resolve when the button renders. A referenced
   element that is added after the host attribute takes effect at the next render.
-- An `igc-icon` in a slot of the button gets the small size, or the medium size in Indigo. `--ig-size` on the icon
-  has priority over this size. On an ancestor, it does not.
+- An `igc-icon` in a slot of the button takes the small size, or the medium size in Indigo, through `--ig-size`.
+  `--ig-size` on the icon has priority over this value. On an ancestor, it does not.
 
 ## Accessibility
 

@@ -39,15 +39,14 @@
 }
 
 [name='prefix']::slotted(*) {
-    // Only the Bootstrap dropdown and the select set --dropdown-size. Without it,
-    // the content keeps the small size, as before.
-    --ig-size: var(--dropdown-size, 1);
+    // Only the Bootstrap dropdown and the select set --dropdown-size.
+    --ig-size: var(--dropdown-size, var(--ig-size-small, 1));
 
     margin-inline-end: pad-inline(rem(8px));
 }
 
 [name='suffix']::slotted(*) {
-    --ig-size: var(--dropdown-size, 1);
+    --ig-size: var(--dropdown-size, var(--ig-size-small, 1));
 
     margin-inline-start: pad-inline(rem(8px));
 }

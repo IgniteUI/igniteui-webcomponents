@@ -759,8 +759,9 @@ a change of `readOnly` from code shows at once.
 - While a change from code shows at once, the control turns off every transition in its shadow tree and on its
   slotted elements with `!important`. A transition that the app sets with `::part()` or on slotted content does not
   run in those frames either. The transitions turn on again in the first frame with no change from code.
-- An `igc-icon` in the `prefix` or `suffix` slot gets the size of the input. `--ig-icon-size` and `--ig-size` on
-  the icon have priority over this size. On an ancestor, they do not.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the input, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the input. On an
+  ancestor, they do not.
 
 ## Accessibility
 

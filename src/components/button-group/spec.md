@@ -679,8 +679,8 @@ Of an `igc-button` member, in the Material theme.
 - Only the group, and a disabled fieldset around it, disable a member. Another disabled ancestor does not.
 - A click on a button without a value emits no `igcChange`, because the value does not change.
 - The browser does not restore the selection on back navigation.
-- An `igc-icon` in a toggle button gets the icon size of the group. `--ig-icon-size` on the icon has priority over
-  this size. On an ancestor, it does not.
+- An `igc-icon` in a toggle button takes its size from the group, through `--ig-icon-size`. `--ig-icon-size` on the
+  icon has priority over this value. On an ancestor, it does not.
 
 ## Accessibility
 

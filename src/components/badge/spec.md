@@ -239,8 +239,8 @@ None applicable.
 - The badge does not position itself; the application positions it, usually against a wrapper that also holds
   the element it marks.
 - The badge is not interactive and emits no events.
-- An `igc-icon` in the badge gets the icon size of the badge. `--ig-icon-size` and `--ig-size` on the icon have
-  priority over this size. On an ancestor, they do not.
+- An `igc-icon` in the badge takes its size from the badge, through `--ig-icon-size` and `--ig-size`. These tokens
+  on the icon have priority over the values of the badge. On an ancestor, they do not.
 
 ## Accessibility
 

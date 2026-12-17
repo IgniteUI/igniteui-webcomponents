@@ -1381,8 +1381,9 @@ In the Material theme.
   item. `select(null)` is the call without an argument.
 - `singleSelect` overrides `selectionCommit`: in single selection, each change applies at once. A change of
   `selectionCommit` or `singleSelect` while the list is open drops the pending selection.
-- An `igc-icon` in the `prefix` or `suffix` slot gets the size of the combo. `--ig-icon-size` and `--ig-size` on
-  the icon have priority over this size. On an ancestor, they do not.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the combo, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the combo. On an
+  ancestor, they do not.
 
 ## Accessibility
 

@@ -507,8 +507,9 @@ properties, the `outlined` and `autofocus` properties, and an axe audit of the c
   Android 141 gives an empty `webkitRelativePath`. When a browser gives no relative paths, the control shows the file
   names.
 - Server-rendered markup does not put the native input in folder mode. The mode applies after hydration.
-- An `igc-icon` in the `prefix` or `suffix` slot gets the size of the input. `--ig-icon-size` and `--ig-size` on
-  the icon have priority over this size. On an ancestor, they do not.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the input, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the input. On an
+  ancestor, they do not.
 
 ## Accessibility
 

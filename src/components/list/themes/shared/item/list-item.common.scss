@@ -27,7 +27,6 @@ $theme: $material;
 [part~='start'] {
     color: var-get($theme, 'item-thumbnail-color');
 
-    // The avatar token, set on the avatar or an ancestor, wins over the item color.
     ::slotted(igc-avatar) {
         --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color')});
     }

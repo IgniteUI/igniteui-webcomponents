@@ -1042,8 +1042,9 @@ No theme fades a read-only field, so no case checks that a change of `readOnly` 
   set before the first render, `inputFormat` takes priority, and after it the last write wins.
 - Only one date and time value is edited per component; ranges are covered by
   [`igc-date-range-picker`](../date-range-picker/spec.md).
-- An `igc-icon` in the `prefix` or `suffix` slot gets the size of the input. `--ig-icon-size` and `--ig-size` on
-  the icon have priority over this size. On an ancestor, they do not.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the input, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the input. On an
+  ancestor, they do not.
 
 ## Accessibility
 
