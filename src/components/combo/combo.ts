@@ -417,7 +417,7 @@ export default class IgcComboComponent<
     }
   }
 
-  public get displayKey() {
+  public get displayKey(): Keys<T> | undefined {
     return this._displayKey ?? this.valueKey;
   }
 

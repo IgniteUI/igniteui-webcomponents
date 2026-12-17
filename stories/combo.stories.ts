@@ -48,8 +48,6 @@ interface City {
 const metadata: Meta<IgcComboComponent> = {
   title: 'Combo',
   component: 'igc-combo',
-  // No manifest type, so docgen gives no control.
-  argTypes: { displayKey: { control: 'text' } },
 };
 
 export default metadata;

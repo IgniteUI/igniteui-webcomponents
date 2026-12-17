@@ -23,10 +23,10 @@ defineComponents(IgcCarouselComponent);
   Whether the carousel has vertical alignment.
 - `indicatorsOrientation`: `'end' | 'start'`. Default: `'end'`. Attribute: `indicators-orientation`.
   The position of the indicator controls (dots).
-- `indicatorsLabelFormat`. Attribute: `indicators-label-format`.
+- `indicatorsLabelFormat`: `string`. Attribute: `indicators-label-format`.
   The format of the `aria-label` of the carousel indicators.
   Each `{0}` changes to the number of the corresponding slide.
-- `slidesLabelFormat`. Attribute: `slides-label-format`.
+- `slidesLabelFormat`: `string`. Attribute: `slides-label-format`.
   The format of the `aria-label` of the carousel slides, and of the label that
   shows when the number of slides is greater than `maximumIndicatorsCount`.
   Each `{0}` changes to the number of the slide, and each `{1}` to the total number of slides.

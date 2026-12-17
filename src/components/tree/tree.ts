@@ -56,7 +56,7 @@ export default class IgcTreeComponent extends I18nMixin(
   public static override styles = [componentBase, styles];
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(IgcTreeComponent, IgcTreeItemComponent);
   }
 

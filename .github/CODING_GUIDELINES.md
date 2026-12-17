@@ -21,6 +21,8 @@
 8. Prefix internal API (properties, methods, getters, setters) with `_`.
 9. Use `readonly` for properties that are not reassigned.
 10. Give functions and methods explicit return types, unless the type is obvious or adds noise.
+    A public getter of a component always has one, and so does a public field whose initializer
+    is an imported constant: without it the manifest has no type, and `npm run check` fails.
 11. Do not use native private fields (`#field`). Use TypeScript `private` with a `_` prefix.
 
 ## Browser Support

@@ -72,11 +72,11 @@ const Slots = setSlots('label');
  * @csspart select - The checkbox of the tree item when selection is enabled.
  */
 export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
-  public static readonly tagName = TREE_ITEM_TAG;
+  public static readonly tagName: 'igc-tree-item' = TREE_ITEM_TAG;
   public static override styles = [hidden, styles, shared];
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(
       IgcTreeItemComponent,
       IgcIconComponent,

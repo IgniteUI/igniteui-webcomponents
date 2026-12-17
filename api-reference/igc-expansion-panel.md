@@ -22,12 +22,19 @@ defineComponents(IgcExpansionPanelComponent);
 
 ## Methods
 
-- `toggle(): `
+- `toggle(): Promise<boolean>`
   Toggles the panel open/close state.
-- `hide(): `
+  Returns `true` when the open state was successfully changed.
+- `hide(): Promise<boolean>`
   Hides the panel content.
-- `show(): `
+  Returns `true` when the panel was successfully closed, or `false` if it was
+  already closed or closing, the transition was superseded by a newer one, or
+  `open` was set to `true` during it.
+- `show(): Promise<boolean>`
   Shows the panel content.
+  Returns `true` when the panel was successfully opened, or `false` if it was
+  already open or opening, the transition was superseded by a newer one, or
+  `open` was set to `false` during it.
 
 ## Events
 

@@ -73,7 +73,7 @@ export default class IgcRangeSliderComponent extends EventEmitterMixin<
   public static readonly tagName = 'igc-range-slider';
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(IgcRangeSliderComponent, ...sliderDependencies);
   }
 
