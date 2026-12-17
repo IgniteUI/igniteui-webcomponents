@@ -297,6 +297,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The tile transitions are styled also with a theme compiled from Sass. The tile manager adds their rules to the document instead of the theme style sheets. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
   - In `hover` resize mode, a resize in Firefox no longer cancels when the pointer leaves the tile.
   - Under a CSS `zoom` on the tile manager or an ancestor, a resize gives the spans that the pointer covers, and the resize ghost snaps to the tracks. The drag ghost shows the content of the tile at its zoom. Before, the spans and the snapping were wrong, a resize could also change the span on the other axis, an auto-placed tile could resize from the first column, and the drag ghost drew the content at the size without the zoom.
+- #### Icon
+  - An outline icon, whose SVG has `fill="none"` on its root, stays an outline. Before, the icon filled its shapes with the text color, so outline icons such as Lucide, Tabler and Heroicons showed as solid shapes. Other icons still take the text color, also when their SVG names a fill color on its root. An SVG with `fill="none"` on its root and no fill or stroke on its shapes now shows nothing, as it does outside the icon. To keep such an icon visible, remove `fill="none"` from its root. [#2724](https://github.com/IgniteUI/igniteui-webcomponents/issues/2724)
 - #### Input
   - A change of `type` updates the validity at once, as on a native input. Before, the validity kept the checks of the old type, such as the email or the number checks, until the next change of the value or a constraint.
 - #### Input, Textarea

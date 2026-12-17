@@ -54,6 +54,9 @@ function toTemplate(icon: SvgIcon): TemplateResult {
  * The component subscribes to the icon registry and updates automatically when icons
  * are registered or references are updated.
  *
+ * A shape with no fill of its own fills with the text color, unless the SVG root has
+ * `fill="none"`, as in outline icons.
+ *
  * @example
  * ```html
  * <!-- Use an icon registered in the default collection -->
