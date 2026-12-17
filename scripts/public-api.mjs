@@ -11,8 +11,8 @@ import report from './report.mjs';
  * Reads the freshly built `custom-elements.json` and the exports of
  * `src/index.ts`, and compares them with the committed `public-api.json`
  * snapshot. A removal or a type change fails; an addition is printed.
- * A public property, attribute or method return without a type fails too: the
- * API docs and the Storybook controls need it.
+ * A public property, attribute, method parameter or method return without a
+ * type fails too: the API docs and the Storybook controls need it.
  *
  * - `node scripts/public-api.mjs` checks against the snapshot.
  * - `node scripts/public-api.mjs --update` rewrites the snapshot.
@@ -137,28 +137,34 @@ function describeElement(declaration) {
 }
 
 /**
- * The public properties, attributes and method returns of an element that have
- * no type.
+ * The public members and attributes of an element that have no type.
  *
  * @param {any} declaration
  * @returns {string[]}
  */
 function untypedEntries(declaration) {
   const tag = declaration.tagName;
+  /** @type {any[]} */
   const members = (declaration.members ?? []).filter(isPublic);
+  /** @type {any[]} */
+  const attributes = declaration.attributes ?? [];
+  const methods = members.filter((m) => m.kind === 'method');
 
   return [
     ...members
-      .filter((/** @type {any} */ m) => m.kind !== 'method' && !m.type?.text)
-      .map((/** @type {any} */ m) => `${tag} property: ${m.name}`),
-    ...members
-      .filter(
-        (/** @type {any} */ m) => m.kind === 'method' && !m.return?.type?.text
-      )
-      .map((/** @type {any} */ m) => `${tag} method return: ${m.name}`),
-    ...(declaration.attributes ?? [])
-      .filter((/** @type {any} */ a) => !a.type?.text)
-      .map((/** @type {any} */ a) => `${tag} attribute: ${a.name}`),
+      .filter((m) => m.kind !== 'method' && !m.type?.text)
+      .map((m) => `${tag} property: ${m.name}`),
+    ...methods.flatMap((m) =>
+      /** @type {any[]} */ (m.parameters ?? [])
+        .filter((p) => !p.type?.text)
+        .map((p) => `${tag} method parameter: ${m.name}(${p.name})`)
+    ),
+    ...methods
+      .filter((m) => !m.return?.type?.text)
+      .map((m) => `${tag} method return: ${m.name}`),
+    ...attributes
+      .filter((a) => !a.type?.text)
+      .map((a) => `${tag} attribute: ${a.name}`),
   ];
 }
 

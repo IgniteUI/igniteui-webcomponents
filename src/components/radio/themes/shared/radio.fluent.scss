@@ -149,14 +149,4 @@ $theme: $fluent;
             background: var-get($theme, 'error-color');
         }
     }
-
-    [part~='focused']:where(:not([part~='base'], [part~='checked'])) [part~='control']:where(:not([part~='checked'])) {
-        &::after {
-            border-color: var-get($theme, 'error-color-hover');
-        }
-
-        &::before {
-            background: var-get($theme, 'error-color');
-        }
-    }
 }

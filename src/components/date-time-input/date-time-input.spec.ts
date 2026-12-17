@@ -2071,7 +2071,7 @@ describe('Date Time Input component', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const now = CalendarDay.today;
       const tomorrow = now.add('day', 1);
       const yesterday = now.add('day', -1);

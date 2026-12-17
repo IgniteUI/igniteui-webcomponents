@@ -520,7 +520,7 @@ describe('Input component', () => {
         `);
       });
 
-      it('', () => {
+      it('checks the step against a decimal step value', () => {
         input.value = '1';
         expect(input.checkValidity()).to.be.true;
 
@@ -1348,7 +1348,7 @@ describe('Input component', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const testParameters: ValidationContainerTestsParams<IgcInputComponent>[] =
         [
           { slots: ['valueMissing'], props: { required: true } },

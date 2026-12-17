@@ -1,9 +1,12 @@
 // @ts-check
 
 /**
- * An oxlint JS plugin (ESLint API). Its `assertion` rule reports an `expect`
- * statement that asserts nothing: `expect(x);`, or a chain that ends on a chai
- * chain word or flag, such as `expect(x).to.be;`. With or without `await`.
+ * An oxlint JS plugin (ESLint API) for the specs.
+ *
+ * - `assertion` reports an `expect` statement that asserts nothing: `expect(x);`,
+ *   or a chain that ends on a chai chain word or flag, such as `expect(x).to.be;`.
+ *   With or without `await`.
+ * - `empty-title` reports an `it` or `describe` with an empty title.
  */
 
 /** The chai language chains and flags. */
@@ -68,6 +71,17 @@ function startsAtExpect(node) {
   return isExpectCall(current);
 }
 
+/** `it`, `describe`, and their `.only` and `.skip` forms. @param {any} callee */
+function isTestOrSuiteCall(callee) {
+  const base =
+    callee.type === 'MemberExpression' &&
+    ['only', 'skip'].includes(callee.property.name)
+      ? callee.object
+      : callee;
+
+  return base.type === 'Identifier' && ['it', 'describe'].includes(base.name);
+}
+
 /** @param {any} expression */
 function vacuousExpectMessage(expression) {
   if (isExpectCall(expression)) {
@@ -104,6 +118,30 @@ export default {
 
             if (message) {
               context.report({ node, message });
+            }
+          },
+        };
+      },
+    },
+    'empty-title': {
+      meta: { type: 'problem' },
+      /** @param {any} context */
+      create(context) {
+        return {
+          /** @param {any} node */
+          CallExpression(node) {
+            const title = node.arguments[0]?.value;
+
+            if (
+              isTestOrSuiteCall(node.callee) &&
+              typeof title === 'string' &&
+              title.trim() === ''
+            ) {
+              context.report({
+                node,
+                message:
+                  'Give the `it` or `describe` a title that says what it checks.',
+              });
             }
           },
         };

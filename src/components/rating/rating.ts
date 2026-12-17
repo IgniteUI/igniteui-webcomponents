@@ -136,10 +136,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   private _symbols: IgcRatingSymbolComponent[] = [];
 
-  @query('[part="symbols"]', true)
+  @query('[part~="symbols"]', true)
   private readonly _symbolsContainer!: HTMLElement;
 
-  @query('[part="base"]', true)
+  @query('[part~="base"]', true)
   private readonly _base!: HTMLElement;
 
   @state()
@@ -436,8 +436,8 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   private _updateProjectedSymbols(): void {
     const ltr = isLTR(this);
-    const partFull = '[part="symbol full"]';
-    const partEmpty = '[part="symbol empty"]';
+    const partFull = '[part~="symbol"][part~="full"]';
+    const partEmpty = '[part~="symbol"][part~="empty"]';
 
     for (const [i, symbol] of this._symbols.entries()) {
       const full = symbol.renderRoot.querySelector<HTMLElement>(partFull);
@@ -478,7 +478,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    * Increments the value of the control by `n` steps multiplied by the
    * step factor.
    */
-  public stepUp(n = 1): void {
+  public stepUp(n: number = 1): void {
     this.value = this._normalize(this.value + n * this.step);
   }
 
@@ -486,7 +486,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    * Decrements the value of the control by `n` steps multiplied by
    * the step factor.
    */
-  public stepDown(n = 1): void {
+  public stepDown(n: number = 1): void {
     this.value = this._normalize(this.value - n * this.step);
   }
 

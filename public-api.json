@@ -3370,8 +3370,8 @@
         "reportValidity": "() => boolean",
         "setCustomValidity": "(message: string) => void",
         "static register": "() => void",
-        "stepDown": "(n: unknown) => void",
-        "stepUp": "(n: unknown) => void"
+        "stepDown": "(n: number) => void",
+        "stepUp": "(n: number) => void"
       },
       "events": {
         "igcChange": "unknown",
@@ -3687,8 +3687,8 @@
         "reportValidity": "() => boolean",
         "setCustomValidity": "(message: string) => void",
         "static register": "() => void",
-        "stepDown": "(stepDecrement: unknown) => void",
-        "stepUp": "(stepIncrement: unknown) => void"
+        "stepDown": "(stepDecrement: number) => void",
+        "stepUp": "(stepIncrement: number) => void"
       },
       "events": {
         "igcChange": "unknown",

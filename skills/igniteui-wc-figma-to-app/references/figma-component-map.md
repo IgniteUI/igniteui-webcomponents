@@ -164,7 +164,7 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Time Picker`       | `<igc-date-time-input>`     | `IgcDateTimeInputComponent`     | `igniteui-webcomponents` | `date-time-input`   | **No dedicated time picker in Web Components** — use a time `input-format` |
 | `_Calendar`          | `<igc-calendar>`            | `IgcCalendarComponent`          | `igniteui-webcomponents` | `calendar`          | `selection` (`single\|multiple\|range`), `value`, `values`, `visible-months`, `week-start`, `show-week-numbers`, `header-orientation` |
 
-> The date pickers are **compound** components. Their dropdown and calendar surfaces use separate themes. For `igc-date-range-picker`, follow the related-theme chain from `theming_get_component_design_tokens({ component: "date-range-picker" })`. For `igc-date-picker`, see [design-token-bridge.md § Step 1](design-token-bridge.md#step-1-use-the-right-theme-key).
+> The date pickers are **compound** components. Their dropdown and calendar surfaces use separate themes. For `igc-date-range-picker`, follow the related-theme chain from `get_component_design_tokens({ component: "date-range-picker" })`. For `igc-date-picker`, see [design-token-bridge.md § Step 1](design-token-bridge.md#step-1-use-the-right-theme-key).
 
 ---
 
@@ -180,7 +180,7 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Breadcrumbs`                     | `<igc-breadcrumbs>` | `IgcBreadcrumbsComponent` | `igniteui-webcomponents` | `breadcrumbs` | `separator`; default slot contains `<igc-breadcrumb>` children; wrap in `<nav aria-label="…">` |
 | `_Breadcrumb`                      | `<igc-breadcrumb>`  | `IgcBreadcrumbComponent`  | `igniteui-webcomponents` | `breadcrumbs` | `current`, `disabled`; slots `prefix`, `suffix`, `separator` |
 
-> A persistent sidebar that is always visible maps to `<igc-nav-drawer position="relative" open>`, not to the modal default. The `navdrawer` design tokens `size` and `size--mini` set the drawer width. They are available as `--ig-nav-drawer-size` (default 15rem) and `--ig-nav-drawer-size--mini`. Set them through `theming_create_component_theme`, as you do for other tokens.
+> A persistent sidebar that is always visible maps to `<igc-nav-drawer position="relative" open>`, not to the modal default. The `navdrawer` design tokens `size` and `size--mini` set the drawer width. They are available as `--ig-nav-drawer-size` (default 15rem) and `--ig-nav-drawer-size--mini`. Set them through `create_component_theme`, as you do for other tokens.
 
 ---
 
@@ -249,7 +249,7 @@ Grid rules that differ from Angular:
 
 ## Charts, Gauges, and Maps
 
-> These DV components have **no design tokens**, so do not call `theming_get_component_design_tokens` for them. Configure all settings through properties. Take series colors from `theming_get_chart_series_colors` (Phase 3e) and the Figma values that you recorded in Phase 1d.
+> These DV components have **no design tokens**, so do not call `get_component_design_tokens` for them. Configure all settings through properties. Take series colors from `get_chart_series_colors` (Phase 3e) and the Figma values that you recorded in Phase 1d.
 
 | Kit Component Name                                        | Tag                       | Class                        | Package                          | Doc                                          |
 | --------------------------------------------------------- | ------------------------- | ---------------------------- | -------------------------------- | --------------------------------------------- |

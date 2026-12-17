@@ -183,7 +183,7 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   @query('#dropdown')
   protected _list!: HTMLDivElement;
 
-  @query('[part="base"]', true)
+  @query('[part~="base"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
 
   protected override get _ownedEditors(): (IgcInputComponent | undefined)[] {

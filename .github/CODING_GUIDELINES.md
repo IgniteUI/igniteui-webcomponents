@@ -23,6 +23,8 @@
 10. Give functions and methods explicit return types, unless the type is obvious or adds noise.
     A public getter of a component always has one, and so does a public field whose initializer
     is an imported constant: without it the manifest has no type, and `npm run check` fails.
+    For the same reason, a parameter of a public method with a default value has a type:
+    `stepUp(n: number = 1)`.
 11. Do not use native private fields (`#field`). Use TypeScript `private` with a `_` prefix.
 
 ## Browser Support
@@ -419,9 +421,10 @@ private readonly _slots = addSlotController(this, {
   }
   ```
 
-- In SCSS, match parts with `[part~='base']`, not `[part='base']`. `partMap` emits a
-  space-separated list, and an exact-match selector stops matching when a second name is added.
-  Stylelint rejects `[part='…']`. To match a part with two names at the specificity of one, write
+- Match parts with `[part~='base']`, not `[part='base']`, in SCSS and in a TypeScript selector
+  such as `@query`. `partMap` emits a space-separated list, and an exact-match selector stops
+  matching when a second name is added. Stylelint rejects `[part='…']`, and oxlint does too
+  in `src`, outside the specs. To match a part with two names at the specificity of one, write
   `[part~='base']:where([part~='focused'])`. To skip a part that has another name too, write
   `[part~='dot']:where(:not([part~='active']))`.
 - To delegate focus to an inner element, use `@shadowOptions`:

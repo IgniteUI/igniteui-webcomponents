@@ -66,10 +66,10 @@ defineComponents(IgcRatingComponent);
 
 ## Methods
 
-- `stepUp(n = 1): void`
+- `stepUp(n: number = 1): void`
   Increments the value of the control by `n` steps multiplied by the
   step factor.
-- `stepDown(n = 1): void`
+- `stepDown(n: number = 1): void`
   Decrements the value of the control by `n` steps multiplied by
   the step factor.
 - `focus(options?: FocusOptions): void`

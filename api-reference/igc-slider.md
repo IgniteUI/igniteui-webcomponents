@@ -92,9 +92,9 @@ defineComponents(IgcSliderComponent);
 
 ## Methods
 
-- `stepUp(stepIncrement = 1): void`
+- `stepUp(stepIncrement: number = 1): void`
   Increments the value of the slider by `stepIncrement * step`, where `stepIncrement` defaults to 1.
-- `stepDown(stepDecrement = 1): void`
+- `stepDown(stepDecrement: number = 1): void`
   Decrements the value of the slider by `stepDecrement * step`, where `stepDecrement` defaults to 1.
 - `reportValidity(): boolean`
   Checks validity. As for a native control, an invalid control emits

@@ -4,11 +4,11 @@
 >
 > Use this file in Phase 3 to generate the global theme and per-component tokens. Read it in full, together with [`design-token-bridge.md`](design-token-bridge.md), before you call a theming tool.
 
-> **Tool names:** like SKILL.md, this file writes theming tools as `theming_<tool>`. Find each tool by its base name (`create_palette`, `create_theme`, `create_component_theme`, …) on the connected `igniteui-theming` server. Your client can show them as `mcp__igniteui-theming__create_palette` or a similar name. The `licensed` parameter is for Angular only. Do not pass it for Web Components.
+> The `licensed` parameter is for Angular only. Do not pass it for Web Components.
 
 **Goal:** produce theming code that matches the visual language of the Figma design. Use the kit variables from Phase 1e (Path A), or the color census and measurements from Phase 1d (Path B).
 
-> **Output format decision — make it once, here.** Pass `output: "css"` (the default) when the project has no Sass. Pass `output: "sass"` only when Phase 0b found a Sass setup. Every theming tool that generates code (`theming_create_*`, `theming_set_size`, `theming_set_spacing`, `theming_set_roundness`) accepts `output`. Do not write Sass into a project that cannot compile it. Do not use the Angular-only `core()` / `theme()` mixins. The Web Components Sass API uses `igniteui-theming` with individual `palette()`, `typography()`, `elevations()`, and `spacing()` mixins.
+> **Output format decision — make it once, here.** Pass `output: "css"` (the default) when the project has no Sass. Pass `output: "sass"` only when Phase 0b found a Sass setup. Every theming tool that generates code (`create_*`, `set_size`, `set_spacing`, `set_roundness`) accepts `output`. Do not write Sass into a project that cannot compile it. Do not use the Angular-only `core()` / `theme()` mixins. The Web Components Sass API uses `igniteui-theming` with individual `palette()`, `typography()`, `elevations()`, and `spacing()` mixins.
 
 ## 3a: Inspect the Existing Theme (Guard)
 
@@ -35,7 +35,7 @@ Then classify what you found:
 
 If one of them is different, **ask the user** before you change the global theme. The global theme affects every existing view in the app.
 
-If the user does not agree, do not change the global theme. Instead, scope the design's palette overrides, type-style variables, and component tokens to the new view's host selector, not to `:root`. You cannot scope the design system and variant, because components read `--ig-theme` and `--ig-theme-variant` from the document root. Pass the app's `designSystem` / `variant` to `theming_create_component_theme`. Tell the user which anatomy differences will remain.
+If the user does not agree, do not change the global theme. Instead, scope the design's palette overrides, type-style variables, and component tokens to the new view's host selector, not to `:root`. You cannot scope the design system and variant, because components read `--ig-theme` and `--ig-theme-variant` from the document root. Pass the app's `designSystem` / `variant` to `create_component_theme`. Tell the user which anatomy differences will remain.
 
 Find the variant of the Figma design from Phase 1e. If a `color/mode` variable exists, use its value. Otherwise, use the artboard background color: near-black (`#121212`, `#1a1a1a`, `#000`) → `"dark"`; near-white (`#fff`, `#f5f5f5`) → `"light"`.
 
@@ -47,7 +47,7 @@ Find the variant of the Figma design from Phase 1e. If a `color/mode` variable e
 - **Path A (mostly Tier A):** use this **strict precedence order**. Stop at the first signal that gives a clear answer:
 
 1. **Explicit user request** — "make it Material", "use Fluent", etc.
-2. **Library source name in design context** — the `figma_get_design_context` or `figma_get_metadata` response can contain the source library file name (for example, `"Indigo.Design UI Kit for Material"` → `material`).
+2. **Library source name in design context** — the `get_design_context` or `get_metadata` response can contain the source library file name (for example, `"Indigo.Design UI Kit for Material"` → `material`).
 3. **Variable collection names from Phase 1e** — collection names like `Material/color/primary` identify the kit variant directly.
 4. **Elevation variable structure** — inspect the `Elevations/*` variables:
    - **Three-layer DROP_SHADOW** (umbra + penumbra + ambient) → **Material**
@@ -84,11 +84,11 @@ type overrides  ← kit type ramp by role (`design-token-bridge.md § B3`), incl
 Read the theming guidance resources before you generate code. This makes sure that you extract only values that the theme system accepts:
 
 ```
-theming_read_resource({ uri: "theming://guidance/colors/rules" })   // luminance + variant rules
-theming_read_resource({ uri: "theming://platforms/webcomponents" }) // platform specifics
+read_resource({ uri: "theming://guidance/colors/rules" })   // luminance + variant rules
+read_resource({ uri: "theming://platforms/webcomponents" }) // platform specifics
 ```
 
-> **Parameter names differ between tools.** `theming_create_palette` uses `primary`, `secondary`, `surface`, `gray`, `success`, `warn`, `error`, `info`, and `variant`. `theming_create_theme` uses `primaryColor`, `secondaryColor`, `surfaceColor`, and has no `gray` or status colors. Do not confuse them.
+> **Parameter names differ between tools.** `create_palette` uses `primary`, `secondary`, `surface`, `gray`, `success`, `warn`, `error`, `info`, and `variant`. `create_theme` uses `primaryColor`, `secondaryColor`, `surfaceColor`, and has no `gray` or status colors. Do not confuse them.
 
 **CSS path (default — no Sass in the project):**
 
@@ -101,7 +101,7 @@ theming_read_resource({ uri: "theming://platforms/webcomponents" }) // platform 
 2. Generate the palette overrides from the seed colors (add `gray` and the status colors when the design needs them):
 
    ```
-   theming_create_palette({
+   create_palette({
      primary: primaryColor,
      secondary: secondaryColor,
      surface: surfaceColor,
@@ -113,14 +113,14 @@ theming_read_resource({ uri: "theming://platforms/webcomponents" }) // platform 
 
    Apply the generated custom properties to `:root` in the global stylesheet. The overrides must load **after** the theme. Load both through the same mechanism, in this order. Import the theme CSS and then `styles.css` from the entry module. Alternatively, put both as `<link>` tags in `index.html`, with the theme first. (Vite injects CSS imported from JS after any `<link>` in `index.html`, so if you mix the two mechanisms, the theme can take precedence.)
 
-3. Apply the font family with plain CSS (`--ig-font-family` or `font-family`) or with the CSS output of `theming_create_typography({ fontFamily, designSystem, platform: "webcomponents", output: "css" })`. Do not pass `customScale`: the tool accepts it, but its generators ignore it. Do not write Sass typography mixins into a CSS-only app.
+3. Apply the font family with plain CSS (`--ig-font-family` or `font-family`) or with the CSS output of `create_typography({ fontFamily, designSystem, platform: "webcomponents", output: "css" })`. Do not pass `customScale`: the tool accepts it, but its generators ignore it. Do not write Sass typography mixins into a CSS-only app.
 
-4. Read each **luminance warning** that the palette tools return, and make the necessary changes. The design can have several distinct surface depths that one generated surface color cannot express. In that case, use `theming_create_custom_palette`, or define semantic variables (`--surface-1`, `--surface-2`) for the extra depths.
+4. Read each **luminance warning** that the palette tools return, and make the necessary changes. The design can have several distinct surface depths that one generated surface color cannot express. In that case, use `create_custom_palette`, or define semantic variables (`--surface-1`, `--surface-2`) for the extra depths.
 
 **Sass path (only when Sass is configured):**
 
 ```
-theming_create_theme({
+create_theme({
   platform: "webcomponents",
   designSystem: "<resolved design system>",
   primaryColor, secondaryColor, surfaceColor,
@@ -133,9 +133,9 @@ theming_create_theme({
 })
 ```
 
-`theming_create_theme` generates the `@use 'igniteui-theming'` imports, the `palette()` / `elevations()` / `typography()` / `spacing()` mixin calls, and the `:root` block with `--ig-theme` and `--ig-theme-variant`. Apply its output as the response instructs. For `gray`, status colors, or a full custom ramp, add the output of `theming_create_palette` or `theming_create_custom_palette` **after** it. Its `:root` palette variables override the generated ones. Remove the scaffold's theme `<link>` from `index.html` (3a), so that only one theme loads.
+`create_theme` generates the `@use 'igniteui-theming'` imports, the `palette()` / `elevations()` / `typography()` / `spacing()` mixin calls, and the `:root` block with `--ig-theme` and `--ig-theme-variant`. Apply its output as the response instructs. For `gray`, status colors, or a full custom ramp, add the output of `create_palette` or `create_custom_palette` **after** it. Its `:root` palette variables override the generated ones. Remove the scaffold's theme `<link>` from `index.html` (3a), so that only one theme loads.
 
-> `theming_create_elevations` takes **`designSystem`** (`"material"` or `"indigo"`). It has no `preset` parameter.
+> `create_elevations` takes **`designSystem`** (`"material"` or `"indigo"`). It has no `preset` parameter.
 
 **Path B type overrides (both paths).** After the theme, add a `:root` block that sets the `--ig-<style>-<property>` variables. Set them for the type styles that differ from the baseline, including the button's text transform. See `design-token-bridge.md § B4`.
 
@@ -160,13 +160,13 @@ import gridTheme from 'igniteui-webcomponents-grids/grids/themes/dark/material.c
 
 For **every** Ignite UI component in your plan, run this loop:
 
-1. `theming_get_component_design_tokens({ component: "<theme-key>" })`: examine all token names, types, and descriptions. Also examine the **related themes** that the result lists for compound components. Theme keys are not always the tag name: inputs are `input-group`, and the nav drawer is `navdrawer`. Progress bars are `progress-linear` / `progress-circular`, and a single-select combo uses `combo` with `selector: "igc-combo[single-select]"`. `igc-date-picker` has no theme key: theme its related themes `input-group`, `calendar` and `flat-button` with `selector: "igc-date-picker"`. Buttons need the variant name (`contained-button`, `flat-icon-button`, …). See `design-token-bridge.md § Per-Component Token Resolution` for the full map.
+1. `get_component_design_tokens({ component: "<theme-key>" })`: examine all token names, types, and descriptions. Also examine the **related themes** that the result lists for compound components. Theme keys are not always the tag name: inputs are `input-group`, and the nav drawer is `navdrawer`. Progress bars are `progress-linear` / `progress-circular`, and a single-select combo uses `combo` with `selector: "igc-combo[single-select]"`. `igc-date-picker` has no theme key: theme its related themes `input-group`, `calendar` and `flat-button` with `selector: "igc-date-picker"`. Buttons need the variant name (`contained-button`, `flat-icon-button`, …). See `design-token-bridge.md § Per-Component Token Resolution` for the full map.
 2. Find the values for this component's surfaces (background, text, border, hover state). **Path A:** get them from the Phase 1e kit variables. **Path B:** get them from the Phase 1d color census and measurements. When variables exist, they only confirm these values.
-3. `theming_create_component_theme({ component: "<theme-key>", platform: "webcomponents", designSystem: "<3b result>", variant: "<light|dark>", tokens: { <only differing tokens> }, output: "css" | "sass" })`. Always pass `designSystem` and `variant`. Without them, the tool uses Material light and computes the theme against the wrong schema.
+3. `create_component_theme({ component: "<theme-key>", platform: "webcomponents", designSystem: "<3b result>", variant: "<light|dark>", tokens: { <only differing tokens> }, output: "css" | "sass" })`. Always pass `designSystem` and `variant`. Without them, the tool uses Material light and computes the theme against the wrong schema.
 4. Apply the generated block exactly as the tool returns it, to the component selector or to the `selector` that you passed. Color token values must refer to palette variables (`var(--ig-primary-500)`), never to raw hex values.
-5. A compound component is a component whose `theming_get_component_design_tokens` result lists related themes. Examples are `combo`, `select`, `date-range-picker`, `card`, `navbar`, `dialog`, `banner`, and the grids. For compound components, follow the related-theme chain from step 1, and theme each child with its scoped selector. If you style only the parent, the dropdown or calendar does not match the theme. Exception: the grid theme **derives** its children (`action-strip`, `column-actions`, toolbar, paginator, …). Theme the grid, and do not call `theming_create_component_theme` for those keys separately.
+5. For a component whose result lists related themes, follow `design-token-bridge.md § Step 5`. For a composed component, follow [`igniteui-wc-customize-component-theme`](../../igniteui-wc-customize-component-theme/SKILL.md#component-themes).
 
-**Path B additions to this loop** (see `design-token-bridge.md § B5–B8`). Include these tokens in the same `theming_create_component_theme` call:
+**Path B additions to this loop** (see `design-token-bridge.md § B5–B8`). Include these tokens in the same `create_component_theme` call:
 
 - the component's **radius** tokens, at the measured px value
 - its **border** and **shadow/elevation** tokens, as the design shows them
@@ -174,17 +174,17 @@ For **every** Ignite UI component in your plan, run this loop:
 
 Choose `--ig-size` for each component family from the measured control heights (`design-token-bridge.md § B7`). Do this before you tune individual components.
 
-A specific component can need a density or spacing that is different from the global default. For that component, use `theming_set_size` or `theming_set_spacing` with the `component` parameter. This scopes `--ig-size` or `--ig-spacing` to the component's selector, not globally. For compound components, use `scope` with a sub-component selector. Apply these globally (`:root`) only when the entire app has a clearly different density (Path B: when every component family moves the same way, see `design-token-bridge.md § B7`).
+A specific component can need a density or spacing that is different from the global default. For that component, use `set_size` or `set_spacing` with the `component` parameter. This scopes `--ig-size` or `--ig-spacing` to the component's selector, not globally. For compound components, use `scope` with a sub-component selector. Apply these globally (`:root`) only when the entire app has a clearly different density (Path B: when every component family moves the same way, see `design-token-bridge.md § B7`).
 
-Keep `theming_set_roundness` at its default unless the user explicitly asks for a change. For Path B, use per-component tokens for radius, because one global factor cannot reproduce the radii of a kit. Never derive multiplier values from Figma pixel values. See `design-token-bridge.md § Spacing, Sizing, and Roundness`.
+Keep `set_roundness` at its default unless the user explicitly asks for a change. For Path B, use per-component tokens for radius, because one global factor cannot reproduce the radii of a kit. Never derive multiplier values from Figma pixel values. See `design-token-bridge.md § Spacing, Sizing, and Roundness`.
 
 ## 3e: Chart Series Colors
 
 Charts have no design tokens. By default, they use their own brush palette, which does not match the Figma series colors. Before you implement a chart, make these calls:
 
 ```
-theming_get_chart_series_colors({ chartType: "<e.g. category-chart>" })
-theming_get_chart_series_colors({ customBrushes: ["#9DE772", "#6DB1FF"] })   // validate Figma colors
+get_chart_series_colors({ chartType: "<e.g. category-chart>" })
+get_chart_series_colors({ customBrushes: ["#9DE772", "#6DB1FF"] })   // validate Figma colors
 ```
 
 The first call lists the theme tokens on that chart type that accept a brush list. The second call validates the colors that you extracted in Phase 1d. It also identifies pairs of colors that are difficult to distinguish. Apply the result through the brush properties of the chart, and assign them on the element. Use `brushes` / `outlines` on most charts, `brush` on `igc-sparkline`, and `fillBrushes` on `igc-treemap`. On a doughnut chart, use `brushes` / `outlines` on each `igc-ring-series`.

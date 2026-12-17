@@ -242,7 +242,7 @@ export default class IgcComboComponent<
     this._listRef.value?.requestUpdate();
   };
 
-  @query('[part="list-wrapper"]', true)
+  @query('[part~="list-wrapper"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
 
   private readonly _state = new DataState<T>(this);

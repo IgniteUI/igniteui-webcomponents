@@ -69,7 +69,7 @@ structural reference.
 - Write styles in SCSS. `npm run build:styles` compiles them to `.css.ts` files, which are
   generated and gitignored.
 - Take theme values from `igniteui-theming`, not hardcoded colors or sizes.
-- Match parts with `[part~='name']`.
+- Match parts with `[part~='name']`, in SCSS and in TypeScript selectors.
 - Call `addThemingController(this, all)` in the constructor of every component with themed
   styles.
 - Put `componentBase` (`src/styles/common/component.css.js`) first in `static styles`.
