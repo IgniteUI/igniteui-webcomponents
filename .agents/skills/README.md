@@ -22,13 +22,13 @@ the package are in [`skills/`](../../skills/).
 ## How an Agent Finds a Skill
 
 - **Codex** reads `.agents/skills/`.
-- **Copilot** reads `.github/skills/`, which is a symbolic link to this directory. In a clone
-  without symbolic links (Git for Windows with `core.symlinks=false`), `.github/skills` is a
-  plain file, and Copilot uses the Skills table of `copilot-instructions.md`, as Claude Code
-  does.
-- **Claude Code** reads neither directory. It loads
-  [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md) through the
-  import in `AGENTS.md`, and the Skills table of that file sends it to the skill of the task.
+- **Copilot** reads `.github/skills/`, which is a symbolic link to this directory.
+- **Claude Code** reads `.claude/skills/`, which is a symbolic link to this directory too. It
+  also shows each skill as a slash command, such as `/create-new-component`.
+- In a clone without symbolic links (Git for Windows with `core.symlinks=false`), both links
+  are plain files. Then Copilot and Claude Code use the Skills table of
+  [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md), which they load
+  through `AGENTS.md`.
 
 You can also name a skill in your prompt: "Follow the create-new-component skill to add a
 progress-bar component."

@@ -714,24 +714,50 @@ Each component has tests in `[component].spec.ts`. They cover:
 
 - After a programmatic change, `await elementUpdated(element)` before you assert.
 - Test the light DOM and the shadow DOM (`expect(el).dom…`, `expect(el).shadowDom…`).
-- Use the shared helpers in `#internals/testing/`:
+- Use the shared helpers in `#internals/testing/`. Each module there has a row in one of these
+  tables, and `npm run check` fails when a module has none.
 
-  | Module                        | Provides                                                                                         |
-  | ----------------------------- | ------------------------------------------------------------------------------------------------ |
-  | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                   |
-  | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites   |
-  | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                 |
-  | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                        |
-  | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration` |
-  | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                      |
-  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout`, and `axeReflectedRelationsOptions` |
-  | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                  |
+  Shared suites and helpers, for any component:
+
+  | Module                        | Provides                                                                                                          |
+  | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+  | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                                    |
+  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout` and `axeHiddenLabelOptions`              |
+  | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                                   |
+  | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites                    |
+  | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                                  |
+  | `host-aria.spec.js`           | `runHostAriaTests`, for a component that forwards the host name and description                                   |
+  | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration`                  |
+  | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                                       |
+  | `hidden-ancestor.spec.js`     | `runHiddenAncestorTests`: a hidden ancestor hides the component at once, in each theme                            |
+  | `disabled-popup.spec.js`      | `runDisabledPopupTests`: a disabled component with a popup stays closed                                           |
+  | `listbox-popup.spec.js`       | `runListboxPopupTests`: the popup rules of `decideListboxIntent` for keys and item clicks                         |
+  | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                                         |
   | `value-state.spec.js`         | `runValueStateMotionTests`, `runSettingMotionTests`, `instantMarksEnded`, `hasInstantMark` and `transitionsAfter` |
-  | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                 |
-  | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                        |
-  | `date-arbitraries.spec.js`    | Date arbitraries, wall clocks and `assumeWallClock` for date properties                          |
-  | `qr-decoder.spec.js`          | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                     |
-  | `streams.spec.js`             | `createFeed`, a `ReadableStream` that the spec feeds and that records a cancel                   |
+  | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                                  |
+  | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                                         |
+
+  Helpers of one component family:
+
+  | Module                     | Provides                                                                                                        |
+  | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+  | `alert.spec.js`            | `runAlertTests`: the display time and the `container` positioning of the snackbar and the toast                 |
+  | `calendar.spec.js`         | DOM getters of the calendar views (`getCalendarDOM`, `getDayViewDOM`, …), for the calendar and the date pickers |
+  | `combo.spec.js`            | Combo data, DOM getters and waits (`getComboDOM`, `openComboPopover`, `expectActiveOption`, …)                  |
+  | `commit-session.spec.js`   | `createRecordingPicker`, for the commit session of the date pickers                                             |
+  | `date-arbitraries.spec.js` | Date arbitraries, wall clocks and `assumeWallClock` for date properties                                         |
+  | `qr-decoder.spec.js`       | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                                    |
+  | `qr-ec-blocks.spec.js`     | `EC_BLOCKS_FIXTURE`, the ISO/IEC 18004 block table that the QR model specs compare with                         |
+  | `streams.spec.js`          | `createFeed`, a `ReadableStream` that the spec feeds and that records a cancel                                  |
+
+  Test-page setup. `testRunnerHtml` in `web-test-runner.config.mjs` loads these modules for
+  every test file, before mocha. A spec does not import them.
+
+  | Module                     | Provides                                                                                                 |
+  | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | `assertion-errors.spec.ts` | Sends a failed assertion on an uncloneable value (a sinon spy, a DOM node) to Node in its inspected form |
+  | `inner-events.spec.ts`     | Fails a test file when an `igc*` event of an inner element reaches a component host                      |
+  | `axe-internals.spec.ts`    | Lets axe read the `ElementInternals` ARIA of the components                                              |
 
   Use the simulated events, not `element.click()` or a hand-built `KeyboardEvent`. They send
   the full event sequence of a real user interaction.
@@ -1339,7 +1365,7 @@ export const Default: Story = {
 | Command                        | What it does                                                                                                        |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `npm run build:styles`         | Compiles SCSS into the generated `.css.ts` files                                                                    |
-| `npm run check`                | Import aliases, dependency-cruiser rules, TypeScript, registration, the public API and the `spec.md` test scenarios |
+| `npm run check`                | Aliases, dependency rules, TypeScript, registration, public API, `spec.md` scenarios, MCP setup, helper tables      |
 | `npm run check-spec-scenarios` | Fails when `spec.md` test scenarios are out of step with the specs; lists the specs without an a11y audit           |
 | `npm run lint`                 | oxlint, lit-analyzer, oxfmt and Stylelint                                                                           |
 | `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
@@ -1349,6 +1375,7 @@ export const Default: Story = {
 | `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
 | `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
 | `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |
+| `npm run mcp-setup:update`     | Rewrites the MCP setup blocks of the end-user skills from `scripts/templates/mcp/`                                  |
 | `npm run storybook`            | Dev server with style and manifest watchers; writes the manifest first when it is missing                           |
 
 Before you open a PR, run `npm run check`, `npm run lint` and `npm run test`.

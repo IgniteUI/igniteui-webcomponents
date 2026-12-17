@@ -2,18 +2,18 @@
 
 > **Part of the [`igniteui-wc-figma-to-app`](../SKILL.md) skill.**
 >
-> Use this file in Phase 2a to resolve every row of the Phase 1g Table A to a tag, component class, package, and `get_doc` name. It has two entry points:
+> Phase 2a uses this file to resolve every row of the Phase 1g Table A to a tag, component class, package, and `get_doc` name:
 >
-> - **Canonical Role Index** (next section). Use it for **Tier B and Tier C** layers: components from any other UI kit, or un-componentized frames, after you normalize them with [design-provenance.md](design-provenance.md).
-> - **Kit Component Name** tables (the sections after it). Use them for **Tier A** layers from the Infragistics **Indigo.Design UI Kits** (Material, Fluent, Bootstrap, Indigo variants). The layer names of these kits map to Ignite UI directly.
+> - **Canonical Role Index** (next section): Tier B and Tier C layers, after you normalize them with [design-provenance.md](design-provenance.md).
+> - **Kit Component Name** tables (the sections after it): Tier A layers from the Indigo.Design UI Kits (Material, Fluent, Bootstrap, Indigo variants).
 >
-> If a role or layer name is in neither part, call `list_components`. Then call `get_doc` on the closest match.
+> For a role or layer name that is in neither part, see [Unmapped Layers](#unmapped-layers).
 
 ---
 
 ## Canonical Role Index
 
-This index maps each normalized role from `design-provenance.md` to the Ignite UI tag. It also gives the section below that holds the full row (class, package, doc name, key attributes).
+This index maps each normalized role from `design-provenance.md` to its Ignite UI tag and to the section below that holds the full row (class, package, doc name, key attributes).
 
 | Canonical role (+ normalized props) | Ignite UI Web Components | Section |
 | --- | --- | --- |
@@ -71,22 +71,22 @@ This index maps each normalized role from `design-provenance.md` to the Ignite U
 
 ## How to Use the Kit Tables
 
-1. Find the kit component name in the **Kit Component Name** column. Use the name from the Figma layers panel or the Indigo.Design kit library.
+1. Find the kit component name (from the Figma layers panel or the Indigo.Design kit library) in the **Kit Component Name** column.
 2. Read the **Tag**, **Class**, and **Package** columns for the markup and imports.
 3. Call `get_doc({ framework: "webcomponents", name: "<doc name>" })` for usage patterns and slots.
 4. Call `get_api_reference({ platform: "webcomponents", component: "<Class>" })` for the full property, method, and event API.
-5. Read **Key attributes / slots** for the properties that Figma variants configure most frequently. These are starting points. They do not replace the docs.
+5. **Key attributes / slots** lists the properties that Figma variants configure most frequently. The docs give the full set.
 
 > The kit component names are the same in all four kit variants (Material, Fluent, Bootstrap, Indigo). The kit variant sets the theme, not the component name.
 
 ### Doc-name rules you will hit immediately
 
-- **Doc names are topic-page names, not tag names.** For example: `navigation-drawer`, `text-area`, `data-grid`, `circular-progress`.
+- **Doc names are topic-page names**, for example `navigation-drawer`, `text-area`, `data-grid`, `circular-progress`.
 - **`get_doc` normalizes and aliases input.** It removes the `Igc` prefix and the `Component` suffix, so `IgcCarouselComponent` resolves to `carousel`. It also aliases these Web Components names:
 
   | You pass | Resolves to |
   | --- | --- |
-  | `combo`, `combo-box`, `combobox` | `overview` |
+  | `combo`, `combo-box`, `combobox` | `combo-overview` |
   | `grid` | `data-grid` |
   | `tree-grid` | `tree-grid-overview` |
   | `hierarchical-grid` | `hierarchical-grid-overview` |
@@ -97,8 +97,8 @@ This index maps each normalized role from `design-provenance.md` to the Ignite U
   | `range-slider` | `slider` |
   | `geographic-map` | `geo-map` |
 
-- Combo has several topic pages (`overview`, `features`, `single-selection`, `templates`). Read `overview` first, then read the page that the design needs.
-- Always confirm with a live `list_components({ framework: "webcomponents" })` call. The catalog is the source of truth. This table is only a shortcut.
+- Combo has several topic pages (`combo-overview`, `features`, `single-selection`, `templates`). Read `combo-overview` first, then read the page that the design needs.
+- The live `list_components({ framework: "webcomponents" })` catalog (Phase 2b) wins over this table.
 
 ### Registration cheat sheet
 
@@ -125,13 +125,13 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Icon Button/*`                       | `<igc-icon-button variant="flat">`     | `IgcIconButtonComponent` | `igniteui-webcomponents` | `icon-button` | `variant` (`flat\|contained\|outlined`), `name`, `collection` |
 | `_Button Group`                        | `<igc-button-group>`                   | `IgcButtonGroupComponent` | `igniteui-webcomponents` | `button-group` | `selection`, `alignment`; `<igc-toggle-button>` children |
 
-> `variant` is an **attribute** on the element. There is no directive equivalent of Angular's `igxButton`. Icon-only buttons need an `aria-label` for the Phase 5g check.
+> `variant` is an **attribute** on the element. There is no directive equivalent of Angular's `igxButton`.
 
 ---
 
 ## Form Controls
 
-> **Input variants.** The kits use the `line`, `box`, and `border` input types. Web Components have one boolean **`outlined`** attribute on `igc-input`, `igc-textarea`, `igc-mask-input`, `igc-date-time-input`, `igc-file-input`, `igc-select`, `igc-combo`, `igc-date-picker`, and `igc-date-range-picker`. Map `_Input/Border` → `outlined`; `_Input/Line` and `_Input/Box` → default. There is **no** global injection-token equivalent of Angular's `IGX_INPUT_GROUP_TYPE`. Set the attribute on each control. Close the remaining differences with `input-group` component tokens (Phase 3d), never with internal class selectors.
+> **Input variants:** SKILL.md Phase 4 rule 12 has the mapping. The `outlined` attribute exists on `igc-input`, `igc-textarea`, `igc-mask-input`, `igc-date-time-input`, `igc-file-input`, `igc-select`, `igc-combo`, `igc-date-picker`, and `igc-date-range-picker`. Angular's `IGX_INPUT_GROUP_TYPE` injection token has no equivalent.
 
 | Kit Component Name             | Tag                       | Class                           | Package                  | Doc                 | Key attributes / slots                                                     |
 | ------------------------------ | ------------------------- | ------------------------------- | ------------------------ | ------------------- | --------------------------------------------------------------------------- |
@@ -141,7 +141,7 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Text Area`                   | `<igc-textarea>`          | `IgcTextareaComponent`          | `igniteui-webcomponents` | `text-area`         | `label`, `rows`, `resize`, `outlined`                                       |
 | `_Masked Input`                | `<igc-mask-input>`        | `IgcMaskInputComponent`         | `igniteui-webcomponents` | `mask-input`        | `mask`, `prompt`, `value-mode`                                         |
 | `_File Upload`                 | `<igc-file-input>`        | `IgcFileInputComponent`         | `igniteui-webcomponents` | `file-input`        | `multiple`, `accept`, `label`                                               |
-| `_Combo` / `_ComboBox`         | `<igc-combo>`             | `IgcComboComponent`             | `igniteui-webcomponents` | `combo` → `overview` | `.data`, `display-key`, `value-key`, `group-key`, `single-select`, `outlined` |
+| `_Combo` / `_ComboBox`         | `<igc-combo>`             | `IgcComboComponent`             | `igniteui-webcomponents` | `combo` → `combo-overview` | `.data`, `display-key`, `value-key`, `group-key`, `single-select`, `outlined` |
 | `_Simple Combo`                | `<igc-combo single-select>` | `IgcComboComponent`           | `igniteui-webcomponents` | `single-selection`  | `single-select` — theme key `combo` with `selector: "igc-combo[single-select]"` |
 | `_Select` / `_Dropdown`        | `<igc-select>`            | `IgcSelectComponent`            | `igniteui-webcomponents` | `select`            | `<igc-select-item>` / `igc-select-group` / `igc-select-header` children      |
 | `_Dropdown` (menu, not a field) | `<igc-dropdown>`         | `IgcDropdownComponent`          | `igniteui-webcomponents` | `dropdown`          | `open`, `placement`; `<igc-dropdown-item>` children                         |
@@ -151,7 +151,7 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Slider`                      | `<igc-slider>`            | `IgcSliderComponent`            | `igniteui-webcomponents` | `slider`            | `min`, `max`, `step`, `value`, `discrete-track`                              |
 | `_Range Slider`                | `<igc-range-slider>`      | `IgcRangeSliderComponent`       | `igniteui-webcomponents` | `slider`            | `lower`, `upper`                                                            |
 | `_Rating`                      | `<igc-rating>`            | `IgcRatingComponent`            | `igniteui-webcomponents` | `rating`            | `value`, `max`, `step`, `single`, `allow-reset`, `hover-preview`, `readonly`; slots `symbol`, `value-label`; `igcChange` event                          |
-| `_Color Picker`                | `<igc-color-picker>`      | `IgcColorPickerComponent`       | `igniteui-webcomponents` | confirm via `list_components` | `value`, `format`, `label`, `mode`, `show-alpha`, `hide-formats`             |
+| `_Color Picker`                | `<igc-color-picker>`      | `IgcColorPickerComponent`       | `igniteui-webcomponents` | `color-picker`      | `value`, `format`, `label`, `mode`, `show-alpha`, `hide-formats`             |
 
 ---
 
@@ -164,7 +164,7 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Time Picker`       | `<igc-date-time-input>`     | `IgcDateTimeInputComponent`     | `igniteui-webcomponents` | `date-time-input`   | **No dedicated time picker in Web Components** — use a time `input-format` |
 | `_Calendar`          | `<igc-calendar>`            | `IgcCalendarComponent`          | `igniteui-webcomponents` | `calendar`          | `selection` (`single\|multiple\|range`), `value`, `values`, `visible-months`, `week-start`, `show-week-numbers`, `header-orientation` |
 
-> The date pickers are **compound** components. Their dropdown and calendar surfaces use separate themes. For `igc-date-range-picker`, follow the related-theme chain from `theming_get_component_design_tokens({ component: "date-range-picker" })`. `igc-date-picker` has no theme key: theme its related themes `input-group`, `calendar` and `flat-button` with `selector: "igc-date-picker"`.
+> The date pickers are **compound** components. Their dropdown and calendar surfaces use separate themes. For `igc-date-range-picker`, follow the related-theme chain from `theming_get_component_design_tokens({ component: "date-range-picker" })`. For `igc-date-picker`, see [design-token-bridge.md § Step 1](design-token-bridge.md#step-1-use-the-right-theme-key).
 
 ---
 
@@ -177,10 +177,10 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Tabs`                            | `<igc-tabs>`              | `IgcTabsComponent`             | `igniteui-webcomponents` | `tabs`                | `alignment`, `activation`; `<igc-tab label="…">` children with `prefix`/`suffix` slots |
 | `_Bottom Navigation`               | —                         | —                              | —                        | —                     | **Not available in Web Components.** Use `igc-tabs` or custom markup; document the substitution. |
 | `_Stepper`                         | `<igc-stepper>`           | `IgcStepperComponent`          | `igniteui-webcomponents` | `stepper`             | `orientation`, `step-type`, `linear`, `title-position`; `<igc-step>` children     |
-| `_Breadcrumbs`                     | `<igc-breadcrumbs>` | `IgcBreadcrumbsComponent` | `igniteui-webcomponents` | confirm via `list_components` | `separator`; default slot contains `<igc-breadcrumb>` children; wrap in `<nav aria-label="…">` |
-| `_Breadcrumb`                      | `<igc-breadcrumb>`  | `IgcBreadcrumbComponent`  | `igniteui-webcomponents` | confirm via `list_components` | `current`, `disabled`; slots `prefix`, `suffix`, `separator` |
+| `_Breadcrumbs`                     | `<igc-breadcrumbs>` | `IgcBreadcrumbsComponent` | `igniteui-webcomponents` | `breadcrumbs` | `separator`; default slot contains `<igc-breadcrumb>` children; wrap in `<nav aria-label="…">` |
+| `_Breadcrumb`                      | `<igc-breadcrumb>`  | `IgcBreadcrumbComponent`  | `igniteui-webcomponents` | `breadcrumbs` | `current`, `disabled`; slots `prefix`, `suffix`, `separator` |
 
-> If a design shows a persistent sidebar that is always visible, map it to `<igc-nav-drawer position="relative" open>`, not to the modal default. The `navdrawer` design tokens `size` and `size--mini` set the drawer width. They are available as `--ig-nav-drawer-size` (default 15rem) and `--ig-nav-drawer-size--mini`. Set them through `theming_create_component_theme`, as you do for other tokens.
+> A persistent sidebar that is always visible maps to `<igc-nav-drawer position="relative" open>`, not to the modal default. The `navdrawer` design tokens `size` and `size--mini` set the drawer width. They are available as `--ig-nav-drawer-size` (default 15rem) and `--ig-nav-drawer-size--mini`. Set them through `theming_create_component_theme`, as you do for other tokens.
 
 ---
 
@@ -212,7 +212,7 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 | `_Circular Progress`                 | `<igc-circular-progress>`  | `IgcCircularProgressComponent`    | `igniteui-webcomponents` | `circular-progress`  | `value`, `max`, `indeterminate` — theme key `progress-circular`           |
 | `_Divider`                           | `<igc-divider>`            | `IgcDividerComponent`             | `igniteui-webcomponents` | `divider`            | `type` (`solid\|dashed`), `vertical`, `middle`                            |
 | `_Chat`                              | `<igc-chat>`               | `IgcChatComponent`                | `igniteui-webcomponents` | `chat`               | `.messages`, `.options` assigned as properties                            |
-| `_QR Code`                          | `<igc-qr-code>`            | `IgcQrCodeComponent`              | `igniteui-webcomponents` | confirm via `list_components` | `value`, `size`, `error-level`, `logo-src`, `dot-style`, `square-style` |
+| `_QR Code`                          | `<igc-qr-code>`            | `IgcQrCodeComponent`              | `igniteui-webcomponents` | `qr-code`            | `value`, `size`, `error-level`, `logo-src`, `dot-style`, `square-style` |
 | `_Paginator`                         | `<igc-paginator>`          | grid package                      | `igniteui-webcomponents-grids` | search `grid-paging` | Part of the grid packages, not a standalone core component           |
 
 ---
@@ -241,19 +241,15 @@ Licensed projects use the same names with the prefix `@infragistics/` (for examp
 
 Grid rules that differ from Angular:
 
-- Register per grid type: `IgcGridComponent.register()`.
 - The grid packages include their **own theme CSS** (`igniteui-webcomponents-grids/grids/themes/<variant>/<design-system>.css`) in addition to the core theme. In a Lit component, import it with `?inline` and inject it into the shadow root. At app level, import it normally.
-- `data` is a property, not an attribute: `.data=${rows}` / `grid.data = rows`.
 - Leave at least one `<igc-column>` without a `width` so it fills the remaining space.
-- Feature docs are separate pages (`grid-editing`, `grid-filtering`, `grid-paging`, …). Get the pages for the features that the artboard shows.
+- Feature docs are separate pages (`grid-editing`, `grid-filtering`, `grid-paging`, …). Phase 2c says when to read them.
 
 ---
 
 ## Charts, Gauges, and Maps
 
-> These are DV components. They have **no design tokens**. Do not call `theming_get_component_design_tokens` for them. Configure all settings through properties. Take series colors from `theming_get_chart_series_colors` and the Figma values that you recorded in Phase 1d.
->
-> To register components from all three packages, use `ModuleManager.register(IgcXxxModule, …)` from `igniteui-webcomponents-core`. You must **assign array and function values as properties**, never as attributes.
+> These DV components have **no design tokens**, so do not call `theming_get_component_design_tokens` for them. Configure all settings through properties. Take series colors from `theming_get_chart_series_colors` (Phase 3e) and the Figma values that you recorded in Phase 1d.
 
 | Kit Component Name                                        | Tag                       | Class                        | Package                          | Doc                                          |
 | --------------------------------------------------------- | ------------------------- | ---------------------------- | -------------------------------- | --------------------------------------------- |
@@ -272,7 +268,7 @@ Grid rules that differ from Angular:
 
 DV details to know before Phase 4:
 
-- Gauge and chart **attributes are kebab-case** (`minimum-value`, `maximum-value`, `chart-type`). Collection-valued members such as `dataSource` are properties.
+- Gauge and chart **attributes are kebab-case** (`minimum-value`, `maximum-value`, `chart-type`).
 - `plotAreaBackground` and `areaFillOpacity` come from parent classes. They do not appear in `get_api_reference` for `IgcCategoryChartComponent`. Find them with `search_api`.
 - Category charts show markers by default. If the design has no markers, set the documented no-marker value.
 - Set an explicit height on charts and a `min-height` on their grid track. If you do not, the charts collapse.
@@ -312,7 +308,7 @@ for (const icon of all) {
 <igc-icon name="credit-cards"></igc-icon>
 ```
 
-**Detection in Phase 1d:** look for "material extended" in `data-name` values and component descriptions. If you find it, add the package to the required list. Get approval before Phase 4. If the design uses a glyph again under a different label, use `setIconRef(name, collection, meta)` to alias the registered icon to the new name.
+**Detection in Phase 1d:** look for "material extended" in `data-name` values and component descriptions. If you find it, add the package to the Phase 2d package list. If the design uses a glyph again under a different label, use `setIconRef(name, collection, meta)` to alias the registered icon to the new name.
 
 Do not extract registered icons as image assets (see `asset-extraction.md`).
 
@@ -345,7 +341,7 @@ Register only the glyphs that the design uses. If you import a full set, the bun
 
 ## Components With No Web Components Equivalent
 
-Before you assume that a 1:1 mapping exists, check this list. If the component is in this list, use the substitute. Document the substitution in a code comment and in the Phase 2d plan.
+Check this list before you assume a 1:1 mapping. For a component in this list, use the substitute, and document the substitution in a code comment and in the Phase 2d plan.
 
 | Kit component / role | Status in Web Components | Substitute                                                      |
 | ----------------- | ------------------------- | ------------------------------------------------------------------ |
@@ -363,9 +359,9 @@ Before you assume that a 1:1 mapping exists, check this list. If the component i
 
 ## Unmapped Layers
 
-If a Figma layer is **not in this file**, do these steps:
+For a Figma layer that is **not in this file**:
 
 1. Normalize it with [design-provenance.md](design-provenance.md) (Tier B variant properties, or Tier C structure). Then try the Canonical Role Index again. If you do not find a match, identify the visual pattern (is it a list, a form field, or a card?).
 2. Call `list_components({ framework: "webcomponents", filter: "<keyword>" })`. Find the closest match in the result.
-3. Before you write code, call `get_doc`. If you need the full API, also call `get_api_reference`.
+3. Call `get_doc` on it, and `get_api_reference` when you need the full API.
 4. If no Ignite UI component matches after a careful search, use plain semantic HTML. Document the reason in a code comment.

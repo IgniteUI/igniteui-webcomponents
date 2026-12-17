@@ -2,9 +2,9 @@
 
 > **Part of the [`igniteui-wc-figma-to-app`](../SKILL.md) skill.**
 >
-> Use this file in Phase 3 to translate Figma variable values (from `figma_get_variable_defs`) into Ignite UI Theming MCP inputs. Read all of it before you call a theming tool. For the theming system (palette semantics, token rules, compound components), the source of truth is [`igniteui-wc-customize-component-theme`](../../igniteui-wc-customize-component-theme/SKILL.md).
+> Phase 3 uses this file to translate Figma variable values (from `figma_get_variable_defs`) into Ignite UI Theming MCP inputs. For the theming system (palette semantics, token rules, compound components), the source of truth is [`igniteui-wc-customize-component-theme`](../../igniteui-wc-customize-component-theme/SKILL.md).
 
-> **Tool names:** like SKILL.md, this file writes theming tools as `theming_<tool>`. Find each tool by its base name (`create_palette`, `create_theme`, `create_component_theme`, …) on the connected `igniteui-theming` server. Your client can show them as `mcp__igniteui-theming__create_palette` or a similar name. The `licensed` parameter is for Angular only. Do not pass it for Web Components.
+> **Tool names** follow the `theming_<tool>` convention of SKILL.md Phase 0 (`theming_create_palette` is `create_palette` on the `igniteui-theming` server). The `licensed` parameter is for Angular only. Do not pass it for Web Components.
 
 ---
 
@@ -17,7 +17,7 @@ The provenance tiers that you recorded in Phase 1f ([design-provenance.md](desig
 | **A — Indigo.Design UI Kit** | Most components are Tier A | The kit variant **is** an Ignite UI design system. Palette and font come from the kit variables. Component proportions are already calibrated, so leave size, spacing, and roundness at their defaults. |
 | **B — Any other kit, or no kit** | Most components are Tier B or C | The design system is only the **closest baseline**. Fidelity comes from palette seeds inferred from usage, type-style overrides, per-component radius tokens, and a measured `--ig-size`. See [Path B](#path-b--any-other-kit-or-no-kit). |
 
-**Mixed files.** Count only the Table A rows that map to an Ignite UI component. Decorative Tier C frames that stay plain HTML do not count. The larger group sets the path for the global theme. If the groups are equal, ask the user. Then style the other group through component themes scoped to **those instances only**:
+**Mixed files.** Phase 3b counts only the Table A rows that map to an Ignite UI component, so decorative Tier C frames that stay plain HTML do not count. The larger group sets the path for the global theme. If the groups are equal, ask the user. Then style the other group through component themes scoped to **those instances only**:
 
 - Put a class on the minority instances (for example, `class="kit-b"`), and pass it as `selector` to `theming_create_component_theme`. Do not scope by the tag alone. A Tier A button and a Tier B button are both `igc-button`, so a tag scope restyles both.
 - In a Path A app, Tier B/C instances get the Path B token work (B2, B5–B8) in those scoped component themes.
@@ -27,7 +27,7 @@ The provenance tiers that you recorded in Phase 1f ([design-provenance.md](desig
 
 ## Path A — How the Indigo.Design UI Kits Organize Variables
 
-The **Indigo.Design UI Kits** are Figma component libraries from Infragistics. Designers use these kits as shared libraries to build their own app frames in Figma. The kits have four design-system variants. Each variant has light and dark themes:
+The **Indigo.Design UI Kits** are Infragistics Figma component libraries. Designers use them as shared libraries to build their own app frames. The kits have four design-system variants, each with light and dark themes:
 
 | Kit variant            | Figma library name pattern                      | `designSystem` value |
 | ---------------------- | ----------------------------------------------- | -------------------- |
@@ -36,7 +36,7 @@ The **Indigo.Design UI Kits** are Figma component libraries from Infragistics. D
 | Bootstrap              | `Indigo.Design UI Kit for Bootstrap`            | `"bootstrap"`        |
 | Indigo                 | `Indigo.Design UI Kit` / `Indigo.Design System` | `"indigo"`           |
 
-**Identifying the active kit variant** is the first task in Phase 3 because it sets the design system for the whole app. Use these signals in **strict precedence order**. Stop at the first clear match:
+The kit variant sets the design system for the whole app. Use these signals in **strict precedence order**, and stop at the first clear match:
 
 1. **Explicit user request** — for example, "make it Material" or "use Fluent".
 2. **Library source name** — `figma_get_design_context` / `figma_get_metadata` can reference the source library file name.
@@ -47,7 +47,7 @@ The **Indigo.Design UI Kits** are Figma component libraries from Infragistics. D
 5. **Palette shade naming** — `primary/500`, `primary/100`–`primary/900` follows the Material 100–900 convention → likely **Material**.
 6. **Visual heuristics** — see the [Design System Detection table](#design-system-detection-from-figma).
 
-> **Never use font name as a primary signal.** "Titillium Web" is the default body font in the Indigo.Design UI Kit for Material. It is not specific to one kit variant.
+The font name is not a primary signal (SKILL.md Phase 3): "Titillium Web" is the default body font in the Indigo.Design UI Kit for Material, and it is not specific to one kit variant.
 
 All four kit variants use the same variable naming conventions:
 
@@ -61,7 +61,7 @@ Component collection   → per-component overrides (e.g. button/background = ali
 
 ## The Web Components Theming Contract
 
-Before you map a value, learn what controls a Web Components theme. This is the largest difference from the Angular flow.
+These layers control a Web Components theme:
 
 | Layer | What it is | How it gets set |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Before you map a value, learn what controls a Web Components theme. This is the 
 
 Components read the design system **at runtime from CSS variables**. When these variables are not present, components fall back to `bootstrap` / `light`. If the palette is correct but `--ig-theme` is missing, you get the correct colors on the wrong component anatomy.
 
-**Every theming tool that generates code (`theming_create_*`, `theming_set_size`, `theming_set_spacing`, `theming_set_roundness`) accepts `output: "css" | "sass"`. The default is CSS.** Choose the output once in Phase 3, from whether the project has Sass. Then use the same output for all calls. The Web Components Sass API is `@use 'igniteui-theming'` with individual `palette()`, `typography()`, `elevations()`, and `spacing()` mixins. The Angular `core()` / `theme()` mixins do not exist in Web Components.
+Every theming tool that generates code (`theming_create_*`, `theming_set_size`, `theming_set_spacing`, `theming_set_roundness`) accepts `output: "css" | "sass"`, and the default for Web Components is CSS. Use the output that you chose in Phase 3 for all calls. The Web Components Sass API is `@use 'igniteui-theming'` with individual `palette()`, `typography()`, `elevations()`, and `spacing()` mixins.
 
 ---
 
@@ -113,13 +113,11 @@ Third-party variable names do not tell you which Ignite UI palette slot they fil
 | `gray` | Do not pass it at first. Pass it only if the generated grays are visibly different from the design's borders and secondary text. |
 | `error` / `warn` / `success` / `info` | Destructive buttons, error-state fields, alert and status colors |
 
-In the **CSS path**, all of these colors go to `theming_create_palette`, which takes `gray` and the status colors. In the **Sass path**, `theming_create_theme` takes only `primaryColor`, `secondaryColor`, and `surfaceColor`. To set `gray` or a status color, also call `theming_create_palette` (or `theming_create_custom_palette`). Put its output **after** the theme output, so that its `:root` palette variables override the generated variables.
+The parameter names differ between tools. In the **CSS path**, all of these colors go to `theming_create_palette`, which takes `primary`, `secondary`, `surface`, `gray`, `info`, `success`, `warn`, and `error`. In the **Sass path**, `theming_create_theme` takes only `primaryColor`, `secondaryColor`, and `surfaceColor`. To set `gray` or a status color there, also call `theming_create_palette` (or `theming_create_custom_palette`). Put its output **after** the theme output, so that its `:root` palette variables override the generated variables.
 
-**Seed-shade rule.** Ignite UI components paint their main fills with the **500** shade of a palette color. Pass the color that is *visible on the component* as the seed, whatever its name in the kit. Examples: Untitled UI buttons use `Brand/600`, Tailwind-style kits use `blue-600`, and Material 3 uses the tone-40 `primary`. If the buttons use `…/600` and you pass the kit's own `…/500` variable, every component is one step too light.
+**Seed shade.** Ignite UI components paint their main fills with the **500** shade of a palette color, so the seed is the color that is *visible on the component* (SKILL.md Phase 3). Examples: Untitled UI buttons use `Brand/600`, Tailwind-style kits use `blue-600`, and Material 3 uses the tone-40 `primary`. If the buttons use `…/600` and you pass the kit's own `…/500` variable, every component is one step too light.
 
-**Material baseline trap.** In the Ignite UI `material` schema, **control accents use the `secondary` palette**: contained-button fill, flat-button text, checkbox fill, and switch thumb. The navbar and tab indicators use `primary`. `fluent`, `bootstrap`, and `indigo` use `primary` for those controls.
-
-Most third-party kits, including Material 3, paint buttons and checkboxes with their primary color. Thus, on a `material` baseline, also seed `secondary` with the brand color from the buttons. Seed `primary` with the color from app bars and tab indicators, which is frequently the same color. If you do not, every button shows an unrelated accent color. Check the resolved roles with `theming_read_resource({ uri: "theming://guidance/colors/roles" })`.
+**Material baseline.** In the Ignite UI `material` schema, **control accents use the `secondary` palette**: contained-button fill, flat-button text, checkbox fill, and switch thumb. The navbar and tab indicators use `primary`. `fluent`, `bootstrap`, and `indigo` use `primary` for those controls. Most third-party kits, including Material 3, paint buttons and checkboxes with their primary color. Thus, on a `material` baseline, seed `secondary` from the buttons (or every button shows an unrelated accent color), and seed `primary` with the color from app bars and tab indicators, which is frequently the same color. Check the resolved roles with `theming_read_resource({ uri: "theming://guidance/colors/roles" })`.
 
 When the variables are available, resolve their alias chains. Use them to *name* and *confirm* what the census found. If the variables and the census do not agree, use the census: it shows what the designer drew.
 
@@ -161,9 +159,9 @@ The `material` and `indigo` type presets set `button` to `text-transform: upperc
 
 Property names are `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `letter-spacing`, `text-transform`, `margin-top`, and `margin-bottom`.
 
-Ignite UI components read these variables inside their own shadow roots, so the overrides reach them. Inside a Lit view's shadow root, document CSS such as `.ig-typography h1` does not reach native headings. Apply the variables in the view's `static styles` yourself, for example `h1 { font-size: var(--ig-h1-font-size); font-weight: var(--ig-h1-font-weight); line-height: var(--ig-h1-line-height); }`.
+Inside a Lit view's shadow root, document CSS such as `.ig-typography h1` does not reach native headings. Apply the variables in the view's `static styles` yourself, for example `h1 { font-size: var(--ig-h1-font-size); font-weight: var(--ig-h1-font-weight); line-height: var(--ig-h1-line-height); }`.
 
-> **Do not rely on `customScale`.** `theming_create_typography` accepts a `customScale` argument, but `igniteui-theming` 29.0.0 drops it from the generated code (CSS and Sass) without a warning. Use the variable overrides above, and measure the result in Phase 5.
+> **`customScale` (SKILL.md 3c):** `igniteui-theming` 29.0.0 and 30.4.2 drop it from the generated code (CSS and Sass) without a warning. Use the variable overrides above, and measure the result in Phase 5.
 
 ### B5 — Radius: Per-Component Tokens, Not a Global Factor
 
@@ -173,7 +171,7 @@ Instead, set the radius tokens of each component to the **measured px value**. U
 
 ### B6 — Surfaces and Elevation
 
-- **Depths:** kits that use borders instead of shadows (shadcn, Untitled UI, Fluent 2) use 2–4 surface tones. Express them with `theming_create_custom_palette` surface shades or semantic variables (`--surface-1`, `--surface-2`), as in [Multiple Surface Depths](#multiple-surface-depths).
+- **Depths:** kits that use borders instead of shadows (shadcn, Untitled UI, Fluent 2) use 2–4 surface tones. Express them as in [Multiple Surface Depths](#multiple-surface-depths).
 - **Shadows:** `theming_create_elevations` only has the `material` and `indigo` presets. If the design is flat or border-first, keep the global elevations. Set the components' shadow/elevation tokens to `none` or to the measured `box-shadow` value. If the design uses shadows, pick the closer preset. Then verify the depth of cards, menus, and dialogs in Phase 5.
 - **Borders:** a 1px neutral border on cards, inputs, and menus is part of the anatomy of most modern kits. Set it through the components' border tokens, bound to a gray or surface palette variable.
 
@@ -190,7 +188,7 @@ Choose `--ig-size` **per component family**. Compare the measured height of each
 
 For other families, read the steps and the default from `theming_get_component_design_tokens`. If the nearest step of a family differs from its default, call `theming_set_size` with that `component`. Set `--ig-size` globally only when **every** family moves in the same direction.
 
-If a 2–4px mismatch remains, close it with the component's padding or height tokens, if the component has them. If it does not, do not change the mismatch: Phase 5 rates a difference of 4px or less as Cosmetic. It is never an anatomy delta. The `theming_set_spacing` rule does not change: never convert a Figma pixel value into a multiplier.
+If a 2–4px mismatch remains, close it with the component's padding or height tokens, if the component has them. If it does not, leave the mismatch: Phase 5 rates 4px or less as Cosmetic, never as an anatomy delta.
 
 ### B8 — States and Focus
 
@@ -210,8 +208,6 @@ Hover, pressed, disabled, and error variants in the kit are **token inputs**. Ma
 | `primary/500`          | `primary`                     | The 500 shade is the seed color         |
 | `Primary/Default`      | `primary`                     | Alternative naming in some kit versions |
 | `palette/primary/500`  | `primary`                     | Prefixed naming pattern                 |
-
-> **Parameter names differ between tools.** `theming_create_palette` takes `primary`, `secondary`, `surface`, `gray`, `info`, `success`, `warn`, `error`. `theming_create_theme` takes `primaryColor`, `secondaryColor`, `surfaceColor`. Do not confuse them.
 
 ### Secondary / Accent Color
 
@@ -233,7 +229,7 @@ Hover, pressed, disabled, and error variants in the kit are **token inputs**. Ma
 
 ### Gray / Neutral Palette
 
-The gray scale comes automatically from the surface color. In dark themes, **gray is inverted relative to surface**. Do not pass gray unless the Figma grays are clearly different from the generated grays. Read `theming://guidance/colors/rules` before you override gray.
+The gray scale comes automatically from the surface color. In dark themes, **gray is inverted relative to surface**. Before you pass `gray` (see the B2 table), read `theming://guidance/colors/rules`.
 
 ### Semantic Status Colors
 
@@ -248,10 +244,8 @@ The gray scale comes automatically from the surface color. In dark themes, **gra
 
 Designs frequently use two or three surface depths (page, panel, card) that a single generated `surface` cannot express. In that case:
 
-- use `theming_create_custom_palette` for explicit per-shade control, or
+- use `theming_create_custom_palette` with `surface: { mode: "explicit", shades: { … } }`. Its `shades` are all six surface roles, not shade numbers: `base` (the page background), `sunken`, `raised`, `overlay`, `container` (a translucent tint), and `seed`. Or
 - define semantic variables (`--surface-1`, `--surface-2`) alongside the palette and use them in view CSS.
-
-Never use a raw hex value in component styles for a second depth.
 
 ### Resolving Colors Back Out
 
@@ -268,17 +262,15 @@ Use `theming_get_color({ color, variant, contrast, opacity })` to change a color
 | `typography/heading/font-family` | `fontFamily`                           | Use if the heading font differs       |
 | `font/primary`                   | `fontFamily`                           | Alternative naming                    |
 
-`theming_create_typography` also accepts `designSystem` (the type scale to start from). The generators currently ignore its `customScale` argument. Override individual type styles with the `--ig-<style>-<property>` variables instead (see [B4](#b4--button-casing-and-other-type-driven-anatomy)).
+`theming_create_typography` also accepts `designSystem` (the type scale to start from). Override individual type styles with the `--ig-<style>-<property>` variables (see [B4](#b4--button-casing-and-other-type-driven-anatomy)).
 
-In a CSS-only project, apply typography as plain CSS `font-family` / `font-size` / `font-weight` rules, or use the CSS output of `theming_create_typography`. **Do not emit Sass typography mixins into an app that has no Sass.**
+In a CSS-only project, apply typography as plain CSS `font-family` / `font-size` / `font-weight` rules, or use the CSS output of `theming_create_typography`.
 
 The app must load web fonts (a `<link>` to the font provider or a local `@font-face`). If the browser cannot resolve a font family, it uses a fallback font without a warning, and Phase 5 fails.
 
 ---
 
 ## Spacing, Sizing, and Roundness — Do Not Map Directly
-
-> **These tools are NOT equivalent to Figma spacing values.** Do not create a mapping between Figma pixel values and these tools.
 
 `theming_set_spacing` takes a **multiplier** (`1.0` = default, plus optional `inline` / `block` multipliers). `theming_set_roundness` takes a `radiusFactor` between **0 and 1**. `theming_set_size` takes a **density** (`small` / `medium` / `large`, or `1`–`3`). If you pass a Figma `spacing/md = 16` as `theming_set_spacing({ spacing: 16 })`, the spacing becomes 16 times the default (a 1500% increase).
 
@@ -292,11 +284,11 @@ The app must load web fonts (a `<link>` to the font provider or a local `@font-f
 
 ### The correct adjustment path
 
-Scope `--ig-size` and `--ig-spacing` to the component that needs them. Both tools take a `component` parameter (and `scope` for a sub-component or container selector) that generates this CSS:
+Scope `--ig-size` and `--ig-spacing` to the component that needs them. Both tools take a `component` parameter (and `scope` for a sub-component or container selector, which the tool ignores when you pass `component`) that generates this CSS:
 
 ```
 theming_set_size({ component: "calendar", size: "small", platform: "webcomponents" })
-// → igc-calendar { --ig-size: var(--ig-size-small); }
+// → igc-calendar { --ig-size: 1; }   (small = 1, medium = 2, large = 3)
 
 theming_set_spacing({ component: "calendar", spacing: 0.75, platform: "webcomponents" })
 // → igc-calendar { --ig-spacing: 0.75; }
@@ -312,15 +304,6 @@ igc-calendar {
   --ig-spacing: 0.75;
 }
 ```
-
-The Indigo.Design kit's component proportions are already calibrated for each design system. Start from the defaults. Adjust them only when there is a clear visual reason.
-
-**Path B differs.** A third-party kit's proportions are *not* calibrated to Ignite UI, so the defaults are not a safe final state. The prohibition still applies: never convert a px value into a multiplier. But make the **categorical** choices from measurements:
-
-- Pick `--ig-size` from the nearest height step (B7).
-- Set each component's radius token to the measured px value (B5).
-
-These choices are not multiplier conversions. They use each tool the way it was designed.
 
 ---
 
@@ -350,7 +333,7 @@ The surface color must match the variant. A light surface with `variant: "dark"`
 | Purple/indigo accents, rounded corners, single shadow              | Infragistics Indigo        | `"indigo"`           |
 | `primary/500`, `primary/900` palette shade naming                  | Material (100–900 palette) | `"material"`         |
 
-`theming_create_elevations` accepts only `"material"` or `"indigo"` as its `designSystem`. For a Fluent or Bootstrap design, pick the closer of the two (usually `material`).
+For the elevations of a Fluent or Bootstrap design, pass the closer of `material` and `indigo` (usually `material`) to `theming_create_elevations`.
 
 ---
 
@@ -390,15 +373,7 @@ The result lists every token with its name, type, and description. For compound 
 
 > **Path B:** third-party kits rarely have component variables in this form, and Tier C files usually have none. Take the component's colors, radius, borders, and state colors from the Phase 1d color census and measurements (B2, B5–B8). If variables exist, use them only to confirm these values.
 
-Kit component variables follow `<component>/<role>/<state>`:
-
-- `button/background` → token `background`
-- `button/foreground` → token `foreground-color`
-- `chip/background/selected` → token `selected-chip-color`
-- `grid/header-background` → token `header-background`
-- `navbar/background` → token `background`
-
-Lookup process:
+Kit component variables follow `<component>/<role>/<state>`. To find the token:
 
 1. Remove the component prefix.
 2. Find the remainder in the token list.
@@ -407,11 +382,11 @@ Lookup process:
 | Component | Figma Variable             | Likely Token Name       | Notes                   |
 | --------- | -------------------------- | ----------------------- | ----------------------- |
 | Button    | `button/background`        | `background`            | Per variant key         |
-| Button    | `button/foreground`        | `foreground-color`      | Text color              |
+| Button    | `button/foreground`        | `foreground`            | Text color              |
 | Button    | `button/border`            | `border-color`          | Outlined variant        |
 | Chip      | `chip/background`          | `background`            | Default state           |
-| Chip      | `chip/selected-background` | `selected-chip-color`   | —                       |
-| Grid      | `grid/header/background`   | `header-background`     | —                       |
+| Chip      | `chip/selected-background` or `chip/background/selected` | `selected-background`   | —                       |
+| Grid      | `grid/header/background` or `grid/header-background` | `header-background`     | —                       |
 | Grid      | `grid/row/background`      | `content-background`    | —                       |
 | Grid      | `grid/row/hover`           | `row-hover-background`  | —                       |
 | Navbar    | `navbar/background`        | `background`            | —                       |
@@ -419,7 +394,7 @@ Lookup process:
 | Input     | `input/border`             | `border-color`          | `outlined` appearance   |
 | Card      | `card/background`          | `background`            | —                       |
 | List      | `list/item/background`     | `item-background`       | —                       |
-| List      | `list/item/hover`          | `item-hover-background` | —                       |
+| List      | `list/item/hover`          | `item-background-hover` | —                       |
 | Dialog    | `dialog/background`        | `background`            | —                       |
 
 ### Step 4: Generate the component theme
@@ -434,7 +409,7 @@ theming_create_component_theme({
   variant: "<light|dark>",
   tokens: {
     "background": "var(--ig-surface-100)",
-    "foreground-color": "var(--ig-gray-900)"
+    "foreground": "var(--ig-gray-900)"
   },
   selector: "<optional scope, e.g. .dashboard igc-card>",
   output: "css"
@@ -459,7 +434,7 @@ theming_get_chart_series_colors({ customBrushes: ["#9DE772", "#6DB1FF"] }) // va
 theming_get_chart_series_colors({ mode: "color-blind" })                  // accessible alternative palette
 ```
 
-Assign the result to the chart's brush **properties**: `brushes` / `outlines` on most charts, `brush` on `igc-sparkline`, `fillBrushes` on `igc-treemap`, and `brushes` / `outlines` on each `igc-ring-series` of a doughnut chart. If you do not assign them explicitly, the chart uses its own default palette and does not match the design.
+Assign the result to the brush **properties** that SKILL.md 3e lists. On a doughnut chart, set `brushes` / `outlines` on each `igc-ring-series`. Without an explicit assignment, the chart uses its own default palette and does not match the design.
 
 ---
 
