@@ -10,8 +10,8 @@ $theme: $material;
 
     igc-icon,
     ::slotted(igc-icon) {
-        --size: #{sizable(rem(12px), rem(14px), rem(16px))};
-        --component-size: var(--badge-size);
+        --ig-icon-size: #{sizable(rem(12px), rem(14px), rem(16px))};
+        --ig-size: var(--badge-size);
     }
 }
 

@@ -53,7 +53,7 @@ $theme: $material;
 
     igc-icon,
     ::slotted(igc-icon) {
-        --component-size: var(--chip-size);
+        --ig-size: var(--chip-size);
     }
 
     ::slotted(*) {
@@ -64,7 +64,7 @@ $theme: $material;
     }
 
     ::slotted(igc-avatar) {
-        --size: #{sizable(rem(14px), rem(18px), rem(24px))};
+        --ig-avatar-size: #{sizable(rem(14px), rem(18px), rem(24px))};
     }
 
     ::slotted(igc-circular-progress) {

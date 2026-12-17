@@ -67,6 +67,7 @@
 |      16 | 2026-11-27 | Test scenarios mirror the `File Input component` block; its groups are subsections |
 |      17 | 2026-12-08 | Test scenario for `files` before the first render |
 |      18 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      19 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the input |
 
 ## Overview
 
@@ -506,6 +507,9 @@ properties, the `outlined` and `autofocus` properties, and an axe audit of the c
   Android 141 gives an empty `webkitRelativePath`. When a browser gives no relative paths, the control shows the file
   names.
 - Server-rendered markup does not put the native input in folder mode. The mode applies after hydration.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the input, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the input. On an
+  ancestor, they do not.
 
 ## Accessibility
 

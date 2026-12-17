@@ -147,6 +147,7 @@
 |      45 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 |      46 | 2026-12-15 | An Enter or Apply commit and a clear while typing in single selection are user changes, so the input animates when it fills or empties. One proposals module runs each proposal of a selection change from its event to its apply, and the active option refreshes the records before it reads them; the other behavior does not change. Test scenarios 76-77 and 107-111, and new sentences in 81 and 114; the scenarios after 75 have new numbers |
 |      47 | 2026-12-17 | TOC entries for the `Combo proposals` scenarios |
+|      48 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the combo |
 
 ## Overview
 
@@ -1380,6 +1381,9 @@ In the Material theme.
   item. `select(null)` is the call without an argument.
 - `singleSelect` overrides `selectionCommit`: in single selection, each change applies at once. A change of
   `selectionCommit` or `singleSelect` while the list is open drops the pending selection.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the combo, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the combo. On an
+  ancestor, they do not.
 
 ## Accessibility
 

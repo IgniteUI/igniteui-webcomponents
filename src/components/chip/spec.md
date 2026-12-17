@@ -57,6 +57,7 @@
 |      10 | 2026-11-27 | The `Default` test scenarios are `Defaults and properties`, as their `describe` block |
 |      11 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 |      12 | 2026-12-15 | A change of `selectable` during a selection by the user joins its animation; scenario 19 |
+|      13 | 2026-12-17 | Size tokens on a slotted icon or avatar have priority over the sizes of the chip |
 
 ## Overview
 
@@ -361,6 +362,9 @@ The detail of `igcSelect` is the new `selected` state of the chip.
 - A theme change fades the colors of the chips.
 - The Bootstrap focus ring is an outline and does not fade. The Bootstrap chip of Ignite UI for Angular draws it
   with `box-shadow`, which fades.
+- An `igc-icon` in a slot of the chip takes its size from the chip, through `--ig-size`, and in Indigo also through
+  `--ig-icon-size`. An `igc-avatar` takes its size through `--ig-avatar-size`. These tokens on the icon or the
+  avatar have priority over the values of the chip. On an ancestor, they do not.
 
 ## Accessibility
 

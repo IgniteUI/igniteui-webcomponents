@@ -17,7 +17,7 @@ $group-item-border-thickness: rem(1px);
     }
 
     ::slotted(igc-icon) {
-        --size: var(--button-icon) !important;
+        --ig-icon-size: var(--button-icon);
     }
 
     #{$item-focused-part} {

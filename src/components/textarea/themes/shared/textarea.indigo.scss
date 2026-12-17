@@ -12,7 +12,7 @@ $theme: $indigo;
     --affix-padding: #{pad-inline(rem(2px), rem(4px), rem(6px))};
 
     ::slotted(igc-icon) {
-        --size: var(--input-icon) !important;
+        --ig-icon-size: var(--input-icon);
     }
 
     ::part(helper-text) {

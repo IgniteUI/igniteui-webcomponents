@@ -71,6 +71,7 @@ This directory hosts four public components: [`igc-dropdown`](#igc-dropdown),
 |      11 | 2026-12-08 | The Tab cases that close the dropdown skip in Firefox |
 |      12 | 2026-12-15 | The slotted target gets the popup state in the first render and after a hydration |
 |      13 | 2026-12-17 | One scenario heading for each interactive content block; `Groups and headers` heading |
+|      14 | 2026-12-17 | A size token on the slotted content of an item has priority over the size of the dropdown |
 
 ## Overview
 
@@ -468,6 +469,11 @@ Firefox skips these cases: under Playwright it runs the microtasks of a key list
   technology, because a text box does not support `aria-expanded`. While the list is open, the dropdown also takes
   the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>, so the caret does not move. A click in the field toggles the
   list.
+- Content in the `prefix` or `suffix` slot of an item takes its size from the dropdown, through `--ig-size`. In
+  Bootstrap and Indigo, an `igc-icon` there also takes its size through `--ig-icon-size`. These tokens on the
+  content have priority over the values of the dropdown. On an ancestor, they do not. Only the Bootstrap dropdown
+  and the select give their size to the items. With the Material and Fluent themes, an icon there has the small
+  size at every size of the dropdown.
 
 ## Accessibility
 

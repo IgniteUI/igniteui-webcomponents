@@ -120,5 +120,5 @@ $input-theme: input-theme.$material;
 
 igc-icon,
 ::slotted(igc-icon) {
-    --component-size: var(--input-size);
+    --ig-size: var(--input-size);
 }

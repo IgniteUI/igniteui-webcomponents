@@ -95,6 +95,7 @@
 |      27 | 2026-12-15 | A change of `type` while the label moves after typing joins that motion; scenario 69 |
 |      28 | 2026-12-16 | A change of `type` updates the validity at once, as on a native input; scenario 70 |
 |      29 | 2026-12-17 | TOC entry for the `Validation message slots` scenarios |
+|      30 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the input |
 
 ## Overview
 
@@ -758,6 +759,9 @@ a change of `readOnly` from code shows at once.
 - While a change from code shows at once, the control turns off every transition in its shadow tree and on its
   slotted elements with `!important`. A transition that the app sets with `::part()` or on slotted content does not
   run in those frames either. The transitions turn on again in the first frame with no change from code.
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the input, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the input. On an
+  ancestor, they do not.
 
 ## Accessibility
 
