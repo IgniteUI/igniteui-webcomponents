@@ -37,3 +37,7 @@ i18nRepo
 .direnv
 
 .vs
+
+# Claude Code: only the skills link is shared.
+.claude/*
+!.claude/skills

@@ -8,12 +8,12 @@ $ripple-radius: math.div($ripple-size, 2);
 $thumb-size: rem(20px);
 $thumb-radius: math.div($thumb-size, 2);
 
-[part='track'],
-[part='fill'] {
+[part~='track'],
+[part~='fill'] {
     height: rem(6px);
 }
 
-[part='inactive'] {
+[part~='inactive'] {
     height: rem(4px);
 }
 
@@ -56,7 +56,7 @@ $thumb-radius: math.div($thumb-size, 2);
     }
 }
 
-[part='tick-label'] {
+[part~='tick-label'] {
     color: var-get($theme, 'tick-label-color');
 }
 
@@ -66,12 +66,12 @@ $thumb-radius: math.div($thumb-size, 2);
 
 :host([disabled]),
 :host(:disabled) {
-    [part='fill'],
-    [part='tick'] {
+    [part~='fill'],
+    [part~='tick'] {
         background: var-get($theme, 'disabled-fill-track-color');
     }
 
-    [part='tick-label'] {
+    [part~='tick-label'] {
         color: var-get($theme, 'disabled-fill-track-color');
     }
 }

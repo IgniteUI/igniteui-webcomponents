@@ -451,9 +451,12 @@ describe('Input component', () => {
         [_expectedValidation]: boolean;
       };
 
+      let validated = 0;
+
       function validateInput(event: CustomEvent<string>) {
         const element = event.target as TestBedInput;
         expect(element.checkValidity()).to.equal(element[_expectedValidation]);
+        validated++;
       }
 
       function getInternalInput(element: IgcInputComponent) {
@@ -477,6 +480,7 @@ describe('Input component', () => {
       );
 
       beforeEach(async () => {
+        validated = 0;
         await spec.setup(IgcInputComponent.tagName);
       });
 
@@ -501,6 +505,9 @@ describe('Input component', () => {
         setExpectedValidationState(false, spec.element);
         simulateInput(input);
         await elementUpdated(spec.element);
+
+        // One check for each of the four inputs.
+        expect(validated).to.equal(4);
       });
     });
 

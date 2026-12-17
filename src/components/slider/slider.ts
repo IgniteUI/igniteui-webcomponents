@@ -56,7 +56,7 @@ export default class IgcSliderComponent extends FormAssociatedMixin(
   public static readonly tagName = 'igc-slider';
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(IgcSliderComponent, ...sliderDependencies);
   }
 
@@ -140,7 +140,7 @@ export default class IgcSliderComponent extends FormAssociatedMixin(
    * Increments the value of the slider by `stepIncrement * step`, where `stepIncrement` defaults to 1.
    * @param stepIncrement Optional step increment. If no parameter is passed, it defaults to 1.
    */
-  public stepUp(stepIncrement = 1) {
+  public stepUp(stepIncrement = 1): void {
     this.value = this.value + stepIncrement * this.step;
   }
 
@@ -148,7 +148,7 @@ export default class IgcSliderComponent extends FormAssociatedMixin(
    * Decrements the value of the slider by `stepDecrement * step`, where `stepDecrement` defaults to 1.
    * @param stepDecrement Optional step decrement. If no parameter is passed, it defaults to 1.
    */
-  public stepDown(stepDecrement = 1) {
+  public stepDown(stepDecrement = 1): void {
     this.stepUp(-stepDecrement);
   }
 

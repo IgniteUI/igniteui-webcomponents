@@ -152,7 +152,7 @@ Accessibility is a requirement, not a feature. See [ACCESSIBILITY.md](../ACCESSI
 - New and changed component specifications must audit the component with axe in each state that the specification exercises. Audit both the light DOM and the shadow DOM: `await expect(el).to.be.accessible()` and `await expect(el).shadowDom.to.be.accessible()`.
 - Follow the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/) pattern for the component's role, including its keyboard interaction. Add keyboard tests for it.
 - Publish semantics through `ElementInternals` and ARIA element reflection rather than IDREF attributes, so that relations work across shadow boundaries. Use the controllers under `src/internals/controllers` instead of setting ARIA attributes by hand.
-- Disable an axe rule only when it misreports semantics published through internals or element reflection. Assert the real relation in the specification instead. Document the exception next to the shared options in `src/internals/testing/helpers.spec.ts`.
+- Disable an axe rule only when it misreports the semantics of a component, or flags a design that the specification documents. Assert the real behavior in the specification instead. Document the exception next to the shared options in `src/internals/testing/helpers.spec.ts`.
 - Verify interactive changes by hand with a keyboard and a screen reader before you request a review.
 
 ## Dependencies

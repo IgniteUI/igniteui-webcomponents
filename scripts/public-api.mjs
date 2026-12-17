@@ -11,6 +11,8 @@ import report from './report.mjs';
  * Reads the freshly built `custom-elements.json` and the exports of
  * `src/index.ts`, and compares them with the committed `public-api.json`
  * snapshot. A removal or a type change fails; an addition is printed.
+ * A public property, attribute or method return without a type fails too: the
+ * API docs and the Storybook controls need it.
  *
  * - `node scripts/public-api.mjs` checks against the snapshot.
  * - `node scripts/public-api.mjs --update` rewrites the snapshot.
@@ -134,7 +136,33 @@ function describeElement(declaration) {
   };
 }
 
-/** @returns {Promise<Record<string, ElementApi>>} */
+/**
+ * The public properties, attributes and method returns of an element that have
+ * no type.
+ *
+ * @param {any} declaration
+ * @returns {string[]}
+ */
+function untypedEntries(declaration) {
+  const tag = declaration.tagName;
+  const members = (declaration.members ?? []).filter(isPublic);
+
+  return [
+    ...members
+      .filter((/** @type {any} */ m) => m.kind !== 'method' && !m.type?.text)
+      .map((/** @type {any} */ m) => `${tag} property: ${m.name}`),
+    ...members
+      .filter(
+        (/** @type {any} */ m) => m.kind === 'method' && !m.return?.type?.text
+      )
+      .map((/** @type {any} */ m) => `${tag} method return: ${m.name}`),
+    ...(declaration.attributes ?? [])
+      .filter((/** @type {any} */ a) => !a.type?.text)
+      .map((/** @type {any} */ a) => `${tag} attribute: ${a.name}`),
+  ];
+}
+
+/** @returns {Promise<{ elements: Record<string, ElementApi>, untyped: string[] }>} */
 async function readElements() {
   const manifest = JSON.parse(
     await readFile(path.join(ROOT, MANIFEST), 'utf8')
@@ -142,16 +170,19 @@ async function readElements() {
 
   /** @type {[string, ElementApi][]} */
   const elements = [];
+  /** @type {string[]} */
+  const untyped = [];
 
   for (const module of manifest.modules) {
     for (const declaration of module.declarations ?? []) {
       if (declaration.customElement && declaration.tagName) {
         elements.push([declaration.tagName, describeElement(declaration)]);
+        untyped.push(...untypedEntries(declaration));
       }
     }
   }
 
-  return sorted(elements);
+  return { elements: sorted(elements), untyped };
 }
 
 /**
@@ -257,8 +288,17 @@ function compare(before, after) {
   return { breaking, added };
 }
 
+const { elements, untyped } = await readElements();
+
+if (untyped.length) {
+  report.error(
+    `\n[Public API] ✖ ${untyped.length} public API entries without a type in ${MANIFEST}:\n${untyped.map((line) => `  - ${line}`).join('\n')}\n\nGive the member an explicit type.\n`
+  );
+  process.exit(1);
+}
+
 /** @type {PublicApi} */
-const current = { exports: readExports(), elements: await readElements() };
+const current = { exports: readExports(), elements };
 const snapshotPath = path.join(ROOT, SNAPSHOT);
 
 if (process.argv.includes('--update')) {

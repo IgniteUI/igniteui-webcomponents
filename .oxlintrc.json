@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "jsPlugins": ["./scripts/oxlint/spec-assertions.mjs"],
   "ignorePatterns": ["dist", "coverage", "src/**/*.css.ts"],
   "categories": {
     "correctness": "error"
@@ -112,7 +113,8 @@
       "files": ["src/**/*.spec.ts", "src/internals/testing/**"],
       "rules": {
         "no-restricted-globals": "off",
-        "no-restricted-properties": "off"
+        "no-restricted-properties": "off",
+        "spec-assertions/assertion": "error"
       }
     }
   ]

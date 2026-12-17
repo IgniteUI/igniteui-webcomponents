@@ -56,12 +56,12 @@ $theme: $bootstrap;
         box-shadow: 0 0 0 rem(4px) var-get($theme, 'focus-outline-color');
     }
 
-    [part='control']::after {
+    [part~='control']:where(:not([part~='checked']))::after {
         border-color: var-get($theme, 'focus-border-color');
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::after {
         background: var-get($theme, 'fill-color');
         border-color: var-get($theme, 'fill-color');
@@ -74,13 +74,13 @@ $theme: $bootstrap;
 }
 
 :host(:hover) {
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::after {
             border-color: var-get($theme, 'hover-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'fill-color-hover');
             border-color: var-get($theme, 'fill-color-hover');
@@ -91,7 +91,7 @@ $theme: $bootstrap;
         }
     }
 
-    [part~='focused'] [part='control'] {
+    [part~='focused'] [part~='control']:where(:not([part~='checked'])) {
         &::after {
             border-color: hsl(from var-get($theme, 'focus-border-color') h calc(s * 1.12) calc(l * 0.82));
         }
@@ -104,7 +104,7 @@ $theme: $bootstrap;
         border-color: var-get($theme, 'error-color');
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'error-color');
         }
@@ -117,7 +117,7 @@ $theme: $bootstrap;
 
 :host(:not([disabled]):state(ig-invalid):hover),
 :host(:not(:disabled):state(ig-invalid):hover) {
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'error-color-hover');
         }
@@ -126,7 +126,7 @@ $theme: $bootstrap;
 
 :host([disabled]),
 :host(:disabled) {
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             background: var-get($theme, 'fill-hover-border-color');
             border-color: var-get($theme, 'fill-hover-border-color');
@@ -139,7 +139,7 @@ $theme: $bootstrap;
 }
 
 @media (forced-colors: active) {
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             border-width: rem(8px);
         }

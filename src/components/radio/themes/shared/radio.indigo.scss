@@ -17,7 +17,7 @@ $theme: $indigo;
         border: rem(2px) solid var-get($theme, 'hover-color');
     }
 
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         border-color: var-get($theme, 'fill-hover-border-color');
     }
 }
@@ -49,7 +49,7 @@ $theme: $indigo;
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::after {
         border-color: var-get($theme, 'fill-color');
     }
@@ -72,11 +72,11 @@ $theme: $indigo;
 }
 
 [part~='focused'] {
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color');
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color-filled');
     }
 }
@@ -95,13 +95,13 @@ $theme: $indigo;
         color: var-get($theme, 'label-color');
     }
 
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::after {
             border-color: var-get($theme, 'error-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             border-color: var-get($theme, 'error-color');
         }
@@ -113,7 +113,7 @@ $theme: $indigo;
 
     [part~='focused'] {
         [part~='control'],
-        [part='control checked'] {
+        [part~='control']:where([part~='checked']) {
             box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-outline-color-error');
         }
     }
@@ -121,7 +121,7 @@ $theme: $indigo;
 
 :host(:not([disabled]):state(ig-invalid):hover),
 :host(:not(:disabled):state(ig-invalid):hover) {
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             background: var-get($theme, 'error-color-hover');
             border-color: var-get($theme, 'error-color-hover');
@@ -130,7 +130,7 @@ $theme: $indigo;
 }
 
 @media (forced-colors: active) {
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             border-width: rem(8px);
         }

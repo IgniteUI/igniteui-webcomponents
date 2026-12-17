@@ -66,6 +66,7 @@
 |      11 | 2026-11-27 | Test scenarios mirror the `Interactions` and the `Animations, labels and projected indicators` blocks |
 |      12 | 2026-12-02 | The navigation buttons and the indicators follow `dir` on any ancestor, also `dir="auto"`; the indicators stay centered |
 |      13 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      14 | 2026-12-17 | The indicator container suite takes the title of its scenario heading |
 
 ## Overview
 
@@ -356,10 +357,10 @@ In a right-to-left context, <kbd>←</kbd> and <kbd>→</kbd> swap their meaning
 
 ## Test scenarios
 
-| Suite                         | File                                    |
-| ----------------------------- | --------------------------------------- |
-| `Carousel`                    | `carousel.spec.ts`                      |
-| `Carousel Indicator Container`| `carousel-indicator-container.spec.ts`  |
+| Suite                 | File                                   |
+| --------------------- | -------------------------------------- |
+| `Carousel`            | `carousel.spec.ts`                     |
+| `Indicator container` | `carousel-indicator-container.spec.ts` |
 
 ### Initialization
 

@@ -33,7 +33,7 @@ defineComponents(IgcComboComponent);
   The placeholder text of the search input.
 - `valueKey`: `Keys<T> | undefined`. Attribute: `value-key`.
   The key in the data source used when selecting items.
-- `displayKey`. Attribute: `display-key`.
+- `displayKey`: `Keys<T> | undefined`. Attribute: `display-key`.
   The key in the data source used to display items in the list. Falls back
   to `valueKey`.
 - `groupKey`: `Keys<T> | string | undefined`. Attribute: `group-key`.

@@ -17,7 +17,6 @@ import {
 } from '#internals/testing/combo.spec.js';
 import {
   allowMotion,
-  axeReflectedRelationsOptions,
   suppressResizeObserverLoopError,
   withDocumentSheets,
   withForcedColors,
@@ -757,9 +756,7 @@ describe('Combo', () => {
           { startIndex: 10, count: 2 },
         ]);
 
-        await expect(remote).shadowDom.to.be.accessible(
-          axeReflectedRelationsOptions
-        );
+        await expect(remote).shadowDom.to.be.accessible();
 
         for (const total of [Number.POSITIVE_INFINITY, Number.NaN]) {
           remote.totalItemCount = total;
@@ -1012,9 +1009,7 @@ describe('Combo', () => {
         expect(spinner.getAttribute('aria-label')).to.equal('Loading');
         expect(empty.innerText).to.equal('Loading');
 
-        await expect(remote).shadowDom.to.be.accessible(
-          axeReflectedRelationsOptions
-        );
+        await expect(remote).shadowDom.to.be.accessible();
 
         remote.loading = false;
         await elementUpdated(remote);

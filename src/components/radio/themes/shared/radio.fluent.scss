@@ -61,7 +61,7 @@ $theme: $fluent;
     }
 }
 
-:host [part='control checked'] {
+:host [part~='control']:where([part~='checked']) {
     &::before {
         border-color: var-get($theme, 'fill-color');
         background: var-get($theme, 'fill-color');
@@ -89,7 +89,7 @@ $theme: $fluent;
         height: calc(100% + (#{$focus-outline-offset-top} * 2));
     }
 
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::before {
             background: var-get($theme, 'hover-color')
         }
@@ -97,14 +97,14 @@ $theme: $fluent;
 }
 
 :host(:hover) {
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::before {
             background: var-get($theme, 'hover-color');
             transform: scale(.5);
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             border-color: var-get($theme, 'fill-hover-border-color');
         }
@@ -118,13 +118,13 @@ $theme: $fluent;
 
 :host(:not([disabled]):state(ig-invalid):hover),
 :host(:not(:disabled):state(ig-invalid):hover) {
-    [part='control'] {
+    [part~='control']:where(:not([part~='checked'])) {
         &::before {
             background: var-get($theme, 'error-color');
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             border-color: var-get($theme, 'error-color-hover');
         }
@@ -144,13 +144,13 @@ $theme: $fluent;
         }
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             background: var-get($theme, 'error-color');
         }
     }
 
-    [part='focused'] [part='control'] {
+    [part~='focused']:where(:not([part~='base'], [part~='checked'])) [part~='control']:where(:not([part~='checked'])) {
         &::after {
             border-color: var-get($theme, 'error-color-hover');
         }

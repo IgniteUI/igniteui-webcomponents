@@ -21,7 +21,7 @@ $theme: $indigo;
     }
 }
 
-[part='attachment-wrapper'] {
+[part~='attachment-wrapper'] {
     igc-chip {
         --ig-size: 1;
     }

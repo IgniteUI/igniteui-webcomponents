@@ -1,11 +1,11 @@
 @use 'styles/utilities' as *;
 
-[part='title'] {
+[part~='title'] {
     padding: pad(rem(24px));
     padding-block-start: pad-block(rem(16px));
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('body-2') {
         margin: 0;
     }
@@ -14,7 +14,7 @@
     padding-block: 0 pad-block(rem(20px));
 }
 
-[part='footer'] {
+[part~='footer'] {
     padding: pad(rem(24px));
     padding-block-start: 0;
 }

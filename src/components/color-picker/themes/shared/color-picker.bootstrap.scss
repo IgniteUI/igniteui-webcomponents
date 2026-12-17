@@ -19,7 +19,7 @@ $theme: $bootstrap;
         }
     }
 
-    [part='label'] {
+    [part~='label'] {
         @include type-style('body-1');
     }
 

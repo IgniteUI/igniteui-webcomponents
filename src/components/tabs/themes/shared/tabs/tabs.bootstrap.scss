@@ -21,6 +21,6 @@ $theme: $bootstrap;
     }
 }
 
-[part='selected-indicator'] {
+[part~='selected-indicator'] {
     display: none;
 }

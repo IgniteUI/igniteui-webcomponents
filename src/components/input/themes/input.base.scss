@@ -30,7 +30,7 @@
     --component-size: var(--input-size) !important;
 }
 
-[part='label'] {
+[part~='label'] {
     display: block;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -56,26 +56,26 @@
     display: grid;
 }
 
-[part='prefix'],
-[part='suffix'] {
+[part~='prefix'],
+[part~='suffix'] {
     display: none;
     overflow: hidden;
 }
 
 [part~='prefixed'] {
-    [part='prefix'] {
+    [part~='prefix'] {
         @extend %starfix;
     }
 }
 
 [part~='suffixed'] {
-    [part='suffix'] {
+    [part~='suffix'] {
         @extend %starfix;
     }
 }
 
 :host([required]) {
-    [part='label']::after {
+    [part~='label']::after {
         @include required-asterisk();
     }
 }

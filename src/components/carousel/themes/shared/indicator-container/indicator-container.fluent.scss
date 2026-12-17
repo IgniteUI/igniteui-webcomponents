@@ -4,7 +4,7 @@
 $theme: $fluent;
 $btn-indent: rem(3px);
 
-[part='base focused'] {
+[part~='base']:where([part~='focused']) {
     ::slotted(div) {
         &::after {
             border: none;

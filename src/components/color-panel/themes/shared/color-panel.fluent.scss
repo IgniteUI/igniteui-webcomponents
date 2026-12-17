@@ -11,7 +11,7 @@
         background: transparent !important;
     }
 
-    [part='inputs-row'] {
+    [part~='inputs-row'] {
         grid-template-columns: max(sizable(rem(96px), rem(104px), rem(112px))) 1fr;
     }
 }

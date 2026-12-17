@@ -17,7 +17,7 @@ $theme: $bootstrap;
     &:focus-within,
     &:active,
     &:hover {
-        [part='header'] {
+        [part~='header'] {
             box-shadow: none;
         }
     }

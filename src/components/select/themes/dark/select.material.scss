@@ -10,7 +10,7 @@ $theme: $material;
 :host {
     @include css-vars-from-theme(dark-overrides(light.$material, $theme));
 
-    [part='base'] {
+    [part~='base'] {
         @include css-vars-from-theme(dark-overrides(light-dropdown.$material, $dropdown-theme));
     }
 }

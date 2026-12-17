@@ -58,6 +58,8 @@ This directory hosts two public components: [`igc-stepper`](#igc-stepper) and [`
 |       7 | 2026-11-25 | The first render shows the slotted content |
 |       8 | 2026-11-27 | The stepper knows its steps before the first render and after a hydration; test scenarios mirror the `Step updates`, `Step animations` and `First render and hydration` blocks |
 |       9 | 2026-12-08 | Test scenarios for `next` and `prev` without an active step, and an invalid step outside a stepper |
+|      10 | 2026-12-17 | axe reads the internals role of the stepper, so the host ARIA audit no longer skips `aria-required-parent` |
+|      11 | 2026-12-17 | The `Animation duration` suite takes the title of its scenario heading |
 
 ## Overview
 
@@ -416,8 +418,6 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 - The stepper does not validate anything itself: `invalid` and `complete` are set by the application, typically from
   the `igcActiveStepChanging` handler.
 - Linear mode restricts navigation but does not prevent a programmatic `navigateTo` from the application.
-- The stepper sets its `tablist` role through ElementInternals. axe does not read that role, so it reports
-  `aria-required-parent` on the step headers. The axe audit of the host ARIA suite skips that rule.
 - Each step renders its panel next to its header, so the panel of the active step is inside the `tablist`, where ARIA
   expects only tabs.
 

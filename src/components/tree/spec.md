@@ -68,6 +68,7 @@
 |      10 | 2026-11-27 | `hidden` hides an item |
 |      11 | 2026-11-27 | Test scenarios mirror the `describe` blocks of the selection and navigation suites, in suite order; `Outside of a tree` gets its own group |
 |      12 | 2026-12-15 | The first render and a hydrated item show the expand indicator of a parent item; a hydrated item gives the role to its slotted link |
+|      13 | 2026-12-17 | The `Host ARIA` suite takes the title of its scenario heading |
 
 ## Overview
 

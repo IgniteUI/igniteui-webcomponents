@@ -3,17 +3,17 @@
 
 $theme: $fluent;
 
-[part='tab-header'] {
+[part~='tab-header'] {
     transition-property: background-color, border-color, color;
     padding: pad-block(rem(10px)) pad-inline(rem(16px));
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('body-2');
 }
 
 :host([selected]) {
-    [part='content'] {
+    [part~='content'] {
         font-weight: 700;
     }
 }

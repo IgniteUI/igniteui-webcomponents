@@ -22,7 +22,7 @@ $theme: $material;
     }
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('subtitle-2');
 }
 

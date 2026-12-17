@@ -44,6 +44,7 @@
 |       3 | 2026-10-07 | The display time waits for the pointer and the keyboard focus and starts again on `show()`; `container` positioning uses an anchor name; an open component shows again after a move; `show()` during the fade-out keeps the component open |
 |       4 | 2026-10-21 | API descriptions aligned with the JSDoc. |
 |       5 | 2026-11-03 | A change of `open` against a running fade ends it |
+|       6 | 2026-12-17 | The scenarios of the nested positioning block sit under the API heading |
 
 ## Overview
 
@@ -224,7 +225,7 @@ suites from [`src/internals/testing`](../../internals/testing). The groups below
 4. `keepOpen` keeps the component open after the display time.
 5. The Invoker Commands integration calls `show`, `hide` and `toggle`.
 
-### Positioning tests
+#### Positioning tests
 
 6. `positioning` defaults to `viewport`, and showing the component sets no inline anchor styles.
 7. `positioning="container"` shows the component when there is a visible ancestor.

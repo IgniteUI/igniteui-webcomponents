@@ -12,7 +12,7 @@ $indicator-delay: .06s;
     vertical-align: top;
 }
 
-:host [part='base'] {
+:host [part~='base'] {
     @include type-style('body-2');
     @include ellipsis();
 
@@ -24,7 +24,7 @@ $indicator-delay: .06s;
     cursor: pointer;
 }
 
-:host([disabled]) [part='base'] {
+:host([disabled]) [part~='base'] {
     pointer-events: none;
 }
 
@@ -33,7 +33,7 @@ $indicator-delay: .06s;
  * padded area stays part of its hit target, and drops the button chrome so that
  * every text and color declaration comes from the base.
  */
-[part='action'] {
+[part~='action'] {
     @include ellipsis();
 
     display: inline-flex;
@@ -51,7 +51,7 @@ $indicator-delay: .06s;
     outline: none;
 }
 
-[part='remove'] {
+[part~='remove'] {
     display: inline-flex;
     align-items: center;
     align-self: stretch;
@@ -60,18 +60,18 @@ $indicator-delay: .06s;
 
 /* The remove control owns the end padding and its distance from the suffix. */
 :host([removable]:not([disabled])) {
-    [part='action'] {
+    [part~='action'] {
         padding-inline-end: 0;
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         margin-inline-end: var(--chip-gap);
     }
 }
 
 @mixin chip-variants($variant, $variant-color) {
-    :host([variant='#{$variant}']) [part='base'],
-    :host([selected][variant='#{$variant}']:not([disabled])) [part='base'] {
+    :host([variant='#{$variant}']) [part~='base'],
+    :host([selected][variant='#{$variant}']:not([disabled])) [part~='base'] {
         background: color($variant-color, 500);
         color: contrast-color($variant-color, 500);
 
@@ -86,8 +86,8 @@ $indicator-delay: .06s;
         }
     }
 
-    :host([variant='#{$variant}'][disabled]) [part='base'],
-    :host([selected][variant='#{$variant}'][disabled]) [part='base'] {
+    :host([variant='#{$variant}'][disabled]) [part~='base'],
+    :host([selected][variant='#{$variant}'][disabled]) [part~='base'] {
         background: color(gray, 200);
         color: color(gray, 500);
     }
@@ -100,8 +100,8 @@ $indicator-delay: .06s;
 @include chip-variants('danger', error);
 
 @mixin outlined-variant($variant, $variant-color) {
-    :host([outlined][variant='#{$variant}']) [part='base'],
-    :host([selected][outlined][variant='#{$variant}']:not([disabled])) [part='base'] {
+    :host([outlined][variant='#{$variant}']) [part~='base'],
+    :host([selected][outlined][variant='#{$variant}']:not([disabled])) [part~='base'] {
         background: transparent;
 
         &:focus-within {
@@ -113,8 +113,8 @@ $indicator-delay: .06s;
         }
     }
 
-    :host([outlined][variant='#{$variant}'][disabled]) [part='base'],
-    :host([selected][outlined][variant='#{$variant}'][disabled]) [part='base'] {
+    :host([outlined][variant='#{$variant}'][disabled]) [part~='base'],
+    :host([selected][outlined][variant='#{$variant}'][disabled]) [part~='base'] {
         background: color(gray, 200, .30);
         color: color(gray, 500);
         border-color: color(gray, 500, .30);
@@ -127,8 +127,8 @@ $indicator-delay: .06s;
 @include outlined-variant('warning', warn);
 @include outlined-variant('danger', error);
 
-[part='prefix'],
-[part='suffix'] {
+[part~='prefix'],
+[part~='suffix'] {
     display: flex;
     align-items: center;
     justify-content: center;

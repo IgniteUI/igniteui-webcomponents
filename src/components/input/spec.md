@@ -42,7 +42,7 @@
     - [Form integration](#form-integration-1)
     - [Form validity checks](#form-validity-checks)
     - [defaultValue](#defaultvalue)
-    - [Validation message slots](#validation-message-slots)
+    - [Validation message slots](#validation-message-slots-1)
     - [Validation messages](#validation-messages)
     - [External label association](#external-label-association)
     - [Host ARIA](#host-aria)
@@ -94,6 +94,7 @@
 |      26 | 2026-12-15 | A change of `readOnly` or `type` from code shows at once; scenario 68 |
 |      27 | 2026-12-15 | A change of `type` while the label moves after typing joins that motion; scenario 69 |
 |      28 | 2026-12-16 | A change of `type` updates the validity at once, as on a native input; scenario 70 |
+|      29 | 2026-12-17 | TOC entry for the `Validation message slots` scenarios |
 
 ## Overview
 

@@ -107,7 +107,7 @@ $theme: $material;
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     color: var-get($theme, 'separator-color');
     padding-inline: rem(2px);
 }

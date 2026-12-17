@@ -20,14 +20,14 @@
     @include modal-backdrop(350ms, $out-sine);
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('body-1') {
         margin: 0;
     }
 }
 
-[part='title'],
-[part='footer'] {
+[part~='title'],
+[part~='footer'] {
     display: none;
     align-items: center;
 
@@ -36,20 +36,20 @@
     }
 }
 
-[part='footer'] {
+[part~='footer'] {
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: rem(8px);
 }
 
 [part~='titled'] {
-    [part='title'] {
+    [part~='title'] {
         display: flex;
     }
 }
 
 [part~='footed'] {
-    [part='footer'] {
+    [part~='footer'] {
         display: flex;
     }
 }

@@ -69,6 +69,7 @@
 |       9 | 2026-11-26 | The bar stays above both panes, so the whole icon box of each expander takes the pointer. The limits of the design handoff are listed |
 |      10 | 2026-11-27 | Test scenarios mirror the `Interaction guards` and `Home/End with opposite pane constraints` blocks; the orientation change in a theme moves to `Properties` |
 |      11 | 2026-12-08 | A collapse during a drag cancels the drag |
+|      12 | 2026-12-17 | The size property suite takes the title of its scenario heading |
 
 ## Overview
 

@@ -15,7 +15,7 @@ $calendar-theme: calendar-theme.$material;
         border: none;
         background: transparent;
 
-        [part='actions'] {
+        [part~='actions'] {
             border: none;
         }
 
@@ -79,9 +79,9 @@ $calendar-theme: calendar-theme.$material;
         }
     }
 
-    [part='calendar-icon'],
-    [part='calendar-icon-open'],
-    [part='clear-icon'] {
+    [part~='calendar-icon'],
+    [part~='calendar-icon-open'],
+    [part~='clear-icon'] {
         color: var(--affix-color);
     }
 
@@ -114,19 +114,19 @@ $calendar-theme: calendar-theme.$material;
     }
 
     ::part(helper-text),
-    [part='label'],
+    [part~='label'],
     igc-validator {
         color: var-get($input-theme, 'disabled-text-color');
     }
 }
 
-[part='actions'] {
+[part~='actions'] {
     min-height: #{sizable(rem(40px), rem(46px), rem(52px))};
     border-block-start: rem(1px) solid var-get($calendar-theme, 'actions-divider-color');
     background: var-get($calendar-theme, 'content-background');
 }
 
-[part='separator'] {
+[part~='separator'] {
     @include type-style('caption');
 
     color: var-get($theme, 'label-color');

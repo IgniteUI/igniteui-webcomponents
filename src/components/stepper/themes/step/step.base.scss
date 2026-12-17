@@ -32,9 +32,9 @@
         align-items: center;
     }
 
-    [part='indicator'],
-    [part='title'],
-    [part='subtitle'] {
+    [part~='indicator'],
+    [part~='title'],
+    [part~='subtitle'] {
         pointer-events: none;
     }
 
@@ -133,7 +133,7 @@
     }
 }
 
-[part='content'] {
+[part~='content'] {
     display: block;
     min-height: 0;
     overflow: hidden;
@@ -194,7 +194,7 @@
 [part~='start'] {
     --align-text: end;
 
-    [part='text'] {
+    [part~='text']:where(:not([part~='empty'])) {
         order: -1;
     }
 }
@@ -275,14 +275,14 @@
         }
     }
 
-    [part='content'] {
+    [part~='content'] {
         pointer-events: all;
         opacity: 1;
     }
 }
 
 [part~='disabled'] {
-    [part='header'] {
+    [part~='header'] {
         cursor: default;
     }
 }

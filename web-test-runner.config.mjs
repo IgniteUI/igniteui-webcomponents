@@ -135,8 +135,8 @@ function specFiles() {
  * details.
  *
  * Also loads `inner-events.spec.ts`, which fails a test file when the event of
- * an inner element reaches a component host, and sets the
- * {@link fastCheckSettings} for `fast-check-setup.spec.ts`.
+ * an inner element reaches a component host, and `axe-internals.spec.ts`. Sets
+ * the {@link fastCheckSettings} for `fast-check-setup.spec.ts`.
  */
 function testRunnerHtml(testFramework) {
   return `<!DOCTYPE html>
@@ -144,6 +144,7 @@ function testRunnerHtml(testFramework) {
   <body>
     <script type="module" src="/src/internals/testing/assertion-errors.spec.ts"></script>
     <script type="module" src="/src/internals/testing/inner-events.spec.ts"></script>
+    <script type="module" src="/src/internals/testing/axe-internals.spec.ts"></script>
     <script>globalThis.__FAST_CHECK__ = ${fastCheck};</script>
     <script type="module" src="${testFramework}"></script>
   </body>

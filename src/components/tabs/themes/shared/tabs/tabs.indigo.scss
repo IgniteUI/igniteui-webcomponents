@@ -10,7 +10,7 @@ $theme: $indigo;
 }
 
 // The span lies outside the part, over the side of the headers that faces the panels.
-[part='selected-indicator'] {
+[part~='selected-indicator'] {
     --_indicator-size: #{rem(1px)};
     --_indicator-overlap: 0;
     --_indicator-span-size: #{rem(3px)};
@@ -20,8 +20,8 @@ $theme: $indigo;
     }
 }
 
-[part='start-scroll-button'],
-[part='end-scroll-button'] {
+[part~='start-scroll-button'],
+[part~='end-scroll-button'] {
     --hover-background: #{var-get($theme, 'button-background')};
     --focus-background: #{var-get($theme, 'button-background')};
     --active-background: #{var-get($theme, 'button-background')};

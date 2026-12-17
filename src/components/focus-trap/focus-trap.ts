@@ -25,7 +25,7 @@ export default class IgcFocusTrapComponent extends LitElement {
   ];
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(IgcFocusTrapComponent);
   }
 
@@ -42,12 +42,12 @@ export default class IgcFocusTrapComponent extends LitElement {
   /**
    * Whether focus is currently inside the trap component.
    */
-  public get focused() {
+  public get focused(): boolean {
     return this._focused;
   }
 
   /** An array of focusable elements including elements in Shadow roots */
-  public get focusableElements() {
+  public get focusableElements(): HTMLElement[] {
     return this._focusables().toArray();
   }
 
@@ -67,11 +67,11 @@ export default class IgcFocusTrapComponent extends LitElement {
     });
   }
 
-  public focusFirstElement() {
+  public focusFirstElement(): void {
     this._focusables().next().value?.focus();
   }
 
-  public focusLastElement() {
+  public focusLastElement(): void {
     this.focusableElements.at(-1)?.focus();
   }
 

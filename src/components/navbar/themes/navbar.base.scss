@@ -19,7 +19,7 @@
     }
 }
 
-[part='base'] {
+[part~='base'] {
     --ig-size: 1;
 
     display: inherit;
@@ -30,7 +30,7 @@
     gap: rem(16px);
 }
 
-[part='middle'] {
+[part~='middle'] {
     @include line-clamp(4, true, true);
 
     user-select: text;
@@ -40,15 +40,15 @@
     overflow: visible;
 }
 
-[part='start'],
-[part='end'] {
+[part~='start'],
+[part~='end'] {
     display: flex;
     align-items: center;
     user-select: none;
     overflow: visible;
 }
 
-[part='end'] {
+[part~='end'] {
     gap: rem(16px);
 }
 

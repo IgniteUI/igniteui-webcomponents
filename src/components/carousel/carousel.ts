@@ -255,7 +255,7 @@ export default class IgcCarouselComponent extends I18nMixin(
     this._indicatorsLabelFormat = value;
   }
 
-  public get indicatorsLabelFormat() {
+  public get indicatorsLabelFormat(): string {
     return (
       this._indicatorsLabelFormat ??
       `${this.resourceStrings.carousel_slide} {0}`
@@ -275,7 +275,7 @@ export default class IgcCarouselComponent extends I18nMixin(
     this._slidesLabelFormat = value;
   }
 
-  public get slidesLabelFormat() {
+  public get slidesLabelFormat(): string {
     return (
       this._slidesLabelFormat ?? `{0} ${this.resourceStrings.carousel_of} {1}`
     );

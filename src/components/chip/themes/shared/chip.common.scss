@@ -8,14 +8,14 @@ $theme: $material;
     --chip-size: var(--component-size);
 }
 
-:host [part='base'] {
+:host [part~='base'] {
     border-radius: var-get($theme, 'border-radius');
     background: var-get($theme, 'background');
     color: var-get($theme, 'text-color');
     outline: none;
     height: var-get($theme, 'size');
 
-    [part='content'] {
+    [part~='content'] {
         padding-inline: pad-inline(rem(3px), rem(6px), rem(8px));
     }
 
@@ -72,12 +72,12 @@ $theme: $material;
     }
 }
 
-:host([disabled]) [part='base'] {
+:host([disabled]) [part~='base'] {
     background: var-get($theme, 'disabled-background');
     color: var-get($theme, 'disabled-text-color');
 }
 
-:host([selected]:not([disabled])) [part='base'] {
+:host([selected]:not([disabled])) [part~='base'] {
     background: var-get($theme, 'selected-background');
     color: var-get($theme, 'selected-text-color');
 
@@ -92,12 +92,12 @@ $theme: $material;
     }
 }
 
-:host([selected][disabled]) [part='base'] {
+:host([selected][disabled]) [part~='base'] {
     background: var-get($theme, 'disabled-selected-background');
     color: var-get($theme, 'disabled-selected-text-color');
 }
 
-:host([outlined]) [part='base'] {
+:host([outlined]) [part~='base'] {
     background: var-get($theme, 'outlined-background');
     color: var-get($theme, 'outlined-text-color');
     border: rem(1px) solid var-get($theme, 'border-color');
@@ -115,13 +115,13 @@ $theme: $material;
     }
 }
 
-:host([outlined][disabled]) [part='base'] {
+:host([outlined][disabled]) [part~='base'] {
     background: var-get($theme, 'disabled-outlined-background');
     color: var-get($theme, 'disabled-outlined-text-color');
     border-color: var-get($theme, 'disabled-border-color');
 }
 
-:host([selected][outlined]:not([disabled])) [part='base'] {
+:host([selected][outlined]:not([disabled])) [part~='base'] {
     background: var-get($theme, 'selected-outlined-background');
     color: var-get($theme, 'selected-outlined-text-color');
     border-color: var-get($theme, 'selected-border-color');
@@ -139,7 +139,7 @@ $theme: $material;
     }
 }
 
-:host([selected][outlined][disabled]) [part='base'] {
+:host([selected][outlined][disabled]) [part~='base'] {
     background: var-get($theme, 'disabled-selected-outlined-background');
     color: var-get($theme, 'disabled-selected-outlined-text-color');
     border-color: var-get($theme, 'disabled-selected-border-color');

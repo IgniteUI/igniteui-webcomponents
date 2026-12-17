@@ -90,7 +90,6 @@ Map each change to a spec section with
 - [ ] Cross-component access uses `internalsOf()`, not new `@hidden` public members
 - [ ] Cross-root ARIA is tested with `runExternalLabelAssociationTests` /
       `runAriaProjectionTests`. Relations are checked by identity readback.
-      `axeReflectedRelationsOptions` is used only next to such a check.
 
 ## 5. Behavior
 

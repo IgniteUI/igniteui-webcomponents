@@ -732,12 +732,12 @@
         "disable-pause-on-interaction": "boolean",
         "hide-indicators": "boolean",
         "hide-navigation": "boolean",
-        "indicators-label-format": "unknown",
+        "indicators-label-format": "string",
         "indicators-orientation": "CarouselIndicatorsOrientation ('end' | 'start')",
         "interval": "number | undefined",
         "locale": "string",
         "maximum-indicators-count": "number",
-        "slides-label-format": "unknown",
+        "slides-label-format": "string",
         "vertical": "boolean"
       },
       "properties": {
@@ -747,7 +747,7 @@
         "disablePauseOnInteraction": "boolean",
         "hideIndicators": "boolean",
         "hideNavigation": "boolean",
-        "indicatorsLabelFormat": "unknown",
+        "indicatorsLabelFormat": "string",
         "indicatorsOrientation": "CarouselIndicatorsOrientation ('end' | 'start')",
         "interval": "number | undefined",
         "isPaused": "readonly boolean",
@@ -756,7 +756,7 @@
         "maximumIndicatorsCount": "number",
         "resourceStrings": "Required<ICarouselResourceStrings>",
         "slides": "readonly IgcCarouselSlideComponent[]",
-        "slidesLabelFormat": "unknown",
+        "slidesLabelFormat": "string",
         "static tagName": "readonly string",
         "total": "readonly number",
         "vertical": "boolean"
@@ -1402,7 +1402,7 @@
         "disable-clear": "boolean",
         "disable-filtering": "boolean",
         "disabled": "boolean",
-        "display-key": "unknown",
+        "display-key": "Keys<T> | undefined",
         "filtering-options": "FilteringOptions<T>",
         "group-key": "Keys<T> | string | undefined",
         "group-selection": "boolean",
@@ -1434,7 +1434,7 @@
         "disableClear": "boolean",
         "disabled": "boolean",
         "disableFiltering": "boolean",
-        "displayKey": "unknown",
+        "displayKey": "Keys<T> | undefined",
         "filteringOptions": "FilteringOptions<T>",
         "form": "readonly HTMLFormElement | null",
         "groupHeaderTemplate": "ComboGroupHeaderTemplate<T>",
@@ -2323,10 +2323,10 @@
         "static tagName": "readonly string"
       },
       "methods": {
-        "hide": "() => ",
-        "show": "() => ",
+        "hide": "() => Promise<boolean>",
+        "show": "() => Promise<boolean>",
         "static register": "() => void",
-        "toggle": "() => "
+        "toggle": "() => Promise<boolean>"
       },
       "events": {
         "igcClosed": "unknown",
@@ -2444,8 +2444,8 @@
       },
       "properties": {
         "disabled": "boolean",
-        "focusableElements": "readonly unknown",
-        "focused": "readonly unknown",
+        "focusableElements": "readonly HTMLElement[]",
+        "focused": "readonly boolean",
         "static tagName": "readonly string"
       },
       "methods": {
@@ -4467,7 +4467,7 @@
         "parent": "IgcTreeItemComponent | null",
         "path": "readonly IgcTreeItemComponent[]",
         "selected": "boolean",
-        "static tagName": "readonly unknown",
+        "static tagName": "readonly 'igc-tree-item'",
         "tree": "readonly IgcTreeComponent | undefined",
         "value": "any"
       },
@@ -4525,7 +4525,7 @@
     "igc-virtual-scroll": {
       "class": "IgcVirtualScrollComponent",
       "attributes": {
-        "estimated-item-size": "unknown",
+        "estimated-item-size": "number",
         "orientation": "'vertical' | 'horizontal'",
         "over-scan": "number"
       },

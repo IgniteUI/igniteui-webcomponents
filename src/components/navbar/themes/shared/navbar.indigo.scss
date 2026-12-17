@@ -15,11 +15,11 @@
     }
 }
 
-[part='end'] {
+[part~='end'] {
     gap: rem(8px);
 }
 
-[part='base'] {
+[part~='base'] {
     gap: rem(16px);
 }
 

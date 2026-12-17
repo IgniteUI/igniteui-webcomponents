@@ -1059,7 +1059,7 @@ describe('Date picker', () => {
     });
   });
 
-  describe('Uncommitted edits - issue #1346', () => {
+  describe('Uncommitted edits', () => {
     let input: HTMLInputElement;
 
     beforeEach(async () => {

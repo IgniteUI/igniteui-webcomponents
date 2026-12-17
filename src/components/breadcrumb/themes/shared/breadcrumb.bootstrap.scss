@@ -10,6 +10,6 @@ $theme: $bootstrap;
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     padding-inline: rem(4px);
 }

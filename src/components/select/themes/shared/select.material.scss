@@ -11,7 +11,7 @@ $error-color: var-get($input-theme, 'error-secondary-color');
 $idle-border-width: rem(1px) !default;
 $active-border-width: rem(2px) !default;
 
-[part='base'] {
+[part~='base'] {
     padding: pad-block(rem(8px)) 0;
 }
 

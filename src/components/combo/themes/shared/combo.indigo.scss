@@ -38,7 +38,7 @@ $dropdown-theme: dropdown-theme.$indigo;
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     background: var-get($dropdown-theme, 'background-color');
     border-radius: var-get($dropdown-theme, 'border-radius');
     outline: var-get($dropdown-theme, 'border-width') solid var-get($dropdown-theme, 'border-color');
@@ -56,11 +56,11 @@ $dropdown-theme: dropdown-theme.$indigo;
     }
 }
 
-[part='list'] {
+[part~='list'] {
     min-height: calc(var(--size) * var(--item-count) + rem(16px)) !important;
 }
 
-[part='filter-input'],
+[part~='filter-input'],
 [part~='actions'] {
     padding-inline: pad-inline(rem(8px), rem(12px), rem(12px));
     padding-block: pad-block(rem(12px));

@@ -153,8 +153,8 @@ textarea {
 
 :host(:disabled),
 :host([disabled]) {
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         background: var-get($theme, 'border-disabled-background');
         border-color: var-get($theme, 'disabled-border-color');
     }

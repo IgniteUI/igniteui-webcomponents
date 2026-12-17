@@ -46,15 +46,14 @@
     padding: pad-block(rem(4px)) pad-inline(rem(6px));
 }
 
-[part='label indicators'],
-[part='label indicators start'] {
+[part~='label']:where([part~='indicators']) {
     @include type-style('caption');
 
     margin: rem(16px) 0;
     min-width: rem(46px);
 }
 
-[part='dot'] {
+[part~='dot']:where(:not([part~='active'])) {
     z-index: 1;
 }
 
@@ -98,12 +97,12 @@ igc-button::part(base) {
         transform: translateY(-50%);
     }
 
-    [part='navigation previous'] {
+    [part~='navigation']:where([part~='previous']) {
         inset-inline-start: 0;
         margin-inline-start: rem(16px);
     }
 
-    [part='navigation next'] {
+    [part~='navigation']:where([part~='next']) {
         inset-inline-end: 0;
         margin-inline-end: rem(16px);
     }
@@ -115,8 +114,7 @@ igc-button::part(base) {
         margin-inline: auto;
     }
 
-    [part='indicators start'],
-    [part='label indicators start'] {
+    [part~='indicators']:where([part~='start']) {
         inset-block-end: unset;
         inset-block-start: 0;
     }
@@ -136,12 +134,12 @@ igc-button::part(base) {
         }
     }
 
-    [part='navigation previous'] {
+    [part~='navigation']:where([part~='previous']) {
         inset-block-start: 0;
         margin-block-start: pad-block(rem(16px));
     }
 
-    [part='navigation next'] {
+    [part~='navigation']:where([part~='next']) {
         inset-block-end: 0;
         margin-block-end: pad-block(rem(16px));
     }
@@ -156,27 +154,25 @@ igc-button::part(base) {
         padding: pad-block(rem(6px)) pad-inline(rem(4px));
     }
 
-    [part='label indicators'] {
+    [part~='label']:where([part~='indicators']:not([part~='start'])) {
         margin-inline-end: pad-inline(rem(16px));
     }
 
-    [part='indicators start'],
-    [part='label indicators start'] {
+    [part~='indicators']:where([part~='start']) {
         inset-inline-end: unset;
         inset-inline-start: 0;
         margin-inline-start: pad-inline(rem(16px));
         margin-inline-end: unset;
     }
 
-    [part='label indicators'],
-    [part='label indicators start'] {
+    [part~='label']:where([part~='indicators']) {
         padding: pad-block(rem(4px)) pad-inline(rem(6px));
     }
 }
 
 @media (forced-colors: active) {
     :host {
-        [part='dot active']::after {
+        [part~='dot']:where([part~='active'])::after {
             border: rem(3px) solid CanvasText;
         }
 

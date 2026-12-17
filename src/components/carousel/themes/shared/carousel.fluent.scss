@@ -20,7 +20,6 @@ igc-button::part(focused):hover {
     }
 }
 
-[part='label indicators'],
-[part='label indicators start'] {
+[part~='label']:where([part~='indicators']) {
     border-radius: rem(2px);
 }

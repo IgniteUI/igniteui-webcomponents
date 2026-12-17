@@ -18,8 +18,8 @@ $theme: $material;
 
     &:focus-visible,
     &[part~='focused'] {
-        [part='ripple'],
-        [part='ripple checked'] {
+        [part~='ripple']:where(:not([part~='checked'])),
+        [part~='ripple']:where([part~='checked']) {
             opacity: 0.24;
         }
     }

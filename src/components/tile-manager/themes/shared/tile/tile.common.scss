@@ -49,18 +49,18 @@ $theme: $material;
     opacity: 0.3;
 }
 
-[part='content-container'] {
+[part~='content-container'] {
     background: var-get($theme, 'content-background');
     color: var-get($theme, 'content-color');
 }
 
-[part='header'] {
+[part~='header'] {
     background: var-get($theme, 'header-background');
     border-top-left-radius: var(--_border-radius);
     border-top-right-radius: var(--_border-radius);
 }
 
-[part='title'] {
+[part~='title'] {
     color: var-get($theme, 'title-color');
 }
 

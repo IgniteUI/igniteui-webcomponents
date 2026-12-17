@@ -3,19 +3,19 @@
 
 $theme: $material;
 
-[part='inactive'] {
+[part~='inactive'] {
     background: var-get($theme, 'base-track-color');
 }
 
-[part='steps'] {
+[part~='steps'] {
     color: var-get($theme, 'track-step-color');
 }
 
-[part='fill'] {
+[part~='fill'] {
     background: var-get($theme, 'track-color');
 }
 
-[part='tick'] {
+[part~='tick'] {
     background: var-get($theme, 'tick-color');
 }
 
@@ -39,7 +39,7 @@ $theme: $material;
         background: var-get($theme, 'disabled-thumb-color');
     }
 
-    [part='inactive'] {
+    [part~='inactive'] {
         background: var-get($theme, 'disabled-base-track-color');
     }
 }

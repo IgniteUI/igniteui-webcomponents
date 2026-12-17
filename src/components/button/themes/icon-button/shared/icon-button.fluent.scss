@@ -12,7 +12,7 @@ $btn-indent: rem(3px);
     padding: pad(3px, 7px, 10px);
 }
 
-[part='base focused'] {
+[part~='base']:where([part~='focused']) {
     &::after {
         position: absolute;
         content: '';
@@ -43,7 +43,7 @@ $btn-indent: rem(3px);
         }
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']) {
         &::after {
             box-shadow: 0 0 0 rem(1px) var-get($flat-theme, 'focus-border-color');
         }
@@ -59,7 +59,7 @@ $btn-indent: rem(3px);
         border-color: var-get($contained-theme, 'border-color');
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']) {
         &::after {
             box-shadow: 0 0 0 rem(1px) var-get($contained-theme, 'focus-border-color');
         }
@@ -75,7 +75,7 @@ $btn-indent: rem(3px);
         border-color: var-get($outlined-theme, 'border-color');
     }
 
-    [part='base focused'] {
+    [part~='base']:where([part~='focused']) {
         &::after {
             box-shadow: 0 0 0 rem(1px) var-get($outlined-theme, 'focus-border-color');
         }

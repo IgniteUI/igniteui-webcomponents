@@ -18,7 +18,7 @@
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     display: inline-flex;
     align-items: center;
 
@@ -32,7 +32,7 @@
     }
 }
 
-[part='label'] {
+[part~='label'] {
     display: inline-flex;
     align-items: center;
     padding-inline: pad-inline(rem(2px), rem(2px), rem(4px));
@@ -58,7 +58,7 @@
     }
 }
 
-:host(:last-of-type) [part='separator'] {
+:host(:last-of-type) [part~='separator'] {
     display: none;
 }
 

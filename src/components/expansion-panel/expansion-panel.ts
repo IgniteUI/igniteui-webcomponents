@@ -186,7 +186,7 @@ export default class IgcExpansionPanelComponent extends EventEmitterMixin<IgcExp
 
   /**
    * Toggles the panel open/close state.
-   * @returns `true` when the open state was successfully changed.
+   * Returns `true` when the open state was successfully changed.
    */
   public async toggle(): Promise<boolean> {
     return this.open ? this.hide() : this.show();
@@ -194,7 +194,7 @@ export default class IgcExpansionPanelComponent extends EventEmitterMixin<IgcExp
 
   /**
    * Hides the panel content.
-   * @returns `true` when the panel was successfully closed, or `false` if it was
+   * Returns `true` when the panel was successfully closed, or `false` if it was
    * already closed or closing, the transition was superseded by a newer one, or
    * `open` was set to `true` during it.
    */
@@ -204,7 +204,7 @@ export default class IgcExpansionPanelComponent extends EventEmitterMixin<IgcExp
 
   /**
    * Shows the panel content.
-   * @returns `true` when the panel was successfully opened, or `false` if it was
+   * Returns `true` when the panel was successfully opened, or `false` if it was
    * already open or opening, the transition was superseded by a newer one, or
    * `open` was set to `false` during it.
    */

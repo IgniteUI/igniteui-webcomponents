@@ -256,7 +256,7 @@ export default class IgcVirtualScrollComponent<
    * @default 50
    */
   @property({ type: Number, attribute: 'estimated-item-size' })
-  public estimatedItemSize = DEFAULT_ESTIMATED_ITEM_SIZE;
+  public estimatedItemSize: number = DEFAULT_ESTIMATED_ITEM_SIZE;
 
   /**
    * A function that renders each item in the virtual scroll list.

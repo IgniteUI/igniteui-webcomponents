@@ -30,7 +30,6 @@ import {
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
 import {
-  axeReflectedRelationsOptions,
   clickWithMouse,
   isFocused,
   withDocumentSheets,
@@ -250,24 +249,20 @@ describe('Select', () => {
       });
 
       it('is accessible', async () => {
-        // See "projects the combobox semantics onto the native input", which
-        // asserts the real `aria-controls` relation by identity readback.
-        const axeOptions = axeReflectedRelationsOptions;
-
-        await expect(select).dom.to.be.accessible(axeOptions);
-        await expect(select).shadowDom.to.be.accessible(axeOptions);
+        await expect(select).dom.to.be.accessible();
+        await expect(select).shadowDom.to.be.accessible();
 
         select.open = true;
         await elementUpdated(select);
 
-        await expect(select).dom.to.be.accessible(axeOptions);
-        await expect(select).shadowDom.to.be.accessible(axeOptions);
+        await expect(select).dom.to.be.accessible();
+        await expect(select).shadowDom.to.be.accessible();
 
         select.open = false;
         await elementUpdated(select);
 
-        await expect(select).dom.to.be.accessible(axeOptions);
-        await expect(select).shadowDom.to.be.accessible(axeOptions);
+        await expect(select).dom.to.be.accessible();
+        await expect(select).shadowDom.to.be.accessible();
       });
 
       it('relevant props are passed to the underlying input', async () => {
@@ -1790,10 +1785,8 @@ describe('Select', () => {
     });
 
     it('is accessible with focusable header and footer content', async () => {
-      await expect(select).dom.to.be.accessible(axeReflectedRelationsOptions);
-      await expect(select).shadowDom.to.be.accessible(
-        axeReflectedRelationsOptions
-      );
+      await expect(select).dom.to.be.accessible();
+      await expect(select).shadowDom.to.be.accessible();
     });
 
     it('keeps the typed text of a text field in the header', async () => {

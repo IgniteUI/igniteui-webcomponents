@@ -128,9 +128,12 @@ Make sure that the Figma tools (`figma_get_metadata`, `figma_get_design_context`
 
 ## 2. Ignite UI CLI MCP (`igniteui-cli`)
 
-> Projects created with `npx igniteui-cli new` already have this server configured. For existing projects, `npx -y igniteui-cli ai-config` configures this server and the theming server in one step. Use the manual steps below only when `ai-config` is not available or does not support your editor.
+<!-- mcp-setup igniteui-cli level=3 -->
+`npx -y igniteui-cli ai-config` in the project root configures this server and the Ignite UI Theming server in one step. It keeps the entries that the configuration already has. A project that `npx igniteui-cli new` created has both servers. Use the steps below when `ai-config` does not support your editor.
 
-### VS Code and Claude Code (`.mcp.json`)
+### VS Code and Claude Code
+
+Create or edit `.mcp.json` in the workspace root. VS Code, Claude Code and GitHub Copilot read this file. The older `.vscode/mcp.json` (with a `servers` key) is deprecated, so do not create it.
 
 ```json
 {
@@ -144,7 +147,17 @@ Make sure that the Figma tools (`figma_get_metadata`, `figma_get_design_context`
 }
 ```
 
+`npx -y` runs `igniteui-cli` from `node_modules` when the project has it. Otherwise it downloads the package from the npm registry.
+
+To add the server to Claude Code outside the project file, run:
+
+```bash
+claude mcp add igniteui-cli -- npx -y igniteui-cli mcp
+```
+
 ### Cursor
+
+Create or edit `.cursor/mcp.json`:
 
 ```json
 {
@@ -157,20 +170,35 @@ Make sure that the Figma tools (`figma_get_metadata`, `figma_get_design_context`
 }
 ```
 
-### Claude Code
+### Claude Desktop
 
-```bash
-claude mcp add igniteui-cli -- npx -y igniteui-cli mcp
+Edit the configuration file of Claude Desktop:
+
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "igniteui-cli": {
+      "command": "npx",
+      "args": ["-y", "igniteui-cli", "mcp"]
+    }
+  }
+}
 ```
 
 ### JetBrains IDEs
 
-1. **Settings → Tools → AI Assistant → MCP Servers → + Add MCP Server**
-2. Command: `npx`, Arguments: `-y igniteui-cli mcp`
+1. Open **Settings → Tools → AI Assistant → MCP Servers**.
+2. Click **+ Add MCP Server**.
+3. Set **Command** to `npx` and **Arguments** to `-y igniteui-cli mcp`.
+4. Click **OK**, and restart the AI Assistant.
 
-### Verifying Ignite UI CLI MCP
+### Verifying the Setup
 
-Ask: *"List all available Ignite UI Web Components."* Make sure that the `list_components` tool returns the catalog for `framework: "webcomponents"`.
+Ask your AI assistant: "List all available Ignite UI Web Components." When the server runs, the `list_components` tool returns the components for `framework: "webcomponents"`.
+<!-- /mcp-setup -->
 
 Tools that this skill uses: `list_components`, `get_doc`, `search_docs`, `search_api`, `get_api_reference`, `get_project_setup_guide`.
 
@@ -178,9 +206,12 @@ Tools that this skill uses: `list_components`, `get_doc`, `search_docs`, `search
 
 ## 3. Ignite UI Theming MCP (`igniteui-theming`)
 
-> `npx -y igniteui-cli ai-config` configures this server too (see section 2).
+<!-- mcp-setup igniteui-theming level=3 -->
+`npx -y igniteui-cli ai-config` in the project root configures this server and the Ignite UI CLI server in one step. It keeps the entries that the configuration already has. A project that `npx igniteui-cli new` created has both servers. Use the steps below when `ai-config` does not support your editor.
 
-### VS Code and Claude Code (`.mcp.json`)
+### VS Code and Claude Code
+
+Create or edit `.mcp.json` in the workspace root. VS Code, Claude Code and GitHub Copilot read this file. The older `.vscode/mcp.json` (with a `servers` key) is deprecated, so do not create it.
 
 ```json
 {
@@ -194,7 +225,17 @@ Tools that this skill uses: `list_components`, `get_doc`, `search_docs`, `search
 }
 ```
 
+`npx -y` runs `igniteui-theming` from `node_modules` when the project has it. Otherwise it downloads the package from the npm registry.
+
+To add the server to Claude Code outside the project file, run:
+
+```bash
+claude mcp add igniteui-theming -- npx -y igniteui-theming igniteui-theming-mcp
+```
+
 ### Cursor
+
+Create or edit `.cursor/mcp.json`:
 
 ```json
 {
@@ -207,20 +248,35 @@ Tools that this skill uses: `list_components`, `get_doc`, `search_docs`, `search
 }
 ```
 
-### Claude Code
+### Claude Desktop
 
-```bash
-claude mcp add igniteui-theming -- npx -y igniteui-theming igniteui-theming-mcp
+Edit the configuration file of Claude Desktop:
+
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "igniteui-theming": {
+      "command": "npx",
+      "args": ["-y", "igniteui-theming", "igniteui-theming-mcp"]
+    }
+  }
+}
 ```
 
 ### JetBrains IDEs
 
-1. **Settings → Tools → AI Assistant → MCP Servers → + Add MCP Server**
-2. Command: `npx`, Arguments: `-y igniteui-theming igniteui-theming-mcp`
+1. Open **Settings → Tools → AI Assistant → MCP Servers**.
+2. Click **+ Add MCP Server**.
+3. Set **Command** to `npx` and **Arguments** to `-y igniteui-theming igniteui-theming-mcp`.
+4. Click **OK**, and restart the AI Assistant.
 
-### Verifying Ignite UI Theming MCP
+### Verifying the Setup
 
-Ask: *"Detect which Ignite UI platform my project uses."* Make sure that `theming_detect_platform` analyzes `package.json` and returns `webcomponents`.
+Ask your AI assistant: "Detect which Ignite UI platform my project uses." When the server runs, it reads `package.json` and returns the platform, for example `webcomponents`.
+<!-- /mcp-setup -->
 
 Tools that this skill uses: `theming_detect_platform`, `theming_create_palette`, `theming_create_custom_palette`, `theming_create_typography`, `theming_create_elevations`, `theming_create_theme`, `theming_get_component_design_tokens`, `theming_create_component_theme`, `theming_get_color`, `theming_get_chart_series_colors`, `theming_set_size`, `theming_set_spacing`, `theming_set_roundness`, `theming_read_resource`.
 

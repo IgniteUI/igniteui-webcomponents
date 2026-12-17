@@ -19,7 +19,7 @@ $input-theme: input-theme.$fluent;
     }
 }
 
-[part='base'] {
+[part~='base'] {
     box-shadow: var(--ig-elevation-4);
 }
 

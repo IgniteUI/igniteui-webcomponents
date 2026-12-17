@@ -9,7 +9,7 @@ $theme: $material;
     border-radius: var-get($theme, 'border-radius');
 }
 
-[part='header'] {
+[part~='header'] {
     background: var-get($theme, 'header-background');
 
     &:focus,
@@ -18,11 +18,11 @@ $theme: $material;
     }
 }
 
-[part='title'] {
+[part~='title'] {
     color: var-get($theme, 'header-title-color');
 }
 
-[part='subtitle'] {
+[part~='subtitle'] {
     color: var-get($theme, 'header-description-color');
 }
 
@@ -31,12 +31,12 @@ $theme: $material;
 }
 
 :host([disabled]) {
-    [part='title'],
+    [part~='title'],
     [part~='indicator'] {
         color: var-get($theme, 'disabled-text-color');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'disabled-description-color');
     }
 }

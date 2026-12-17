@@ -19,18 +19,18 @@ $theme: $material;
     border: rem(1px) solid var-get($theme, 'border-color');
 }
 
-[part='title'] {
+[part~='title'] {
     color: var-get($theme, 'title-color');
     padding-inline: pad-inline(rem(24px));
     padding-block-start: pad-block(rem(16px));
 }
 
-[part='content'] {
+[part~='content'] {
     color: var-get($theme, 'message-color');
     padding: pad-block(rem(14px)) pad-inline(rem(24px));
 }
 
-[part='footer'] {
+[part~='footer'] {
     color: var-get($theme, 'title-color');
     padding: pad(rem(8px));
     padding-block-start: 0;

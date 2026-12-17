@@ -21,7 +21,7 @@ it on each run.
 | `name`             | Plain kebab-case                                                                                      | `igniteui-wc-` and kebab-case                                                                        |
 | Reader             | An agent that works in this repository                                                                | An agent that works in an application that uses the package                                          |
 | Links              | The guidelines, the source and the other contributor skills                                           | Only files in `skills/`: the application has no other file of this repository                         |
-| How the agent finds it | Codex reads the directory, and Copilot reads it through the `.github/skills` symbolic link. Claude Code follows the Skills table in `.github/copilot-instructions.md` | The `skills` CLI or a copy from the package puts it in the skill directory of the agent. `llms.txt` lists it |
+| How the agent finds it | Codex reads the directory. Copilot and Claude Code read it through the `.github/skills` and `.claude/skills` symbolic links | The `skills` CLI or a copy from the package puts it in the skill directory of the agent. `llms.txt` lists it |
 
 `npm run build` copies `skills/` into the package, so the copy in the package ships with the
 next release. `npx skills add IgniteUI/igniteui-webcomponents` installs from the repository,
@@ -82,6 +82,10 @@ the same trigger as `WHEN TO USE:`.
 - **MCP tools by their base name** (`get_doc`, not `mcp_igniteui-cli_get_doc`). Check each tool
   name and parameter against the server. For the theming server, run
   `node node_modules/igniteui-theming/dist/mcp/index.js` and send `tools/list` over stdio.
+- **MCP server setup from its source.** The setup of the Ignite UI CLI and Theming servers
+  lives in `scripts/templates/mcp/<server>.md`. A skill holds a copy between
+  `<!-- mcp-setup <server> level=<n> -->` and `<!-- /mcp-setup -->`. Edit the source, then run
+  `npm run mcp-setup:update`. `npm run check` fails when a copy differs.
 - **Under 500 lines** for `SKILL.md`.
 
 Write as the other documents of the repository do: short sentences, one instruction in each

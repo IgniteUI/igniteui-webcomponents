@@ -638,13 +638,10 @@ describe('Button tests', () => {
     });
 
     it('submits the associated form', async () => {
-      const handler = (event: SubmitEvent) => {
-        event.preventDefault();
-        expect(new FormData(spec.form).get('username')).to.equal('John Doe');
-      };
-
-      spec.form.addEventListener('submit', handler, { once: true });
-      button.click();
+      const submit = captureSubmit(spec.form, () =>
+        simulateClick(button.renderRoot.querySelector('[part~="base"]')!)
+      );
+      expect(submit?.data.get('username')).to.equal('John Doe');
     });
 
     it('resets the associated form', async () => {

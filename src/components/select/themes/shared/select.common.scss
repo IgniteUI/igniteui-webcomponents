@@ -17,7 +17,7 @@ $dropdown-theme: dropdown-theme.$material;
     }
 }
 
-[part='base'] {
+[part~='base'] {
     background: var-get($dropdown-theme, 'background-color');
     border-radius: var-get($dropdown-theme, 'border-radius');
     box-shadow: var-get($dropdown-theme, 'elevation');
@@ -45,7 +45,7 @@ $dropdown-theme: dropdown-theme.$material;
 
 :host(:not(:focus-within, [disabled])),
 :host(:not(:focus-within, :disabled)) {
-    [part='toggle-icon filled'] {
+    [part~='toggle-icon']:where([part~='filled']) {
         color: var-get($theme, 'toggle-button-foreground-filled');
     }
 }

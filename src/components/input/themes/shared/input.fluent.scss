@@ -9,8 +9,8 @@ $theme: $fluent;
     --input-border-size: #{rem(1px)};
     --affix-padding: #{pad-inline(rem(8px), rem(10px), rem(14px))};
 
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         font-size: rem(14px);
         z-index: 0;
 
@@ -32,15 +32,15 @@ $theme: $fluent;
         height: 100%;
     }
 
-    [part='prefix'] {
+    [part~='prefix'] {
         grid-area: 1 / 1;
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         grid-area: 1 / 3;
     }
 
-    [part='label'] {
+    [part~='label'] {
         @include type-style('subtitle-2') {
             margin-block: 0 rem(5px);
         };
@@ -48,7 +48,7 @@ $theme: $fluent;
         color: var-get($theme, 'idle-secondary-color');
     }
 
-    [part='label']:has(+ [part~='filled']) {
+    [part~='label']:has(+ [part~='filled']) {
         color: var-get($theme, 'filled-secondary-color');
     }
 
@@ -79,12 +79,12 @@ $theme: $fluent;
             z-index: 1;
         }
 
-        [part='prefix']:first-child {
+        [part~='prefix']:first-child {
             border-start-start-radius: calc(var-get($theme, 'border-border-radius') - rem(1px));
             border-end-start-radius: calc(var-get($theme, 'border-border-radius') - rem(1px));
         }
 
-        [part='suffix']:last-child {
+        [part~='suffix']:last-child {
             border-start-end-radius: calc(var-get($theme, 'border-border-radius') - rem(1px));
             border-end-end-radius: calc(var-get($theme, 'border-border-radius') - rem(1px));
         }
@@ -136,8 +136,8 @@ $theme: $fluent;
 }
 
 :host(:not([data-haspopup='dialog'],[data-role='combobox'])[readonly]) {
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         background: transparent;
     }
 }
@@ -161,35 +161,35 @@ $theme: $fluent;
 }
 
 :host([type='search']) {
-    [part='prefix'] {
+    [part~='prefix'] {
         background: var(--ig-input-group-input-prefix-background, transparent);
         color: var(--ig-input-group-input-prefix-color, var(--ig-primary-500));
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         background: var(--ig-input-group-input-suffix-background, transparent);
         color: var(--ig-input-group-input-suffix-color, var(--ig-primary-500));
     }
 }
 
 :host([type='search']:focus-within) {
-    [part='prefix'] {
+    [part~='prefix'] {
         display: none;
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         color: var(--ig-input-group-input-suffix-color--focused, var(--ig-gray-900));
     }
 }
 
 :host([readonly][type='search']:focus-within) {
-    [part='suffix'] {
+    [part~='suffix'] {
         color: var-get($theme, 'disabled-text-color');
     }
 }
 
 :host([required]) {
-    [part='label']::after {
+    [part~='label']::after {
         color: var-get($theme, 'error-secondary-color');
     }
 }
@@ -223,15 +223,15 @@ $theme: $fluent;
     }
 
     [part^='container'],
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         background: var-get($theme, 'border-disabled-background');
     }
 
-    [part='prefix'],
-    [part='suffix'],
-    [part='label'],
-    [part='label']::after,
+    [part~='prefix'],
+    [part~='suffix'],
+    [part~='label'],
+    [part~='label']::after,
     [part~='input'],
     ::part(helper-text) {
         color: var-get($theme, 'disabled-text-color');

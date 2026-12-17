@@ -78,8 +78,8 @@ Read [references/figma-exploration.md](references/figma-exploration.md) in full 
 | ---- | ---------- |
 | **1a** | Find the pages and artboards with `figma_get_metadata`. Record the width and height of each target artboard. Phase 5 resizes the browser to these dimensions |
 | **1b** | List the artboards. Wait for the user to choose the artboards to implement |
-| **1c** | Capture one reference screenshot for each artboard. The screenshots are the ground truth for Phase 5 |
-| **1d** | Extract the design context for each artboard: layers and variant props, layout, typography, surfaces, input variants, chart colors, color census, control heights, action controls, provenance signals |
+| **1c** | Capture one reference screenshot for each artboard. The screenshots are the ground truth for Phase 5. Save them, and never overwrite them |
+| **1d** | Extract the design context for each artboard with one targeted `figma_get_design_context` call: layers and variant props, layout, typography, surfaces, input variants, chart colors, color census, control heights, action controls, provenance signals |
 | **1e** | Extract design tokens with `figma_get_variable_defs`, once per target page |
 | **1f** | Classify the provenance of every component (Tier A Indigo.Design kit / B other library / C plain frames). Normalize it to a canonical role. Check the Code Connect mappings |
 | **1g** | Build Table A (Ignite UI components, with tier, confidence, token work, and suspected anatomy deltas) and Table B (layout surfaces). Show both tables to the user for review, with low-confidence mappings first |
@@ -109,7 +109,7 @@ That row gives the tag, the component class, the package, and a `get_doc` starti
 
 ### 2b: Fetch Component Docs
 
-> **Doc names are not tag names** (`navigation-drawer`, `text-area`, `data-grid`, `overview` for combo). Never guess a doc name. See `figma-component-map.md § Doc-name rules you will hit immediately`.
+> **Doc names are not tag names** (`navigation-drawer`, `text-area`, `data-grid`, `combo-overview` for combo). Never guess a doc name. See `figma-component-map.md § Doc-name rules you will hit immediately`.
 
 Call `list_components({ framework: "webcomponents" })` **once** to get the live catalog, then:
 
@@ -150,7 +150,7 @@ After you read all docs, confirm or revise the Phase 1g table with:
 
 Do not add ledger entries for differences that tokens *can* close. Color, radius, border, casing, height, and spacing are implementation work, not deltas. For every interactive control, the Ignite UI component with a recorded delta is better than hand-built markup. The keyboard, focus, ARIA, and form behavior of the component are more important than a pixel-exact but inert copy. Phase 5 classifies approved entries as **Accepted**.
 
-If you need new packages (including an icon package for a third-party kit), identify the exact packages and versions. Then **ask for approval before installing**. Show this updated plan, with the ledger, to the user. Wait for confirmation before Phase 3.
+If you need new packages (including an icon package for a third-party kit), identify the exact packages and versions. Then **ask for approval before installing** or before you change a dependency manifest or lock file. Show this updated plan, with the ledger, to the user. Wait for confirmation before Phase 3.
 
 ---
 
@@ -297,7 +297,7 @@ playwright_browser_navigate({ url: "<target route>" })
 playwright_browser_take_screenshot({ type: "png" })
 ```
 
-Repeat the measure → fix → re-verify loop until only Cosmetic and Accepted items remain.
+Repeat the measure → fix → re-verify loop until only Cosmetic and Accepted items remain. If the same correction fails three times, stop. Report the issue to the user, and ask for guidance.
 
 ### 5g: Accessibility Snapshot
 
@@ -310,25 +310,6 @@ Check that:
 - Interactive elements have accessible labels (slotted icon-only buttons need `aria-label`)
 - Headings follow a logical hierarchy
 - Navigation landmarks are present
-
----
-
-## Critical Rules
-
-- **Phase 0 is not optional.** Never skip MCP verification. Before Phase 1, identify which Figma MCP server is connected.
-- **Classify provenance per instance (Phase 1f).** Do not assume the Indigo.Design kits. A third-party kit's names and variables are evidence to normalize, not to copy.
-- **Never import from Code Connect of another library.** Code Connect snippets that point to shadcn, MUI, or an in-house package confirm the role only. The code is always Ignite UI.
-- **Seed the palette from usage on Path B.** Use the color painted on the component, not the variable named `…/500`. On a `material` baseline, controls use `secondary`.
-- **Record in the ledger what tokens cannot fix. Fix what tokens can fix.** Send structural anatomy deltas to the user in Phase 2d. Fix color, radius, casing, and height mismatches.
-- **Phase 2b before code.** Never write a tag, attribute, or slot that you did not read in a doc or API entry. When no doc exists, use the skill reference file. Doc names are not tag names.
-- **Register what you use.** An unregistered element fails silently.
-- **Phase 1c screenshots are immutable ground truth.** Save them. Never overwrite them.
-- **Re-navigate after resize** in Phase 5 to prevent the Playwright browser reset bug.
-- **Respect the shadow boundary.** Use tokens and parts, never internal class names.
-- **Match the theming output format to the project.** Use CSS by default. Use Sass only when the project is configured for it.
-- **Rate-limit Figma MCP calls.** Use `figma_get_metadata` for discovery. Then make one targeted `figma_get_design_context` call for each artboard, and one `figma_get_variable_defs` call for each target page. On the desktop server, make sure that each response describes the requested artboard. When you use the selection, first ask the user to select each artboard. Do not batch those calls.
-- **Fail fast on 3 retries.** If the same correction fails three times, stop. Report the issue to the user, and ask for guidance.
-- **Do not change dependency manifests or lock files without asking.** Identify the exact packages and versions that are necessary. Then get approval before you install them.
 
 ---
 

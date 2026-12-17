@@ -1,7 +1,7 @@
 @use 'styles/utilities' as *;
 
-[part='title']::slotted(*),
-[part='subtitle']::slotted(*) {
+[part~='title']::slotted(*),
+[part~='subtitle']::slotted(*) {
     @include type-style('body-2');
 }
 
@@ -11,11 +11,11 @@
     }
 }
 
-[part='title']::slotted(*) {
+[part~='title']::slotted(*) {
     margin-bottom: pad-block(2px);
 }
 
-[part='header'] {
+[part~='header'] {
     padding-inline: pad-inline(16px);
     padding-block: pad-block(10px);
 }

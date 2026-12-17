@@ -277,7 +277,7 @@ describe('Theme Provider', () => {
     });
   });
 
-  describe('All theme and variant combinations', () => {
+  describe('Theme and variant combinations', () => {
     const themes = ['material', 'bootstrap', 'indigo', 'fluent'] as const;
     const variants = ['light', 'dark'] as const;
 

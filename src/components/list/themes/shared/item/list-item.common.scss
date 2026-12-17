@@ -16,15 +16,15 @@ $theme: $material;
     border-bottom: none;
 }
 
-[part='title'] {
+[part~='title'] {
     color: var-get($theme, 'item-title-color');
 }
 
-[part='subtitle'] {
+[part~='subtitle'] {
     color: var-get($theme, 'item-subtitle-color');
 }
 
-[part='start'] {
+[part~='start'] {
     color: var-get($theme, 'item-thumbnail-color');
 
     ::slotted(igc-avatar) {
@@ -32,7 +32,7 @@ $theme: $material;
     }
 }
 
-[part='end'] {
+[part~='end'] {
     color: var-get($theme, 'item-action-color');
 }
 
@@ -41,15 +41,15 @@ $theme: $material;
     background: var-get($theme, 'item-background-hover');
     color: var-get($theme, 'item-text-color-hover');
 
-    [part='title'] {
+    [part~='title'] {
         color: var-get($theme, 'item-title-color-hover');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'item-subtitle-color-hover');
     }
 
-    [part='start'] {
+    [part~='start'] {
         color: var-get($theme, 'item-thumbnail-color-hover');
 
         ::slotted(igc-avatar) {
@@ -57,7 +57,7 @@ $theme: $material;
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         color: var-get($theme, 'item-action-color-hover');
     }
 }
@@ -66,15 +66,15 @@ $theme: $material;
     color: var-get($theme, 'item-text-color-active');
     background: var-get($theme, 'item-background-active');
 
-    [part='title'] {
+    [part~='title'] {
         color: var-get($theme, 'item-title-color-active');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'item-subtitle-color-active');
     }
 
-    [part='start'] {
+    [part~='start'] {
         color: var-get($theme, 'item-thumbnail-color-active');
 
         ::slotted(igc-avatar) {
@@ -82,7 +82,7 @@ $theme: $material;
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         color: var-get($theme, 'item-action-color-active');
     }
 }
@@ -91,15 +91,15 @@ $theme: $material;
     color: var-get($theme, 'item-text-color-selected');
     background: var-get($theme, 'item-background-selected');
 
-    [part='title'] {
+    [part~='title'] {
         color: var-get($theme, 'item-title-color-selected');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'item-subtitle-color-selected');
     }
 
-    [part='start'] {
+    [part~='start'] {
         color: var-get($theme, 'item-thumbnail-color-selected');
 
         ::slotted(igc-avatar) {
@@ -107,7 +107,7 @@ $theme: $material;
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         color: var-get($theme, 'item-action-color-selected');
     }
 }

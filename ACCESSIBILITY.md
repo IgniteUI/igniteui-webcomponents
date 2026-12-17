@@ -17,7 +17,7 @@ There is no published formal conformance report (VPAT or ACR) for this package.
 Automated audits have two limits:
 
 - Automated tools find only some accessibility problems. A person must verify keyboard operability, focus order, the quality of a name or description, and screen-reader announcements.
-- axe does not see ARIA that the components publish through `ElementInternals`. Also, some axe rules check for a content attribute, so they miss a relation set through ARIA element reflection. If a rule misreports for this reason, the specification disables it for that component. The specification then asserts the real relation directly. The file `src/internals/testing/helpers.spec.ts` contains and documents these exceptions.
+- axe sees the ARIA that the components publish through `ElementInternals` only through a hook. The specifications and the Storybook panel install it (`src/internals/testing/axe-internals.spec.ts`). An axe run in an application has no hook, so the components whose role a tool must see also write it as an attribute. If a rule misreports a component, or flags a design that the specification documents, the specification disables the rule for that component and asserts the real behavior directly. The file `src/internals/testing/helpers.spec.ts` contains and documents the shared exceptions.
 
 **Storybook.** The Storybook build includes the accessibility addon, which runs axe against each story and shows the result in the panel.
 

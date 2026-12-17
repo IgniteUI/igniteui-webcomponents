@@ -19,16 +19,16 @@
     gap: rem(12px);
 }
 
-[part='actions-container'] {
+[part~='actions-container'] {
     display: flex;
     align-items: center;
 }
 
-[part='send-button-container'] {
+[part~='send-button-container'] {
     margin-inline-start: auto;
 }
 
-[part='file-upload-container'] {
+[part~='file-upload-container'] {
     position: relative;
     display: inline-block;
 
@@ -41,13 +41,13 @@
     }
 }
 
-[part='attachments'] {
+[part~='attachments'] {
     display: flex;
     flex-wrap: wrap;
     gap: rem(8px);
 }
 
-[part='attachment-wrapper'] {
+[part~='attachment-wrapper'] {
     min-width: rem(90px);
     max-width: fit-content;
     flex: 1 1;

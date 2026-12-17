@@ -9,7 +9,7 @@ $theme: input-theme.$fluent;
         border-radius: 0;
     }
 
-    [part='label'] {
+    [part~='label'] {
         @include type-style('subtitle-2');
 
         margin-block-end: pad-block(rem(5px));
@@ -22,7 +22,7 @@ $theme: input-theme.$fluent;
 }
 
 :host([required]) {
-    [part='label']::after {
+    [part~='label']::after {
         color: var-get($theme, 'error-secondary-color');
     }
 }
@@ -50,11 +50,11 @@ $theme: input-theme.$fluent;
 
 :host(:disabled),
 :host([disabled]) {
-    [part='label']::after {
+    [part~='label']::after {
         color: var-get($theme, 'disabled-text-color');
     }
 }
 
-[part='actions'] {
+[part~='actions'] {
     min-height: #{sizable(rem(40px), rem(48px), rem(54px))};
 }

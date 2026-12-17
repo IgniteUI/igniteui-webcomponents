@@ -28,11 +28,11 @@
     }
 }
 
-[part='symbol full'] {
+[part~='symbol']:where([part~='full']) {
     color: var(--symbol-full-color);
 }
 
-[part='symbol empty'] {
+[part~='symbol']:where([part~='empty']) {
     color: var(--symbol-empty-color);
 }
 

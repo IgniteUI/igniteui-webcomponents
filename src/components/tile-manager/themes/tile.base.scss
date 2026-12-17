@@ -148,7 +148,7 @@
 }
 
 // Fills the tile under the header, so `block-size: 100%` content fills too.
-[part='content-container'] {
+[part~='content-container'] {
     flex: 1;
     min-block-size: 0;
     border-radius: inherit;
@@ -171,7 +171,7 @@
     grid-row: unset;
 }
 
-[part='header'] {
+[part~='header'] {
     display: flex;
     align-items: center;
     gap: sizable(rem(12px), rem(16px), rem(16px));
@@ -186,7 +186,7 @@
     }
 }
 
-[part='title'] {
+[part~='title'] {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -205,7 +205,7 @@
     display: block;
 }
 
-[part='actions'] {
+[part~='actions'] {
     display: flex;
     gap: rem(8px);
     margin-inline-start: auto;

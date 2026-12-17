@@ -34,7 +34,7 @@ $theme: $material;
             opacity: .06;
         }
 
-        [part='ripple checked'] {
+        [part~='ripple']:where([part~='checked']) {
             background: var-get($theme, 'fill-color');
             opacity: .06;
         }
@@ -42,12 +42,12 @@ $theme: $material;
 
     &:focus-visible,
     &[part~='focused'] {
-        [part='ripple'] {
+        [part~='ripple']:where(:not([part~='checked'])) {
             background: var-get($theme, 'empty-color');
             opacity: .12;
         }
 
-        [part='ripple checked'] {
+        [part~='ripple']:where([part~='checked']) {
             background: var-get($theme, 'fill-color');
             opacity: .12;
         }
@@ -70,7 +70,7 @@ $theme: $material;
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::before {
         border-color: var-get($theme, 'fill-color');
         background: var-get($theme, 'fill-color');
@@ -87,7 +87,7 @@ $theme: $material;
         border-color: var-get($theme, 'error-color');
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             background: var-get($theme, 'error-color');
         }
@@ -115,7 +115,7 @@ $theme: $material;
         border-color: var-get($theme, 'error-color');
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             background: var-get($theme, 'error-color-hover');
             border-color: var-get($theme, 'error-color-hover');

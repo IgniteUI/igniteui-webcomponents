@@ -14,29 +14,29 @@ $theme: $bootstrap;
 }
 
 [part~='content']:not([part~='content-vertical']) {
-    [part='days-view-container'] + [part='days-view-container'] {
-        [part='navigation'],
+    [part~='days-view-container'] + [part~='days-view-container'] {
+        [part~='navigation'],
         igc-days-view::part(days-row) {
             padding-inline: pad-inline(rem(22px));
         }
     }
 
-    [part='days-view-container']:first-of-type:not(:only-child) {
-        [part='navigation'],
+    [part~='days-view-container']:first-of-type:not(:only-child) {
+        [part~='navigation'],
         igc-days-view::part(days-row) {
             padding-inline-end: pad-inline(rem(22px));
         }
     }
 
-    [part='days-view-container']:last-of-type:not(:only-child) {
-        [part='navigation'],
+    [part~='days-view-container']:last-of-type:not(:only-child) {
+        [part~='navigation'],
         igc-days-view::part(days-row) {
             padding-inline-end: pad-inline(rem(12px));
         }
     }
 }
 
-[part='navigation'] {
+[part~='navigation'] {
     --ig-icon-size: #{rem(24px)};
 
     height: rem(56px);
@@ -56,32 +56,27 @@ $theme: $bootstrap;
     color: var-get($theme, 'header-foreground');
 }
 
-[part='navigation-buttons'] {
+[part~='navigation-buttons'] {
     gap: rem(24px);
 }
 
-[part='months-navigation'],
-[part='years-navigation'],
-[part='years-range'] {
+[part~='months-navigation'],
+[part~='years-navigation'],
+[part~='years-range'] {
     @include type-style('subtitle-1');
 }
 
-[part='header-title'] {
+[part~='header-title'] {
     @include type-style('body-2');
 
     min-height: rem(24px);
 }
 
-[part='header-date'] {
+[part~='header-date'] {
     @include type-style('h4');
 }
 
-[part='years-range'] {
-    color: var-get($theme, 'picker-foreground');
-}
-
-[part~='navigation'] {
-    background: var-get($theme, 'picker-background');
+[part~='years-range'] {
     color: var-get($theme, 'picker-foreground');
 }
 

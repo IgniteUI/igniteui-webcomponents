@@ -11,7 +11,7 @@ $theme: $indigo;
     }
 }
 
-[part='tab-header'] {
+[part~='tab-header'] {
     padding: pad-block(rem(12px)) pad-inline(rem(16px));
     border-top: rem(1px) solid transparent;
     border-inline: none;
@@ -24,7 +24,7 @@ $theme: $indigo;
     }
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('subtitle-2');
 
     text-transform: uppercase;

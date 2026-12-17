@@ -33,9 +33,6 @@ describe('Stepper', () => {
     getTarget: (host) => host.renderRoot.querySelector('[data-step-header]')!,
     // The default indicator shows the step number before the title.
     visibleText: '1 Step',
-    // The stepper sets its `tablist` role through ElementInternals, which axe
-    // does not read.
-    ignoredRules: ['aria-required-parent'],
   });
 
   let stepper: IgcStepperComponent;
@@ -1146,7 +1143,7 @@ describe('Stepper', () => {
     });
   });
 
-  describe('Animation duration CSS property', () => {
+  describe('Animation duration', () => {
     beforeEach(async () => {
       stepper = await fixture(createStepper());
     });

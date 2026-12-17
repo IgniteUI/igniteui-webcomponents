@@ -37,35 +37,35 @@
     opacity: inherit;
 }
 
-[part='content'] {
+[part~='content'] {
     flex-grow: 1;
 }
 
-[part='header'] {
+[part~='header'] {
     display: flex;
     flex-direction: column;
     gap: rem(2px);
 }
 
-[part='start'],
-[part='end'] {
+[part~='start'],
+[part~='end'] {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: rem(8px);
 }
 
-[part='start'] {
+[part~='start'] {
     ::slotted(*) {
         display: flex;
     }
 }
 
-[part='title'] {
+[part~='title'] {
     @include type-style('subtitle-1');
 }
 
-[part='subtitle'] {
+[part~='subtitle'] {
     @include type-style('body-2');
 }
 

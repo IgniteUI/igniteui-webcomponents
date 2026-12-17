@@ -6,7 +6,7 @@
     height: fit-content;
 }
 
-[part='base'] {
+[part~='base'] {
     position: relative;
     display: inline-flex;
     justify-content: center;
@@ -27,16 +27,16 @@ img {
     object-fit: cover;
 }
 
-[part='initials'] {
+[part~='initials'] {
     text-transform: uppercase;
 }
 
-:host([shape='square']) [part='base'] {
+:host([shape='square']) [part~='base'] {
     border-radius: 0;
 }
 
 @media (forced-colors: active) {
-    [part='base'] {
+    [part~='base'] {
         border: rem(1px) solid CanvasText;
     }
 }

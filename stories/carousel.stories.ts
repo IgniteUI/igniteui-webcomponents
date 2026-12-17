@@ -33,11 +33,6 @@ registerMaterialIcons(
 const metadata: Meta<IgcCarouselComponent> = {
   title: 'Carousel',
   component: 'igc-carousel',
-  // No manifest type, so docgen gives no control.
-  argTypes: {
-    indicatorsLabelFormat: { control: 'text' },
-    slidesLabelFormat: { control: 'text' },
-  },
 };
 
 export default metadata;

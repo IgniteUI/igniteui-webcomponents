@@ -24,7 +24,6 @@ import {
 } from '#internals/testing/combo.spec.js';
 import {
   allowMotion,
-  axeReflectedRelationsOptions,
   finishAnimationsFor,
   isFocused,
   painted,
@@ -486,9 +485,7 @@ describe('Combo', () => {
         `${cities.length + 1}`
       );
 
-      await expect(combo).shadowDom.to.be.accessible(
-        axeReflectedRelationsOptions
-      );
+      await expect(combo).shadowDom.to.be.accessible();
 
       combo.singleSelect = true;
       await comboStable(combo);
@@ -679,9 +676,7 @@ describe('Combo', () => {
         `${cities.length + 2}`
       );
 
-      await expect(combo).shadowDom.to.be.accessible(
-        axeReflectedRelationsOptions
-      );
+      await expect(combo).shadowDom.to.be.accessible();
 
       combo.singleSelect = true;
       await comboStable(combo);
@@ -1262,9 +1257,7 @@ describe('Combo', () => {
       expect(apply.textContent?.trim()).to.equal('Apply');
       expect(cancel.getAttribute('part')).to.equal('cancel-button');
       expect(apply.getAttribute('part')).to.equal('apply-button');
-      await expect(combo).shadowDom.to.be.accessible(
-        axeReflectedRelationsOptions
-      );
+      await expect(combo).shadowDom.to.be.accessible();
 
       combo.resourceStrings = { combo_apply: 'OK' };
       await comboStable(combo);

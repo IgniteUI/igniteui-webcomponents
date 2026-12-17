@@ -1,6 +1,6 @@
 @use 'styles/utilities' as *;
 
-[part='mini'],
-[part='main'] {
+[part~='mini']:where(:not([part~='hidden'])),
+[part~='main'] {
     padding: pad(rem(8px));
 }

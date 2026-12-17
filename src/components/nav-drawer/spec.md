@@ -34,7 +34,8 @@ This directory hosts three public components: [`igc-nav-drawer`](#igc-nav-drawer
     - [API tests](#api-tests)
     - [Events and behaviors](#events-and-behaviors)
     - [Mini slot popover](#mini-slot-popover)
-    - [Invoker commands](#invoker-commands-1)
+    - [Exit and backdrop](#exit-and-backdrop)
+    - [Invoker Commands API](#invoker-commands-api)
     - [Item motion](#item-motion)
     - [First render motion](#first-render-motion)
   - [Assumptions and limitations](#assumptions-and-limitations)
@@ -59,6 +60,7 @@ This directory hosts three public components: [`igc-nav-drawer`](#igc-nav-drawer
 |      10 | 2026-11-25 | An item gets the `mini` part from its content in the first render, also an item with no content and no icon |
 |      11 | 2026-12-02 | The `start` and `end` positions follow `dir` on any ancestor, also `dir="auto"` |
 |      12 | 2026-12-02 | The scrollbar is `thin`, and `--sb-width` on the drawer changes it |
+|      13 | 2026-12-17 | The invoker scenarios take the title of the shared suite; TOC entry for `Exit and backdrop` |
 
 ## Overview
 
@@ -363,7 +365,7 @@ The suite lives in [`nav-drawer.spec.ts`](./nav-drawer.spec.ts) and runs in a re
     also after the dialog opens again and when the drawer is in a closed shadow root. A drawer that becomes relative
     while open does not move the focus there, and the drawer does not move a focus that the dialog already gave back.
 
-### Invoker commands
+### Invoker Commands API
 
 17. The shared suite checks that `--show`, `--hide` and `--toggle` call `show`, `hide` and `toggle`.
 

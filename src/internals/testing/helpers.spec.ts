@@ -436,16 +436,6 @@ export function attributeWrites(
 }
 
 /**
- * Axe options for components that publish required ARIA relations through
- * ARIA element reflection. Reflection blanks the content attribute that axe
- * reads, so axe trips `aria-required-attr`. Assert such a relation by element
- * identity instead.
- */
-export const axeReflectedRelationsOptions = {
-  ignoredRules: ['aria-required-attr'],
-};
-
-/**
  * Axe options for components with a visually hidden `<label>`, such as the
  * format select of the color panel. The `label-title-only` rule expects a
  * visible label.
@@ -455,11 +445,11 @@ export const axeHiddenLabelOptions = {
 };
 
 /**
- * Axe options for a list with keyboard navigation. The list and its items
- * take their roles through `ElementInternals`, which axe does not read, so
- * axe sees an option or a grid cell without its required parent and trips
- * `aria-required-parent`. Assert the roles through `internalsOf()` instead.
+ * Axe options for a list item with a title and a subtitle. The title alone names
+ * the item, and the subtitle describes it (see the list `spec.md`), but the
+ * `label-content-name-mismatch` rule (WCAG 2.5.3) counts the subtitle as visible
+ * label text.
  */
-export const axeListInternalsRolesOptions = {
-  ignoredRules: ['aria-required-parent'],
+export const axeTitleOnlyNameOptions = {
+  ignoredRules: ['label-content-name-mismatch'],
 };

@@ -78,6 +78,11 @@
     - [Combo selection - Data sync](#combo-selection---data-sync)
     - [Combo selection - Selection version](#combo-selection---selection-version)
     - [Combo selection properties](#combo-selection-properties)
+    - [Combo proposals - Code intents](#combo-proposals---code-intents)
+    - [Combo proposals - User intents](#combo-proposals---user-intents)
+    - [Combo proposals - Cancel](#combo-proposals---cancel)
+    - [Combo proposals - Clear](#combo-proposals---clear)
+    - [Combo proposals - User change](#combo-proposals---user-change)
     - [Combo active option - Navigation intents](#combo-active-option---navigation-intents)
     - [Combo active option - Record anchor](#combo-active-option---record-anchor)
     - [Combo active option - Resets on close and mode change](#combo-active-option---resets-on-close-and-mode-change)
@@ -141,6 +146,7 @@
 |      44 | 2026-12-11 | The skeletons of `totalItemCount` have the look of the skeleton shapes: they breathe, the bar is as tall as the font size with the skeleton radius of the theme, and forced colors outline them; `--ig-skeleton-shape-color` and `--ig-skeleton-border-radius`; scenario 36 under `Motion` |
 |      45 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 |      46 | 2026-12-15 | An Enter or Apply commit and a clear while typing in single selection are user changes, so the input animates when it fills or empties. One proposals module runs each proposal of a selection change from its event to its apply, and the active option refreshes the records before it reads them; the other behavior does not change. Test scenarios 76-77 and 107-111, and new sentences in 81 and 114; the scenarios after 75 have new numbers |
+|      47 | 2026-12-17 | TOC entries for the `Combo proposals` scenarios |
 
 ## Overview
 

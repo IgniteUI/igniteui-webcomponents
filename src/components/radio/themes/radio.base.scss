@@ -79,7 +79,7 @@ igc-validator {
     }
 }
 
-[part='control checked'] {
+[part~='control']:where([part~='checked']) {
     &::before {
         transform: translate(-50%, -50%) scale(.5);
     }
@@ -92,19 +92,19 @@ igc-validator {
 }
 
 @media (forced-colors: active) {
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::before {
             border: rem(10px) solid CanvasText;
         }
     }
 
-    :host(:hover) [part~='base'] [part='control checked'] {
+    :host(:hover) [part~='base'] [part~='control']:where([part~='checked']) {
         &::before {
             border: rem(4px) solid CanvasText;
         }
     }
 
-    [part='base checked focused'] {
+    [part~='base']:where([part~='checked'][part~='focused']) {
         outline: rem(1px) solid Highlight;
         outline-offset: rem(4px);
     }
@@ -114,7 +114,7 @@ igc-validator {
         --disabled-label-color: GrayText;
         --disabled-color: GrayText;
 
-        [part='control checked'] {
+        [part~='control']:where([part~='checked']) {
             &::after,
             &::before {
                 border-color: GrayText;

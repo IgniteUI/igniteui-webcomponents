@@ -22,7 +22,7 @@ export default class IgcRatingSymbolComponent extends LitElement {
   public static override styles = [componentBase, styles];
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(IgcRatingSymbolComponent);
   }
 
