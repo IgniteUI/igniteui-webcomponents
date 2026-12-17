@@ -274,7 +274,7 @@ export default class IgcChatComponent extends I18nMixin(
   @query(IgcChatInputComponent.tagName)
   private readonly _input?: IgcChatInputComponent;
 
-  @query('[part="message-area-container"]', true)
+  @query('[part~="message-area-container"]', true)
   private readonly _scrollContainer!: HTMLElement;
 
   // Messages far from the view skip their rendering, so the list can grow after

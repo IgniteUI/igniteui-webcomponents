@@ -136,10 +136,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   private _symbols: IgcRatingSymbolComponent[] = [];
 
-  @query('[part="symbols"]', true)
+  @query('[part~="symbols"]', true)
   private readonly _symbolsContainer!: HTMLElement;
 
-  @query('[part="base"]', true)
+  @query('[part~="base"]', true)
   private readonly _base!: HTMLElement;
 
   @state()
@@ -436,8 +436,8 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   private _updateProjectedSymbols(): void {
     const ltr = isLTR(this);
-    const partFull = '[part="symbol full"]';
-    const partEmpty = '[part="symbol empty"]';
+    const partFull = '[part~="symbol"][part~="full"]';
+    const partEmpty = '[part~="symbol"][part~="empty"]';
 
     for (const [i, symbol] of this._symbols.entries()) {
       const full = symbol.renderRoot.querySelector<HTMLElement>(partFull);

@@ -421,9 +421,10 @@ private readonly _slots = addSlotController(this, {
   }
   ```
 
-- In SCSS, match parts with `[part~='base']`, not `[part='base']`. `partMap` emits a
-  space-separated list, and an exact-match selector stops matching when a second name is added.
-  Stylelint rejects `[part='…']`. To match a part with two names at the specificity of one, write
+- Match parts with `[part~='base']`, not `[part='base']`, in SCSS and in a TypeScript selector
+  such as `@query`. `partMap` emits a space-separated list, and an exact-match selector stops
+  matching when a second name is added. Stylelint rejects `[part='…']`, and oxlint does too
+  in `src`, outside the specs. To match a part with two names at the specificity of one, write
   `[part~='base']:where([part~='focused'])`. To skip a part that has another name too, write
   `[part~='dot']:where(:not([part~='active']))`.
 - To delegate focus to an inner element, use `@shadowOptions`:

@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
-  "jsPlugins": ["./scripts/oxlint/spec-assertions.mjs"],
+  "jsPlugins": [
+    "./scripts/oxlint/spec-assertions.mjs",
+    "./scripts/oxlint/part-selectors.mjs"
+  ],
   "ignorePatterns": ["dist", "coverage", "src/**/*.css.ts"],
   "categories": {
     "correctness": "error"
@@ -50,6 +53,7 @@
     {
       "files": ["src/**/*.ts"],
       "rules": {
+        "part-selectors/part-selector": "error",
         "no-restricted-globals": [
           "error",
           { "name": "document", "message": "Use the element window. See \"Element window\" in .github/CODING_GUIDELINES.md." },
@@ -114,6 +118,7 @@
       "rules": {
         "no-restricted-globals": "off",
         "no-restricted-properties": "off",
+        "part-selectors/part-selector": "off",
         "spec-assertions/assertion": "error",
         "spec-assertions/empty-title": "error"
       }

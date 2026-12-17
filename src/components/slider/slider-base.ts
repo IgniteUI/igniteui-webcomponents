@@ -102,7 +102,7 @@ export class IgcSliderBaseComponent extends LitElement {
   @query(`[part~='thumb']`)
   protected _thumb!: HTMLElement;
 
-  @query(`[part='base']`, true)
+  @query(`[part~='base']`, true)
   protected _base!: HTMLDivElement;
 
   private readonly _slots = addSlotController(this, {

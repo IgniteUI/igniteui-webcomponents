@@ -106,7 +106,7 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
     requestUpdate: false,
   });
 
-  @query('[part="base"]', true)
+  @query('[part~="base"]', true)
   protected override readonly _popup!: HTMLDivElement | null;
 
   /** The target, or its first focusable element for a wrapper target. */
