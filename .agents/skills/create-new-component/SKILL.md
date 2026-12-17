@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: create-new-component
-description: "Scaffolds a new Lit web component in this repository by the project conventions: the spec.md specification, the component class, the SCSS themes, the tests, the Storybook story, the exports and the generated metadata. WHEN TO USE: adding a new igc- component to the library. WHEN NOT TO USE: adding a property to an existing component (use add-component-property), changing the styles or themes of an existing component (use update-component-styles), reviewing a pull request (use review-component-pr), or building an application with the components (use the public igniteui-wc-* skills)."
+description: "Scaffolds a new component in this repository, from its spec.md to its exports. WHEN TO USE: adding a component (a new igc- tag) to the library. WHEN NOT TO USE: a property or the styles of a component that exists (use add-component-property or update-component-styles)."
 metadata:
   internal: true
 ---
@@ -326,11 +326,15 @@ Add a CHANGELOG entry.
       scenarios match the suite.
 - [ ] Single default export, with `tagName`, `styles` (`componentBase` first), `register()`
       and `HTMLElementTagNameMap`
+- [ ] The region fences and member order of the guidelines. Internal API has the `_` prefix.
+- [ ] Cross-cutting imports use the `#internals` / `#theming` / `#animations` aliases
 - [ ] `addThemingController(this, all)` in the constructor
+- [ ] Events use `EventEmitterMixin` with a typed event map
 - [ ] JSDoc with `@element`, `@slot`, `@csspart`, `@cssproperty` and `@event` as applicable, and
       no `igc-` tag names in prose
 - [ ] Complete SCSS scaffold, with every theme file in `themes.ts`, imported through `#themes`
-- [ ] The a11y audit covers the shadow DOM and the light DOM
+- [ ] The a11y audit covers the shadow DOM and the light DOM. The tests cover the list in
+      [Testing](../../../.github/CODING_GUIDELINES.md#testing).
 - [ ] The story is named after the tag and has a playground story with `controls.include`
 - [ ] Exported from `src/index.ts` and listed in `defineAllComponents.ts`. `public-api:update`
       runs.

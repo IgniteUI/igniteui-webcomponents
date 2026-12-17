@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: igniteui-wc-figma-to-app
-description: "Builds Ignite UI Web Components views from Figma designs. Supports Indigo.Design kits, third-party kits (Material 3, Fluent 2, shadcn/ui, Untitled UI, in-house), and plain frames. Uses the Figma, Ignite UI CLI, Ignite UI Theming, and Playwright MCP servers. WHEN TO USE: implementing a Figma design, artboard, or Figma URL with Ignite UI Web Components, including inside React, Angular, or Vue apps. WHEN NOT TO USE: screenshots or mockups without a Figma file (use igniteui-wc-generate-from-image-design), component selection or theme-only changes (use igniteui-wc-choose-components or igniteui-wc-customize-component-theme), or the native Ignite UI for Angular or Blazor packages."
+description: "Builds Ignite UI Web Components views from a Figma design made with an Indigo.Design kit, another UI kit (Material 3, Fluent 2, shadcn/ui, Untitled UI, in-house) or plain frames, with the Figma, Ignite UI CLI, Ignite UI Theming and Playwright MCP servers. WHEN TO USE: implementing a Figma file, frame, artboard or URL with Ignite UI Web Components, also in a React, Angular or Vue app. WHEN NOT TO USE: a screenshot or mockup with no Figma file (use igniteui-wc-generate-from-image-design), or the native Ignite UI for Angular or Blazor packages."
 user-invocable: true
 ---
 

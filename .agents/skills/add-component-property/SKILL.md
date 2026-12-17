@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: add-component-property
-description: "Adds a reactive property to an existing component in this repository, with its JSDoc, change handling, tests, spec.md update, story controls and public API snapshot. WHEN TO USE: adding a public property or attribute to a component, or changing the type, default value or reflection of one. WHEN NOT TO USE: scaffolding a new component (use create-new-component), changing SCSS, themes, CSS parts or CSS custom properties (use update-component-styles), reviewing a pull request (use review-component-pr), or using the components in an application (use the public igniteui-wc-* skills)."
+description: "Adds a reactive property to a component in this repository, from its declaration to the public API snapshot. WHEN TO USE: adding a public property or attribute to a component, or changing the type, default value or reflection of one. WHEN NOT TO USE: the properties of a new component (use create-new-component), or a CSS part or CSS custom property (use update-component-styles)."
 metadata:
   internal: true
 ---

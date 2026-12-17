@@ -40,14 +40,9 @@ Read them before making changes; if they disagree with this file, they win.
 
 ## Workflow
 
-Read the component's `spec.md` first and update it in the same change. Use the contributor
-skills instead of guessing (see [`.agents/skills/`](../skills/README.md)):
-
-- New component: [create-new-component](../skills/create-new-component/SKILL.md)
-- New property: [add-component-property](../skills/add-component-property/SKILL.md)
-- SCSS and themes: [update-component-styles](../skills/update-component-styles/SKILL.md)
-- Reviews: [review-component-pr](../skills/review-component-pr/SKILL.md)
-- Skills: [skill-authoring](../skills/skill-authoring/SKILL.md)
+Read the component's `spec.md` first and update it in the same change. When the task is in
+the Skills table of [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md#skills),
+read its skill in [`.agents/skills/`](../skills/README.md) before you start.
 
 Before finishing, run `npm run check`, `npm run lint` and `npm run test`. For a new
 component or a bug fix, update `CHANGELOG.md`.

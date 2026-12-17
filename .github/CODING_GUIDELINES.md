@@ -113,7 +113,7 @@ src/
 | `mixins/`          | `EventEmitterMixin`, `I18nMixin`, `HostAriaMixin`, the form-associated mixins, mask behavior        |
 | `templates/`       | Shared render fragments: `input-shell`, `masked-input`, `toggle-shell`, `slotted-icon`              |
 | `testing/`         | Test helpers and shared suites. They are `*.spec.ts` files, and production code never imports them. |
-| `utils/`           | Helpers split by domain: `arrays`, `dom`, `element-window`, `events`, `lit`, `math`, `objects`, `strings`, `types` |
+| `utils/`           | Helpers split by domain: `arrays`, `dom`, `element-window`, `events`, `lit`, `math`, `objects`, `strings`, `tab-index`, `types` |
 | `abort-handler.ts` | `createAbortHandle`, a resettable `AbortController`                                                 |
 | `context.ts`       | The Lit context keys that components share                                                          |
 | `mask-history.ts`  | `createMaskHistory`, the undo and redo history of the mask editors                                  |
@@ -333,6 +333,7 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addListboxPopup`                                             | `#internals/controllers/listbox-popup.js`   | The keys, clicks and selection of a single selection list in a popup, such as the select and the dropdown |
 | `createMutationController` / `addResizeObserverController`    | `#internals/controllers/*-observer.js`      | Observing DOM mutations and size changes                       |
 | `addGesturesController`                                       | `#internals/controllers/gestures.js`        | Swipe gestures                                                 |
+| `addHiddenUntilFoundController`                               | `#internals/controllers/hidden-until-found.js` | Collapsed content with `hidden="until-found"`, so that find-in-page and a link to its content open the host |
 | `addKeyboardFocusRing`                                        | `#internals/controllers/focus-ring.js`      | Focus styles for keyboard focus only                           |
 | `addFullscreenController`                                     | `#internals/controllers/fullscreen.js`      | Fullscreen state                                               |
 | `addAdoptedStylesController`                                  | `#internals/controllers/adopt-styles.js`    | Adopting document styles into a shadow root                    |
@@ -532,10 +533,10 @@ themes/
 
   ```ts
   // ✅ DO
-  import { all } from '#themes/button/themes/button/themes.js';
+  import { all } from '#themes/badge/themes/themes.js';
 
   // ❌ DON'T
-  import { all } from './themes/button/themes.js';
+  import { all } from './themes/themes.js';
   ```
 
   A component imports its base and `shared/*.common` styles directly, and every per-theme
@@ -1369,16 +1370,5 @@ For a new component or a bug fix, update the
 
 ## Checklist for New Components
 
-- [ ] `spec.md` follows the splitter structure, with a TOC and a version 1 revision history.
-      Its API tables match the code, and its test scenarios match the suite.
-- [ ] Standard structure and region fences. Internal API has the `_` prefix.
-- [ ] `addThemingController` in the constructor (themed components)
-- [ ] Cross-cutting imports use the `#internals` / `#theming` / `#animations` aliases
-- [ ] The a11y audit passes
-- [ ] JSDoc for properties, events, slots and parts, with no `igc-` tag names in prose
-- [ ] Events use `EventEmitterMixin` with a typed map
-- [ ] Tests cover the list in [Testing](#testing)
-- [ ] A story with a playground and scenario stories
-- [ ] Exported from `src/index.ts`
-- [ ] CHANGELOG updated
-- [ ] `npm run check`, `npm run lint` and `npm run test` pass
+The [create-new-component](../.agents/skills/create-new-component/SKILL.md#validation-checklist)
+skill has the checklist for a new component.

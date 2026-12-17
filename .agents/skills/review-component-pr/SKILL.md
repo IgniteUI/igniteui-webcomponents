@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: review-component-pr
-description: "Provides a code review checklist for component pull requests in this repository: structure, public API and docs, specification accuracy, accessibility, behavior, styles and themes, tests and generated artifacts, and build hygiene. WHEN TO USE: reviewing a diff, branch or pull request that adds or changes a component. WHEN NOT TO USE: writing the change itself (use create-new-component, add-component-property or update-component-styles), reviewing a change to a skill (use skill-authoring), or reviewing application code that uses the components."
+description: "Reviews a component change in this repository against the coding guidelines and the spec.md of the component. WHEN TO USE: reviewing a diff, branch or pull request that adds or changes a component. WHEN NOT TO USE: a change to a skill or an agent instruction file (use skill-authoring)."
 metadata:
   internal: true
 ---
@@ -9,10 +9,16 @@ metadata:
 # Review Component PR
 
 A checklist to use on a diff. The rules are in the [Coding Guidelines](../../../.github/CODING_GUIDELINES.md).
-Read the `spec.md` of the component before the diff. A change that contradicts the spec is a
-bug, or the author must also update the spec.
 
-Review in this order. The public API is hard to change after release, so review it early.
+1. Get the full diff against the base branch, for example `git diff master...HEAD`.
+2. Read the `spec.md` of each changed component before its diff. A change that contradicts the
+   spec is a bug, or the author must also update the spec.
+3. Apply sections 1 to 8 in order. The public API is hard to change after release, so it comes
+   early.
+4. Give the [verdict](#verdict).
+
+The review is done when each section has its findings, "no findings" or "not touched", and
+each finding gives the file, the line and the section of the guidelines that it applies.
 
 ## 1. Structure
 
@@ -157,5 +163,4 @@ Map each change to a spec section with
 or `#` fields are in the code, generated files are edited or stale, themes are incomplete, the
 public API has no documentation, or `spec.md` does not match the behavior.
 
-**Approve** if the checklist passes and `check`, `lint` and `test` pass. Each comment must
-give the file, the line and the guideline it applies.
+**Approve** if the checklist passes and `check`, `lint` and `test` pass.
