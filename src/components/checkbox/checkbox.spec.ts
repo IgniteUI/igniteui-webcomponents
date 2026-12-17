@@ -289,7 +289,7 @@ describe('Checkbox', () => {
     });
 
     it('is not associated on submit if not checked', () => {
-      expect(spec.assertSubmitHasValue(null));
+      spec.assertSubmitHasValue(null);
     });
 
     it('is correctly reset on form reset', () => {

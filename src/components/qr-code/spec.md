@@ -76,6 +76,7 @@
 |      11 | 2026-12-08 | The library window revokes the download URL, also when the window of the code closes first |
 |      12 | 2026-12-08 | `copyToClipboard()` writes to the clipboard of the window that holds the code, so it works in a popout |
 |      13 | 2026-12-08 | The export drops a logo that it cannot read. Test scenarios for an unknown dot style and logo shape, the warning for a value that fits no version, and the module walk |
+|      14 | 2026-12-17 | The zero `logo-size` scenario is named for what it checks |
 
 ## Overview
 
@@ -581,8 +582,8 @@ None. The SVG is rendered entirely from the properties of the component.
 33. A higher error correction level produces a larger code, and the logo area is capped to the safe area of the
     resolved level. Without `error-level`, a large logo escalates the level while `errorLevel` reads `M`, a small
     logo keeps `M`, an explicit `M` caps the logo, and removing the attribute restores the escalation.
-34. `logoMargin` reduces the visible logo, stays in pixels when the modules snap to whole pixels, and a margin that
-    consumes the whole logo box renders no image and no cutout.
+34. `logoMargin` reduces the visible logo, and stays in pixels when the modules snap to whole pixels. A `logo-size`
+    of 0 renders no image, and a margin wider than the logo box renders no image and no cutout.
 35. The cutout starts and ends on module boundaries and is centered, and the logo lies inside it, with and without
     `logoMargin`.
 36. A logo that would hide more codewords than the level corrects raises the version, and removing the logo restores

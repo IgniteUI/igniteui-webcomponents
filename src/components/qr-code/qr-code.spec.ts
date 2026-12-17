@@ -1554,8 +1554,7 @@ describe('IgcQrCodeComponent', () => {
         expect(left() - start).to.be.closeTo(2, 1 / 60);
       });
 
-      it('does not render an image when logoMargin consumes the entire logo box', async () => {
-        // With logo-size="0" the box collapses to zero; no image should render.
+      it('does not render an image when logo-size is 0', async () => {
         const el = await fixture<IgcQrCodeComponent>(
           html`<igc-qr-code value="test" logo-size="0"></igc-qr-code>`
         );
