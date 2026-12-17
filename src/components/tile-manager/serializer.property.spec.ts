@@ -65,7 +65,7 @@ const template = html`
 const withTileManager = (run: (el: IgcTileManagerComponent) => Promise<void>) =>
   withFixture(template, run);
 
-describe('Tile manager serialization properties', () => {
+describe('Serialization properties', () => {
   before(() => {
     defineComponents(IgcTileManagerComponent);
   });

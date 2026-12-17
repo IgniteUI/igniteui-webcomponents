@@ -46,6 +46,7 @@
 |       5 | 2026-11-27 | The `Default` test scenarios are `Defaults and attributes`, as their `describe` block |
 |       6 | 2026-12-02 | Components take the scrollbar colors of the provider theme |
 |       7 | 2026-12-15 | A switch of `theme` or `variant` restyles the components at once |
+|       8 | 2026-12-17 | The `Theme and variant combinations` suite takes the title of its scenario heading |
 
 ## Overview
 

@@ -820,7 +820,7 @@ describe('Slider component', () => {
     });
   });
 
-  describe('Label association', () => {
+  describe('External label association', () => {
     before(() => {
       defineComponents(IgcSliderComponent);
     });

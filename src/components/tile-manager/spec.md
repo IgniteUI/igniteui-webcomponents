@@ -35,7 +35,9 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
     - [View transition rules](#view-transition-rules)
     - [In an iframe](#in-an-iframe)
     - [In a popout](#in-a-popout)
-    - [Slot assignment](#slot-assignment)
+    - [Manual slot assignment](#manual-slot-assignment)
+    - [Header slot assignment](#header-slot-assignment)
+    - [Resize adorners slot assignment](#resize-adorners-slot-assignment)
     - [Tile manager context](#tile-manager-context)
     - [Fullscreen sync](#fullscreen-sync)
     - [Tile state changes](#tile-state-changes)
@@ -85,6 +87,7 @@ This directory hosts two public components: [`igc-tile-manager`](#igc-tile-manag
 |      20 | 2026-12-08 | A resize in `hover` mode keeps its handles after the pointer leaves the tile |
 |      21 | 2026-12-08 | Property test scenario for the grid line of a position |
 |      22 | 2026-12-15 | A resize and the ghosts follow a CSS `zoom` on the manager or an ancestor; the zoom resize scenarios |
+|      23 | 2026-12-17 | One scenario heading for each slot assignment block; the state change, resize and serialization property suites take the titles of their headings |
 
 ## Overview
 
@@ -555,12 +558,18 @@ The groups below mirror the `describe` blocks.
 20. A tile manager moved into the document of a popout adds the view transition rules to that document, and its
     transitions and its drag ghost are there.
 
-### Slot assignment
+### Manual slot assignment
 
 21. Manual slot assignment places the tile content in the expected containers. A child that is not a tile does not
     change the tiles or their positions.
+
+### Header slot assignment
+
 22. The header slots - title, actions, maximize and fullscreen actions - render as expected. `disableMaximize` and
     `disableFullscreen` hide their actions.
+
+### Resize adorners slot assignment
+
 23. The resize adorner slots render the side, bottom and corner handles. Custom adorners sit flush with the tile edges.
 
 ### Tile manager context

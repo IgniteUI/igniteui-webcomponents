@@ -1275,8 +1275,13 @@ The skeleton is a default, not a schema:
 - **Link sibling specifications relatively**: `[the popover](../popover/spec.md)`, or
   `../popover/spec.md#keyboard-interactions` for a heading.
 - **Test scenarios mirror the suite.** Use one subsection for each `describe` block, with the
-  same name, and number the scenarios contiguously across the section. Name the shared runners
-  that the suite uses. Do not repeat what they check.
+  same name, and number the scenarios contiguously across the section. When a spec file has
+  one root block, a subsection of its child block can also be named `<root title> - <title>`.
+  A subsection named after a shared suite (`External label association`) covers it. Name the
+  shared runners that the suite uses. Do not repeat what they check.
+- **List each scenario subsection in the table of contents**, when the specification has one.
+  `npm run check-spec-scenarios` fails on a missing entry and on a `#anchor` link that matches
+  no heading.
 - **State the gaps.** Put documented behavior that no test covers under
   `### Not covered by the suite`.
 - **Describe the code as it is.** If the implementation differs from the design, correct the
@@ -1366,7 +1371,7 @@ export const Default: Story = {
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `npm run build:styles`         | Compiles SCSS into the generated `.css.ts` files                                                                    |
 | `npm run check`                | Aliases, dependency rules, TypeScript, registration, public API, `spec.md` scenarios, MCP setup, helper tables      |
-| `npm run check-spec-scenarios` | Fails when `spec.md` test scenarios are out of step with the specs; lists the specs without an a11y audit           |
+| `npm run check-spec-scenarios` | Fails when `spec.md` test scenarios or their TOC entries are out of step; lists the specs without an a11y audit     |
 | `npm run lint`                 | oxlint, lit-analyzer, oxfmt and Stylelint                                                                           |
 | `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
 | `npm run test`                 | Builds the styles and runs the Web Test Runner suite with coverage                                                  |

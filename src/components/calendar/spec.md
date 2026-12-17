@@ -33,6 +33,7 @@
     - [Calendar Rendering - Properties and active date](#calendar-rendering---properties-and-active-date)
     - [Calendar Rendering - Change detection](#calendar-rendering---change-detection)
     - [Calendar Rendering - Locale](#calendar-rendering---locale)
+    - [Calendar Rendering - RTL](#calendar-rendering---rtl)
     - [Calendar interactions - Selection, navigation and disabled dates](#calendar-interactions---selection-navigation-and-disabled-dates)
     - [Calendar interactions - Show a date](#calendar-interactions---show-a-date)
     - [Calendar interactions - Inner events](#calendar-interactions---inner-events)
@@ -73,6 +74,7 @@
 |       9 | 2026-11-27 | Test scenarios mirror each `describe` block of the six suites: one heading for each block, not for each file |
 |      10 | 2026-12-02 | The navigation buttons follow `dir` on any ancestor, also `dir="auto"`, in all browsers |
 |      11 | 2026-12-08 | Test scenarios for an unknown active view, a disabled first date of the year range, `disabledDates` set to `undefined` and the `hasChanged` helpers |
+|      12 | 2026-12-17 | TOC entry for the `Calendar Rendering - RTL` scenarios |
 
 ## Overview
 

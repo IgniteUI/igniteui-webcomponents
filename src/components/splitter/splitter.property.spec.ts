@@ -25,7 +25,7 @@ const validLength = fc
   .filter(([number, unit]) => unit !== '%' || Number(number) <= 100)
   .map(([number, unit]) => `${number}${unit}`);
 
-describe('Splitter size properties', () => {
+describe('Size properties', () => {
   let splitter: IgcSplitterComponent;
 
   before(async () => {

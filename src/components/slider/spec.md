@@ -73,6 +73,7 @@
 |      18 | 2026-12-15 | The first render and a hydrated slider resolve the values against the projected labels |
 |      19 | 2026-12-15 | A change of `disabled` from code shows at once, on the slider and on the range slider; scenario 57 |
 |      20 | 2026-12-15 | With `prefers-reduced-motion: reduce`, the slider has no transitions of its own; scenarios 58-59 |
+|      21 | 2026-12-17 | The `External label association` suite takes the title of its scenario heading |
 
 ## Overview
 

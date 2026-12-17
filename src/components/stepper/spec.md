@@ -59,6 +59,7 @@ This directory hosts two public components: [`igc-stepper`](#igc-stepper) and [`
 |       8 | 2026-11-27 | The stepper knows its steps before the first render and after a hydration; test scenarios mirror the `Step updates`, `Step animations` and `First render and hydration` blocks |
 |       9 | 2026-12-08 | Test scenarios for `next` and `prev` without an active step, and an invalid step outside a stepper |
 |      10 | 2026-12-17 | axe reads the internals role of the stepper, so the host ARIA audit no longer skips `aria-required-parent` |
+|      11 | 2026-12-17 | The `Animation duration` suite takes the title of its scenario heading |
 
 ## Overview
 

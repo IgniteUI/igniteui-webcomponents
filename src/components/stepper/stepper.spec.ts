@@ -1143,7 +1143,7 @@ describe('Stepper', () => {
     });
   });
 
-  describe('Animation duration CSS property', () => {
+  describe('Animation duration', () => {
     beforeEach(async () => {
       stepper = await fixture(createStepper());
     });

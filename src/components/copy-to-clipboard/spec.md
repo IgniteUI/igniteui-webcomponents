@@ -42,6 +42,7 @@
     - [Copy Format](#copy-format-1)
     - [Copy to clipboard text format - plain](#copy-to-clipboard-text-format---plain)
     - [Copy to clipboard text format - preserve](#copy-to-clipboard-text-format---preserve)
+    - [In a popout](#in-a-popout)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility-1)
@@ -60,6 +61,7 @@
 |       5 | 2026-12-08 | `error` icon for the error status, as in the color panel                                                                 |
 |       6 | 2026-12-08 | The clipboard and the timers of the window that holds the component                                                      |
 |       7 | 2026-12-10 | `focus()` right after `disable-interaction` is turned off moves the focus to the button, also from the content |
+|       8 | 2026-12-17 | TOC entry for the `In a popout` scenarios |
 
 ## Overview
 

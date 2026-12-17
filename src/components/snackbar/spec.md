@@ -47,6 +47,7 @@
 |       2 | 2026-10-07 | The display time waits for the pointer and the keyboard focus and starts again on `show()`; `container` positioning keeps the tab order; the default action keeps its keyboard focus style; `show()` during the fade-out keeps the component open |
 |       3 | 2026-10-21 | API descriptions aligned with the JSDoc. |
 |       4 | 2026-11-03 | A change of `open` against a running fade ends it |
+|       5 | 2026-12-17 | The scenarios of the nested positioning block sit under the API heading |
 
 ## Overview
 
@@ -255,12 +256,12 @@ suites from [`src/internals/testing`](../../internals/testing). The groups below
 6. `keepOpen` keeps the component open after the display time.
 7. The Invoker Commands integration calls `show`, `hide` and `toggle`.
 
-### Display time tests
+#### Display time tests
 
 8. The display time waits while the focus is on the default action, also after the pointer leaves, and starts again
    when the focus leaves. A pointer click on the action does not hold it, also when the action has the keyboard focus.
 
-### Positioning tests
+#### Positioning tests
 
 9. `positioning` defaults to `viewport`, and showing the component sets no inline anchor styles.
 10. `positioning="container"` shows the component when there is a visible ancestor.

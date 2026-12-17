@@ -73,7 +73,7 @@ describe('Tile resize', () => {
     </div>`;
   }
 
-  describe('Tile resize behavior', () => {
+  describe('Resize', () => {
     allowMotion();
 
     beforeEach(async () => {

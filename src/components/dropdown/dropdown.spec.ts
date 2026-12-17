@@ -718,7 +718,7 @@ describe('Dropdown', () => {
     });
   });
 
-  describe('With groups and headers', () => {
+  describe('Groups and headers', () => {
     beforeEach(async () => {
       dropDown = await fixture<IgcDropdownComponent>(createAdvancedDropdown());
     });

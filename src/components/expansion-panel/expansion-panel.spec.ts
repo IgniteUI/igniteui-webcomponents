@@ -151,7 +151,7 @@ describe('Expansion Panel', () => {
     });
   });
 
-  describe('DOM structure - indicator slots', () => {
+  describe('Indicator slots', () => {
     const getIcon = (name: string) =>
       panel.querySelector(`[name=${name}]`) as IgcIconComponent;
 

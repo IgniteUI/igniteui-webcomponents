@@ -58,15 +58,15 @@
     - [Single input form integration](#single-input-form-integration)
     - [Two inputs form integration](#two-inputs-form-integration)
     - [Predefined ranges area](#predefined-ranges-area)
-    - [Range mask parser - Parser initialization](#range-mask-parser---parser-initialization)
-    - [Range mask parser - Date Range Parsing](#range-mask-parser---date-range-parsing)
-    - [Range mask parser - Date Range Formatting](#range-mask-parser---date-range-formatting)
-    - [Range mask parser - Part Queries](#range-mask-parser---part-queries)
-    - [Range mask parser - Range part spinning](#range-mask-parser---range-part-spinning)
-    - [Range mask parser - Prompt Updates](#range-mask-parser---prompt-updates)
-    - [Range mask parser - Mask Updates](#range-mask-parser---mask-updates)
-    - [Range mask parser properties - Parsing and formatting](#range-mask-parser-properties---parsing-and-formatting)
-    - [Range mask parser properties - Part editing](#range-mask-parser-properties---part-editing)
+    - [DateRangeMaskParser - Parser initialization](#daterangemaskparser---parser-initialization)
+    - [DateRangeMaskParser - Date Range Parsing](#daterangemaskparser---date-range-parsing)
+    - [DateRangeMaskParser - Date Range Formatting](#daterangemaskparser---date-range-formatting)
+    - [DateRangeMaskParser - Part Queries](#daterangemaskparser---part-queries)
+    - [DateRangeMaskParser - Range part spinning](#daterangemaskparser---range-part-spinning)
+    - [DateRangeMaskParser - Prompt Updates](#daterangemaskparser---prompt-updates)
+    - [DateRangeMaskParser - Mask Updates](#daterangemaskparser---mask-updates)
+    - [Date range mask parser properties - Parsing and formatting](#date-range-mask-parser-properties---parsing-and-formatting)
+    - [Date range mask parser properties - Part editing](#date-range-mask-parser-properties---part-editing)
     - [Range value shape](#range-value-shape)
     - [Range value shape properties](#range-value-shape-properties)
     - [Range editors](#range-editors)
@@ -130,6 +130,7 @@
 |      44 | 2026-12-16 | Typing marks the picker touched, as in the date picker; an edit keeps its calendar selection through a change to dialog mode; a layout change ends the edit of the editors that it removes, also without a blur; the range editors suite reads the edit selection of the editors; the `stepUp` scenario of a range with one typed end runs on a range input of its own, because a picker render writes the value of the picker back; the range value shape reports a range normalized (scenario 62) |
 |      45 | 2026-12-16 | Code that sets `selectedRange` to `null`, or to a key that waits for `customRanges`, ends a dialog draft and keeps its dates, as another key does, and without a draft changes only the key, so the picker stays pristine; another key ends the wait of a key for good, also when Cancel brings it back; `igcChange` carries the value that an `igcSelectedRangeChange` handler sets |
 |      46 | 2026-12-16 | A change of `inputFormat` updates the `min` and `max` validity at once; scenario 68 |
+|      47 | 2026-12-17 | The mask parser headings carry the root titles of their suites |
 
 ## Overview
 
@@ -1010,43 +1011,43 @@ The groups run in each layout:
     does nothing, and the custom ranges are computed at render only while there are constraints. A custom range
     without dates selects an empty range.
 
-### Range mask parser - Parser initialization
+### DateRangeMaskParser - Parser initialization
 
 52. Creates a parser with the default format and separator, and with a custom format, separator and prompt
     character. A separator literal keeps its letters and mask flags, and the year of the date format widens while a
     `y` in the separator does not. A complete range parses strictly when the separator holds the prompt. The range
     parts carry their positions.
 
-### Range mask parser - Date Range Parsing
+### DateRangeMaskParser - Date Range Parsing
 
 53. Parses a complete range, a range with only the start date and a range with only the end date, and gives `null`
     for the empty mask and for an empty string.
 
-### Range mask parser - Date Range Formatting
+### DateRangeMaskParser - Date Range Formatting
 
 54. Formats a complete range, a range with only the start date or only the end date, and a `null` range.
 55. Each end widens its year part for a year past 9999 alone, and a spin into the year range narrows it.
 
-### Range mask parser - Part Queries
+### DateRangeMaskParser - Part Queries
 
 56. Gives the part at a cursor position and names the part at the caret by its end. The default part is the day,
     else the hours, of the start date, and no part for a format without date parts.
 
-### Range mask parser - Range part spinning
+### DateRangeMaskParser - Range part spinning
 
 57. Spins the month of the start date and the day of the end date. A spin of a `null` value takes the seed at both
     ends.
 
-### Range mask parser - Prompt Updates
+### DateRangeMaskParser - Prompt Updates
 
 58. A changed prompt formats and parses both dates. A prompt that collides with a mask flag is ignored, and the
     constructor applies the same prompt rules.
 
-### Range mask parser - Mask Updates
+### DateRangeMaskParser - Mask Updates
 
 59. A mask update rebuilds the parts.
 
-### Range mask parser properties - Parsing and formatting
+### Date range mask parser properties - Parsing and formatting
 
 60. For generated formats, separators and dates: the round-trip, each side parsed like a single date, the layout
     around the separator after a mask change, and no throw or invalid date for any string. A strict value parse
@@ -1054,7 +1055,7 @@ The groups run in each layout:
     neither end is a valid date or the mask is blank. An edit parse gives each complete end, the end of the previous
     range while an end is incomplete, and no end while it is blank.
 
-### Range mask parser properties - Part editing
+### Date range mask parser properties - Part editing
 
 61. Each end spins like a single date, also from its text while the text of the other end stays; an empty range
     takes the seed at both ends; the part at the caret and the default part name their end.

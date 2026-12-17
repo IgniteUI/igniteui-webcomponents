@@ -1871,7 +1871,7 @@ describe('Tree', () => {
     });
   });
 
-  describe('Host ARIA of a delegating item', () => {
+  describe('Host ARIA', () => {
     let container: HTMLElement;
     let item: IgcTreeItemComponent;
     let anchor: HTMLAnchorElement;

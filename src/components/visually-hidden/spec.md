@@ -37,6 +37,7 @@
 | ------: | ---------- | --------------------- |
 |       1 | 2026-09-21 | Initial specification |
 |       2 | 2026-11-27 | Test scenarios mirror the `VisuallyHidden default` block. |
+|       3 | 2026-12-17 | The root suite takes the title of its scenario heading |
 
 ## Overview
 
@@ -153,9 +154,9 @@ None applicable.
 
 ## Test scenarios
 
-| Suite                    | File                      |
-| ------------------------ | ------------------------- |
-| `VisuallyHidden default` | `visually-hidden.spec.ts` |
+| Suite     | File                      |
+| --------- | ------------------------- |
+| `Default` | `visually-hidden.spec.ts` |
 
 ### Default
 

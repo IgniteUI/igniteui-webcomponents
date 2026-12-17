@@ -35,6 +35,7 @@
 | ------: | ---------- | --------------------- |
 |       1 | 2026-09-21 | Initial specification |
 |       2 | 2026-10-21 | API descriptions aligned with the JSDoc. |
+|       3 | 2026-12-17 | The root suite takes the title of its scenario heading |
 
 ## Overview
 

@@ -35,7 +35,7 @@ This directory hosts four public components: [`igc-dropdown`](#igc-dropdown),
     - [Input target](#input-target)
     - [Initial selection](#initial-selection)
     - [API tests](#api-tests)
-    - [Groups and headers tests](#groups-and-headers-tests)
+    - [Groups and headers](#groups-and-headers-1)
     - [User interactions](#user-interactions)
     - [Items collection changes](#items-collection-changes)
     - [Events tests](#events-tests)
@@ -43,6 +43,10 @@ This directory hosts four public components: [`igc-dropdown`](#igc-dropdown),
     - [Detached anchor](#detached-anchor)
     - [Scroll strategy tests](#scroll-strategy-tests)
     - [Interactive content](#interactive-content)
+    - [Interactive content in the default slot](#interactive-content-in-the-default-slot)
+    - [Interactive content with an external target](#interactive-content-with-an-external-target)
+    - [Interactive content edge cases](#interactive-content-edge-cases)
+    - [Shift+Tab without interactive content](#shifttab-without-interactive-content)
     - [Listbox popup rules](#listbox-popup-rules)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -66,6 +70,7 @@ This directory hosts four public components: [`igc-dropdown`](#igc-dropdown),
 |      10 | 2026-11-27 | Test scenarios mirror the `Detached anchor` and `Regressions` blocks |
 |      11 | 2026-12-08 | The Tab cases that close the dropdown skip in Firefox |
 |      12 | 2026-12-15 | The slotted target gets the popup state in the first render and after a hydration |
+|      13 | 2026-12-17 | One scenario heading for each interactive content block; `Groups and headers` heading |
 
 ## Overview
 
@@ -365,7 +370,7 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
 12. `clearSelection` clears the current selection.
 13. `items`, `groups` and `selectedItem` report the current state.
 
-### Groups and headers tests
+### Groups and headers
 
 14. Grouped items are reported both by the group and by the dropdown.
 15. Headers are rendered and are not selectable or navigable.
@@ -411,7 +416,7 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
     content in them.
 30. A text field in the header takes the typed text, the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>, a radio
     group in the footer takes the arrow keys, and a button takes <kbd>Space</kbd> and <kbd>Enter</kbd>. The active
-    item and the selection do not change. A text field in the default slot keeps its keys too.
+    item and the selection do not change.
 31. Tab moves from the target through the header and the footer content, with a radio group as one stop, and
     Shift+Tab moves back. Tab from the last footer control selects the active item, closes the dropdown and moves
     the focus on. Shift+Tab from the target closes the dropdown and moves the focus back.
@@ -419,19 +424,32 @@ with `@open-wc/testing` fixtures and assertions. The groups below mirror the `de
     the key.
 33. When the dropdown closes with the focus in the footer, the target gets the focus. A focus outside the dropdown
     does not move.
-34. With an external target, Tab from the target moves into the content, and Tab from the last control closes the
+
+### Interactive content in the default slot
+
+34. A text field in the default slot keeps its keys.
+
+### Interactive content with an external target
+
+35. With an external target, Tab from the target moves into the content, and Tab from the last control closes the
     dropdown and moves the focus on from the target. <kbd>Escape</kbd> from the content closes the dropdown and
     focuses the target.
-35. Without focusable content, Shift+Tab is not bound.
+
+### Interactive content edge cases
+
 36. A control inside an item is not a Tab stop, and a held <kbd>Tab</kbd> from the content moves through it. With a
     target that wraps a focusable element, Shift+Tab and <kbd>Escape</kbd> from the content focus that element.
 
 The cases of 31 and 36 where Tab or Shift+Tab closes the dropdown need a Lit update before the default action.
 Firefox skips these cases: under Playwright it runs the microtasks of a key listener only after the default action.
 
+### Shift+Tab without interactive content
+
+37. Without focusable content, Shift+Tab is not bound.
+
 ### Listbox popup rules
 
-37. The shared runner `runListboxPopupTests`, for a host without keys while the list is closed.
+38. The shared runner `runListboxPopupTests`, for a host without keys while the list is closed.
 
 ## Assumptions and limitations
 

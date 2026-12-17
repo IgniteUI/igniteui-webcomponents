@@ -25,6 +25,7 @@
     - [CSS Shadow parts](#css-shadow-parts)
   - [Test scenarios](#test-scenarios)
     - [Initialization](#initialization)
+    - [Layout](#layout)
     - [Methods tests](#methods-tests)
     - [Interrupted transitions](#interrupted-transitions)
     - [Action tests](#action-tests)
@@ -42,6 +43,7 @@
 |       2 | 2026-10-28 | No `flex-basis` on the host; the minimum width is 320px or the container width, whichever is smaller |
 |       3 | 2026-10-29 | A change of `open` against a running transition ends it |
 |       4 | 2026-11-26 | The `hidden` attribute hides the banner and its slotted content |
+|       5 | 2026-12-17 | TOC entry for the `Layout` scenarios |
 
 ## Overview
 

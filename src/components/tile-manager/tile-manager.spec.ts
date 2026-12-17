@@ -2091,7 +2091,7 @@ describe('Tile Manager component', () => {
     });
   });
 
-  describe('Tile state change behavior', () => {
+  describe('Tile state changes', () => {
     let tile: any;
 
     beforeEach(async () => {

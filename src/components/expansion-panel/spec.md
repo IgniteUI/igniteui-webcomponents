@@ -52,6 +52,7 @@
 |       5 | 2026-11-12 | Find-in-page and links to an element open a collapsed panel             |
 |       6 | 2026-11-20 | A change of `open` also ends the transitions of the host, such as the spacing in an accordion |
 |       7 | 2026-11-25 | The first render shows the slotted content |
+|       8 | 2026-12-17 | The `Indicator slots` suite takes the title of its scenario heading |
 
 ## Overview
 

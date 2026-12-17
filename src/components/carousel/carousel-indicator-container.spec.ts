@@ -12,7 +12,7 @@ import { firstOf } from '#internals/utils/arrays.js';
 import IgcCarouselIndicatorContainerComponent from './carousel-indicator-container.js';
 import IgcCarouselIndicatorComponent from './carousel-indicator.js';
 
-describe('Carousel Indicator Container', () => {
+describe('Indicator container', () => {
   before(() => {
     defineComponents(
       IgcCarouselIndicatorContainerComponent,

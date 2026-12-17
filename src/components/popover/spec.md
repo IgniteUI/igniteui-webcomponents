@@ -32,8 +32,11 @@
     - [Non-slotted anchor element](#non-slotted-anchor-element)
     - [Anchor resolution](#anchor-resolution)
     - [Open state](#open-state)
-    - [Placement and middleware](#placement-and-middleware)
+    - [Placement](#placement)
+    - [Middleware](#middleware)
     - [Arrow element tests](#arrow-element-tests)
+    - [Arrow element sized by its side part](#arrow-element-sized-by-its-side-part)
+    - [Arrow element with flipping](#arrow-element-with-flipping)
     - [Rectangle anchor tests](#rectangle-anchor-tests)
     - [Anchor visibility](#anchor-visibility)
     - [Popover](#popover)
@@ -62,6 +65,7 @@
 |       7 | 2026-12-08 | The `close` scroll strategy listens in the document of the popover, also in an iframe |
 |       8 | 2026-12-15 | With `flip`, an aligned placement swaps `-start` and `-end` at the edge of the viewport in both strategies, and in a corner it also changes the side |
 |       9 | 2026-12-17 | An open popover stays open against its slotted anchor after a hydration |
+|      10 | 2026-12-17 | One scenario heading for each placement, middleware and arrow block |
 
 ## Overview
 
@@ -336,9 +340,12 @@ the same expectations. The groups below mirror the `describe` blocks.
 10. Disconnecting the popover closes the container, and reconnecting restores the state.
 11. The update cycle waits for the position strategy, so the container has a position when the update completes.
 
-### Placement and middleware
+### Placement
 
 12. Each placement positions the container on the expected side of the anchor.
+
+### Middleware
+
 13. The offset translates the container along the main axis.
 14. `flip` changes the placement when there is not enough room. An aligned placement swaps `-start` and `-end` at the
     edge of the viewport, also in RTL, and in a corner it changes the side and the alignment.
@@ -348,9 +355,15 @@ the same expectations. The groups below mirror the `describe` blocks.
 
 16. The arrow is positioned against the resolved side of the placement.
 17. The arrow offset is applied.
-18. The arrow follows the placement when it flips, and points at the anchor after a side placement swaps its
+
+### Arrow element sized by its side part
+
+18. An arrow that its side part sizes is centered on the anchor on the first show and after a change of the axis.
+
+### Arrow element with flipping
+
+19. The arrow follows the placement when it flips, and points at the anchor after a side placement swaps its
     alignment.
-19. An arrow that its side part sizes is centered on the anchor on the first show and after a change of the axis.
 
 ### Rectangle anchor tests
 
