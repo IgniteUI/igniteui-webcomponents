@@ -84,8 +84,8 @@ function textOf(
 
 describe('Date range mask parser properties', () => {
   describe('Parsing and formatting', () => {
-    it('round-trips a range through formatValue and parseDateRange', () => {
-      fc.assert(
+    it('round-trips a range through formatValue and parseDateRange', async () => {
+      await fc.assert(
         fc.property(options, date, date, (opts, start, end) => {
           assumeWallClock(opts.format, start);
           assumeWallClock(opts.format, end);
@@ -102,8 +102,8 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('parses each side like a single date parser', () => {
-      fc.assert(
+    it('parses each side like a single date parser', async () => {
+      await fc.assert(
         fc.property(options, date, date, (opts, start, end) => {
           const parser = new DateRangeMaskParser(opts);
           const single = new DateTimeMaskParser({ format: opts.format });
@@ -121,8 +121,8 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('gives a strict parse only when both ends are complete, and a lenient parse of each end', () => {
-      fc.assert(
+    it('gives a strict parse only when both ends are complete, and a lenient parse of each end', async () => {
+      await fc.assert(
         fc.property(
           options,
           date,
@@ -165,10 +165,10 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('parses an edit by end: a complete end, the previous end while incomplete, and no end while blank', () => {
+    it('parses an edit by end: a complete end, the previous end while incomplete, and no end while blank', async () => {
       const optionalDate = fc.option(date, { nil: null });
 
-      fc.assert(
+      await fc.assert(
         fc.property(
           options,
           date,
@@ -223,8 +223,8 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('lays out the two dates around the separator', () => {
-      fc.assert(
+    it('lays out the two dates around the separator', async () => {
+      await fc.assert(
         fc.property(looseOptions, looseOptions, (initial, next) => {
           const parser = new DateRangeMaskParser(initial);
           parser.mask = next.format;
@@ -258,10 +258,10 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('never throws and returns valid dates for any string', () => {
+    it('never throws and returns valid dates for any string', async () => {
       const masked = fc.string({ unit: 'grapheme', maxLength: 50 });
 
-      fc.assert(
+      await fc.assert(
         fc.property(looseOptions, masked, (opts, value) => {
           const parser = new DateRangeMaskParser(opts);
           const parsed = parser.parseDateRange(parser.apply(value));
@@ -275,8 +275,8 @@ describe('Date range mask parser properties', () => {
   });
 
   describe('Part editing', () => {
-    it('spins each end of a range like a single date', () => {
-      fc.assert(
+    it('spins each end of a range like a single date', async () => {
+      await fc.assert(
         fc.property(
           options,
           fc.option(date, { nil: null }),
@@ -307,8 +307,8 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('gives an empty range the seed at both ends', () => {
-      fc.assert(
+    it('gives an empty range the seed at both ends', async () => {
+      await fc.assert(
         fc.property(
           options,
           anyPart,
@@ -337,8 +337,8 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('spins the text of one end like a single date and keeps the text of the other end', () => {
-      fc.assert(
+    it('spins the text of one end like a single date and keeps the text of the other end', async () => {
+      await fc.assert(
         fc.property(
           options,
           date,
@@ -387,8 +387,8 @@ describe('Date range mask parser properties', () => {
       );
     });
 
-    it('names the part at the caret and the default part by the end they belong to', () => {
-      fc.assert(
+    it('names the part at the caret and the default part by the end they belong to', async () => {
+      await fc.assert(
         fc.property(options, fc.nat(), (opts, n) => {
           const parser = new DateRangeMaskParser(opts);
           const single = new DateTimeMaskParser({ format: opts.format });

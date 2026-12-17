@@ -156,8 +156,8 @@ describe('Calendar day model', () => {
         .to.be.false;
     });
 
-    it('agrees with the timestamp comparison for any two dates', () => {
-      fc.assert(
+    it('agrees with the timestamp comparison for any two dates', async () => {
+      await fc.assert(
         fc.property(fourDigitYearDate, fourDigitYearDate, (a, b) => {
           const day = CalendarDay.from(a);
 

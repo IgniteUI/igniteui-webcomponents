@@ -187,8 +187,10 @@ function run(start: Start, ops: Op[]): void {
 
 describe('Combo active option', () => {
   describe('Random operation invariants', () => {
-    it('is an option or none, none while closed, and follows its anchor', () => {
-      fc.assert(fc.property(startArb, fc.array(opArb, { maxLength: 40 }), run));
+    it('is an option or none, none while closed, and follows its anchor', async () => {
+      await fc.assert(
+        fc.property(startArb, fc.array(opArb, { maxLength: 40 }), run)
+      );
     });
   });
 });

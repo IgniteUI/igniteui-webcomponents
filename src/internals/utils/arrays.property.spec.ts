@@ -7,8 +7,8 @@ import { asArray, chunk, isEmpty, partition, sameItems } from './arrays.js';
 const items = fc.array(fc.anything(), { maxLength: 30 });
 
 describe('Array utilities properties', () => {
-  it('chunk splits an array into full chunks and one shorter last chunk', () => {
-    fc.assert(
+  it('chunk splits an array into full chunks and one shorter last chunk', async () => {
+    await fc.assert(
       fc.property(items, fc.integer({ min: 1, max: 40 }), (array, size) => {
         const chunks = [...chunk(array, size)];
 
@@ -25,23 +25,23 @@ describe('Array utilities properties', () => {
     );
   });
 
-  it('chunk throws for a size that is not a positive safe integer', () => {
+  it('chunk throws for a size that is not a positive safe integer', async () => {
     const size = fc.oneof(
       fc.integer({ max: 0 }),
       fc.double().filter((value) => !Number.isSafeInteger(value))
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(items, size, (array, value) => {
         expect(() => [...chunk(array, value)]).to.throw();
       })
     );
   });
 
-  it('partition keeps each item once, in order, on the side of its predicate', () => {
+  it('partition keeps each item once, in order, on the side of its predicate', async () => {
     const predicate = fc.func(fc.boolean());
 
-    fc.assert(
+    await fc.assert(
       fc.property(items, predicate, (array, fn) => {
         // Pass one argument. `fc.func` gives an answer for each argument list, and
         // `filter` also passes the index and the array.
@@ -59,10 +59,10 @@ describe('Array utilities properties', () => {
     );
   });
 
-  it('sameItems is symmetric and holds for a copy', () => {
+  it('sameItems is symmetric and holds for a copy', async () => {
     const nullable = fc.option(items, { nil: undefined });
 
-    fc.assert(
+    await fc.assert(
       fc.property(items, nullable, nullable, (array, a, b) => {
         expect(sameItems(array, array.slice())).to.be.true;
         expect(sameItems(a, b)).to.equal(sameItems(b, a));
@@ -70,8 +70,8 @@ describe('Array utilities properties', () => {
     );
   });
 
-  it('asArray wraps a single value and passes an array through', () => {
-    fc.assert(
+  it('asArray wraps a single value and passes an array through', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (value) => {
         const result = asArray(value);
 

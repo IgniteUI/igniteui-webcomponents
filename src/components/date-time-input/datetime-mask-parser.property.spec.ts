@@ -114,8 +114,8 @@ const typedInput = fc.string({
 
 describe('Date-time mask parser properties', () => {
   describe('Parsing and formatting', () => {
-    it('parses a complete mask the same in both modes, and a partial one as null when strict', () => {
-      fc.assert(
+    it('parses a complete mask the same in both modes, and a partial one as null when strict', async () => {
+      await fc.assert(
         fc.property(anyFormat, typedInput, (format, input) => {
           const parser = new DateTimeMaskParser({ format });
           const masked = parser.apply(input);
@@ -137,7 +137,7 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('reads the prompt only in the parts, also when a literal is the prompt', () => {
+    it('reads the prompt only in the parts, also when a literal is the prompt', async () => {
       const prompts = ['-', '/', '.', ':'];
       // Mostly digits, so most masks are complete. Only characters that fit a part, so
       // both parsers place them the same.
@@ -150,7 +150,7 @@ describe('Date-time mask parser properties', () => {
         maxLength: 24,
       });
 
-      fc.assert(
+      await fc.assert(
         fc.property(
           formatOf(ALL_PARTS, prompts),
           partInput,
@@ -183,8 +183,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('round-trips a date through formatValue and parseDate', () => {
-      fc.assert(
+    it('round-trips a date through formatValue and parseDate', async () => {
+      await fc.assert(
         fc.property(paddedFormat, date, (format, value) => {
           const clock = assumeWallClock(format, value);
           const parser = new DateTimeMaskParser({ format });
@@ -199,8 +199,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('resolves a two-digit year to the 1950 to 2049 range', () => {
-      fc.assert(
+    it('resolves a two-digit year to the 1950 to 2049 range', async () => {
+      await fc.assert(
         fc.property(fc.integer({ min: 0, max: 99 }), (year) => {
           const parser = new DateTimeMaskParser({ format: 'MM/dd/yy' });
           const typed = String(year).padStart(2, '0');
@@ -212,8 +212,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('never throws, and parses any string to null or a valid date', () => {
-      fc.assert(
+    it('never throws, and parses any string to null or a valid date', async () => {
+      await fc.assert(
         fc.property(anyFormat, anyString, (format, value) => {
           const parser = new DateTimeMaskParser({ format });
           const masked = parser.apply(value);
@@ -231,8 +231,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('keeps each part inside the mask', () => {
-      fc.assert(
+    it('keeps each part inside the mask', async () => {
+      await fc.assert(
         fc.property(anyFormat, (format) => {
           const parser = new DateTimeMaskParser({ format });
           let previousEnd = 0;
@@ -259,8 +259,8 @@ describe('Date-time mask parser properties', () => {
   });
 
   describe('Part editing', () => {
-    it('steps by the delta, else by spinDelta, else by 1, in the direction of the request', () => {
-      fc.assert(
+    it('steps by the delta, else by spinDelta, else by 1, in the direction of the request', async () => {
+      await fc.assert(
         fc.property(
           paddedFormat,
           date,
@@ -296,8 +296,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('gives an empty value a copy of the seed, without a step', () => {
-      fc.assert(
+    it('gives an empty value a copy of the seed, without a step', async () => {
+      await fc.assert(
         fc.property(
           anyFormat,
           anyPart,
@@ -322,8 +322,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('switches AM/PM to the other half of the same day', () => {
-      fc.assert(
+    it('switches AM/PM to the other half of the same day', async () => {
+      await fc.assert(
         fc.property(paddedFormat, date, sign, (format, value, sign) => {
           const spun = new DateTimeMaskParser({ format }).spin(
             value,
@@ -337,8 +337,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('spins the date of a complete mask, and gives a partial mask the seed', () => {
-      fc.assert(
+    it('spins the date of a complete mask, and gives a partial mask the seed', async () => {
+      await fc.assert(
         fc.property(
           paddedFormat,
           date,
@@ -372,8 +372,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('moves Ctrl + Arrow through every part edge in order', () => {
-      fc.assert(
+    it('moves Ctrl + Arrow through every part edge in order', async () => {
+      await fc.assert(
         fc.property(fc.oneof(anyFormat, compactFormat), (format) => {
           const parser = new DateTimeMaskParser({ format });
           const length = parser.emptyMask.length;
@@ -403,8 +403,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('moves Ctrl + Arrow to the edges of the part at the caret', () => {
-      fc.assert(
+    it('moves Ctrl + Arrow to the edges of the part at the caret', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(anyFormat, compactFormat),
           fc.nat(),
@@ -425,8 +425,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('stops Ctrl + Arrow at the literal edges when one character separates each part', () => {
-      fc.assert(
+    it('stops Ctrl + Arrow at the literal edges when one character separates each part', async () => {
+      await fc.assert(
         fc.property(oneCharacterSeparatorFormat, fc.nat(), (format, n) => {
           const parser = new DateTimeMaskParser({ format });
           const caret = n % (parser.emptyMask.length + 1);
@@ -440,8 +440,8 @@ describe('Date-time mask parser properties', () => {
       );
     });
 
-    it('targets the date, else the hours, else the first part', () => {
-      fc.assert(
+    it('targets the date, else the hours, else the first part', async () => {
+      await fc.assert(
         fc.property(anyFormat, (format) => {
           const parser = new DateTimeMaskParser({ format });
           const types = parser.parts.map((part) => part.type);

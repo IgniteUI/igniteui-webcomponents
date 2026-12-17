@@ -29,8 +29,8 @@ function unescapeText(value: string): string {
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
 
 describe('QR payloads properties', () => {
-  it('gives back the SSID and the password of a Wi-Fi payload', () => {
-    fc.assert(
+  it('gives back the SSID and the password of a Wi-Fi payload', async () => {
+    await fc.assert(
       fc.property(text, text, fc.boolean(), (ssid, password, hidden) => {
         const payload = createWifiPayload({ ssid, password, hidden });
 
@@ -43,8 +43,8 @@ describe('QR payloads properties', () => {
     );
   });
 
-  it('keeps each vCard value on its line and gives the text back', () => {
-    fc.assert(
+  it('keeps each vCard value on its line and gives the text back', async () => {
+    await fc.assert(
       fc.property(text, text, (organization, note) => {
         const lines = createVCardPayload({
           name: { given: 'A' },
@@ -65,8 +65,8 @@ describe('QR payloads properties', () => {
     );
   });
 
-  it('writes any amount in whole cents exactly', () => {
-    fc.assert(
+  it('writes any amount in whole cents exactly', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 99_999_999_999 }), (cents) => {
         const line = createEpcPayload({
           name: 'A',
@@ -81,14 +81,14 @@ describe('QR payloads properties', () => {
     );
   });
 
-  it('writes a timed event in UTC and an all-day event on its local dates', () => {
+  it('writes a timed event in UTC and an all-day event on its local dates', async () => {
     const date = fc.date({
       min: new Date(Date.UTC(1, 0, 2)),
       max: new Date(Date.UTC(9999, 11, 30)),
       noInvalidDate: true,
     });
 
-    fc.assert(
+    await fc.assert(
       fc.property(date, (start) => {
         const timed = createEventPayload({ start });
         const allDay = createEventPayload({ start, end: start, allDay: true });

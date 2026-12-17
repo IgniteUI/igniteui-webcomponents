@@ -145,8 +145,8 @@ const capacityEdge = fc
 describe('QR model properties', () => {
   before(prepareQrDecoder);
 
-  it('holds as many codewords per version as the symbol has room for', () => {
-    fc.assert(
+  it('holds as many codewords per version as the symbol has room for', async () => {
+    await fc.assert(
       fc.property(version, fc.nat(3), (v, ecIndex) => {
         const { ecPerBlock, groups } = EC_BLOCKS_TABLE[v - 1][ecIndex];
         const blocks = groups.reduce((sum, g) => sum + g.numBlocks, 0);
@@ -158,8 +158,8 @@ describe('QR model properties', () => {
     );
   });
 
-  it('encodes any data that fits into the smallest version that holds it', () => {
-    fc.assert(
+  it('encodes any data that fits into the smallest version that holds it', async () => {
+    await fc.assert(
       fc.property(data, ecLevel, (value, level) => {
         const result = encodeQR(value, level);
 
@@ -179,8 +179,8 @@ describe('QR model properties', () => {
     );
   });
 
-  it('encodes mixed data into the smallest version that holds it', () => {
-    fc.assert(
+  it('encodes mixed data into the smallest version that holds it', async () => {
+    await fc.assert(
       fc.property(mixedData, ecLevel, (value, level) => {
         const result = encodeQR(value, level);
 
@@ -197,8 +197,8 @@ describe('QR model properties', () => {
     );
   });
 
-  it('the segments never take more bits than the best single mode', () => {
-    fc.assert(
+  it('the segments never take more bits than the best single mode', async () => {
+    await fc.assert(
       fc.property(anyData, ecLevel, (value, level) => {
         const { mode, dataBits, version: v } = encodeQR(value, level);
         const single = SINGLE_MODES.map((m) => singleModeBits(value, m, v));
@@ -218,7 +218,7 @@ describe('QR model properties', () => {
     );
 
     await fc.assert(
-      fc.asyncProperty(values, async ([value, level]) => {
+      fc.property(values, async ([value, level]) => {
         const { matrix } = generateQRCodeMatrix(value, level);
         expect(await readQrMatrix(matrix)).to.deep.equal(
           TEXT_ENCODER.encode(value)
@@ -228,8 +228,8 @@ describe('QR model properties', () => {
     );
   });
 
-  it('fits the longest value of a version into it, also with no room for the whole terminator', () => {
-    fc.assert(
+  it('fits the longest value of a version into it, also with no room for the whole terminator', async () => {
+    await fc.assert(
       fc.property(capacityEdge, ({ v, level, value, overflow }) => {
         expect(encodeQR(value, level).version).to.equal(v);
         expect(() => encodeQR(`${value}${overflow}`, level, v)).to.throw(
@@ -239,8 +239,8 @@ describe('QR model properties', () => {
     );
   });
 
-  it('builds a square matrix of the version size', () => {
-    fc.assert(
+  it('builds a square matrix of the version size', async () => {
+    await fc.assert(
       fc.property(data, ecLevel, (value, level) => {
         const { matrix, size, version: v } = generateQRCodeMatrix(value, level);
 
@@ -258,7 +258,7 @@ describe('QR model properties', () => {
     );
   });
 
-  it('throws the capacity error, and no other error, for data that does not fit', () => {
+  it('throws the capacity error, and no other error, for data that does not fit', async () => {
     const oversized = fc
       .tuple(version, ecLevel, fc.integer({ min: 1, max: 50 }))
       .map(([v, level, extra]) => ({
@@ -269,7 +269,7 @@ describe('QR model properties', () => {
         ),
       }));
 
-    fc.assert(
+    await fc.assert(
       fc.property(oversized, ({ v, level, value }) => {
         expect(() => encodeQR(value, level, v)).to.throw(/Data too long/);
       })

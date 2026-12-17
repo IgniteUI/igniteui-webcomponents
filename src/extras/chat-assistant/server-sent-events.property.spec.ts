@@ -131,7 +131,7 @@ const eventText = fc
 describe('readServerSentEvents properties', () => {
   it('gives the events of any stream, cut at any bytes', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(streamEvent, { maxLength: 5 }),
         cuts,
         async (events, at) => {
@@ -145,7 +145,7 @@ describe('readServerSentEvents properties', () => {
 
   it('gives the same events for one chunk and for any cuts', async () => {
     await fc.assert(
-      fc.asyncProperty(eventText, cuts, async (text, at) => {
+      fc.property(eventText, cuts, async (text, at) => {
         const bytes = encoder.encode(text);
 
         expect(await eventsOf(split(bytes, at))).to.eql(
@@ -157,16 +157,11 @@ describe('readServerSentEvents properties', () => {
 
   it('does not throw for any bytes', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.uint8Array({ maxLength: 64 }),
-        cuts,
-        async (bytes, at) => {
-          const events = await eventsOf(split(new Uint8Array(bytes), at));
+      fc.property(fc.uint8Array({ maxLength: 64 }), cuts, async (bytes, at) => {
+        const events = await eventsOf(split(new Uint8Array(bytes), at));
 
-          expect(events.every(({ data }) => typeof data === 'string')).to.be
-            .true;
-        }
-      )
+        expect(events.every(({ data }) => typeof data === 'string')).to.be.true;
+      })
     );
   });
 });

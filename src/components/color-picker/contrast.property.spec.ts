@@ -10,8 +10,8 @@ const opaque = fc
   .map(([r, g, b]) => ColorModel.parse(`rgb(${r} ${g} ${b})`));
 
 describe('Contrast ratio properties', () => {
-  it('is from 1 to 21 and the same for both orders of two opaque colors', () => {
-    fc.assert(
+  it('is from 1 to 21 and the same for both orders of two opaque colors', async () => {
+    await fc.assert(
       fc.property(opaque, opaque, (a, b) => {
         const value = contrastRatio(a, b);
 
