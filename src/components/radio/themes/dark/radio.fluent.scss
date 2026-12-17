@@ -16,12 +16,3 @@ $theme: $fluent;
         }
     }
 }
-
-:host(:not([disabled]):state(ig-invalid)),
-:host(:not(:disabled):state(ig-invalid)) {
-    [part~='focused']:where(:not([part~='base'], [part~='checked'])) [part~='control']:where(:not([part~='checked'])) {
-        &::before {
-            background: color(error, 500);
-        }
-    }
-}
