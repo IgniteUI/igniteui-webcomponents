@@ -22,7 +22,9 @@ defineComponents(IgcButtonGroupComponent);
   group.
 
   When set, selects the buttons with these values. A single selection mode
-  selects only the first matching button.
+  selects only the first matching button. A value that no button has
+  selects a button with that value that is added later, until a user change
+  or a change of the selection mode.
 - `defaultValue`: `string[]`. No attribute.
   The default value of the group, which a form reset restores. Until set, it
   is the value of the first render. While the value is unchanged since the

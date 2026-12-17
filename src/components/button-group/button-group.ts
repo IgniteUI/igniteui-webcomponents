@@ -78,6 +78,14 @@ const transformers: Partial<FormValueTransformers<string[]>> = {
   setFormValue: (values, host) => formDataOf(host.name, values),
 };
 
+/** A write that waits for its buttons. */
+type PendingWrite = {
+  /** The values that no button took. */
+  values: string[];
+  /** The buttons at the write or at a later slot change. */
+  seen: WeakSet<ButtonGroupMember>;
+};
+
 /** Skips a button without a value. */
 function valuesOf(buttons: ButtonGroupMember[]): string[] {
   return buttons.map((button) => button.value).filter(isDefined);
@@ -126,6 +134,8 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
    * `selectedItems`.
    */
   private _valueWasSet = false;
+
+  private _pending?: PendingWrite;
 
   private readonly _provider: ContextProviderController<
     typeof buttonGroupContext,
@@ -217,7 +227,9 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
    * group.
    *
    * When set, selects the buttons with these values. A single selection mode
-   * selects only the first matching button.
+   * selects only the first matching button. A value that no button has
+   * selects a button with that value that is added later, until a user change
+   * or a change of the selection mode.
    * @attr value
    * @default []
    */
@@ -334,16 +346,24 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
       }
     });
 
-    this._formValue.defaultValue = [...this._formValue.value];
+    // A reset also restores the values that wait for their buttons.
+    this._formValue.defaultValue = [
+      ...this._formValue.value,
+      ...(this._pending?.values ?? []),
+    ];
   }
 
   //#endregion
 
   //#region Private API
 
-  /** Applies `next` as the selection, clearing the state of every other button. */
+  /**
+   * Applies `next` as the selection, clearing the state of every other button
+   * and the pending values.
+   */
   private _applySelection(next: ButtonGroupMember[]): void {
     const selection = new Set(next);
+    this._pending = undefined;
 
     for (const button of this._buttons) {
       button.selected = selection.has(button);
@@ -357,6 +377,9 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
   private _setValue(values: string[]): void {
     if (this.hasUpdated) {
       this._selectFromValues(asArray(values));
+      // A write that keeps the value, such as one that waits for its
+      // buttons, still counts as a write.
+      this._recordSameValueWrite();
     } else {
       this._formValue.setValueAndFormState(values);
     }
@@ -390,12 +413,81 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
     }
   }
 
-  /** Selects the buttons matching `values`, honoring the selection mode. */
-  private _selectFromValues(values: string[]): void {
-    const matches = this._buttons.filter(
+  /**
+   * Splits `values` into the `buttons` that take them and the values left. A
+   * single selection mode takes only the first match, and then leaves none.
+   */
+  private _matchValues(
+    buttons: ButtonGroupMember[],
+    values: string[]
+  ): [takers: ButtonGroupMember[], rest: string[]] {
+    const matches = buttons.filter(
       (button) => button.value != null && values.includes(button.value)
     );
-    this._applySelection(this._isMultiple ? matches : matches.slice(0, 1));
+
+    if (!this._isMultiple) {
+      return [matches.slice(0, 1), isEmpty(matches) ? values : []];
+    }
+
+    return [
+      matches,
+      values.filter(
+        (value) => !matches.some((button) => button.value === value)
+      ),
+    ];
+  }
+
+  /**
+   * Selects the buttons matching `values`, honoring the selection mode, and
+   * keeps the values that no button took.
+   */
+  private _selectFromValues(values: string[]): void {
+    const buttons = this._buttons;
+    const [takers, rest] = this._matchValues(buttons, values);
+    this._applySelection(takers);
+    this._waitFor(rest, buttons);
+  }
+
+  /** Keeps `values` for the buttons that are added after `buttons`. */
+  private _waitFor(values: string[], buttons: ButtonGroupMember[]): void {
+    this._pending = isEmpty(values)
+      ? undefined
+      : { values, seen: new WeakSet(buttons) };
+  }
+
+  /**
+   * Selects the added buttons that have a pending value. This ends an earlier
+   * write, so the group stays pristine.
+   */
+  private _applyPendingValues(): void {
+    const pending = this._pending;
+
+    if (!pending) {
+      return;
+    }
+
+    // A selected button is newer than the write, also an added one.
+    if (!this._isMultiple && !isEmpty(this._selectedButtons)) {
+      this._pending = undefined;
+      return;
+    }
+
+    const buttons = this._buttons;
+    const [takers, rest] = this._matchValues(
+      buttons.filter((button) => !pending.seen.has(button)),
+      pending.values
+    );
+    this._waitFor(rest, buttons);
+
+    if (isEmpty(takers)) {
+      return;
+    }
+
+    for (const button of takers) {
+      button.selected = true;
+    }
+
+    this._writeFrom('normalize', () => this._syncFormValueAndTabStop());
   }
 
   /**
@@ -407,6 +499,8 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
     if (!this.hasUpdated) {
       return;
     }
+
+    this._applyPendingValues();
 
     const selected = this._selectedButtons;
 
@@ -428,6 +522,7 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
 
   /** Applies a user change, then reports a new value with `igcChange`. */
   private _commitUserChange(change: () => void): void {
+    this._pending = undefined;
     this._writeFrom('user', () => {
       change();
       this._syncFormValueAndTabStop();
