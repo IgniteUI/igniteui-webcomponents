@@ -1,6 +1,7 @@
 // @ts-check
 import { createHash } from 'node:crypto';
 import { glob, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import autoprefixer from 'autoprefixer';
@@ -9,6 +10,7 @@ import * as sass from 'sass-embedded';
 import report from './report.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const requireModule = createRequire(import.meta.url);
 
 /** @param {string} p */
 const toPosix = (p) => p.split(path.sep).join('/');
@@ -113,16 +115,18 @@ const CACHE_FILE = 'node_modules/.cache/igniteui-webcomponents/styles.json';
 const CACHE_VERSION = 3;
 
 /**
- * The resolved autoprefixer targets. They shape every output without being a
- * file Sass loads, so a change to them invalidates the whole cache.
+ * What shapes every output without being a file Sass loads, so a change
+ * invalidates the whole cache: the Sass compiler, the autoprefixer and postcss
+ * versions, and the autoprefixer targets with the prefixes they need (a
+ * caniuse-lite update can change the prefixes alone).
  */
-const TARGETS = autoprefixer().info().split('\n\n', 1)[0];
-
-/**
- * The Sass host and compiler versions. A new compiler can emit different CSS from
- * the same input, so a change invalidates the whole cache.
- */
-const COMPILER = sass.info;
+const TOOLCHAIN = [
+  sass.info,
+  ...['autoprefixer', 'postcss'].map(
+    (name) => `${name} ${requireModule(`${name}/package.json`).version}`
+  ),
+  autoprefixer().info(),
+].join('\n');
 
 /** @type {import('postcss').Plugin} */
 const stripComments = {
@@ -145,8 +149,7 @@ const postProcessor = postcss([autoprefixer, stripComments]);
  *
  * @typedef {{
  *   version: number,
- *   targets: string,
- *   compiler: string,
+ *   toolchain: string,
  *   files: string[],
  *   entries: Record<string, { output: string, deps: number[], digest: string }>,
  * }} SerializedCache
@@ -453,11 +456,7 @@ class StyleBuilder {
       /** @type {SerializedCache} */
       const cache = JSON.parse(await readFile(toAbsolute(CACHE_FILE), 'utf8'));
 
-      if (
-        cache.version !== CACHE_VERSION ||
-        cache.targets !== TARGETS ||
-        cache.compiler !== COMPILER
-      ) {
+      if (cache.version !== CACHE_VERSION || cache.toolchain !== TOOLCHAIN) {
         return;
       }
 
@@ -508,8 +507,7 @@ class StyleBuilder {
       target,
       JSON.stringify({
         version: CACHE_VERSION,
-        targets: TARGETS,
-        compiler: COMPILER,
+        toolchain: TOOLCHAIN,
         files: Array.from(ids.keys()),
         entries,
       }),
