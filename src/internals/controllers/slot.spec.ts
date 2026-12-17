@@ -23,15 +23,15 @@ type StartHost = LitElement & {
 };
 
 /**
- * Defines a host with a `start` slot and a slot controller with
- * `initial: true`, which passes the host to `onChange`.
+ * Defines a host with a `start` slot and a slot controller, which passes the
+ * host and the changed slot to `onChange`.
  */
-function defineInitialHost({
+function defineStartHost({
   onChange,
   onRender,
   manual = false,
 }: {
-  onChange: (host: StartHost, isInitial: boolean) => void;
+  onChange: (host: StartHost, slot: string) => void;
   onRender?: () => void;
   manual?: boolean;
 }): string {
@@ -44,8 +44,7 @@ function defineInitialHost({
 
       public readonly slotController = addSlotController(this, {
         slots: setSlots('start'),
-        initial: true,
-        onChange: ({ isInitial }) => onChange(this, isInitial),
+        onChange: ({ slot }) => onChange(this, slot),
       });
 
       protected override render() {
@@ -76,7 +75,6 @@ describe('Slots controller', () => {
         public readonly slotController = addSlotController(this, {
           slots: setSlots('start', 'end'),
           onChange: (params) => this.slotsCallbackResults.push(params),
-          initial: true,
         });
 
         protected override render() {
@@ -218,25 +216,24 @@ describe('Slots controller', () => {
 
   describe('Slot onChange callback', () => {
     beforeEach(async () => {
-      beforeEach(async () => {
-        const tagName = unsafeStatic(tag);
-        instance = await fixture(html`<${tagName}></${tagName}`);
-        slots = instance.slotController;
-      });
+      const tagName = unsafeStatic(tag);
+      instance = await fixture(html`<${tagName}></${tagName}`);
+      slots = instance.slotController;
     });
 
-    it('should have an initial callback state invoked on first update', () => {
-      const state = firstOf(instance.slotsCallbackResults);
-      expect(state.isInitial).to.be.true;
-      expect(state.isDefault).to.be.false;
-      expect(state.slot).to.equal('<initial>');
+    it('should invoke the onChange callback for each observed slot on first update', () => {
+      expect(instance.slotsCallbackResults).to.eql([
+        { slot: '', isDefault: true },
+        { slot: 'start', isDefault: false },
+        { slot: 'end', isDefault: false },
+      ]);
     });
 
-    it('should not invoke the onChange callback with initial state after the first update', async () => {
+    it('should not repeat the first calls after the first update', async () => {
       instance.requestUpdate();
       await elementUpdated(instance);
 
-      expect(instance.slotsCallbackResults).lengthOf(1);
+      expect(instance.slotsCallbackResults).lengthOf(3);
     });
 
     it('should return the correct callback parameters for default slot changes', async () => {
@@ -245,7 +242,6 @@ describe('Slots controller', () => {
 
       const state = lastOf(instance.slotsCallbackResults);
       expect(state.isDefault).to.be.true;
-      expect(state.isInitial).to.be.false;
       expect(state.slot).to.be.empty;
     });
 
@@ -258,7 +254,6 @@ describe('Slots controller', () => {
 
       const state = lastOf(instance.slotsCallbackResults);
       expect(state.isDefault).to.be.false;
-      expect(state.isInitial).to.be.false;
       expect(state.slot).to.equal('start');
     });
 
@@ -275,24 +270,20 @@ describe('Slots controller', () => {
 
       expect(slots.getAssignedElements('start')).lengthOf(1);
       expect(slots.getAssignedElements('[default]')).lengthOf(2);
-      expect(instance.slotsCallbackResults).lengthOf(3);
-
-      const [_, defaultSlot, startSlot] = instance.slotsCallbackResults;
-
-      expect(defaultSlot.isDefault).to.be.true;
-      expect(defaultSlot.slot).to.be.empty;
-
-      expect(startSlot.isDefault).to.be.false;
-      expect(startSlot.slot).to.equal('start');
+      expect(instance.slotsCallbackResults.slice(3)).to.eql([
+        { slot: '', isDefault: true },
+        { slot: 'start', isDefault: false },
+      ]);
     });
 
-    describe('Initial call', () => {
+    describe('First calls', () => {
       it('reads the slotted content before the first render, which sees its state', async () => {
         const log: string[] = [];
         let starts = 0;
         const tagName = unsafeStatic(
-          defineInitialHost({
-            onChange: (host) => {
+          defineStartHost({
+            onChange: (host, slot) => {
+              if (slot !== 'start') return;
               starts = host.slotController.getAssignedElements('start').length;
               log.push(`change ${starts}`);
             },
@@ -308,13 +299,13 @@ describe('Slots controller', () => {
       });
 
       it('reports no content with a manual slot assignment, until the host assigns it', async () => {
-        const changes: { initial: boolean; count: number }[] = [];
+        const changes: { slot: string; count: number }[] = [];
         const tagName = unsafeStatic(
-          defineInitialHost({
+          defineStartHost({
             manual: true,
-            onChange: (host, initial) =>
+            onChange: (host, slot) =>
               changes.push({
-                initial,
+                slot,
                 count: host.slotController.getAssignedElements('start').length,
               }),
           })
@@ -323,16 +314,19 @@ describe('Slots controller', () => {
         const host = await fixture<LitElement>(
           html`<${tagName}><span></span></${tagName}>`
         );
-        expect(changes).to.eql([{ initial: true, count: 0 }]);
+        expect(changes).to.eql([
+          { slot: '', count: 0 },
+          { slot: 'start', count: 0 },
+        ]);
 
         host.renderRoot.querySelector('slot')!.assign(host.firstElementChild!);
         await elementUpdated(host);
 
-        expect(lastOf(changes)).to.eql({ initial: false, count: 1 });
+        expect(changes.slice(2)).to.eql([{ slot: 'start', count: 1 }]);
       });
 
       it('runs before the next render for a controller added after the first update', async () => {
-        const changes: { initial: boolean; count: number }[] = [];
+        const changes: { slot: string; count: number }[] = [];
         const tagName = unsafeStatic(
           defineCE(
             class extends LitElement {
@@ -348,10 +342,9 @@ describe('Slots controller', () => {
 
         const controller = addSlotController(host, {
           slots: setSlots('start'),
-          initial: true,
-          onChange: ({ isInitial }) =>
+          onChange: ({ slot }) =>
             changes.push({
-              initial: isInitial,
+              slot,
               count: controller.getAssignedElements('start').length,
             }),
         });
@@ -360,7 +353,10 @@ describe('Slots controller', () => {
         host.requestUpdate();
         await elementUpdated(host);
 
-        expect(changes).to.eql([{ initial: true, count: 1 }]);
+        expect(changes).to.eql([
+          { slot: '', count: 1 },
+          { slot: 'start', count: 1 },
+        ]);
       });
     });
   });
@@ -388,7 +384,8 @@ describe('Slots controller', () => {
       host.append(element, document.createElement('span'));
       await elementUpdated(host);
 
-      expect(changes).to.have.members(['start', '']);
+      // The first call for the default slot, and the two slot changes.
+      expect(changes).to.have.members(['', 'start', '']);
     });
   });
 
@@ -422,11 +419,11 @@ describe('Slots controller', () => {
     }
 
     it('renders the host again after a slot change', async () => {
-      expect(await rendersAfterSlotChange()).to.eql([2, 1]);
+      expect(await rendersAfterSlotChange()).to.eql([2, 2]);
     });
 
     it('does not render the host again with `requestUpdate: false`', async () => {
-      expect(await rendersAfterSlotChange(false)).to.eql([1, 1]);
+      expect(await rendersAfterSlotChange(false)).to.eql([1, 2]);
     });
   });
 
@@ -835,13 +832,12 @@ describe('Slots controller', () => {
       expect(renders).lengthOf(2);
     });
 
-    it('runs the initial call after the hydration, before its slotchange callbacks', async () => {
-      const calls: { initial: boolean; pending: boolean; content: boolean }[] =
-        [];
-      const tag = defineInitialHost({
-        onChange: (host, initial) =>
+    it('runs the first calls after the hydration, before its slotchange callbacks', async () => {
+      const calls: { slot: string; pending: boolean; content: boolean }[] = [];
+      const tag = defineStartHost({
+        onChange: (host, slot) =>
           calls.push({
-            initial,
+            slot,
             pending: host.isUpdatePending,
             content: host.slotController.hasAssignedElements('start'),
           }),
@@ -850,15 +846,15 @@ describe('Slots controller', () => {
 
       await settle(parseDeclarative(tag, '<span slot="start"></span>'));
 
+      // The server render has no default slot, so only a first call has `''`.
       expect(firstOf(calls)).to.eql({
-        initial: true,
+        slot: '',
         pending: false,
         content: true,
       });
-      const later = calls.slice(1).map(({ initial }) => initial);
-      expect(later).not.to.be.empty;
-      expect(later).not.to.include(true);
-      // The hydrating render, and the one that the initial call requests.
+      expect(calls[1].slot).to.equal('start');
+      expect(calls.slice(2)).not.to.be.empty;
+      // The hydrating render, and the one that the first calls request.
       expect(renders).lengthOf(2);
     });
   });

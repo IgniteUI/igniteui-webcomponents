@@ -376,7 +376,12 @@ export default class IgcChatComponent extends I18nMixin(
   private _handleSlotChange({
     slot,
   }: SlotChangeCallbackParameters<SlotName>): void {
-    this._suggestionSlotsChanged ||= SuggestionSlots.includes(slot);
+    // The first update scrolls only for the messages and the options.
+    if (this.hasUpdated) {
+      this._suggestionSlotsChanged ||= SuggestionSlots.some(
+        (name) => name === slot
+      );
+    }
   }
 
   private _handleSuggestionClick(text: string): void {

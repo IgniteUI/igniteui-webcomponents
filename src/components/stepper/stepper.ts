@@ -113,7 +113,6 @@ export default class IgcStepperComponent extends EventEmitterMixin<IgcStepperCom
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
-    initial: true,
   });
 
   private get _isHorizontal(): boolean {

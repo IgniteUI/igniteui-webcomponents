@@ -127,7 +127,6 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   protected readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
-    initial: true,
   });
 
   protected override readonly _formValue = createFormValueState(this, {
