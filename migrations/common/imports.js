@@ -113,12 +113,13 @@ function parse(ts, file, text) {
         ? checker.getExportSpecifierLocalTargetSymbol(node.parent)
         : checker.getSymbolAtLocation(node);
 
-  /** The identifiers that refer to the symbol `name` declares, but `name` */
+  /** The identifiers that refer to the symbol `name` declares, but `name`; also through another object or a subclass */
   const references = (name) => {
     const symbol = checker.getSymbolAtLocation(name);
-    return identifiers(name.text).filter(
-      (node) => node !== name && symbolOf(node) === symbol
-    );
+    return identifiers(name.text).filter((node) => {
+      const own = node !== name && symbolOf(node);
+      return !!own && checker.getRootSymbols(own).includes(symbol);
+    });
   };
 
   const identifiers = (text) => {
