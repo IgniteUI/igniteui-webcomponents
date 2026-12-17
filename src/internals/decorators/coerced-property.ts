@@ -54,10 +54,12 @@ function hasChanged(
  * ```ts
  * @property({ type: Number })
  * @coercedProperty<number, IgcSomeComponent>({
- *   transform: ({ value }) => clamp(value, 0, 100),
- *   onChange: ({ host }) => host._validate(),
+ *   transform: ({ value }) => Math.trunc(asNumber(value)),
+ *   onChange: ({ value, host }) => {
+ *     host.style.order = value.toString();
+ *   },
  * })
- * public value = 0;
+ * public position = -1;
  * ```
  *
  * Keep the initializer: it gives the default value and marks the

@@ -3,7 +3,6 @@ import {
   type IValidationResourceStrings,
   ValidationResourceStringsEN,
 } from 'igniteui-i18n-core';
-import { isDateExceedingMax, isDateLessThanMin } from './date/compare.js';
 import { CalendarDay } from './date/model.js';
 import { getHostLocale } from './i18n/i18n-controller.js';
 import { asNumber, numberOfDecimals, roundPrecise } from './utils/math.js';
@@ -24,6 +23,11 @@ export interface Validator<T = any> {
   key: keyof ValidityStateFlags;
   message: string | ValidatorMessageFormat<T>;
   isValid: ValidatorHandler<T>;
+  /**
+   * The constraints that `isValid` reads: the host properties other than the
+   * value. A change of one of them validates again at once.
+   */
+  reads?: readonly (keyof T & string)[];
 }
 
 /**
@@ -64,6 +68,7 @@ export const requiredValidator: Validator<{
   message: (host, formatValue) =>
     localizeMessage(host, formatValue, 'required_validation_error'),
   isValid: ({ required, value }) => (required ? !!value : true),
+  reads: ['required'],
 };
 
 export const requiredBooleanValidator: Validator<{
@@ -74,6 +79,7 @@ export const requiredBooleanValidator: Validator<{
   message: (host, formatValue) =>
     localizeMessage(host, formatValue, 'required_validation_error'),
   isValid: ({ required, checked }) => (required ? checked : true),
+  reads: ['required'],
 };
 
 export const minLengthValidator: Validator<{
@@ -90,6 +96,7 @@ export const minLengthValidator: Validator<{
     ),
   isValid: ({ minLength, value }) =>
     minLength && value ? value.length >= asNumber(minLength) : true,
+  reads: ['minLength'],
 };
 
 export const maxLengthValidator: Validator<{
@@ -106,6 +113,7 @@ export const maxLengthValidator: Validator<{
     ),
   isValid: ({ maxLength, value }) =>
     maxLength && value ? value.length <= asNumber(maxLength) : true,
+  reads: ['maxLength'],
 };
 
 /**
@@ -127,6 +135,7 @@ export const patternValidator: Validator<{ pattern?: string; value: string }> =
       localizeMessage(host, formatValue, 'pattern_validation_error'),
     isValid: ({ pattern, value }) =>
       pattern && value ? (compilePattern(pattern)?.test(value) ?? true) : true,
+    reads: ['pattern'],
   };
 
 export const minValidator: Validator<{
@@ -140,6 +149,7 @@ export const minValidator: Validator<{
     isDefined(value) && value !== '' && isDefined(min)
       ? asNumber(value) >= asNumber(min)
       : true,
+  reads: ['min'],
 };
 
 export const maxValidator: Validator<{
@@ -153,6 +163,7 @@ export const maxValidator: Validator<{
     isDefined(value) && value !== '' && isDefined(max)
       ? asNumber(value) <= asNumber(max)
       : true,
+  reads: ['max'],
 };
 
 export const stepValidator: Validator<{
@@ -177,6 +188,7 @@ export const stepValidator: Validator<{
     }
     return true;
   },
+  reads: ['min', 'step'],
 };
 
 export const emailValidator = {
@@ -202,6 +214,7 @@ export const minDateValidator: Validator<{
     localizeMessage(host, formatValue, 'min_validation_error', host.min),
   isValid: ({ value, min }) =>
     value && min ? CalendarDay.compare(value, min) >= 0 : true,
+  reads: ['min'],
 };
 
 export const maxDateValidator: Validator<{
@@ -213,71 +226,5 @@ export const maxDateValidator: Validator<{
     localizeMessage(host, formatValue, 'max_validation_error', host.max),
   isValid: ({ value, max }) =>
     value && max ? CalendarDay.compare(value, max) <= 0 : true,
+  reads: ['max'],
 };
-
-/** A host that compares bounds at the granularity of its own format. */
-interface DatePartsHost {
-  hasDateParts(): boolean;
-  hasTimeParts(): boolean;
-}
-
-/** Compares a date with a bound at the granularity of the host format. */
-type DateBoundComparer = (
-  date: Date,
-  bound: Date,
-  hasTimeParts: boolean,
-  hasDateParts: boolean
-) => boolean;
-
-/**
- * Returns `true` when no value of the host exceeds `bound`. An unset bound
- * and an empty value both pass.
- */
-function isWithinBound<T extends DatePartsHost>(
-  host: T,
-  bound: Date | null | undefined,
-  values: (Date | null | undefined)[],
-  exceeds: DateBoundComparer
-): boolean {
-  return bound
-    ? values.every(
-        (date) =>
-          !date ||
-          !exceeds(date, bound, host.hasTimeParts(), host.hasDateParts())
-      )
-    : true;
-}
-
-/**
- * Creates a `rangeUnderflow` validator for the `min` bound of a host.
- * The comparison follows the host format: day granularity without time
- * parts, time-of-day granularity without date parts. Empty slots from
- * `resolveValues` are skipped, so a partial range validates only its ends.
- */
-export function createMinDateTimeValidator<
-  T extends DatePartsHost & { min?: Date | null },
->(resolveValues: (host: T) => (Date | null | undefined)[]): Validator<T> {
-  return {
-    key: 'rangeUnderflow',
-    message: (host, formatValue) =>
-      localizeMessage(host, formatValue, 'min_validation_error', host.min),
-    isValid: (host) =>
-      isWithinBound(host, host.min, resolveValues(host), isDateLessThanMin),
-  };
-}
-
-/**
- * Creates a `rangeOverflow` validator for the `max` bound of a host.
- * See {@link createMinDateTimeValidator}.
- */
-export function createMaxDateTimeValidator<
-  T extends DatePartsHost & { max?: Date | null },
->(resolveValues: (host: T) => (Date | null | undefined)[]): Validator<T> {
-  return {
-    key: 'rangeOverflow',
-    message: (host, formatValue) =>
-      localizeMessage(host, formatValue, 'max_validation_error', host.max),
-    isValid: (host) =>
-      isWithinBound(host, host.max, resolveValues(host), isDateExceedingMax),
-  };
-}

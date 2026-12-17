@@ -1232,7 +1232,7 @@ describe('Tabs component', () => {
     });
 
     it('does not measure the strip for changes inside a panel', async () => {
-      const layout = spy(element['_domHelpers'], 'updateLayout');
+      const stillMarked = markIndicator(element);
       const content = document.createElement('div');
 
       content.style.height = '400px';
@@ -1240,7 +1240,7 @@ describe('Tabs component', () => {
       content.append(document.createElement('p'));
       await settle();
 
-      expect(layout.callCount).to.equal(0);
+      expect(stillMarked(), 'The strip was laid out again').to.be.true;
     });
 
     describe('Indicator', () => {
@@ -3211,12 +3211,12 @@ describe('Tabs component', () => {
         await settle();
         await settle();
 
-        const indicator = spy(tabs['_domHelpers'], 'setIndicator');
+        const stillMarked = markIndicator(tabs);
 
         tabs.tabs[0].querySelector('div')!.style.height = '400px';
         await settle();
 
-        expect(indicator.called).to.be.false;
+        expect(stillMarked(), 'The indicator moved').to.be.true;
       });
 
       it('gives each header of a column the minimum height of a header row', async () => {
@@ -3500,7 +3500,7 @@ describe('Tabs component', () => {
         await nextFrame();
         await nextFrame();
 
-        const layout = spy(element['_domHelpers'], 'updateLayout');
+        const stillMarked = markIndicator(element);
         const content = document.createElement('div');
 
         content.style.height = '800px';
@@ -3508,7 +3508,7 @@ describe('Tabs component', () => {
         await nextFrame();
         await nextFrame();
 
-        expect(layout.callCount).to.equal(0);
+        expect(stillMarked(), 'The column was laid out again').to.be.true;
       });
 
       it('moves the indicator along the column with the selected header', async () => {
@@ -4146,6 +4146,20 @@ function getTabsDOM(tabs: IgcTabsComponent) {
       )!;
     },
   };
+}
+
+/**
+ * Writes a transform on the indicator that no layout gives. Each layout refresh of the
+ * strip and each move of the indicator write the indicator again, so they replace it.
+ * The measuring before a tab scrolls into view does not. Returns a check that the
+ * transform is still there.
+ */
+function markIndicator(tabs: IgcTabsComponent): () => boolean {
+  const { indicator } = getTabsDOM(tabs);
+  const mark = 'translateX(12345px)';
+
+  indicator.style.transform = mark;
+  return () => indicator.style.transform === mark;
 }
 
 function getTabDOM(tab: IgcTabComponent) {

@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - <kbd>Enter</kbd> closes the open list also when no item is active, as in the select. Before, the list stayed open.
 - #### Form controls
   - Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser, as in a native text field of Chromium and Safari. Before, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> submitted too.
+  - On a control that was never in the document, a change of a constraint, such as `required`, `minLength` or `min`, updates the validity when the control connects. Before, some constraints updated it at once.
   - `defaultValue` has the type of the default that the control keeps. Before, its type was `unknown`. The type is `string` for the input, textarea, mask input and color picker, `number` for the rating and slider, `string | undefined` for the select, `ComboValue<T>[]` for the combo, `Date | null` for the date time input and date picker, `DateRangeValue | null` for the date range picker, and `null` for the file input. As for `value`, the date controls also accept a string. In TypeScript, a write of another type is now an error.
 - #### Library
   - The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The fallbacks for older browsers are removed, and the styles no longer have vendor prefixes for them.
@@ -268,6 +269,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - A change of `name` renames the submitted `-start` and `-end` entries at once. Before, the form submitted the range under the old name.
   - The range chips of a read-only picker that opens from code are disabled. Before, a chip changed the value. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
   - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
+- #### Date range picker, Date time input
+  - A change of `inputFormat` that adds or removes the date or time parts updates the `min` and `max` validity at once. Before, the bounds kept the granularity of the old format until the next change of the value or a bound. In the date time input, the deprecated `mask` does the same.
 - #### Date time input
   - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
   - A `mask` set when the input is created stays after the first render, and a later `mask` write shows the new format. Before, the first render replaced it with the format of the locale, and a later write did not update the shown text or the placeholder until the next focus.
@@ -287,6 +290,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - The tile transitions are styled also with a theme compiled from Sass. The tile manager adds their rules to the document instead of the theme style sheets. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
   - In `hover` resize mode, a resize in Firefox no longer cancels when the pointer leaves the tile.
   - Under a CSS `zoom` on the tile manager or an ancestor, a resize gives the spans that the pointer covers, and the resize ghost snaps to the tracks. The drag ghost shows the content of the tile at its zoom. Before, the spans and the snapping were wrong, a resize could also change the span on the other axis, an auto-placed tile could resize from the first column, and the drag ghost drew the content at the size without the zoom.
+- #### Input
+  - A change of `type` updates the validity at once, as on a native input. Before, the validity kept the checks of the old type, such as the email or the number checks, until the next change of the value or a constraint.
 - #### Input, Textarea
   - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
 - #### List

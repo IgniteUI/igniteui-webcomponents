@@ -42,6 +42,7 @@
       - [Detached before the first render](#detached-before-the-first-render)
       - [Scroll strategy tests](#scroll-strategy-tests)
       - [Fallback positioning strategy](#fallback-positioning-strategy)
+      - [Hydration](#hydration)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -60,6 +61,7 @@
 |       6 | 2026-12-08 | A new anchor while the content shows binds in Firefox too; the Firefox limits of the native strategy |
 |       7 | 2026-12-08 | The `close` scroll strategy listens in the document of the popover, also in an iframe |
 |       8 | 2026-12-15 | With `flip`, an aligned placement swaps `-start` and `-end` at the edge of the viewport in both strategies, and in a corner it also changes the side |
+|       9 | 2026-12-17 | An open popover stays open against its slotted anchor after a hydration |
 
 ## Overview
 
@@ -402,6 +404,10 @@ The group is skipped in a browser without native CSS anchor positioning.
 40. With the fallback forced, the content stays at an anchor inside a top-layer element while the page scrolls.
 41. With the fallback forced, the content uses the `fixed` strategy with a sticky ancestor, direct or not, and the
     `absolute` strategy without one.
+
+#### Hydration
+
+42. An open popover stays open and positioned against its slotted anchor after a hydration.
 
 ## Assumptions and limitations
 

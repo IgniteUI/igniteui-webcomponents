@@ -299,7 +299,6 @@ export default class IgcColorPanelComponent extends HydrationMixin(
   private readonly _slots = addSlotController(this, {
     slots: setSlots(),
     onChange: this._panelContext.refreshSwatches,
-    initial: true,
   });
 
   //#endregion

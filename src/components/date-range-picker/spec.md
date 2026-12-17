@@ -72,6 +72,7 @@
     - [Range editors](#range-editors)
     - [Host ARIA](#host-aria)
     - [Disabled popup](#disabled-popup)
+    - [Constraint changes](#constraint-changes)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -128,6 +129,7 @@
 |      43 | 2026-12-16 | A date that the user typed before `readOnly` or `nonEditable` is set, or before a change to dialog mode, commits on blur and emits `igcChange`, in both layouts |
 |      44 | 2026-12-16 | Typing marks the picker touched, as in the date picker; an edit keeps its calendar selection through a change to dialog mode; a layout change ends the edit of the editors that it removes, also without a blur; the range editors suite reads the edit selection of the editors; the `stepUp` scenario of a range with one typed end runs on a range input of its own, because a picker render writes the value of the picker back; the range value shape reports a range normalized (scenario 62) |
 |      45 | 2026-12-16 | Code that sets `selectedRange` to `null`, or to a key that waits for `customRanges`, ends a dialog draft and keeps its dates, as another key does, and without a draft changes only the key, so the picker stays pristine; another key ends the wait of a key for good, also when Cancel brings it back; `igcChange` carries the value that an `igcSelectedRangeChange` handler sets |
+|      46 | 2026-12-16 | A change of `inputFormat` updates the `min` and `max` validity at once; scenario 68 |
 
 ## Overview
 
@@ -1097,6 +1099,11 @@ The groups run in each layout:
 ### Disabled popup
 
 67. The shared runner `runDisabledPopupTests`.
+
+### Constraint changes
+
+68. A change of `inputFormat` that adds or removes the time parts updates the `min` and `max` validity at once, without
+    an update, in each layout.
 
 ## Assumptions and limitations
 

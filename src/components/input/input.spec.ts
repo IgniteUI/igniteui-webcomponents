@@ -810,6 +810,41 @@ describe('Input component', () => {
     });
   });
 
+  describe('Constraint changes', () => {
+    it('a change of `type` between the schema types validates at once', async () => {
+      const input = await fixture<IgcInputComponent>(
+        html`<igc-input value="https://example.com"></igc-input>`
+      );
+
+      input.type = 'email';
+      expect(input.validity.typeMismatch).to.be.true;
+
+      input.type = 'url';
+      expect(input.validity.typeMismatch).to.be.false;
+
+      input.type = 'email';
+      input.type = 'text';
+      expect(input.validity.typeMismatch).to.be.false;
+    });
+
+    it('a change of `type` between text and number validates at once', async () => {
+      const input = await fixture<IgcInputComponent>(
+        html`<igc-input value="3" min="5" minlength="2"></igc-input>`
+      );
+
+      expect(input.validity.tooShort).to.be.true;
+      expect(input.validity.rangeUnderflow).to.be.false;
+
+      input.type = 'number';
+      expect(input.validity.tooShort).to.be.false;
+      expect(input.validity.rangeUnderflow).to.be.true;
+
+      input.type = 'text';
+      expect(input.validity.tooShort).to.be.true;
+      expect(input.validity.rangeUnderflow).to.be.false;
+    });
+  });
+
   describe('Form validity checks', () => {
     // The fieldset of the test bed matches `:invalid` too, but it is not a control.
     const spec = createFormAssociatedTestBed<IgcInputComponent>(html`

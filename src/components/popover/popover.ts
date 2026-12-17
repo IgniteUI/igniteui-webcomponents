@@ -241,7 +241,8 @@ export default class IgcPopoverComponent extends LitElement {
   private _handleSlotChange({
     isDefault,
   }: SlotChangeCallbackParameters<unknown>): void {
-    if (isDefault || this.anchor || this.anchorRect) {
+    // `firstUpdated` opens the popover with its rendered container.
+    if (!this.hasUpdated || isDefault || this.anchor || this.anchorRect) {
       return;
     }
 

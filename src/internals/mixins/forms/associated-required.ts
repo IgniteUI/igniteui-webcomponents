@@ -27,7 +27,6 @@ function BaseFormAssociatedRequired<
     @property({ type: Boolean, reflect: true })
     public set required(value: boolean) {
       this._required = Boolean(value);
-      this._validate();
     }
 
     public get required(): boolean {

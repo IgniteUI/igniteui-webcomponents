@@ -143,7 +143,6 @@ export default class IgcCarouselComponent extends I18nMixin(
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
-    initial: true,
   });
 
   private readonly _context = addContextProvider(this, {
@@ -483,9 +482,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   private _handleSlotChange({
     slot,
     isDefault,
-    isInitial,
   }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
-    if (isInitial || isDefault) {
+    if (isDefault) {
       const previousSlide = this._activeSlide;
       const previousIndex = this.current;
 
@@ -499,7 +497,7 @@ export default class IgcCarouselComponent extends I18nMixin(
       }
     }
 
-    if (isInitial || slot === 'indicator') {
+    if (slot === 'indicator') {
       this._projectedIndicators = this._queryProjectedIndicators();
     }
   }

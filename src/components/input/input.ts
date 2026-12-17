@@ -4,10 +4,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { ariaBindings } from '#internals/controllers/aria-projection.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
-import {
-  coercedProperty,
-  type CoercedPropertyConfig,
-} from '#internals/decorators/coerced-property.js';
+import { coercedProperty } from '#internals/decorators/coerced-property.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { reflectReadOnly } from '#internals/mixins/forms/associated.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
@@ -90,14 +87,6 @@ const Slots = setSlots(
 export default class IgcInputComponent extends IgcInputBaseComponent {
   public static readonly tagName = 'igc-input';
   public static override styles = [componentBase, instant, styles, shared];
-
-  /** Shared config for the constraint properties - a change revalidates. */
-  private static readonly _revalidate: CoercedPropertyConfig<
-    unknown,
-    IgcInputComponent
-  > = {
-    onChange: ({ host }) => host._validate(),
-  };
 
   /* blazorSuppress */
   public static register(): void {
@@ -182,7 +171,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    * @attr
    */
   @property()
-  @coercedProperty(IgcInputComponent._revalidate)
   public pattern?: string = undefined;
 
   /**
@@ -190,7 +178,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    * @attr minlength
    */
   @property({ type: Number, attribute: 'minlength' })
-  @coercedProperty(IgcInputComponent._revalidate)
   public minLength?: number = undefined;
 
   /**
@@ -198,7 +185,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    * @attr maxlength
    */
   @property({ type: Number, attribute: 'maxlength' })
-  @coercedProperty(IgcInputComponent._revalidate)
   public maxLength?: number = undefined;
 
   /**
@@ -206,7 +192,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    * @attr
    */
   @property({ type: Number })
-  @coercedProperty(IgcInputComponent._revalidate)
   public min?: number = undefined;
 
   /**
@@ -214,7 +199,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    * @attr
    */
   @property({ type: Number })
-  @coercedProperty(IgcInputComponent._revalidate)
   public max?: number = undefined;
 
   /**
@@ -222,7 +206,6 @@ export default class IgcInputComponent extends IgcInputBaseComponent {
    * @attr
    */
   @property({ type: Number })
-  @coercedProperty(IgcInputComponent._revalidate)
   public step?: number = undefined;
 
   /**

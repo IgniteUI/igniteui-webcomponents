@@ -30,10 +30,6 @@ import {
   pickerDependencies,
 } from '../date-picker/date-picker.base.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
-import {
-  formatHasDateParts,
-  formatHasTimeParts,
-} from '../date-time-input/datetime-mask-parser.js';
 import type { DateRangeValue } from '../types.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
 import IgcDateRangeInputComponent from './date-range-input.js';
@@ -540,18 +536,6 @@ export default class IgcDateRangePickerComponent extends I18nMixin(
   // #endregion
 
   // #region Public API methods
-
-  /* blazorSuppress */
-  /** @internal */
-  public hasDateParts(): boolean {
-    return formatHasDateParts(this.inputFormat);
-  }
-
-  /* blazorSuppress */
-  /** @internal */
-  public hasTimeParts(): boolean {
-    return formatHasTimeParts(this.inputFormat);
-  }
 
   /** Sets the value of the picker to `value`. It does not emit events. */
   public select(value: DateRangeValue | null): void {

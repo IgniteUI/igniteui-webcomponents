@@ -12,8 +12,10 @@ import {
 } from 'igniteui-i18n-core';
 import { ValidationResourceStringsBG } from 'igniteui-i18n-resources';
 import { LitElement } from 'lit';
+import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { StaticValue } from 'lit/static-html.js';
+import { spy } from 'sinon';
 import { formatString } from '../utils/strings.js';
 import {
   localizeMessage,
@@ -526,6 +528,136 @@ describe('Form associated mixin validation messages', () => {
     setCurrentI18n('bg');
 
     expect(element.validationMessage).to.equal('Custom');
+  });
+});
+
+describe('Form associated mixin constraint reads', () => {
+  const limitValidator: Validator<{ limit: number; value: string }> = {
+    key: 'rangeUnderflow',
+    message: 'Too short',
+    isValid: ({ limit, value }) => value.length >= limit,
+    reads: ['limit'],
+  };
+
+  /** The submission reads `suffix` too. */
+  const suffixValidator: Validator<{ suffix: string }> = {
+    key: 'badInput',
+    message: 'Bad suffix',
+    isValid: ({ suffix }) => suffix !== '!',
+    reads: ['suffix'],
+  };
+
+  const upperCaseValidator: Validator<{ value: string }> = {
+    key: 'patternMismatch',
+    message: 'Not upper case',
+    isValid: ({ value }) => value === value.toUpperCase(),
+  };
+
+  const limitValidators = [limitValidator, suffixValidator];
+  const upperCaseValidators = [upperCaseValidator];
+
+  class ReadsElement extends FormAssociatedMixin(LitElement) {
+    @property({ type: Number })
+    public limit = 0;
+
+    /** Picks the list of validators. No validator reads it. */
+    @property()
+    public mode: 'limit' | 'upperCase' = 'limit';
+
+    /** No validator and no submission reads it. */
+    @property()
+    public label = '';
+
+    @property()
+    public suffix = '';
+
+    protected override _formValue = createFormValueState(this, {
+      initialValue: '',
+      transformers: {
+        setFormValue: (value) => `${value}${this.suffix}`,
+        reads: ['suffix'],
+      },
+    });
+
+    protected override get __validators(): Validator<this>[] {
+      return this.mode === 'limit' ? limitValidators : upperCaseValidators;
+    }
+
+    @property()
+    public set value(value: string) {
+      this._formValue.setValueAndFormState(value);
+    }
+
+    public get value(): string {
+      return this._formValue.value;
+    }
+  }
+
+  const tag = defineCE(ReadsElement);
+  const tagName = unsafeStatic(tag);
+
+  const spyValidate = (element: ReadsElement) =>
+    spy(element as unknown as { _validate(): void }, '_validate');
+
+  const createElement = () =>
+    fixture<ReadsElement>(html`<${tagName} value="ab"></${tagName}>`);
+
+  it('validates at once when a constraint that a validator reads changes', async () => {
+    const element = await createElement();
+
+    element.limit = 3;
+    expect(element.validity.rangeUnderflow).to.be.true;
+
+    element.limit = 2;
+    expect(element.validity.rangeUnderflow).to.be.false;
+  });
+
+  it('does not validate for a property that no validator reads, or for the same value', async () => {
+    const element = await createElement();
+    const validate = spyValidate(element);
+
+    element.label = 'Name';
+    element.limit = 0;
+
+    expect(validate.called).to.be.false;
+  });
+
+  it('validates at once when a change gives other validators', async () => {
+    const element = await createElement();
+
+    element.mode = 'upperCase';
+    expect(element.validity.patternMismatch).to.be.true;
+
+    element.mode = 'limit';
+    expect(element.validity.patternMismatch).to.be.false;
+  });
+
+  it('validates once for a constraint that the submission also reads', async () => {
+    const element = await createElement();
+    const validate = spyValidate(element);
+
+    element.suffix = '!';
+
+    expect(validate.callCount).to.equal(1);
+    expect(element.validity.badInput).to.be.true;
+  });
+
+  it('validates the writes before the first connect when it connects', async () => {
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const element = document.createElement(tag) as ReadsElement;
+    element.value = 'ab';
+    const validate = spyValidate(element);
+
+    element.limit = 3;
+    element.mode = 'upperCase';
+    element.mode = 'limit';
+
+    expect(validate.called).to.be.false;
+
+    container.append(element);
+
+    expect(validate.callCount).to.equal(1);
+    expect(element.validity.rangeUnderflow).to.be.true;
   });
 });
 

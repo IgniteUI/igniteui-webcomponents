@@ -8,8 +8,8 @@ import {
 import {
   addToggleController,
   type ToggleEventMap,
+  toggleState,
 } from '../controllers/toggle.js';
-import { coercedProperty } from '../decorators/coerced-property.js';
 import type { UnpackCustomEvent } from '../mixins/event-emitter.js';
 
 /* blazorIndirectRender */
@@ -37,9 +37,7 @@ export class IgcBaseComboBoxComponent extends LitElement {
    * @default false
    */
   @property({ type: Boolean, reflect: true })
-  @coercedProperty<boolean, IgcBaseComboBoxComponent>({
-    onChange: ({ host, value }) => host._toggleController.sync(value),
-  })
+  @toggleState()
   public open = false;
 
   /**

@@ -228,7 +228,6 @@ export abstract class IgcDateTimeInputBaseComponent<
   @property({ converter: convertToDate })
   public set min(value: Date | string | null | undefined) {
     this._min = convertToDate(value);
-    this._validate();
   }
 
   public get min(): Date | null {
@@ -242,7 +241,6 @@ export abstract class IgcDateTimeInputBaseComponent<
   @property({ converter: convertToDate })
   public set max(value: Date | string | null | undefined) {
     this._max = convertToDate(value);
-    this._validate();
   }
 
   public get max(): Date | null {

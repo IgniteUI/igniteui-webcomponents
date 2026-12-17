@@ -91,6 +91,7 @@
 |      15 | 2026-12-11 | A selected button of a disabled group or fieldset has the look of a selected disabled button; CI runs the disabled styles in Firefox and WebKit |
 |      16 | 2026-12-15 | In the multiple mode, a `tabindex` that the app sets on a button applies |
 |      17 | 2026-12-15 | A change of `disabled` on a member during a selection by the user joins its animation; a join or a leave of the group shows at once; scenarios 60-62 |
+|      18 | 2026-12-17 | After a hydration, the group keeps its selection, value and tab stop |
 
 ## Overview
 
@@ -412,7 +413,8 @@ The groups follow the nested `describe` blocks of `With three buttons`.
 12. The selection moves between buttons that have no `value` and between buttons sharing the same one.
 13. Setting `selectedItems` replaces the previous selection in both the single and the multiple mode.
 14. Buttons with an empty `value` stay in `selectedItems`.
-15. Toggle buttons that are not direct children of the group are ignored.
+15. Toggle buttons that are not direct children of the group are ignored. After a hydration, the group keeps its
+    selection, value and tab stop.
 
 ### Disabled state tests
 

@@ -326,7 +326,7 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addKeybindings`                                              | `#internals/controllers/key-bindings.js`    | Keyboard interaction. The key constants are in `keys.js`.      |
 | `addRovingFocusController`                                    | `#internals/controllers/roving-focus.js`    | Arrow-key focus movement between items (roving tab index)      |
 | `addAriaTarget` / `addAriaProjector` / `ariaBindings` / `hostAria` | `#internals/controllers/aria-projection.js` | Projecting composite ARIA across shadow roots, and forwarding the host name and description |
-| `addToggleController`                                         | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts         |
+| `addToggleController` / `@toggleState`                        | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts; the decorator reports `open` writes |
 | `addToggleCommands`                                           | `#internals/controllers/command.js`         | The `--show`, `--hide` and `--toggle` invoker commands         |
 | `addIdRefResolver`                                            | `#internals/controllers/id-resolver.js`     | Resolving IDREF attributes to elements                         |
 | `addRootClickController`                                      | `#internals/controllers/root-click.js`      | Closing overlays on an outside click                           |
@@ -383,15 +383,17 @@ private readonly _slots = addSlotController(this, {
   no content. In the first render, a query also reports content for a slot that the template
   does not render, and a flattened query does not return fallback content.
 
-  A handler that must keep state, such as a list of child components, sets `initial: true`. The
-  handler then also runs once before the first render, after `willUpdate()`, and its queries see
-  the slotted content. After a hydration, that call runs when the hydration ends.
+  A handler that keeps state, such as a list of child components, needs no option. The controller
+  calls `onChange` once for each observed slot, in `slots` order, before the first render and after
+  `willUpdate()`. Without `slots`, it makes one call, for the default slot. The queries of these
+  calls see the slotted content. After a hydration, these calls run when the hydration ends. A
+  controller without `onChange` makes no such calls.
 
-  The initial call has `isInitial: true` and the slot `'<initial>'`, so a handler that filters by
-  `slot` or `isDefault` must also accept it. The first `willUpdate()` runs before that call, so
-  derive state from its result in the handler or in `update()`. When `render()` queries no slot and
-  the handler writes the state that `render()` reads, set `requestUpdate: false`. Do not keep slot
-  state from a template `slotchange` listener: it never runs after a hydration.
+  The first `willUpdate()` runs before these calls, so derive state from their results in the
+  handler or in `update()`. A handler whose `firstUpdated()` does the first sync returns while
+  `!this.hasUpdated`. When `render()` queries no slot and the handler writes the state that
+  `render()` reads, set `requestUpdate: false`. Do not keep slot state from a template `slotchange`
+  listener: it never runs after a hydration.
 
 ## Shadow DOM and CSS Parts
 
@@ -816,18 +818,22 @@ A parser, converter or serializer that takes user or stored input also gets prop
   import { coercedProperty } from '#internals/decorators/coerced-property.js';
 
   @property({ type: Number })
-  @coercedProperty<number, IgcRatingComponent>({
-    transform: ({ value }) => clamp(value, 0, 100), // coerces each incoming value
-    onChange: ({ host }) => host._validate(),       // runs after each later set
+  @coercedProperty<number, IgcTileComponent>({
+    transform: ({ value }) => Math.trunc(asNumber(value)), // coerces each incoming value
+    onChange: ({ value, host }) => {                       // runs after each later set
+      host.style.order = value.toString();
+    },
   })
-  public max = 100;
+  public position = -1;
   ```
 
   Keep the field initializer. It gives the default value, and `onChange` does not run for it.
   Use hand-written accessors only for a computed getter or for storage outside the instance.
   To share a config between the properties of one class, put it in a static field, as
-  `IgcInputComponent._revalidate` does. To share a config between classes, export it from
-  a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does.
+  `IgcHighlightComponent._search` does. To share a config between classes, export it from
+  a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does. When the
+  config needs state that is private to a module, export a decorator factory from that
+  module, as `toggleState()` in `#internals/controllers/toggle.js` does.
 
 ## Custom Events
 
@@ -947,9 +953,12 @@ public get value(): string {
 **Validation lifecycle.** The mixins copy the native lifecycle. Use their hooks and do not
 duplicate them:
 
-- `_validate()` runs the validators and updates the validity. Properties that affect
-  constraints (`minLength`, `pattern`, `min`, …) call it through
-  `@coercedProperty({ onChange })`.
+- `_validate()` runs the validators and updates the validity. The first connect, a value write
+  and a constraint change run it. A validator lists the constraints that it reads in `reads`:
+  the host properties other than the value, such as `required`, `minLength` or `type`. A change
+  of a listed constraint, or of the list that `__validators` returns, validates again at once.
+  Do not call `_validate()` from a constraint setter. When a validator reads private state, such
+  as the radio group state, the control calls `_validate()` when that state changes.
 - The `ig-invalid` custom state applies the invalid styles, but only after the control is
   touched: a blur or a failed submit. A disabled control is not validated and never shows
   invalid styles.

@@ -1,5 +1,6 @@
 import type { LitElement } from 'lit';
 import { createAbortHandle } from '../abort-handler.js';
+import { coercedProperty } from '../decorators/coerced-property.js';
 
 /**
  * The events that a {@link ToggleController} sends. Include them, or a subset
@@ -52,6 +53,9 @@ type ToggleControllerOptions = {
   detail?: () => unknown;
 };
 
+/** The `open` change handler of each host, set by its controller. */
+const openChangeHandlers = new WeakMap<object, (open: boolean) => void>();
+
 /**
  * Implements the open and close sequence of every toggleable component.
  *
@@ -61,9 +65,7 @@ type ToggleControllerOptions = {
  * transition, awaits the host update, then sends `igcOpened` or `igcClosed`.
  * The events run only when the caller asks for them.
  *
- * The controller has no life cycle, so the host does not register it. A host
- * whose transition outlives a task calls {@link ToggleController.sync} from
- * its `open` setter.
+ * The controller has no life cycle, so the host does not register it.
  */
 class ToggleController {
   private readonly _host: ToggleHost;
@@ -84,6 +86,14 @@ class ToggleController {
   constructor(host: ToggleHost, options?: ToggleControllerOptions) {
     this._host = host;
     this._options = { ...options };
+
+    // A change against the request in flight means that the application took
+    // over: the request resolves `false`, and its signal aborts.
+    openChangeHandlers.set(host, (open) => {
+      if (this._pending !== undefined && open !== this._pending) {
+        this._supersede();
+      }
+    });
   }
 
   /**
@@ -215,25 +225,27 @@ class ToggleController {
   public toggle(emitEvents = false): Promise<boolean> {
     return this._host.open ? this.hide(emitEvents) : this.show(emitEvents);
   }
-
-  /**
-   * Reports a change of `host.open`; call it from the `open` setter. A value
-   * against the request in flight means that the application took over: the
-   * request resolves `false`, and the signal of its transition aborts.
-   */
-  public sync(open: boolean): void {
-    if (this._pending !== undefined && open !== this._pending) {
-      this._supersede();
-    }
-  }
 }
 
-/** Creates a {@link ToggleController} for the given host. */
+/**
+ * Creates a {@link ToggleController} for the given host. Declare the `open` of
+ * the host with {@link toggleState}.
+ */
 export function addToggleController(
   host: ToggleHost,
   options?: ToggleControllerOptions
 ): ToggleController {
   return new ToggleController(host, options);
+}
+
+/**
+ * Reports each change of `open` to the {@link ToggleController} of the host.
+ * Apply it below `@property`.
+ */
+export function toggleState(): (prototype: object, name: PropertyKey) => void {
+  return coercedProperty<boolean>({
+    onChange: ({ host, value }) => openChangeHandlers.get(host)?.(value),
+  });
 }
 
 export type { ToggleController, ToggleControllerOptions, ToggleHost };

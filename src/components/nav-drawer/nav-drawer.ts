@@ -14,8 +14,10 @@ import {
 } from '#internals/controllers/aria-projection.js';
 import { addToggleCommands } from '#internals/controllers/command.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
-import { addToggleController } from '#internals/controllers/toggle.js';
-import { coercedProperty } from '#internals/decorators/coerced-property.js';
+import {
+  addToggleController,
+  toggleState,
+} from '#internals/controllers/toggle.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
@@ -159,9 +161,7 @@ export default class IgcNavDrawerComponent extends EventEmitterMixin<IgcNavDrawe
    * @default false
    */
   @property({ type: Boolean, reflect: true })
-  @coercedProperty<boolean, IgcNavDrawerComponent>({
-    onChange: ({ host, value }) => host._toggleController.sync(value),
-  })
+  @toggleState()
   public open = false;
 
   /**

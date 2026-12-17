@@ -49,7 +49,6 @@ export default class IgcRadioGroupComponent extends LitElement {
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._syncRadios,
-    initial: true,
   });
 
   private _defaultValue!: string;
