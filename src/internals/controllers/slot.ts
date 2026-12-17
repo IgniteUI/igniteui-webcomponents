@@ -33,27 +33,31 @@ type SlotChangeCallback<T> = (
   parameters: SlotChangeCallbackParameters<T>
 ) => void;
 
+/** The `name` of a slot element: empty for the default slot. */
+type SlotElementName<T> = T extends typeof DefaultSlot ? '' : T;
+
 type SlotChangeCallbackParameters<T> = {
   /** The name of the slot with the changed assigned nodes. */
-  slot: T;
+  slot: SlotElementName<T>;
   isDefault: boolean;
-  /** Whether this is the call that `initial` asks for. */
-  isInitial: boolean;
 };
 
 type SlotControllerOptions<T> = {
   /** The slot names to observe. */
   slots?: readonly T[];
-  /** Callback that runs when the assigned nodes of a slot change. */
-  onChange?: SlotChangeCallback<T>;
   /**
-   * Whether `onChange` also runs once before the first render, after
-   * `willUpdate` and the `hostUpdate` of the controllers added before this one.
-   * A controller added later runs it before the next render. After a
-   * hydration, it runs when the hydration ends. With a manual slot assignment,
-   * its queries in the first update report no content.
+   * Callback that runs when the assigned nodes of a slot change. It also runs
+   * once for each observed slot, in `slots` order, before the first render.
+   * These first calls come after `willUpdate` and after the `hostUpdate` of
+   * the controllers added before this one. Without `slots`, the first call is
+   * for the default slot only.
+   *
+   * @remarks
+   * A controller added later makes the first calls before the next render.
+   * After a hydration, they run when the hydration ends. With a manual slot
+   * assignment, their queries in the first update report no content.
    */
-  initial?: boolean;
+  onChange?: SlotChangeCallback<T>;
   /**
    * Whether a slot change requests an update of the host. Defaults to `true`.
    * Set it to `false` when `render()` queries no slot and `onChange` writes
@@ -63,9 +67,6 @@ type SlotControllerOptions<T> = {
 };
 
 const DefaultSlot = '[default]';
-
-/** The `slot` of the `initial` call. */
-const InitialSlot = '<initial>';
 
 /** Returns the `name` of the slot element for a controller slot key. */
 function slotNameOf(slot: unknown): string {
@@ -88,7 +89,7 @@ class SlotController<T> implements ReactiveController {
   private readonly _host: ReactiveControllerHost & LitElement;
   private readonly _options: SlotControllerOptions<T>;
   private readonly _slotCache = new Map<T | undefined, HTMLSlotElement>();
-  private _initialCallDone = false;
+  private _eachObservedSlotNotified = false;
 
   /**
    * Set from `hostUpdate` of the first update. Until the template commits, a
@@ -114,8 +115,8 @@ class SlotController<T> implements ReactiveController {
 
   /**
    * The `slotchange` callbacks that wait. Set from the construction of a
-   * hydrating host until `_endHydration`, which runs the `initial` call first.
-   * It ends later than `_hydrating`, which ends with the hydrating update.
+   * hydrating host until `_endHydration`, which makes the first calls before
+   * them. It ends later than `_hydrating`, which ends with the hydrating update.
    */
   private _pendingChanges?: SlotChangeCallbackParameters<T>[];
 
@@ -259,15 +260,15 @@ class SlotController<T> implements ReactiveController {
   }
 
   public handleEvent(event: Event): void {
-    const name = (event.target as HTMLSlotElement).name as T;
+    const name = (event.target as HTMLSlotElement).name;
     const isDefault = name === '';
-    const observed = isDefault ? (DefaultSlot as T) : name;
+    const observed = (isDefault ? DefaultSlot : name) as T;
 
     if (this._options.slots && !this._options.slots.includes(observed)) return;
 
-    const change = { slot: name, isDefault, isInitial: false };
+    const change = { slot: name as SlotElementName<T>, isDefault };
 
-    // Until the hydration ends, so that the `initial` call runs first.
+    // Until the hydration ends, so that the first calls run before them.
     if (this._pendingChanges) {
       this._pendingChanges.push(change);
     } else {
@@ -283,27 +284,31 @@ class SlotController<T> implements ReactiveController {
     }
   }
 
-  /** Runs the `initial` call, once. */
-  private _notifyInitial(): void {
-    if (this._options.initial && !this._initialCallDone) {
-      this._initialCallDone = true;
+  /** Runs `onChange` once for each observed slot, as for a `slotchange`. */
+  private _notifyEachObservedSlot(): void {
+    if (!this._options.onChange || this._eachObservedSlotNotified) {
+      return;
+    }
+
+    this._eachObservedSlotNotified = true;
+
+    for (const slot of this._options.slots ?? [DefaultSlot as T]) {
       this._notifyChange({
-        slot: InitialSlot as T,
-        isDefault: false,
-        isInitial: true,
+        slot: slotNameOf(slot) as SlotElementName<T>,
+        isDefault: slot === DefaultSlot,
       });
     }
   }
 
   /**
-   * Runs the `initial` call and the waiting `slotchange` callbacks, and renders
-   * the slots a query missed.
+   * Makes the first calls and runs the waiting `slotchange` callbacks, and
+   * renders the slots a query missed.
    */
   private _endHydration(): void {
     const pending = this._pendingChanges!;
     this._pendingChanges = undefined;
 
-    this._notifyInitial();
+    this._notifyEachObservedSlot();
 
     for (const change of pending) {
       this._notifyChange(change);
@@ -333,7 +338,7 @@ class SlotController<T> implements ReactiveController {
 
     // Also for a controller added after the first update. The update is still
     // pending, so this requests no other update.
-    this._notifyInitial();
+    this._notifyEachObservedSlot();
   }
 
   /** @internal */

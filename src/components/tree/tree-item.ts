@@ -122,7 +122,6 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
-    initial: true,
     requestUpdate: false,
   });
 
@@ -363,13 +362,12 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   private _handleSlotChange({
     slot,
     isDefault,
-    isInitial,
   }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
-    if (isInitial || slot === 'label') {
+    if (slot === 'label') {
       this._labelChange();
     }
 
-    if (isInitial || isDefault) {
+    if (isDefault) {
       this.hasChildren = hasTreeItemChildren(this);
     }
   }

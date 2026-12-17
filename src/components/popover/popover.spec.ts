@@ -9,6 +9,10 @@ import { nothing } from 'lit';
 import { spy } from 'sinon';
 
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import {
+  parseServerRendered,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
 import { frameFixture } from '#internals/testing/helpers.spec.js';
 import { simulateScroll } from '#internals/testing/simulate.spec.js';
 import { getCenterPoint, isPopoverOpen } from '#internals/utils/dom.js';
@@ -1849,6 +1853,27 @@ describe('Popover', () => {
       await waitForPaint(popover);
 
       expect(getFloater(popover).style.position).to.equal('absolute');
+    });
+  });
+
+  describe('Hydration', () => {
+    it('stays open against the slotted anchor after a hydration', async () => {
+      const hydrated = parseServerRendered(
+        IgcPopoverComponent.tagName,
+        '<button slot="anchor" type="button">Show message</button><p>Message</p>',
+        '<slot name="anchor"></slot><slot></slot>'
+      );
+      hydrated.open = true;
+
+      await waitForHydration(hydrated);
+      await waitForPaint(hydrated);
+
+      const anchor = hydrated.querySelector('button')!.getBoundingClientRect();
+      const floater = getFloater(hydrated).getBoundingClientRect();
+
+      expect(isFloaterOpen(hydrated)).to.be.true;
+      expect(floater.top).to.be.closeTo(anchor.bottom, 1);
+      expect(floater.left).to.be.closeTo(anchor.left, 1);
     });
   });
 });

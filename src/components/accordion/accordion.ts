@@ -46,7 +46,6 @@ export default class IgcAccordionComponent extends LitElement {
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
-    initial: true,
   });
 
   private get _interactivePanels(): IgcExpansionPanelComponent[] {

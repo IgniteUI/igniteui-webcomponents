@@ -10,6 +10,10 @@ import {
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  parseServerRendered,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import {
   allowMotion,
   finishAnimationsFor,
   isFocused,
@@ -948,6 +952,27 @@ describe('Button Group', () => {
       await elementUpdated(group);
 
       expect(group.selectedItems).to.have.same.members(['left']);
+    });
+
+    it('keeps the selection, the value and the tab stop after a hydration', async () => {
+      const group = parseServerRendered(
+        IgcButtonGroupComponent.tagName,
+        `<igc-toggle-button value="left" selected>Left</igc-toggle-button>
+        <igc-toggle-button value="center" selected>Center</igc-toggle-button>
+        <igc-toggle-button value="right">Right</igc-toggle-button>`
+      );
+      const items = getButtons(group);
+
+      await waitForHydration(group);
+      for (const button of items) {
+        await elementUpdated(button);
+      }
+
+      // A single selection keeps the last selected button.
+      expect(group.value).to.eql(['center']);
+      expect(items.filter((button) => !button.hasAttribute('tabindex'))).to.eql(
+        [items[1]]
+      );
     });
   });
 

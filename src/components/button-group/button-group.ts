@@ -403,6 +403,11 @@ export default class IgcButtonGroupComponent extends FormAssociatedMixin(
    * outside the group, such as children or added buttons.
    */
   private _handleSlotChange(): void {
+    // `firstUpdated` syncs the group with its buttons first.
+    if (!this.hasUpdated) {
+      return;
+    }
+
     const selected = this._selectedButtons;
 
     if (!this._isMultiple && selected.length > 1) {

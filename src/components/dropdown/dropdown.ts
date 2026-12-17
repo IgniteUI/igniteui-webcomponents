@@ -103,7 +103,6 @@ export default class IgcDropdownComponent extends EventEmitterMixin<
   private readonly _slots = addSlotController(this, {
     slots: ['target'],
     onChange: this._updateTarget,
-    initial: true,
     requestUpdate: false,
   });
 

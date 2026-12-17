@@ -28,11 +28,7 @@ import {
   pageDownKey,
   pageUpKey,
 } from '#internals/controllers/key-bindings.js';
-import {
-  addSlotController,
-  DefaultSlot,
-  type SlotChangeCallbackParameters,
-} from '#internals/controllers/slot.js';
+import { addSlotController, DefaultSlot } from '#internals/controllers/slot.js';
 import { blazorDeepImport } from '#internals/decorators/blazorDeepImport.js';
 import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { createTimer } from '#internals/timing.js';
@@ -112,7 +108,6 @@ export class IgcSliderBaseComponent extends LitElement {
   private readonly _slots = addSlotController(this, {
     slots: [DefaultSlot],
     onChange: this._handleSlotChange,
-    initial: true,
     requestUpdate: false,
   });
 
@@ -390,8 +385,7 @@ export class IgcSliderBaseComponent extends LitElement {
       changedProperties.has('max') ||
       changedProperties.has('lowerBound') ||
       changedProperties.has('upperBound') ||
-      changedProperties.has('step') ||
-      changedProperties.has('_labels');
+      changedProperties.has('step');
 
     // Attributes apply one at a time, so the update resolves the values as set.
     this._normalizeValue(constraintsChanged);
@@ -474,9 +468,7 @@ export class IgcSliderBaseComponent extends LitElement {
   }
 
   /** The labels override `min`, `max` and `step` in their getters. */
-  protected _handleSlotChange({
-    isInitial,
-  }: SlotChangeCallbackParameters<typeof DefaultSlot>): void {
+  protected _handleSlotChange(): void {
     const labels = this._slots
       .getAssignedElements(DefaultSlot, {
         selector: IgcSliderLabelComponent.tagName,
@@ -486,11 +478,7 @@ export class IgcSliderBaseComponent extends LitElement {
     // A new array with the same labels would cost one more update.
     if (!equal(labels, this._labels)) {
       this._labels = labels;
-
-      // The first `willUpdate` resolved the values without the labels.
-      if (isInitial) {
-        this._normalizeValue(true);
-      }
+      this._normalizeValue(true);
     }
   }
 
