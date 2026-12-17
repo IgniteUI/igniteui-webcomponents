@@ -1,53 +1,18 @@
 ---
 license: MIT
 name: igniteui-wc-migrate-grid-lite-to-premium
-description: "Migrate step by step from igniteui-grid-lite (IgcGridLite, igc-grid-lite) to the premium igniteui-webcomponents-grids data grid (IgcGridComponent, igc-grid). Covers the changes to imports, class names, HTML tags, properties, events, templates, sorting, filtering, remote data, and the theming API. WHEN TO USE: the user wants to upgrade from Grid Lite to the premium grid, or needs enterprise features that Grid Lite does not have (editing, selection, paging, grouping, summaries, Excel export, state persistence). WHEN NOT TO USE: the user starts a new grid (use choose-components), migrates between other grids (Tree Grid, Hierarchical Grid, Pivot Grid) or across major versions of the same package, the project uses igniteui-angular or Blazor grids, or the user needs only theming (use customize-component-theme)."
+description: "Migrates an app from Grid Lite (igniteui-grid-lite, igc-grid-lite) to the premium Data Grid (igniteui-webcomponents-grids, igc-grid): imports, tags, properties, templates, events, sorting, filtering and remote data. WHEN TO USE: upgrading from Grid Lite, or adding to a Grid Lite table a feature that it does not have, such as editing, selection, paging, grouping, summaries or export. WHEN NOT TO USE: a new grid (use igniteui-wc-grids), or a move between other grid types (Tree Grid, Hierarchical Grid, Pivot Grid)."
 user-invocable: true
 ---
 
 # Migrate from Grid Lite to Premium Data Grid (Web Components)
 
-## Purpose
+Grid Lite (`igniteui-grid-lite`, MIT, `<igc-grid-lite>`) displays data, with sorting and filtering. The premium Data Grid (`igniteui-webcomponents-grids`, commercial, `<igc-grid>`) adds editing, row adding and deleting, selection, paging, grouping, summaries, column pinning and moving, master-detail rows, Excel and CSV export, the toolbar, state persistence, advanced filtering, the action strip, row drag, clipboard support and cell merging. The migration target is always `IgcGridComponent` (`<igc-grid>`).
 
-Use this skill to migrate a project from **Grid Lite** (`igniteui-grid-lite`, MIT licensed, `<igc-grid-lite>`) to the **Premium Data Grid** (`igniteui-webcomponents-grids`, commercially licensed, `<igc-grid>`). Grid Lite has read-only capabilities. Use this skill when the project needs enterprise features, for example editing, selection, paging, grouping, summaries, Excel export, or state persistence.
+## Before You Write Code
 
-## MANDATORY AGENT PROTOCOL
-
-> **DO NOT write any code from memory.** Grid APIs change between versions.
-
-Before you write migration code:
-
-1. **Identify the current Grid Lite usage** - read the existing TypeScript and HTML files of the user. Find the column configuration, cell templates, data binding, and any `dataPipelineConfiguration` usage.
-2. **Use the MCP server** - when you are not sure about an API detail, call `mcp_igniteui-cli_get_api_reference` or `mcp_igniteui-cli_get_doc` (framework: `webcomponents`) to verify it.
-3. **Only then produce output** - write all code from verified references, not from memory.
-
----
-
-## When to Migrate
-
-Migrate from Grid Lite to the Premium Grid when the user needs **any** of these features:
-
-| Required Feature | Grid Lite | Premium Grid |
-|---|---|---|
-| Cell / Row / Batch editing | No | Yes |
-| Row adding / deleting | No | Yes |
-| Row / Cell / Column selection | No | Yes |
-| Paging (client or remote) | No | Yes |
-| GroupBy | No | Yes |
-| Summaries (built-in & custom) | No | Yes |
-| Column pinning | No | Yes |
-| Column moving | No | Yes |
-| Master-Detail rows | No | Yes |
-| Export (Excel / CSV) | No | Yes |
-| Toolbar | No | Yes |
-| State persistence | No | Yes |
-| Advanced filtering | No | Yes |
-| Action strip | No | Yes |
-| Row drag | No | Yes |
-| Clipboard support | No | Yes |
-| Cell merging | No | Yes |
-
-> **IMPORTANT:** The upgrade path from Grid Lite is **always** to `IgcGridComponent` (`<igc-grid>`). Do not recommend a different component type as a substitute.
+1. Read the Grid Lite code of the app: the column configuration, the cell templates, the data binding, and each use of `dataPipelineConfiguration`.
+2. Map each use to the tables of Steps 3 to 9. When an API detail is not in this skill, read it with `get_api_reference({ platform: "webcomponents", component: "<ClassName>" })` or `get_doc({ framework: "webcomponents", name: "<doc-name>" })` of the Ignite UI CLI MCP server. Grid APIs change between versions, so write the code from these sources.
 
 ---
 
@@ -61,7 +26,7 @@ Grid Lite uses the separate `igniteui-grid-lite` npm package. The Premium Grid i
 # Remove Grid Lite
 npm uninstall igniteui-grid-lite
 
-# Open-source / trial (shows watermark)
+# Trial package (shows a watermark)
 npm install igniteui-webcomponents-grids
 
 # OR licensed package (requires private registry)
@@ -81,12 +46,13 @@ import 'igniteui-webcomponents/themes/light/bootstrap.css';
 **After (Premium Grid):**
 
 ```typescript
-// Side-effect import - registers all premium grid custom elements; must come first
-import 'igniteui-webcomponents-grids/grids/combined.js';
+// Registers <igc-grid>. Import 'igniteui-webcomponents-grids/grids/combined.js' instead
+// only when the app uses every premium grid type.
+import { IgcGridComponent } from 'igniteui-webcomponents-grids';
+IgcGridComponent.register();
 
 // Type imports
 import type {
-  IgcGridComponent,
   IgcColumnComponent,
   IgcCellTemplateContext,
   IgcColumnTemplateContext,
@@ -109,20 +75,12 @@ import {
   IgcNoopFilteringStrategy,
 } from 'igniteui-webcomponents-grids';
 
-// Theme — import as an inline string so it can be injected into the shadow root (requires bundler support for ?inline, e.g. Vite)
-// Available: light|dark x bootstrap|material|fluent|indigo
-import gridTheme from 'igniteui-webcomponents-grids/grids/themes/light/material.css?inline';
+// Themes: the base theme and the grid theme, of the same design system and variant
+import 'igniteui-webcomponents/themes/light/material.css';
+import 'igniteui-webcomponents-grids/grids/themes/light/material.css';
 ```
 
-> **Grid inside a Shadow root — required step:** A bare CSS import goes into the document head. It does not go into a Shadow root, so the internal structure and elements of the grid get no styles. Inject the theme as a `<style>` tag inside the shadow root. For a LitElement component, put the tag at the top of `render()`:
-> ```typescript
-> render() {
->   return html`
->     <style>${gridTheme}</style>
->     <igc-grid ...></igc-grid>
->   `;
-> }
-> ```
+The grid theme styles only the document. When the grid renders in a shadow root, for example in a Lit component, inject the grid theme into that root as [Shadow DOM](../igniteui-wc-grids/SKILL.md#shadow-dom) in `igniteui-wc-grids` shows.
 
 ## Step 3 - Update HTML Tags
 
@@ -132,7 +90,7 @@ import gridTheme from 'igniteui-webcomponents-grids/grids/themes/light/material.
 | `<igc-grid-lite-column>` | `<igc-column>` |
 | Bare boolean attrs (`sortable`, `filterable`, `hidden`) | Quoted values (`sortable="true"`, `filterable="true"`, `hidden="true"`) |
 | No grid-level filter toggle | `allow-filtering="true"` required on `<igc-grid>` |
-| No height requirement | `height` attribute required for row virtualization |
+| No height requirement | A resolved height for row virtualization: `height="100%"` in a container with a height |
 
 **Before:**
 
@@ -146,14 +104,14 @@ import gridTheme from 'igniteui-webcomponents-grids/grids/themes/light/material.
 **After:**
 
 ```html
-<!-- height is required for row virtualization; set it here or on a fixed-height parent -->
-<igc-grid id="grid" auto-generate="true" allow-filtering="true" height="600px">
+<!-- height="100%" fills a container that has a height; row virtualization needs it -->
+<igc-grid id="grid" auto-generate="true" allow-filtering="true" height="100%">
   <igc-column field="name" sortable="true" filterable="true" resizable="true"></igc-column>
   <igc-column field="price" data-type="number" sortable="true"></igc-column>
 </igc-grid>
 ```
 
-> **Note:** To enable filtering, set `allow-filtering="true"` on `<igc-grid>`. Grid Lite has no grid-level filter toggle.
+For the container layout, see [Fluid Layout](../igniteui-wc-grids/SKILL.md#fluid-layout) in `igniteui-wc-grids`.
 
 ## Step 4 - Update TypeScript References
 
@@ -362,6 +320,9 @@ grid.filteringExpressionsTree = tree;
 | Case sensitivity (filter) | `caseSensitive: true` | `ignoreCase: false` (**inverted**) |
 | Filter criteria | `criteria` string | `FilteringLogic` enum on the tree |
 
+The migration is done when no file imports `igniteui-grid-lite` or renders `igc-grid-lite`,
+the app builds, and the grid shows the same data, sorting and filtering as before.
+
 ---
 
 ## Adding Enterprise Features Post-Migration
@@ -371,7 +332,7 @@ After you migrate to the Premium Grid, enable the features that were the reason 
 ### Row Editing
 
 ```html
-<igc-grid id="grid" row-editable="true" primary-key="id" height="600px">
+<igc-grid id="grid" row-editable="true" primary-key="id" height="100%">
   <igc-column field="name" editable="true"></igc-column>
   <igc-column field="price" data-type="number" editable="true"></igc-column>
 </igc-grid>
@@ -382,7 +343,7 @@ After you migrate to the Premium Grid, enable the features that were the reason 
 ### Row Selection
 
 ```html
-<igc-grid id="grid" row-selection="multiple" primary-key="id" height="600px">
+<igc-grid id="grid" row-selection="multiple" primary-key="id" height="100%">
   <!-- columns -->
 </igc-grid>
 ```
@@ -396,7 +357,7 @@ grid.addEventListener('rowSelectionChanging', (e: CustomEvent<IgcRowSelectionEve
 ### Paging
 
 ```html
-<igc-grid id="grid" primary-key="id" height="600px">
+<igc-grid id="grid" primary-key="id" height="100%">
   <!-- columns -->
   <igc-paginator per-page="15"></igc-paginator>
 </igc-grid>
@@ -405,7 +366,7 @@ grid.addEventListener('rowSelectionChanging', (e: CustomEvent<IgcRowSelectionEve
 ### GroupBy
 
 ```html
-<igc-grid id="grid" primary-key="id" height="600px">
+<igc-grid id="grid" primary-key="id" height="100%">
   <igc-column field="category" groupable="true"></igc-column>
 </igc-grid>
 ```
@@ -431,7 +392,7 @@ column.unpin();
 ### Toolbar (Column Hiding, Pinning, Export)
 
 ```html
-<igc-grid id="grid" auto-generate="true" height="600px">
+<igc-grid id="grid" auto-generate="true" height="100%">
   <igc-grid-toolbar>
     <igc-grid-toolbar-title>My Grid</igc-grid-toolbar-title>
     <igc-grid-toolbar-actions>
@@ -461,14 +422,7 @@ grid.filterMode = 'excelStyleFilter';  // default is 'quickFilter'
 ### Batch Editing
 
 ```html
-<igc-grid id="grid" batch-editing="true" row-editable="true" primary-key="id" height="600px">
+<igc-grid id="grid" batch-editing="true" row-editable="true" primary-key="id" height="100%">
   <igc-column field="name" editable="true"></igc-column>
 </igc-grid>
 ```
-
----
-## Related Skills
-
-- **[`igniteui-wc-integrate-with-framework`](../igniteui-wc-integrate-with-framework/SKILL.md)** - Framework integration setup
-- **[`igniteui-wc-customize-component-theme`](../igniteui-wc-customize-component-theme/SKILL.md)** - Theming and styling
-- **[`igniteui-wc-choose-components`](../igniteui-wc-choose-components/SKILL.md)** - Choosing the right grid component

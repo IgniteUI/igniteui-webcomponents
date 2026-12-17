@@ -1,49 +1,35 @@
 ---
 license: MIT
 name: igniteui-wc-generate-from-image-design
-description: "Implement application views from design images (screenshots, mockups, wireframes) with Ignite UI Web Components. Use the igniteui-cli and igniteui-theming MCP servers for component discovery, theme generation, and best practices. WHEN TO USE: the user gives a design image and wants a working view from it, or asks to 'implement this design', 'build this UI', 'convert this mockup', or 'create a page from this image' in an Ignite UI Web Components project. WHEN NOT TO USE: the design source is a Figma file or URL (use figma-to-app), the user gives no image and needs only component suggestions (use choose-components), the task is only theming or restyling of existing views (use customize-component-theme), or the task is package installation/framework setup (use integrate-with-framework)."
+description: "Builds an application view from a design image (screenshot, mockup or wireframe) with Ignite UI Web Components and the igniteui-cli and igniteui-theming MCP servers. WHEN TO USE: the user gives a design image and wants a working view from it ('implement this design', 'build this UI', 'convert this mockup'). WHEN NOT TO USE: the design is a Figma file or URL (use igniteui-wc-figma-to-app), or the user only restyles views that exist (use igniteui-wc-customize-component-theme)."
 user-invocable: true
 ---
 
-# Implementing Ignite UI Web Components Views from Design Images
+# Build a View from a Design Image
 
-## MANDATORY AGENT PROTOCOL
+Do the steps in order. Steps 1 to 4 come before the first line of implementation code. The
+steps use the tools of the Ignite UI CLI MCP server (`list_components`, `get_doc`,
+`get_api_reference`) and of the Ignite UI Theming MCP server. If these tools are missing, set
+up the servers as the
+[MCP Server](../igniteui-wc-choose-components/SKILL.md#mcp-server) section of
+`igniteui-wc-choose-components` shows.
 
-Before you write implementation code, do these steps in this order:
+## 1. Analyze the Image
 
-1. Analyze the image and identify all visible regions and UI patterns.
-2. Read [references/component-mapping.md](references/component-mapping.md) and [references/gotchas.md](references/gotchas.md).
-3. This skill is Web Components-first. Check the package layout or licensing only when package choice, component registration, or theming depends on them.
-4. To apply a theme, use the theming workflow from this skill and the dedicated `igniteui-wc-customize-component-theme` skill. Use the `igniteui-theming` MCP tools. Do not style from memory.
-5. Call `get_doc` for every chosen component family before you use it.
-6. Only then start to write code.
+Read [references/component-mapping.md](references/component-mapping.md). Then read the image,
+and for each visible region identify:
 
-## Workflow
+- **Layout structure:** grid rows and columns, sidebar, navbar, content area, and the
+  proportions of the major regions. Record proportions, not pixel values or breakpoints: the
+  first version uses a flexible layout, and step 6 refines the CSS.
+- **Component type:** chart, list, card, grid, form, navigation.
+- **Color palette:** primary, secondary, surface or background, accent and text colors.
+- **Typography:** font sizes, weights and letter spacing.
+- **Surface styling:** borders, radius, shadows and dividers.
+- **Data:** the mock data that the view needs (time series, lists, KPIs, tables, schedules).
+- **Spacing:** a small spacing scale from the padding and the gaps of the design.
 
-1. **Analyze the design image** - Read the image. Identify every UI section, component, and layout structure.
-2. **Confirm package layout if needed** - Web Components packages are split by component family. Check the package layout or licensing only when package choice, component registration, or theming depends on them.
-3. **Discover components** - Call `list_components` with targeted filters to find matching components for each UI pattern.
-4. **Look up component docs** - Call `get_doc` for every chosen component family before coding.
-5. **Generate theme** - (a) Look for an existing theme first (5a). (b) If there is no theme, extract the colors and create a color palette with `create_palette` or `create_custom_palette`, as the scenario requires. Import the closest pre-built theme CSS. Apply the typography and elevations with plain CSS (5b). After a theme exists, use design tokens or scoped semantic CSS variables instead of raw literals where possible. (c) For every Ignite UI component family that exposes design tokens, call `get_component_design_tokens`. Map the extracted image tokens to token roles. Then call `create_component_theme` with the component tokens that are different from the global theme (5c).
-6. **Install packages** - Add the packages that the chosen components need, and register only the custom elements that you use.
-7. **Implement** - Build the screenshot-first layout, data, and view components.
-8. **Refine** - Use the `set_size`, `set_spacing`, `set_roundness` tools to refine the visual fidelity of the view against the image. Then change the implementation and theming again until the view closely matches the design.
-9. **Validate** - Build, test, run, compare against the image, and fix differences.
-
-## Step 1: Analyze the Design Image
-
-Read the input image carefully. For each visual section, identify:
-
-- **Layout structure**: grid rows/columns, sidebar, navbar, content area proportions, and estimated fixed widths or percentages for major regions.
-> Note: Do not guess the exact CSS properties at this stage. Identify only the high-level structure and relative proportions. Do not try to fit the view into exact breakpoints or pixel values. Generate a flexible layout that keeps the observed proportions and adapts to different screen sizes. You refine the exact CSS rules in Step 8, after you build a first version of the view.
-- **Component type**: chart, list, card, grid, form, navigation, etc.
-- **Color palette**: primary, secondary, surface/background, accent, text colors.
-- **Typography**: font sizes, weights, letter-spacing patterns.
-- **Surface styling**: borders, border-radius, shadows, elevation, divider treatments.
-- **Data patterns**: the mock data that the view needs (time series, lists, KPIs, tabular, scheduling).
-- **Spacing system**: translate observed padding and gaps into a small reusable scale derived from the design.
-
-Before you write code, create a decomposition table. Give each visible region one row with these columns:
+Build a decomposition table with one row for each visible region:
 
 | Region | Visual role | Candidate component | Custom CSS required | Data type |
 |---|---|---|---|---|
@@ -51,183 +37,169 @@ Before you write code, create a decomposition table. Give each visible region on
 | Example: top bar | brand + tabs + search | `IgcNavbarComponent` | yes - multi-zone slot layout | n/a |
 | Example: side panel | always-visible navigation | `IgcNavDrawerComponent` | yes - width, item styling | n/a |
 
-Start every region with the most applicable Ignite UI component from [references/component-mapping.md](references/component-mapping.md). First, try CSS overrides, tokens, slots, and documented `::part(...)` selectors. Use plain semantic HTML only when the component DOM structure is still fundamentally incompatible with the design. Write the reason for each plain-HTML fallback in a code comment.
+Start each region with the closest Ignite UI component from the component mapping. Try
+design tokens, slots and documented `::part(...)` selectors first. Use plain semantic HTML
+only when the structure of the component cannot match the design, and write the reason in a
+code comment.
 
-Before you write code, write a compact implementation brief that includes:
+Then write a short implementation brief: the component of each region, the regions in plain
+HTML, the theme strategy, the packages and registrations, and your assumptions. Translate the
+image into CSS Grid rows and columns, with the desktop proportions first and the stacking
+rules for smaller screens after them.
 
-- chosen components per region
-- fallback HTML regions
-- theme strategy
-- package needs
-- component registration needs
-- major assumptions
+The step is done when the table has a row for each visible region and the brief is written.
 
-After the table, translate the image into CSS Grid rows and columns first. Keep the desktop proportions before you add responsive behavior. Then define explicit breakpoint stacking rules for smaller screens.
+## 2. Find the Components
 
-## Step 2-3: Use MCP Tools for Discovery
+Call `list_components` with `framework: "webcomponents"` and a narrow filter for each UI
+pattern, for example `list view` instead of `list`:
 
-This skill is Web Components-first. Check the package layout or licensing only when package choice, component registration, or theming depends on them.
+- `chart`, `sparkline`: data visualization
+- `list view`, `card`, `avatar`, `badge`: data display
+- `nav`, `navbar`, `drawer`, `dock manager`: navigation and shell layouts
+- `progress`: metrics
+- `grid lite`, `data grid`, `tree grid`: tabular data
+- `calendar`, `date picker`, `combo`, `select`, `input`: forms and scheduling
 
-- Read the `igniteui-*` dependencies in `package.json`. The project can be unlicensed or use the trial package layout. In that case, do not mark documented trial packages as blocked or licensed-only during implementation.
-- If `package.json` lists licensed packages (`@infragistics/igniteui-webcomponents-*`), use the licensed import paths from the component reference when necessary.
+For each chosen component, read:
 
-Then, to find the components that match each UI pattern, call `list_components` with `framework: "webcomponents"` and relevant filters. Common filters:
+- **Usage, HTML examples, slots, registration:**
+  `get_doc({ framework: "webcomponents", name: "<doc-name>" })`, with the `name` field from
+  `list_components`, not the display title.
+- **Every property, method and event:**
+  `get_api_reference({ platform: "webcomponents", component: "<ClassName>" })`. Call
+  `search_api` first when you do not know the class name.
+- **A feature question,** such as how to configure a component for a behavior:
+  `search_docs`.
 
-- `chart`, `sparkline` - for data visualization
-- `list view`, `card`, `avatar`, `badge` - for data display
-- `nav`, `navbar`, `drawer`, `dock manager` - for navigation and shell layouts
-- `progress` - for metrics
-- `grid lite`, `data grid`, `tree grid` - for tabular data
-- `calendar`, `date picker`, `combo`, `select`, `input` - for forms and scheduling
+Check the `igniteui-*` dependencies in `package.json` when the package choice, the
+registration or the theme depends on them. A project with no license uses the trial
+packages: they are valid, not blocked. A project with `@infragistics/igniteui-webcomponents-*`
+packages uses the licensed import paths of the component mapping.
 
-Use narrow search terms to get fewer unrelated MCP results. Search for the specific UI pattern that you need, for example `list view` instead of `list`.
+The step is done when each row of the table has a doc name, and you read its `get_doc` result.
 
-For component-to-Ignite-UI mapping, see [references/component-mapping.md](references/component-mapping.md).
+## 3. Generate the Theme
 
-## Step 4: Look Up Component API
+[`igniteui-wc-customize-component-theme`](../igniteui-wc-customize-component-theme/SKILL.md)
+has the general theming rules: the palette tokens, the seed colors and the theme files. This
+step adds the image workflow.
 
-Before you write code, use both tools for every chosen component category:
+### 3a. Look for a theme in the app (always first)
 
-- **Usage patterns, HTML examples, slots, registration** → `get_doc({ framework: "webcomponents", name: "<doc-name>" })` — use the `name` field from `list_components`, not the display title
-- **Full property/method/event API** → `get_api_reference({ platform: "webcomponents", component: "<ClassName>" })` — use `search_api` first to find the exact class name if needed
+Read the entry point and the main stylesheets (`main.ts`, `index.ts`, `app.ts`,
+`styles.css`). Look for an imported pre-built theme, such as
+`igniteui-webcomponents/themes/light/material.css`, and for palette tokens, typography or
+elevation variables of the app.
 
-Call `search_docs` for feature-based questions (for example, "how to configure [component] for [specific behavior or styling need]").
+- **The app has a theme:** keep its design system, variant and palette, unless the user asks
+  for a global change. Go to 3c, and add only scoped overrides for the components of the new
+  view.
+- **The app has no theme:** continue with 3b.
 
-## Step 5: Generate Theme with MCP
+### 3b. Create a theme (only for an app without one)
 
-Use this skill for the image-to-view theming workflow only. The dedicated [`igniteui-wc-customize-component-theme`](../igniteui-wc-customize-component-theme/SKILL.md) skill is the primary reference for palette-token behavior, global theme rules, and general theming-system guidance.
+1. Read the guidance first: `read_resource({ uri: "theming://guidance/colors/rules" })`. It
+   gives the theme inputs and the luminance and variant rules.
+2. Choose the design system: from the workspace, a request of the user, or the closest visual
+   match.
+3. Extract from the image only the colors for these inputs.
+4. Call `create_palette`, or `create_custom_palette` when the design has several surface
+   depths or accent families, or when `create_palette` cannot match the image:
 
-### 5a - Existing app guard (always run first)
+   ```
+   create_palette({
+     primary: "<color extracted from image for primary slot>",
+     secondary: "<color extracted from image for secondary slot>",
+     surface: "<color extracted from image for surface/background slot>",
+     variant: "<resolved theme variant>",
+     platform: "webcomponents"
+   })
+   ```
 
-Before you generate theme code, examine the entry point and main stylesheet(s) of the project (usually `main.ts`, `main.js`, `index.ts`, `app.ts`, `styles.css`, or the main theme stylesheet of the app). Look for:
+5. Import the pre-built theme CSS of the chosen design system and variant. Use `get_color` to
+   turn the palette into CSS custom properties for the app tokens and the component tokens.
+6. Set the typography with CSS `font-family`, `font-size` and `font-weight` rules, and the
+   elevations with `box-shadow` values or shadow variables. Ignite UI Web Components apps do not
+   use the Sass typography mixins.
 
-- an imported pre-built theme CSS file such as `igniteui-webcomponents/themes/light/material.css`
-- existing palette tokens or semantic CSS variables already exposed by the app
-- existing app-level typography or elevation variables already exposed by the app
+Read each luminance warning in the result and act on it. When one surface color does not
+cover the surface depths of the design, define a variable for each depth in the main
+stylesheet, such as `--surface-1` and `--surface-2`.
 
-- **Existing theme found** -> the global theme is already set. Do **not** call `create_palette` unless the user explicitly wants a global theme change. Instead:
-  1. Examine the existing theme import, palette definition, and any exposed semantic CSS variables.
-  2. Reuse the current design system, variant, and palette tokens wherever they already match the design image.
-  3. Skip to **5c** and apply only minimal scoped overrides for the components of the new view.
-- **No theme found / blank theme setup** -> continue with **5b** to generate a new CSS-based theme baseline.
+### 3c. Map the component tokens (always)
 
-### 5b - Global theme generation (new projects only)
+Do this for each Ignite UI component family that exposes design tokens: cards, inputs, select,
+combo, navbar, nav drawer, list, tabs, date pickers, chips and others. Query the server before
+you read the image:
 
-Follow this order - MCP guidance first, image extraction second:
+1. Call `get_component_design_tokens(component)`. Find the tokens of the visible surfaces,
+   text, borders, icons and states.
+2. Read the value of each of these tokens from the region of the component in the image.
+   Zoom into the region.
+3. Resolve each value to a palette token or a variable of the app. Call
+   `create_component_theme(component, platform, licensed, tokens)` with only the tokens whose
+   value differs from the global theme, and apply its output as it shows.
 
-1. **Read MCP guidance first** - call `theming://guidance/colors/rules` (or `get_theming_guidance`) before you look at the image. The guidance gives the available theme inputs and any luminance or variant constraints.
-2. **Resolve the design system** - find it from the existing workspace, an explicit user request, or the closest visual match in the design. Do not assume a design system if a stronger signal exists.
-3. **Extract from the image** - you now know the available slots. Extract values only for the inputs that you need.
-4. **Call `create_palette` or `create_custom_palette`** with the extracted seed values:
+For example, for a grid: `get_component_design_tokens("grid")` returns `header-background`,
+`content-background`, `row-hover-background` and other tokens. Read the header, row and hover
+colors from the image, resolve them, and call
+`create_component_theme("grid", ...)` with these three tokens only.
 
-```
-create_palette({
-  primary: "<color extracted from image for primary slot>",
-  secondary: "<color extracted from image for secondary slot>",
-  surface: "<color extracted from image for surface/background slot>",
-  variant: "<resolved theme variant>",
-  platform: "webcomponents"
-})
-```
+A component with no practical token surface gets documented properties, `::part(...)`
+selectors or wrapper styles. A region in plain HTML gets no component theme.
 
-Import the closest built-in theme CSS for the resolved design system and variant. Then use `get_color` to translate the generated palette into CSS custom properties, semantic app tokens, and component token values. Apply typography decisions with standard CSS `font-family`, `font-size`, and `font-weight` rules. Apply elevations with CSS box-shadow values or semantic shadow variables.
+The step is done when the app has a theme, and each component family of the table has its
+token overrides or a note that it needs none.
 
-Read all returned luminance warnings and make the necessary changes. The design can need multiple surface depths that one generated surface color does not cover. In that case, use `create_custom_palette` or define semantic CSS variables for the additional depths in the main stylesheet.
+## 4. Install and Register
 
-Use `create_palette` for designs with a small, coherent color system. Use `create_custom_palette` when the design has multiple distinct surface depths or several accent families. Also use it when the generated palette cannot reliably match the screenshot.
+General UI components are in `igniteui-webcomponents`, and Grid Lite is in
+`igniteui-grid-lite`. Advanced grids, the dock manager and the charts are in other packages,
+with other names for the trial and the licensed versions: see the component mapping.
 
-### 5c - Per-component token discovery and mapping (always run)
+When a package is missing, name the exact packages and versions, and ask the user before you
+install them or change a dependency manifest. Register only the custom elements that the view
+uses, with `defineComponents(...)` in the entry point or the setup module of the app. In a
+React, Angular or Vue app, follow
+[`igniteui-wc-integrate-with-framework`](../igniteui-wc-integrate-with-framework/SKILL.md).
 
-> **Scope:** This step applies to every Ignite UI Web Components family that exposes design tokens. The primary targets are the core components: cards, inputs, select, combo, navbar, nav drawer, list, tabs, date pickers, chips, and others. Some packages or components do not expose a practical token surface in the current project. For them, use documented properties, `::part(...)` selectors, or wrapper styles. Do not invent unsupported tokens.
+## 5. Implement
 
-For **every** chosen Ignite UI component family in Steps 3-4, follow this MCP-first loop. Query MCP before you look at the image:
+Read [references/gotchas.md](references/gotchas.md) first: it has the registration, chart,
+property and theming pitfalls.
 
-1. **Discover (MCP first)** - call `get_component_design_tokens(component)` before you look at the image for that component. Read the full token list with names, types, and descriptions. Identify the tokens that correspond to visible surfaces, text, borders, icons, and interaction states.
-2. **Extract (image second)** - you now know the exact token names. Go to the image region for that component. Read the exact token value for each relevant token slot. Do not guess. Zoom into the component region.
-3. **Generate** - call `create_component_theme(component, platform, licensed, tokens)`. Give it only the tokens whose resolved value is different from the global theme. The result is the minimal set of scoped theme overrides for the component.
+- Use the Ignite UI component of each region, with CSS Grid and Flexbox for the layout. Use
+  plain HTML only for the regions that the brief names.
+- Keep layout, spacing, typography and surface styles in stylesheets, not in inline styles.
+- Take colors from the palette tokens or the variables of the app.
+- Use slots, parts and documented APIs before a shadow DOM workaround.
+- Use typed mock data that matches the domain and the density of the design, with the
+  content that the image shows.
+- Match the spacing, the hierarchy and the data density first. Add interactivity after them.
+- When the image is ambiguous, write the assumption down.
 
-**Example - theming a grid:**
-- `get_component_design_tokens("grid")` returns `header-background`, `content-background`, `row-hover-background`, and many other tokens.
-- Look at the grid region in the image -> extract the color intent for header, row background, and hover state.
-- Resolve each value to a palette token or local semantic CSS variable.
-- Call `create_component_theme("grid", ...)` with only `{ "header-background": "<resolved token>", "content-background": "<resolved token>", "row-hover-background": "<resolved token>" }`.
+## 6. Refine
 
-Apply the generated theme blocks to the component selector or a scoped wrapper exactly as the `create_component_theme` output shows.
+Compare the view with the image. Start with the most distinctive differences (panel
+proportions, chart shape, button prominence), then the details (row heights, spacing between
+regions). Use `set_size`, `set_spacing` and `set_roundness` of the theming server, the
+component tokens, and the layout CSS.
 
-Do not run `create_component_theme` for regions that use only custom HTML/CSS.
+## 7. Validate
 
-### 5d - Theming sequence summary
+Repeat until the view matches the design:
 
-Apply in this exact order:
+1. Build, and fix each TypeScript, registration, markup or build error at once.
+2. Run the tests and the app.
+3. Compare the view with the image: panel proportions, control density, chart shape, legend
+   placement, button prominence, row heights and the spacing between regions.
+4. Fix the differences. Typical fixes are the chart data density, smoothing or markers, the
+   layout ratios, the navigation mode, the component or package choice, the token overrides,
+   and a section or a registration that is missing.
 
-1. Examine the entry point and main stylesheet(s) -> existing theme or blank?
-2. Create or update a theme baseline: pre-built theme import plus palette-backed CSS variables and token overrides (Step 5b)
-3. For each Ignite UI component: `get_component_design_tokens` -> map image design tokens -> resolve values to design tokens or semantic CSS variables -> `create_component_theme` (Step 5c)
-4. Use `get_color` after palette generation whenever a palette token can represent the final color intent
+When the agent has no browser or screenshot tool, the user does the visual comparison and
+reports the differences.
 
-Use standard CSS `font-family` lists in stylesheets or CSS variables for typography. Do not write Sass typography mixins for Ignite UI Web Components apps.
-
-## Step 6: Install Required Packages
-
-General UI components are in `igniteui-webcomponents`. For lightweight tabular data, you can use `igniteui-grid-lite`. Advanced grids, dock manager, and charts require additional packages. These packages can be different for the trial and the licensed package layout. Resolve the selected component families against the current workspace and [references/component-mapping.md](references/component-mapping.md).
-
-After you select the packages, register only the custom elements that you use. Use `defineComponents(...)` in the applicable entry point or setup module. Do not do this if the host framework integration already handles registration differently. Use [`igniteui-wc-integrate-with-framework`](../igniteui-wc-integrate-with-framework/SKILL.md) when framework-specific setup details are important.
-
-If required packages are missing, first identify the exact packages and versions that are required. Then ask for approval before you install packages or change dependency manifests.
-
-## Step 7: Implement
-
-### Structure
-
-- **Layout**: use Ignite UI layout and data-display components as the starting point for standard regions. Then apply CSS Grid/Flexbox and component overrides to match the screenshot. Use plain semantic HTML only when an Ignite UI component is still structurally incompatible after a genuine attempt.
-- **Data**: use typed mock data that matches the density and domain of the design. Add models/services only when they help the implementation.
-- **View**: keep layout, spacing, typography, and surface styling in CSS, not in inline attributes.
-- **Theming**: apply the resolved design system and theme variant from Step 5. Keep color usage aligned with palette tokens or local semantic CSS variables.
-
-### Implementation Checks
-
-- Follow repo conventions from `.github/copilot-instructions.md` and `.github/CODING_GUIDELINES.md`.
-- Use [references/component-mapping.md](references/component-mapping.md) for component-choice and semantic-fallback rules.
-- Use [references/gotchas.md](references/gotchas.md) for component, theming, registration, and API edge cases. Do not repeat those rules inline.
-- Use Ignite UI components instead of custom HTML when both approaches can give similar visual fidelity.
-- Register only the custom elements that you use. Put the registration in the existing entry-point pattern of the project.
-- Use slots, parts, and documented component APIs before you try shadow-DOM workarounds.
-- Keep the spacing, hierarchy, and data density before you add extra interactivity.
-- Do not use generic placeholders when the image shows domain-specific content.
-- When the image is ambiguous, write down short assumptions. Do not guess silently.
-
-## Step 8: Refine
-
-After the first implementation pass, use the `set_size`, `set_spacing`, and `set_roundness` tools to adjust the visual properties of the view. Make the view match the image more closely. Start with the most visually distinctive elements (for example, panel proportions, chart shape, button prominence). Then tune the smaller details (for example, row heights, spacing between regions).
-
-## Step 9: Validate
-
-Use this validation loop:
-
-1. Build
-2. Test
-3. Run the app
-4. Visually compare against the image
-5. Adjust and repeat
-
-In terminal-only environments, the user does the visual comparison and gives feedback about mismatches. Do the visual check yourself only when the environment gives the agent browser and screenshot capabilities.
-
-Use this checklist during the first visual comparison:
-
-- panel proportions
-- control density
-- chart shape
-- legend placement
-- button prominence
-- row heights
-- spacing between regions
-
-During the build/test steps, fix TypeScript, registration, markup, or build errors immediately. To remove the remaining differences, use the build output, component docs, [references/gotchas.md](references/gotchas.md), and the visual feedback from the user. Typical adjustments include:
-
-- revisiting chart data density, smoothing, or marker visibility
-- adjusting layout ratios, region spacing, or row heights
-- correcting navigation mode, panel chrome, package choice, or component choice
-- tuning theme tokens, component overrides, and dark-surface hierarchy
-- re-examining the original design for overlooked sections or missing registration/imports
-
-After the build completes with zero errors, refine the layout proportions, color values, missing sections, and typography until the view closely matches the design.
+The view is done when the build has no errors, each region of the table renders, and the
+comparison shows no difference that the user did not accept.

@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: igniteui-wc-grids
-description: "Configure a data grid with Ignite UI Web Components: grid selection, single-design-system theming, Shadow DOM theme injection, component registration, fluid layout, and sorting/filtering. WHEN TO USE: adding a grid to a Web Components app; fixing an unstyled, mis-sized, or broken grid inside a custom element or Shadow DOM; or needing the correct package, theme, layout, or sorting/filter setup. WHEN NOT TO USE: general component selection (use choose-components), Grid Lite to premium migration (use migrate-grid-lite-to-premium), framework wiring (use integrate-with-framework), app-wide theming (use customize-component-theme), bundle optimization (use optimize-bundle-size), or non-tabular components such as charts, lists, or tree views."
+description: "Configures a data grid of Ignite UI Web Components: the package, the registration, the theme, the theme in a shadow root, the fluid layout, and sorting and filtering. WHEN TO USE: adding a grid to a Web Components app, or fixing a grid that is unstyled, mis-sized or broken, also inside a custom element or a shadow root. WHEN NOT TO USE: moving from Grid Lite to the premium grid (use igniteui-wc-migrate-grid-lite-to-premium), or charts, lists and tree views."
 user-invocable: true
 ---
 
@@ -53,7 +53,7 @@ For premium grids, register only the selected grid type:
 import { IgcGridComponent } from 'igniteui-webcomponents-grids';
 IgcGridComponent.register();
 
-// Base package — register only what you use, not defineAllComponents()
+// Base package: register only what you use, not defineAllComponents()
 import { defineComponents, IgcButtonComponent } from 'igniteui-webcomponents';
 defineComponents(IgcButtonComponent);
 ```
@@ -114,20 +114,11 @@ The filtering UI shows only when the grid has `allow-filtering="true"`. A column
 
 ## Verify with a Clean Run
 
+The grid is done when each item holds:
+
 - [ ] No console errors/warnings (missing element definitions, CSS import errors)
-- [ ] Grid fully styled per the chosen design system — no unstyled/browser-default look
+- [ ] Grid fully styled per the chosen design system, with no unstyled or browser-default look
 - [ ] Sort/filter icons render as glyphs, not empty boxes or ligature text
 - [ ] Filtering UI is visible. Sorting and filtering both work interactively
-- [ ] Grid continues to fill its container on resize — no trailing empty space, no clipped rows
+- [ ] Grid continues to fill its container on resize, with no trailing empty space and no clipped rows
 - [ ] No leftover commented-out theme blocks from an earlier attempt
-
-## Key Rules
-
-1. Use one design system and one variant everywhere. Do not mix design systems or light/dark files.
-2. Always load both the base theme and the grid theme for that same design system + variant.
-3. Inject the grid theme into every Shadow root that renders `<igc-grid>`/`<igc-tree-grid>`/`<igc-hierarchical-grid>`/`<igc-pivot-grid>`.
-4. Register only the selected grid type and the components that the app uses. Do not use `defineAllComponents()`. Do not add bundles for possible future use.
-5. Do not guess deep import paths or APIs that this file does not verify. Search for them with the MCP tools.
-6. Use a fluid layout by default: `min-height: 0` + `flex`/`grid` sizing. Use fixed pixel heights only when they are explicitly required.
-7. To enable the sorting/filtering UI, set `allow-filtering="true"` on the grid and `sortable`/`filterable` per column.
-8. Fix root causes (missing theme/registration). Do not hide symptoms with fallback CSS.

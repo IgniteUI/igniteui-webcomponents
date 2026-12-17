@@ -278,7 +278,7 @@ cp -r node_modules/igniteui-webcomponents/skills/* .github/skills/
 Copy-Item -Recurse node_modules\igniteui-webcomponents\skills\* .github\skills\
 ```
 
-See the [AI agent skills guide](skills/README.md) for example prompts, supported workflows, and additional installation locations.
+See the [AI agent skills guide](skills/README.md) for example prompts and the skill directory of each agent.
 
 ### Agent documentation (llms.txt)
 
