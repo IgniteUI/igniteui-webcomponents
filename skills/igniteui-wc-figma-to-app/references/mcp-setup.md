@@ -8,12 +8,12 @@
 
 ## Overview
 
-| Server                                     | Purpose                                             | Verify with                                    |
-| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------- |
-| **Figma**                                  | Read artboard structure, screenshots, design tokens | Tool listed; configured URL (no call)          |
-| **Ignite UI CLI** (`igniteui-cli`)         | Component docs, API reference                       | `list_components`                              |
-| **Ignite UI Theming** (`igniteui-theming`) | Palette + component-level theming code              | `theming_detect_platform`                      |
-| **Playwright**                             | Browser automation, screenshots, DOM measurement    | `playwright_browser_navigate` to `about:blank` |
+| Server                                     | Purpose                                             | Verify with                           |
+| ------------------------------------------ | --------------------------------------------------- | ------------------------------------- |
+| **Figma**                                  | Read artboard structure, screenshots, design tokens | Tool listed; configured URL (no call) |
+| **Ignite UI CLI** (`igniteui-cli`)         | Component docs, API reference                       | `list_components`                     |
+| **Ignite UI Theming** (`igniteui-theming`) | Palette + component-level theming code              | `detect_platform`                     |
+| **Playwright**                             | Browser automation, screenshots, DOM measurement    | `browser_navigate` to `about:blank`   |
 
 > **Fast path for the two Ignite UI servers:** run `npx -y igniteui-cli ai-config` in the project root. It configures `igniteui-cli` **and** `igniteui-theming`, and copies the Agent Skills. It keeps the existing entries. Projects created with `npx igniteui-cli new --framework=webcomponents` already have both servers. They are in the config file of the assistant chosen with `--assistants` (`.mcp.json` by default). These projects usually need only the Figma and Playwright entries.
 
@@ -111,15 +111,15 @@ Without a token, asset extraction uses Tier 2/3, and the variant properties come
 
 ### Verifying Figma MCP
 
-Make sure that the Figma tools (`figma_get_metadata`, `figma_get_design_context`, …) are listed. Do not use a call only to verify the server, because View/Collab seats have very small quotas. Use the **configured URL** to identify the connected server (`127.0.0.1:3845` → desktop, `mcp.figma.com` → remote). See `figma-exploration.md` for how to drive each server.
+Make sure that the Figma tools (`get_metadata`, `get_design_context`, …) are listed. Do not use a call only to verify the server, because View/Collab seats have very small quotas. Use the **configured URL** to identify the connected server (`127.0.0.1:3845` → desktop, `mcp.figma.com` → remote). See `figma-exploration.md` for how to drive each server.
 
-> **Rate limits** (per seat; verify at https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/): View/Collab seats get up to 6 calls/month (20 on Starter). Dev/Full seats get 200/day on Starter and Professional, and 600/day on Organization and Enterprise, with per-minute caps of 10–20. To use less quota, use `figma_get_metadata` for structural discovery, and use `figma_get_design_context` only for target artboards.
+> **Rate limits** (per seat; verify at https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/): View/Collab seats get up to 6 calls/month (20 on Starter). Dev/Full seats get 200/day on Starter and Professional, and 600/day on Organization and Enterprise, with per-minute caps of 10–20. To use less quota, use `get_metadata` for structural discovery, and use `get_design_context` only for target artboards.
 
 ### Troubleshooting Figma MCP
 
 | Problem                               | Fix                                                                                                                       |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `figma_get_metadata` returns an error | Desktop: the Figma desktop app is closed, the server is not enabled in Dev Mode, or no file is open. Remote: sign in again through OAuth |
+| `get_metadata` returns an error | Desktop: the Figma desktop app is closed, the server is not enabled in Dev Mode, or no file is open. Remote: sign in again through OAuth |
 | Tools not available after config      | Restart the editor/IDE                                                                                                    |
 | `File not found`                      | Verify the Figma file URL and your access; `/design/` URLs only (not `/board/`, `/make/`)                                  |
 | Monthly/daily call quota exceeded     | A View/Collab seat allows 6 calls/month (20 on Starter). Use a Dev/Full seat, or the Figma REST API with a personal access token for metadata and assets |
@@ -200,8 +200,6 @@ Edit the configuration file of Claude Desktop:
 Ask your AI assistant: "List all available Ignite UI Web Components." When the server runs, the `list_components` tool returns the components for `framework: "webcomponents"`.
 <!-- /mcp-setup -->
 
-Tools that this skill uses: `list_components`, `get_doc`, `search_docs`, `search_api`, `get_api_reference`, `get_project_setup_guide`.
-
 ---
 
 ## 3. Ignite UI Theming MCP (`igniteui-theming`)
@@ -278,8 +276,6 @@ Edit the configuration file of Claude Desktop:
 Ask your AI assistant: "Detect which Ignite UI platform my project uses." When the server runs, it reads `package.json` and returns the platform, for example `webcomponents`.
 <!-- /mcp-setup -->
 
-Tools that this skill uses: `theming_detect_platform`, `theming_create_palette`, `theming_create_custom_palette`, `theming_create_typography`, `theming_create_elevations`, `theming_create_theme`, `theming_get_component_design_tokens`, `theming_create_component_theme`, `theming_get_color`, `theming_get_chart_series_colors`, `theming_set_size`, `theming_set_spacing`, `theming_set_roundness`, `theming_read_resource`.
-
 ---
 
 ## 4. Playwright MCP
@@ -324,14 +320,14 @@ claude mcp add playwright -- npx -y @playwright/mcp@latest
 
 ### Verifying Playwright MCP
 
-Ask: *"Navigate the browser to `about:blank`."* Make sure that `playwright_browser_navigate` opens the page without an error.
+Ask: *"Navigate the browser to `about:blank`."* Make sure that `browser_navigate` opens the page without an error.
 
 ### Troubleshooting Playwright MCP
 
 | Problem                                               | Fix                                                                                     |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Screenshots are blank                                 | Make sure the dev server is running (`npm start`; Vite defaults to port 5173)             |
-| Page resets to `about:blank` after resize             | Always re-navigate after `playwright_browser_resize`                                      |
+| Page resets to `about:blank` after resize             | Always re-navigate after `browser_resize`                                      |
 | `ERR_CONNECTION_REFUSED`                              | The dev server is not running, or the port differs from 5173                               |
 | `browser_evaluate` fails with *"Invalid input: expected string, received undefined"* | Pass code in the `function` parameter, not `script`                                        |
 | Selector returns `null` for something clearly visible | It is inside a shadow root — use the deep-query helper in `validation-patterns.md`         |

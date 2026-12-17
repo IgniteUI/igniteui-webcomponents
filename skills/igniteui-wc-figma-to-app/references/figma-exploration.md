@@ -8,14 +8,14 @@
 
 > **Rate-limit awareness:** Figma MCP limits depend on the **seat**, not only the plan (as published in September 2026; verify at https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/): **View/Collab seats** get up to 6 calls/month (20 on Starter). **Dev/Full seats** get 200/day (Starter, Professional) or 600/day (Organization, Enterprise), with 10–20/min.
 >
-> Estimated call budget for a 5-artboard design: `figma_get_metadata` ×2 + `figma_get_screenshot` ×5 + `figma_get_design_context` ×5 + `figma_get_variable_defs` ×1 per target page + `figma_get_code_connect_map` ×5 + `figma_get_libraries` ×1 = **~19 calls**. Retries and sparse-response follow-up calls increase this number. **Compare the estimate with the user's remaining quota before you start.**
+> Estimated call budget for a 5-artboard design: `get_metadata` ×2 + `get_screenshot` ×5 + `get_design_context` ×5 + `get_variable_defs` ×1 per target page + `get_code_connect_map` ×5 + `get_libraries` ×1 = **~19 calls**. Retries and sparse-response follow-up calls increase this number. **Compare the estimate with the user's remaining quota before you start.**
 >
 > On a View/Collab seat (6/month on Professional and above), possibly even one artboard does not fit. The Starter View/Collab limit (20/month) is sufficient for a small design with no retries. If the estimate does not fit, tell the user. Then suggest a Dev/Full seat, or the REST API with a personal access token for metadata and assets. Strategies:
-> 1. Call `figma_get_variable_defs` once per **target page**, not once per artboard. It returns the variables used inside the node that you pass, so one page-level call covers every artboard on that page.
-> 2. If the quota is small, give `figma_get_design_context` priority over additional screenshots.
+> 1. Call `get_variable_defs` once per **target page**, not once per artboard. It returns the variables used inside the node that you pass, so one page-level call covers every artboard on that page.
+> 2. If the quota is small, give `get_design_context` priority over additional screenshots.
 > 3. For large files, you can implement one artboard in each monthly budget cycle.
 >
-> Use `figma_get_metadata` first to find the structure at a low cost. Then call `figma_get_design_context` only for the artboards that you will implement.
+> Use `get_metadata` first to find the structure at a low cost. Then call `get_design_context` only for the artboards that you will implement.
 
 ## Before the First Call: Determine the Figma MCP Variant
 
@@ -46,11 +46,11 @@ List the pages, then get the artboard tree of each relevant page. The calls are 
 
 ```
 // Remote variant: fileKey and nodeId are both required
-figma_get_metadata({ fileKey: "<fileKey>", nodeId: "<pageId>" })
+get_metadata({ fileKey: "<fileKey>", nodeId: "<pageId>" })
 
 // Desktop variant: a nodeId from a page or frame link, or no arguments to use the current selection
-figma_get_metadata({ nodeId: "<pageId>" })
-figma_get_metadata({})
+get_metadata({ nodeId: "<pageId>" })
+get_metadata({})
 ```
 
 **Remote variant.** Choose the starting `nodeId` like this:
@@ -59,9 +59,9 @@ figma_get_metadata({})
 2. Otherwise, list the pages with the REST API when a token is available. It uses no MCP quota: `GET https://api.figma.com/v1/files/:fileKey?depth=1` returns `document.children[]` with each page's `id` and `name`.
 3. Otherwise, ask the user to copy the link to the page or a frame (right-click → **Copy link to selection**). Then take its `node-id`.
 
-If that node is a single frame and not a page, the response covers only the subtree of that frame. To see its sibling artboards, get the page's `id` (step 2 or 3), and call `figma_get_metadata` again with it. Repeat for each page that looks relevant.
+If that node is a single frame and not a page, the response covers only the subtree of that frame. To see its sibling artboards, get the page's `id` (step 2 or 3), and call `get_metadata` again with it. Repeat for each page that looks relevant.
 
-**Desktop variant.** The user must have the file open in the desktop app. If you have a link to the page or a frame, pass its `nodeId` and check the response. Otherwise, ask the user to open the relevant page and select its top-level frames (or the page in the Layers panel). Then call `figma_get_metadata({})`. Repeat for each relevant page, and wait for confirmation each time.
+**Desktop variant.** The user must have the file open in the desktop app. If you have a link to the page or a frame, pass its `nodeId` and check the response. Otherwise, ask the user to open the relevant page and select its top-level frames (or the page in the Layers panel). Then call `get_metadata({})`. Repeat for each relevant page, and wait for confirmation each time.
 
 ## 1b: Select Target Artboards
 
@@ -80,7 +80,7 @@ Wait for confirmation before you continue.
 
 For each target artboard:
 
-1. **Remote variant:** call `figma_get_screenshot({ fileKey: "<fileKey>", nodeId: "<artboardId>", maxDimension: 2048 })`. **Desktop variant:** call `figma_get_screenshot({ nodeId: "<artboardId>" })` and check that the image shows the requested artboard. If it does not, or you have no node ID, ask the user to select the artboard. Wait for confirmation, then call `figma_get_screenshot({})`. Do **not** batch selection-based calls.
+1. **Remote variant:** call `get_screenshot({ fileKey: "<fileKey>", nodeId: "<artboardId>", maxDimension: 2048 })`. **Desktop variant:** call `get_screenshot({ nodeId: "<artboardId>" })` and check that the image shows the requested artboard. If it does not, or you have no node ID, ask the user to select the artboard. Wait for confirmation, then call `get_screenshot({})`. Do **not** batch selection-based calls.
 2. **Save each screenshot to disk** (for example, `.figma-reference/<artboard-name>.png`). Phase 5 compares against these files. If the tool returns a URL, download it immediately, because the URL is short-lived. The tool can return the image inline, and you possibly cannot write it to disk. In that case, export the node through the REST API when a token is available (`GET /v1/images/:fileKey?ids=<nodeId>&format=png&scale=2`, see `asset-extraction.md`). If you have no token, keep the image in context for Phase 5.
 
    Record `{ artboardName, nodeId, file, width, height }`.
@@ -95,14 +95,14 @@ If screenshots are missing, capture them again. On the remote server, use the `n
 
 ## 1d: Extract Design Context
 
-> **Output format:** `figma_get_design_context` returns **React + Tailwind CSS reference code**, not structured Web Components metadata. Do **not** copy that code into the project. Read the JSX to extract the information below. Asset URLs in the output (localhost on the desktop server, https on the remote server) are short-lived previews. Do **not** use them as final assets (see Phase 1h and `references/asset-extraction.md`).
+> **Output format:** `get_design_context` returns **React + Tailwind CSS reference code**, not structured Web Components metadata. Do **not** copy that code into the project. Read the JSX to extract the information below. Asset URLs in the output (localhost on the desktop server, https on the remote server) are short-lived previews. Do **not** use them as final assets (see Phase 1h and `references/asset-extraction.md`).
 
 For **each** target artboard:
 
 1. On the remote variant, pass `fileKey` and `nodeId`. On the desktop variant, pass the `nodeId` and check the response, or use the selection instead (see [Before the First Call](#before-the-first-call-determine-the-figma-mcp-variant)).
 2. Call:
    ```
-   figma_get_design_context({
+   get_design_context({
      fileKey: "<fileKey>",     // remote variant only
      nodeId: "<artboardId>",   // both variants (desktop: check the response)
    })
@@ -125,15 +125,15 @@ For **each** target artboard:
 
 ## 1e: Extract Design Tokens
 
-> `figma_get_variable_defs` returns the variables and styles **used inside the node you pass** (or the current selection), not every variable in the file. Call it **once per target page**, with the page's node ID. One call covers every target artboard on the page, so you do not use a call for each artboard. If the targets are on two pages, call it twice.
+> `get_variable_defs` returns the variables and styles **used inside the node you pass** (or the current selection), not every variable in the file. Call it **once per target page**, with the page's node ID. One call covers every target artboard on the page, so you do not use a call for each artboard. If the targets are on two pages, call it twice.
 
 ```
 // Remote variant
-figma_get_variable_defs({ fileKey: "<fileKey>", nodeId: "<pageId>" })
+get_variable_defs({ fileKey: "<fileKey>", nodeId: "<pageId>" })
 
 // Desktop variant: the page's nodeId (check the response), or select the page and pass nothing
-figma_get_variable_defs({ nodeId: "<pageId>" })
-figma_get_variable_defs({})
+get_variable_defs({ nodeId: "<pageId>" })
+get_variable_defs({})
 ```
 
 The response contains a map of variable names to values, for example:
@@ -152,12 +152,12 @@ Files without variables are normal for Tier C designs. For these files, the colo
 
 Read [design-provenance.md](design-provenance.md) in full.
 
-1. Call `figma_get_libraries` **once per file**, if the connected server has it. The subscribed library names (`Indigo.Design UI Kit for Material`, `Material 3 Design Kit`, `shadcn/ui`, an in-house library) are the fastest provenance signal.
+1. Call `get_libraries` **once per file**, if the connected server has it. The subscribed library names (`Indigo.Design UI Kit for Material`, `Material 3 Design Kit`, `shadcn/ui`, an in-house library) are the fastest provenance signal.
 2. Check for Code Connect mappings:
 
    ```
-   figma_get_code_connect_map({ fileKey: "<fileKey>", nodeId: "<artboardId>" })      // remote variant
-   figma_get_code_connect_map({ nodeId: "<artboardId>" })                            // desktop variant
+   get_code_connect_map({ fileKey: "<fileKey>", nodeId: "<artboardId>" })      // remote variant
+   get_code_connect_map({ nodeId: "<artboardId>" })                            // desktop variant
    ```
 
    Mappings are strong evidence of a component's **role and props**. They can point to **another library** (for example, a shadcn kit connected to `@/components/ui/button`). Never copy their imports or tags. The target is always Ignite UI for Web Components.
@@ -217,8 +217,8 @@ From the decomposition tables, identify every layer that is a **static image ass
 | Tier | Method | When to use |
 | ---- | ------ | ----------- |
 | **1** | REST API `/v1/files/:key/images` (Method A) or `/v1/images/:key` (Method B) | `FILE_KEY` **and** `FIGMA_TOKEN` available — always the highest fidelity |
-| **2** | Download the asset URLs from `figma_get_design_context` (localhost on desktop, https on remote), or `figma_download_assets` on remote | No REST access; the design context returned asset URLs |
-| **3** | `figma_get_screenshot` per node (`nodeId`, or the selection on desktop) | No REST access and no asset URL for this node |
+| **2** | Download the asset URLs from `get_design_context` (localhost on desktop, https on remote), or `download_assets` on remote | No REST access; the design context returned asset URLs |
+| **3** | `get_screenshot` per node (`nodeId`, or the selection on desktop) | No REST access and no asset URL for this node |
 | **4** | CSS gradient/color placeholder with `// TODO` comment | Only for confirmed pure-color fills — never as a shortcut |
 
 Save assets in the project's static directory. In a CLI-scaffolded Vite project, this is `src/assets/images/` and `src/assets/icons/` (`vite-plugin-static-copy` copies them to the build output). In a stock Vite app, this is `public/`. Use the directory that the project already uses.

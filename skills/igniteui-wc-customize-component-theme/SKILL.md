@@ -171,7 +171,11 @@ create_component_theme({
 has its own theme. For example, the date picker contains a calendar, a flat button and an
 input group. Call `get_component_design_tokens` for the parent component, read the related
 themes and the scope selectors in the response, and call `create_component_theme` for each
-inner component with the selector of the parent.
+inner component with the selector of the parent. A composed component is the exception: its
+response says "This is a composed component", and its theme derives the inner themes. Theme
+only the parent. The grids (`grid`, `tree-grid`, `hierarchical-grid`, `pivot-grid` and
+`grid-excel-style-filtering`) are composed. Grid Lite (`grid-lite`) is not: also theme its
+`checkbox` and `chip`.
 
 ## Size, Spacing and Roundness
 
