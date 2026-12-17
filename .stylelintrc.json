@@ -1,6 +1,6 @@
 {
   "extends": ["stylelint-config-standard-scss"],
-  "plugins": ["stylelint-scss", "@stylistic/stylelint-plugin"],
+  "plugins": ["@stylistic/stylelint-plugin"],
   "rules": {
     "at-rule-disallowed-list": [
       "debug",

@@ -45,8 +45,8 @@ const ORDERS: [pattern: string, name: RegExp][] = [
 ];
 
 describe('Color name properties', () => {
-  it('names every 8-bit color with the words in the order of the pattern', () => {
-    fc.assert(
+  it('names every 8-bit color with the words in the order of the pattern', async () => {
+    await fc.assert(
       fc.property(rgb, fc.constantFrom(...ORDERS), (color, [pattern, name]) => {
         expect(
           formatColorName(color as RGB, {
@@ -58,8 +58,8 @@ describe('Color name properties', () => {
     );
   });
 
-  it('names a color with equal channels black, white or a gray', () => {
-    fc.assert(
+  it('names a color with equal channels black, white or a gray', async () => {
+    await fc.assert(
       fc.property(byte, (channel) => {
         expect(formatColorName([channel, channel, channel], strings)).to.match(
           /^(?:(?:very )?(?:dark|light) )?gray$|^black$|^white$/

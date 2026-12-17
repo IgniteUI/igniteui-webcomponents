@@ -301,8 +301,8 @@ function runPreview(single: boolean, confirm: boolean, ops: Op[]): void {
 }
 
 describe('Combo selection properties', () => {
-  it('keeps unique values, one record for each value and one order, with value in sync', () => {
-    fc.assert(
+  it('keeps unique values, one record for each value and one order, with value in sync', async () => {
+    await fc.assert(
       fc.property(
         fc.boolean(),
         fc.boolean(),
@@ -312,8 +312,8 @@ describe('Combo selection properties', () => {
     );
   });
 
-  it('previews the values that each change makes, in both selection modes', () => {
-    fc.assert(
+  it('previews the values that each change makes, in both selection modes', async () => {
+    await fc.assert(
       fc.property(
         fc.boolean(),
         fc.boolean(),

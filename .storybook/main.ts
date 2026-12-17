@@ -9,6 +9,7 @@ const config: StorybookConfig = {
   ],
   core: {
     builder: '@storybook/builder-vite',
+    disableTelemetry: true,
   },
   framework: {
     name: '@storybook/web-components-vite',

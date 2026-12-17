@@ -11,8 +11,8 @@ const chroma = fc.double({ min: 0, max: 0.5, noNaN: true });
 const hue = fc.double({ min: 0, max: 359.999, noNaN: true });
 
 describe('OKLCH gamut properties', () => {
-  it('cuts a chroma back into the sRGB gamut, never up', () => {
-    fc.assert(
+  it('cuts a chroma back into the sRGB gamut, never up', async () => {
+    await fc.assert(
       fc.property(lightness, chroma, hue, (l, c, h) => {
         const cut = gamutChroma([l, c, h]);
         const rgb = converter.oklch.rgb([l, cut, h]);
@@ -25,8 +25,8 @@ describe('OKLCH gamut properties', () => {
     );
   });
 
-  it('cuts a chroma back into the display-p3 gamut, never up, and never below sRGB', () => {
-    fc.assert(
+  it('cuts a chroma back into the display-p3 gamut, never up, and never below sRGB', async () => {
+    await fc.assert(
       fc.property(lightness, chroma, hue, (l, c, h) => {
         const cut = gamutChroma([l, c, h], 'display-p3');
         const p3 = converter.rgb.p3(converter.oklch.rgb([l, cut, h]));
@@ -40,8 +40,8 @@ describe('OKLCH gamut properties', () => {
     );
   });
 
-  it('keeps the chroma of every 8-bit color', () => {
-    fc.assert(
+  it('keeps the chroma of every 8-bit color', async () => {
+    await fc.assert(
       fc.property(byte, byte, byte, (r, g, b) => {
         const [l, c, h] = converter.rgb.oklch([r, g, b]);
         expect(gamutChroma([l, c, h])).to.be.closeTo(c, 1e-9);
@@ -49,8 +49,8 @@ describe('OKLCH gamut properties', () => {
     );
   });
 
-  it('converts an 8-bit color to OKLCH and back', () => {
-    fc.assert(
+  it('converts an 8-bit color to OKLCH and back', async () => {
+    await fc.assert(
       fc.property(byte, byte, byte, (r, g, b) => {
         const back = converter.oklch.rgb(converter.rgb.oklch([r, g, b]));
         expectCloseTo(back, [r, g, b], 1e-6);

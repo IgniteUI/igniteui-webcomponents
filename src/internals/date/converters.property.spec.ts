@@ -6,8 +6,8 @@ import { convertToDateRange, isValidDate } from './converters.js';
 const end = fc.option(anyValidDate, { nil: null });
 
 describe('Date converter properties', () => {
-  it('a range of ISO strings converts back to its dates, with their time', () => {
-    fc.assert(
+  it('a range of ISO strings converts back to its dates, with their time', async () => {
+    await fc.assert(
       fc.property(end, end, (start, finish) => {
         const range = convertToDateRange(
           JSON.stringify({
@@ -26,8 +26,8 @@ describe('Date converter properties', () => {
     );
   });
 
-  it('any string gives null or a range of valid dates', () => {
-    fc.assert(
+  it('any string gives null or a range of valid dates', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.string({ unit: 'grapheme' }), fc.json()),
         (text) => {

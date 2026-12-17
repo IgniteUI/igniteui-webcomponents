@@ -1,5 +1,5 @@
 import { fixture, fixtureCleanup } from '@open-wc/testing';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { TemplateResult } from 'lit';
 
 /**

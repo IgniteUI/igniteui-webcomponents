@@ -21,6 +21,8 @@
 /out-tsc/
 
 storybook-static
+# Written by every Storybook dev or build run, also with telemetry off
+.storybook/storybook.lock
 
 *.css.ts
 

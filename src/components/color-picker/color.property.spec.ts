@@ -79,8 +79,8 @@ describe('Color properties', () => {
   const ctx = getContext();
 
   describe('Color converters', () => {
-    it('round-trips integer channels through hex exactly', () => {
-      fc.assert(
+    it('round-trips integer channels through hex exactly', async () => {
+      await fc.assert(
         fc.property(bytes, (value) => {
           const hex = converter.rgb.hex(value);
 
@@ -90,8 +90,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('round-trips through HSL and HSV', () => {
-      fc.assert(
+    it('round-trips through HSL and HSV', async () => {
+      await fc.assert(
         fc.property(rgb, (value) => {
           expectCloseTo(
             converter.hsl.rgb(converter.rgb.hsl(value)),
@@ -107,8 +107,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('converts HSL to the same color directly and through HSV', () => {
-      fc.assert(
+    it('converts HSL to the same color directly and through HSV', async () => {
+      await fc.assert(
         fc.property(hsl, (value) => {
           expectCloseTo(
             converter.hsv.rgb(converter.hsl.hsv(value)),
@@ -119,8 +119,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('converts an HSV hue the same after any number of full turns', () => {
-      fc.assert(
+    it('converts an HSV hue the same after any number of full turns', async () => {
+      await fc.assert(
         fc.property(
           hsv,
           fc.integer({ min: -5, max: 5 }),
@@ -135,8 +135,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('keeps each converted channel in range', () => {
-      fc.assert(
+    it('keeps each converted channel in range', async () => {
+      await fc.assert(
         fc.property(rgb, hsl, (rgbValue, hslValue) => {
           expectInRange(converter.rgb.hsl(rgbValue), [360, 100, 100]);
           expectInRange(converter.rgb.hsv(rgbValue), [360, 100, 100]);
@@ -157,8 +157,8 @@ describe('Color properties', () => {
       fc.integer({ min: 0, max: 3599 }).map((h) => h / 10)
     );
 
-    it('gives every color a copy inside a gamut, clamped within a step and else with its lightness and hue', () => {
-      fc.assert(
+    it('gives every color a copy inside a gamut, clamped within a step and else with its lightness and hue', async () => {
+      await fc.assert(
         fc.property(oklch, gamut, ([l, c, h], target) => {
           const rgb = converter.oklch.rgb([l, c, h]);
           const channels = target === 'srgb' ? rgb : converter.rgb.p3(rgb);
@@ -190,8 +190,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('keeps a color inside a gamut', () => {
-      fc.assert(
+    it('keeps a color inside a gamut', async () => {
+      await fc.assert(
         fc.property(rgb, (value) => {
           expectCloseTo(toGamut(value as RGB, 'srgb'), value, EPSILON);
           expectCloseTo(
@@ -205,8 +205,8 @@ describe('Color properties', () => {
   });
 
   describe('Color parsing', () => {
-    it('never throws and returns channels in range for any string', () => {
-      fc.assert(
+    it('never throws and returns channels in range for any string', async () => {
+      await fc.assert(
         fc.property(colorString, (value) => {
           const { value: channels, alpha: a } = parseColor(value, ctx);
 
@@ -216,8 +216,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('returns opaque black for a string that is not a color', () => {
-      fc.assert(
+    it('returns opaque black for a string that is not a color', async () => {
+      await fc.assert(
         fc.property(colorString, (value) => {
           fc.pre(!isValidColor(normalizeColor(value), ctx));
 
@@ -230,11 +230,11 @@ describe('Color properties', () => {
       );
     });
 
-    it('keeps any `color(srgb)` color, also with channels outside 0-1', () => {
+    it('keeps any `color(srgb)` color, also with channels outside 0-1', async () => {
       // A channel outside 0-1 is outside the sRGB gamut, and stays there.
       const unit = fc.integer({ min: -500, max: 1500 }).map((v) => v / 1000);
 
-      fc.assert(
+      await fc.assert(
         fc.property(fc.tuple(unit, unit, unit), alpha, (channels, a) => {
           const [r, g, b] = channels;
           const parsed = parseColor(`color(srgb ${r} ${g} ${b} / ${a})`, ctx);
@@ -249,7 +249,7 @@ describe('Color properties', () => {
       );
     });
 
-    it('parses any color outside the legacy syntax into sRGB', () => {
+    it('parses any color outside the legacy syntax into sRGB', async () => {
       const unit = fc.integer({ min: 0, max: 1000 }).map((v) => v / 1000);
       const modernColor = fc.oneof(
         fc
@@ -283,7 +283,7 @@ describe('Color properties', () => {
           .map(([space, ...values]) => `color(${space} ${values.join(' ')})`)
       );
 
-      fc.assert(
+      await fc.assert(
         fc.property(modernColor, (value) => {
           const model = ColorModel.parse(value);
 
@@ -293,7 +293,7 @@ describe('Color properties', () => {
       );
     });
 
-    it('parses the string of a color model back to the same color', () => {
+    it('parses the string of a color model back to the same color', async () => {
       const tolerance: Record<ColorFormat, number> = {
         hex: 0.5,
         rgb: 0.5,
@@ -303,7 +303,7 @@ describe('Color properties', () => {
         oklch: hasSpecOklab() ? 1 : 1.5,
       };
 
-      fc.assert(
+      await fc.assert(
         fc.property(
           rgb,
           alpha,
@@ -321,10 +321,10 @@ describe('Color properties', () => {
       );
     });
 
-    it('gives an 8-bit color back from its oklch string', () => {
+    it('gives an 8-bit color back from its oklch string', async () => {
       const tolerance = hasSpecOklab() ? 0 : 1;
 
-      fc.assert(
+      await fc.assert(
         fc.property(bytes, (value) => {
           const text = new ColorModel(value).asString('oklch');
           const back = ColorModel.parse(text).toRGB().map(Math.round);
@@ -336,8 +336,8 @@ describe('Color properties', () => {
   });
 
   describe('Color model', () => {
-    it('keeps every color space in range for any sequence of writes', () => {
-      fc.assert(
+    it('keeps every color space in range for any sequence of writes', async () => {
+      await fc.assert(
         fc.property(fc.array(operation, { maxLength: 10 }), (operations) => {
           const model = ColorModel.default();
 
@@ -358,10 +358,10 @@ describe('Color properties', () => {
       );
     });
 
-    it('keeps both gamuts in range for any sequence of display-p3 and sRGB writes', () => {
+    it('keeps both gamuts in range for any sequence of display-p3 and sRGB writes', async () => {
       const p3Write = fc.tuple(number, number, number);
 
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.array(fc.oneof(p3Write, fc.constant(null)), { maxLength: 8 }),
           (writes) => {
@@ -387,7 +387,7 @@ describe('Color properties', () => {
       );
     });
 
-    it('keeps a color for a write of its sRGB copy, and not the other way', () => {
+    it('keeps a color for a write of its sRGB copy, and not the other way', async () => {
       const wide = fc
         .tuple(
           fc.integer({ min: 1, max: 99 }),
@@ -396,7 +396,7 @@ describe('Color properties', () => {
         )
         .map(([l, c, h]) => new ColorModel(converter.oklch.rgb([l, c, h])));
 
-      fc.assert(
+      await fc.assert(
         fc.property(wide, (color) => {
           const copy = new ColorModel(color.toRGB());
 
@@ -408,8 +408,8 @@ describe('Color properties', () => {
       );
     });
 
-    it('keeps a clone equal to its source', () => {
-      fc.assert(
+    it('keeps a clone equal to its source', async () => {
+      await fc.assert(
         fc.property(rgb, alpha, (value, a) => {
           const model = new ColorModel(value as RGB, a);
 

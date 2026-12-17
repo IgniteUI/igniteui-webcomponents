@@ -212,8 +212,8 @@ function runKeys(
 
 describe('Commit session', () => {
   describe('Properties', () => {
-    it('keeps the commit rules for any sequence of actions', () => {
-      fc.assert(
+    it('keeps the commit rules for any sequence of actions', async () => {
+      await fc.assert(
         fc.property(
           valueArb,
           policyArb,
@@ -223,8 +223,8 @@ describe('Commit session', () => {
       );
     });
 
-    it('keeps the range key rules for any sequence of actions', () => {
-      fc.assert(
+    it('keeps the range key rules for any sequence of actions', async () => {
+      await fc.assert(
         fc.property(
           valueArb,
           policyArb,

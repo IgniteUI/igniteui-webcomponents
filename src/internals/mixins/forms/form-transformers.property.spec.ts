@@ -21,8 +21,8 @@ function isMalformed(text: string): boolean {
 }
 
 describe('Form transformer properties', () => {
-  it('a JSON attribute writes the value that it holds', () => {
-    fc.assert(
+  it('a JSON attribute writes the value that it holds', async () => {
+    await fc.assert(
       fc.property(fc.jsonValue({ stringUnit: 'grapheme' }), (value) => {
         const text = JSON.stringify(value);
         expect(read(text)).to.eql(JSON.parse(text));
@@ -30,8 +30,8 @@ describe('Form transformer properties', () => {
     );
   });
 
-  it('a malformed attribute writes nothing', () => {
-    fc.assert(
+  it('a malformed attribute writes nothing', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: 'grapheme', minLength: 1 }).filter(isMalformed),
         (text) => {
@@ -46,8 +46,8 @@ describe('Form transformer properties', () => {
     expect(read(null)).to.eql([]);
   });
 
-  it('the form data has one entry for each item, in order, under the name', () => {
-    fc.assert(
+  it('the form data has one entry for each item, in order, under the name', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: 'grapheme', minLength: 1 }),
         fc.array(fc.string({ unit: 'grapheme' }), { minLength: 1 }),
@@ -58,8 +58,8 @@ describe('Form transformer properties', () => {
     );
   });
 
-  it('no items or no name gives no form data', () => {
-    fc.assert(
+  it('no items or no name gives no form data', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: 'grapheme' }),
         fc.array(fc.string({ unit: 'grapheme' })),

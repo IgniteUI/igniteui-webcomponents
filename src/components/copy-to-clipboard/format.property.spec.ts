@@ -23,16 +23,16 @@ describe('Copy to clipboard text format', () => {
   describe('plain', () => {
     const plain = (value: string) => formatCopiedText(value, 'plain');
 
-    it('is idempotent', () => {
-      fc.assert(
+    it('is idempotent', async () => {
+      await fc.assert(
         fc.property(text, (value) => {
           expect(plain(plain(value))).to.equal(plain(value));
         })
       );
     });
 
-    it('keeps the other characters in their order', () => {
-      fc.assert(
+    it('keeps the other characters in their order', async () => {
+      await fc.assert(
         fc.property(text, (value) => {
           expect(withoutWhitespace(plain(value))).to.equal(
             withoutWhitespace(value)
@@ -41,8 +41,8 @@ describe('Copy to clipboard text format', () => {
       );
     });
 
-    it('leaves only single spaces and single line breaks, trimmed', () => {
-      fc.assert(
+    it('leaves only single spaces and single line breaks, trimmed', async () => {
+      await fc.assert(
         fc.property(text, (value) => {
           const result = plain(value);
 
@@ -56,16 +56,16 @@ describe('Copy to clipboard text format', () => {
   describe('preserve', () => {
     const preserve = (value: string) => formatCopiedText(value, 'preserve');
 
-    it('is idempotent', () => {
-      fc.assert(
+    it('is idempotent', async () => {
+      await fc.assert(
         fc.property(text, (value) => {
           expect(preserve(preserve(value))).to.equal(preserve(value));
         })
       );
     });
 
-    it('removes only the leading and trailing line breaks', () => {
-      fc.assert(
+    it('removes only the leading and trailing line breaks', async () => {
+      await fc.assert(
         fc.property(text, (value) => {
           const result = preserve(value);
 

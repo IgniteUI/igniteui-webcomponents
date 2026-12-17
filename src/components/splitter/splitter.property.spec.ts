@@ -35,8 +35,8 @@ describe('Size properties', () => {
     );
   });
 
-  it('accepts only sizes that CSS accepts as a flex basis', () => {
-    fc.assert(
+  it('accepts only sizes that CSS accepts as a flex basis', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), lengthLike), (value) => {
         splitter.startSize = value;
         const size = splitter.startSize!;
@@ -47,8 +47,8 @@ describe('Size properties', () => {
     );
   });
 
-  it('accepts every non-negative length, and a percentage up to 100', () => {
-    fc.assert(
+  it('accepts every non-negative length, and a percentage up to 100', async () => {
+    await fc.assert(
       fc.property(validLength, (value) => {
         splitter.startSize = ` ${value} `;
         expect(splitter.startSize).to.equal(value);
@@ -56,8 +56,8 @@ describe('Size properties', () => {
     );
   });
 
-  it('validates the constraints as the sizes', () => {
-    fc.assert(
+  it('validates the constraints as the sizes', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), lengthLike, validLength), (value) => {
         splitter.startSize = value;
         splitter.startMinSize = value;

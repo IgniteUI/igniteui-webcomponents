@@ -44,8 +44,8 @@ const selection: fc.Arbitrary<Date[]> = fc.oneof(
 
 describe('Picker value shape properties', () => {
   describe('Range value shape properties', () => {
-    it('normalize is idempotent', () => {
-      fc.assert(
+    it('normalize is idempotent', async () => {
+      await fc.assert(
         fc.property(range, (value) => {
           const once = normalizeRange(value);
           expect(normalizeRange(once)).to.equal(once);
@@ -53,8 +53,8 @@ describe('Picker value shape properties', () => {
       );
     });
 
-    it('normalize gives null or a range in order of time', () => {
-      fc.assert(
+    it('normalize gives null or a range in order of time', async () => {
+      await fc.assert(
         fc.property(range, (value) => {
           const result = normalizeRange(value);
 
@@ -71,18 +71,18 @@ describe('Picker value shape properties', () => {
       );
     });
 
-    it('normalize keeps the dates and their time', () => {
-      fc.assert(
+    it('normalize keeps the dates and their time', async () => {
+      await fc.assert(
         fc.property(range, (value) => {
           expect(timesOf(normalizeRange(value))).to.eql(timesOf(value));
         })
       );
     });
 
-    it('an attribute string is normalized like the range of its dates', () => {
+    it('an attribute string is normalized like the range of its dates', async () => {
       const isoEnd = fc.option(anyValidDate, { nil: null });
 
-      fc.assert(
+      await fc.assert(
         fc.property(isoEnd, isoEnd, (start, finish) => {
           const text = JSON.stringify({
             start: start?.toISOString() ?? null,
@@ -96,8 +96,8 @@ describe('Picker value shape properties', () => {
       );
     });
 
-    it('a complete range goes to the calendar and back unchanged', () => {
-      fc.assert(
+    it('a complete range goes to the calendar and back unchanged', async () => {
+      await fc.assert(
         fc.property(date, date, (a, b) => {
           const value = normalizeRange({
             start: CalendarDay.from(a).native,
@@ -111,8 +111,8 @@ describe('Picker value shape properties', () => {
       );
     });
 
-    it('a calendar selection comes back as its first and last date', () => {
-      fc.assert(
+    it('a calendar selection comes back as its first and last date', async () => {
+      await fc.assert(
         fc.property(selection, (dates) => {
           const value = rangeShape.fromCalendar(dates);
           const ends = dates.length > 1 ? [dates[0], dates.at(-1)] : dates;

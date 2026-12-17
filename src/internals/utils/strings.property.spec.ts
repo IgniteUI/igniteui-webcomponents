@@ -12,8 +12,8 @@ import {
 const text = fc.string({ unit: 'grapheme', maxLength: 40 });
 
 describe('String utilities properties', () => {
-  it('toKebabCase is idempotent and gives lowercase words', () => {
-    fc.assert(
+  it('toKebabCase is idempotent and gives lowercase words', async () => {
+    await fc.assert(
       fc.property(text, (value) => {
         const kebab = toKebabCase(value);
 
@@ -23,17 +23,17 @@ describe('String utilities properties', () => {
     );
   });
 
-  it('formatString leaves a template without specifiers unchanged', () => {
+  it('formatString leaves a template without specifiers unchanged', async () => {
     const template = text.filter((value) => !/{\d+}/.test(value));
 
-    fc.assert(
+    await fc.assert(
       fc.property(template, fc.array(fc.anything()), (value, params) => {
         expect(formatString(value, ...params)).to.equal(value);
       })
     );
   });
 
-  it('formatString replaces each specifier that has a parameter', () => {
+  it('formatString replaces each specifier that has a parameter', async () => {
     const pieces = fc.array(
       fc.oneof(
         text.filter((value) => !/[{}]/.test(value)),
@@ -43,7 +43,7 @@ describe('String utilities properties', () => {
     );
     const params = fc.array(fc.string({ maxLength: 5 }), { maxLength: 4 });
 
-    fc.assert(
+    await fc.assert(
       fc.property(pieces, params, (parts, values) => {
         const expected = parts
           .map((part) => {
@@ -59,8 +59,8 @@ describe('String utilities properties', () => {
     );
   });
 
-  it('nanoid returns ids of the given size from its alphabet', () => {
-    fc.assert(
+  it('nanoid returns ids of the given size from its alphabet', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.nat(100), { maxLength: 20 }), (sizes) => {
         for (const size of sizes) {
           expect(nanoid(size)).to.match(new RegExp(`^[A-Za-z0-9_-]{${size}}$`));
@@ -69,8 +69,8 @@ describe('String utilities properties', () => {
     );
   });
 
-  it('createIdGenerator never repeats an id', () => {
-    fc.assert(
+  it('createIdGenerator never repeats an id', async () => {
+    await fc.assert(
       fc.property(text, fc.nat(200), (prefix, count) => {
         const next = createIdGenerator(prefix);
         const ids = new Set(Array.from({ length: count }, next));
