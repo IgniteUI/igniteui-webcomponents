@@ -1,12 +1,15 @@
 import type { Ref } from 'lit/directives/ref.js';
 import { isElement } from '#internals/utils/dom.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import type { AnimationReferenceMetadata } from './types.js';
 
 const LISTENER_OPTIONS = { once: true } as const;
 
-export function getPrefersReducedMotion(): boolean {
+/** Whether the user asks for reduced motion in the window of `node`. */
+export function getPrefersReducedMotion(node?: Node): boolean {
   return (
-    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    windowOf(node)?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
+    false
   );
 }
 
@@ -47,26 +50,38 @@ class AnimationController {
    * Cancels all animations on the target, then plays the keyframes.
    * The cancel must stay synchronous: an await before it lets an animation
    * started earlier in the same tick run to completion.
+   * Resolves `true` when the animation finishes and `signal` is not aborted.
    */
   public async playExclusive(
-    animation: AnimationReferenceMetadata
+    animation: AnimationReferenceMetadata,
+    signal?: AbortSignal
   ): Promise<boolean> {
+    if (signal?.aborted) {
+      return false;
+    }
+
     this.cancelAll();
 
-    const event = await this.play(animation);
-    return event.type === 'finish';
+    const event = await this.play(animation, signal);
+    return event.type === 'finish' && !signal?.aborted;
   }
 
-  /** Plays the keyframes. Reduced motion sets the duration to 0. */
+  /**
+   * Plays the keyframes. Reduced motion sets the duration to 0. An abort of
+   * `signal` cancels the animation.
+   */
   public async play(
-    animation: AnimationReferenceMetadata
+    animation: AnimationReferenceMetadata,
+    signal?: AbortSignal
   ): Promise<AnimationPlaybackEvent> {
     const { steps, options } = animation;
-    const duration = getPrefersReducedMotion() ? 0 : (options?.duration ?? 0);
+    const duration = getPrefersReducedMotion(this._target)
+      ? 0
+      : (options?.duration ?? 0);
 
-    if (
-      !(Number.isFinite(duration) && Number.isFinite(options?.iterations ?? 1))
-    ) {
+    if (!(
+      Number.isFinite(duration) && Number.isFinite(options?.iterations ?? 1)
+    )) {
       throw new Error('Promise-based animations must be finite.');
     }
 
@@ -76,8 +91,20 @@ class AnimationController {
         duration,
       });
 
-      player.addEventListener('cancel', resolve, LISTENER_OPTIONS);
-      player.addEventListener('finish', resolve, LISTENER_OPTIONS);
+      const cancel = () => player.cancel();
+      const settle = (event: AnimationPlaybackEvent) => {
+        signal?.removeEventListener('abort', cancel);
+        resolve(event);
+      };
+
+      player.addEventListener('cancel', settle, LISTENER_OPTIONS);
+      player.addEventListener('finish', settle, LISTENER_OPTIONS);
+
+      if (signal?.aborted) {
+        cancel();
+      } else {
+        signal?.addEventListener('abort', cancel, LISTENER_OPTIONS);
+      }
     });
   }
 

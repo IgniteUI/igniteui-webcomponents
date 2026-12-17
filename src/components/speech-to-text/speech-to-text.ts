@@ -1,5 +1,14 @@
-import { html, LitElement, type PropertyValues } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import {
+  type ISpeechToTextResourceStrings,
+  SpeechToTextResourceStringsEN,
+} from 'igniteui-i18n-core';
+import {
+  html,
+  LitElement,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit';
+import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import {
   ariaBindings,
@@ -11,9 +20,9 @@ import {
   escapeKey,
 } from '#internals/controllers/key-bindings.js';
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import type { I18nControllerConfig } from '#internals/i18n/i18n-controller.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
@@ -26,10 +35,6 @@ import IgcIconButtonComponent from '../button/icon-button.js';
 import IgcIconComponent from '../icon/icon.js';
 import type { IconButtonVariant } from '../types.js';
 import IgcVisuallyHiddenComponent from '../visually-hidden/visually-hidden.js';
-import {
-  type ISpeechToTextResourceStrings,
-  SpeechToTextResourceStringsEN,
-} from './i18n.js';
 import { SpeechToTextProviderError } from './provider-error.js';
 import { WebSpeechProvider } from './providers/web-speech.js';
 import { styles as shared } from './themes/shared/speech-to-text.common.css.js';
@@ -123,19 +128,25 @@ const ERROR_STRINGS = {
  * @fires igcError - Emitted when the provider reports an error or cannot start.
  * @fires igcStateChange - Emitted when the user, the provider or the silence timeout changes the lifecycle state. Method calls and property changes do not emit it.
  *
+ * @cssstate idle - Set while no session is active.
+ * @cssstate starting - Set while the provider starts. The microphone permission prompt can be open.
+ * @cssstate listening - Set while the provider captures and transcribes audio.
+ * @cssstate stopping - Set while the provider sends its last results, or an aborted start settles.
+ * @cssstate unsupported - Set while the provider cannot run in the current environment.
+ *
  * @csspart button - The trigger button.
  * @csspart indicator - The ring that pulses around the button while the component listens.
  *
  * @cssproperty --indicator-color - The color of the listening indicator.
  */
 export default class IgcSpeechToTextComponent extends I18nMixin(
-  EventEmitterMixin<IgcSpeechToTextComponentEventMap, Constructor<LitElement>>(
+  EventEmitterMixin<IgcSpeechToTextComponentEventMap>(
     HostAriaMixin(LitElement)
   ),
   i18n
 ) {
   public static readonly tagName = 'igc-speech-to-text';
-  public static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -156,9 +167,14 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   //#region Internal state and properties
 
   private readonly _internals = addInternalsController(this);
-  private readonly _silenceTimer = createTimer(() =>
-    this._end('silence', { emit: true })
+  private readonly _silenceTimer = createTimer(
+    () => this._end('silence', { emit: true }),
+    0,
+    this
   );
+
+  @query('igc-icon-button')
+  private readonly _button?: IgcIconButtonComponent;
 
   private _defaultProvider?: WebSpeechProvider;
   private _session?: Session;
@@ -289,6 +305,13 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   }
 
   //#region Lit lifecycle methods
+
+  protected override firstUpdated(): void {
+    // The host does not take the focus, so native `autofocus` skips it.
+    if (this.autofocus) {
+      this.focus();
+    }
+  }
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -469,7 +492,8 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     try {
       await provider.start(
         { lang, continuous, interimResults, maxAlternatives },
-        this._createListener(session)
+        this._createListener(session),
+        this
       );
     } catch (error) {
       if (this._session === session) {
@@ -577,9 +601,25 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     }
   }
 
+  /* alternateName: focusComponent */
+  /** Sets focus on the button. A disabled component does not take the focus. */
+  public override focus(options?: FocusOptions): void {
+    if (!this.disabled) {
+      this._button?.focus(options);
+      deferFocus(this, options);
+    }
+  }
+
+  /* alternateName: blurComponent */
+  /** Removes focus from the button. */
+  public override blur(): void {
+    cancelDeferredFocus(this);
+    this._button?.blur();
+  }
+
   //#endregion
 
-  protected override render() {
+  protected override render(): TemplateResult {
     const { supported, resourceStrings: strings } = this;
     let label = strings.speech_to_text_stop;
 

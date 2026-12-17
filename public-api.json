@@ -21,11 +21,21 @@
     "ChatTemplateRenderer",
     "ChipResourceStringsEN",
     "ColorFormat",
+    "ColorPanelView",
     "ColorPickerMode",
+    "ColorPickerResourceStringsEN",
+    "ColorPickerSelectionCommit",
+    "ComboCloseTrigger",
+    "ComboFilteringMode",
+    "ComboGroupHeaderContext",
+    "ComboGroupHeaderTemplate",
     "ComboItemTemplate",
     "ComboResourceStringsEN",
+    "ComboSelectionCommit",
     "ComboTemplateProps",
     "ContentOrientation",
+    "CopyToClipboardFormat",
+    "CopyToClipboardResourceStringsEN",
     "CustomDateRange",
     "DatePart",
     "DatePartDeltas",
@@ -34,6 +44,7 @@
     "DateRangePickerResourceStringsEN",
     "DateRangeType",
     "DateRangeValue",
+    "DialogResourceStringsEN",
     "DividerType",
     "ExpansionPanelIndicatorPosition",
     "FileInputResourceStringsEN",
@@ -44,11 +55,17 @@
     "ICarouselResourceStrings",
     "IChatResourceStrings",
     "IChipResourceStrings",
+    "IColorPickerResourceStrings",
     "IComboResourceStrings",
+    "ICopyToClipboardResourceStrings",
     "IDatePickerResourceStrings",
     "IDateRangePickerResourceStrings",
+    "IDialogResourceStrings",
     "IFileInputResourceStrings",
     "ISpeechToTextResourceStrings",
+    "ISplitterResourceStrings",
+    "ITileResourceStrings",
+    "ITooltipResourceStrings",
     "ITreeResourceStrings",
     "IconButtonVariant",
     "IconMeta",
@@ -82,6 +99,7 @@
     "IgcChatDraftMessage",
     "IgcChatMessage",
     "IgcChatMessageAttachment",
+    "IgcChatMessageLink",
     "IgcChatMessageReaction",
     "IgcChatOptions",
     "IgcChatResourceStringEN",
@@ -93,11 +111,20 @@
     "IgcChipComponentEventMap",
     "IgcCircularGradientComponent",
     "IgcCircularProgressComponent",
+    "IgcColorPanelComponent",
+    "IgcColorPanelComponentEventMap",
     "IgcColorPickerComponent",
     "IgcColorPickerComponentEventMap",
+    "IgcColorSwatchComponent",
+    "IgcColorSwatchGroupComponent",
     "IgcComboChangeEventArgs",
+    "IgcComboClosingEventArgs",
     "IgcComboComponent",
     "IgcComboComponentEventMap",
+    "IgcComboSearchInputEventArgs",
+    "IgcCopyToClipboardComponent",
+    "IgcCopyToClipboardComponentEventMap",
+    "IgcCopyToClipboardEventArgs",
     "IgcDatePickerComponent",
     "IgcDatePickerComponentEventMap",
     "IgcDateRangePickerComponent",
@@ -151,6 +178,8 @@
     "IgcSelectGroupComponent",
     "IgcSelectHeaderComponent",
     "IgcSelectItemComponent",
+    "IgcSelectedRangeChangeEventArgs",
+    "IgcSkeletonComponent",
     "IgcSliderComponent",
     "IgcSliderComponentEventMap",
     "IgcSliderLabelComponent",
@@ -169,6 +198,7 @@
     "IgcSwitchComponent",
     "IgcSwitchComponentEventMap",
     "IgcTabComponent",
+    "IgcTabComponentEventMap",
     "IgcTabsComponent",
     "IgcTabsComponentEventMap",
     "IgcTextareaComponent",
@@ -190,17 +220,24 @@
     "IgcVirtualScrollComponentEventMap",
     "InputType",
     "LinearProgressLabelAlign",
+    "ListNavigation",
     "MaskInputValueMode",
     "NavDrawerPosition",
     "NotificationPositioning",
     "PickerMode",
     "PopoverPlacement",
     "PopoverScrollStrategy",
+    "PredefinedRangeKey",
+    "QrCodeCopyFormat",
+    "QrCodeCopyOptions",
     "QrCodeExportFormat",
     "QrCodeExportOptions",
+    "QrCornerDotStyle",
     "QrCornerSquareStyle",
     "QrDotStyle",
     "QrErrorCorrectionLevel",
+    "QrGradient",
+    "QrLogoShape",
     "RangeTextSelectMode",
     "RegisterIconOptions",
     "SelectionRangeDirection",
@@ -218,6 +255,7 @@
     "SpeechToTextResultEventArgs",
     "SpeechToTextState",
     "SplitterOrientation",
+    "SplitterResourceStringsEN",
     "StepperOrientation",
     "StepperStepType",
     "StepperTitlePosition",
@@ -225,12 +263,16 @@
     "StyleVariant",
     "TabsActivation",
     "TabsAlignment",
+    "TabsHeaderPosition",
     "TextareaResize",
     "Theme",
     "ThemeVariant",
     "TileManagerDragMode",
     "TileManagerResizeMode",
+    "TileResourceStringsEN",
     "ToggleLabelPosition",
+    "TooltipRect",
+    "TooltipResourceStringsEN",
     "TreeResourceStringsEN",
     "TreeSelection",
     "VirtualScrollDataRequest",
@@ -420,9 +462,12 @@
         "disabled": "boolean",
         "download": "string | undefined",
         "href": "string | undefined",
+        "name": "string | undefined",
         "rel": "string | undefined",
+        "selected": "boolean",
         "target": "'_blank' | '_parent' | '_self' | '_top' | undefined",
         "type": "'button' | 'reset' | 'submit'",
+        "value": "string | undefined",
         "variant": "ButtonVariant ('contained' | 'fab' | 'flat' | 'outlined')"
       },
       "properties": {
@@ -433,15 +478,20 @@
         "download": "string | undefined",
         "form": "readonly HTMLFormElement | null",
         "href": "string | undefined",
+        "name": "string | undefined",
         "rel": "string | undefined",
+        "selected": "boolean",
         "static formAssociated": "readonly boolean",
         "static tagName": "readonly string",
         "target": "'_blank' | '_parent' | '_self' | '_top' | undefined",
         "type": "'button' | 'reset' | 'submit'",
+        "value": "string | undefined",
         "variant": "ButtonVariant ('contained' | 'fab' | 'flat' | 'outlined')"
       },
       "methods": {
+        "blur": "() => void",
         "click": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "static register": "() => void"
       },
       "events": {},
@@ -460,21 +510,36 @@
       "attributes": {
         "alignment": "ContentOrientation ('horizontal' | 'vertical')",
         "disabled": "boolean",
+        "invalid": "boolean",
+        "name": "string",
         "selected-items": "string[]",
-        "selectedItems": "string[]",
-        "selection": "ButtonGroupSelection ('multiple' | 'single' | 'single-required')"
+        "selection": "ButtonGroupSelection ('multiple' | 'single' | 'single-required')",
+        "value": "string[]"
       },
       "properties": {
         "alignment": "ContentOrientation ('horizontal' | 'vertical')",
+        "defaultValue": "string[]",
         "disabled": "boolean",
+        "form": "readonly HTMLFormElement | null",
+        "invalid": "boolean",
+        "name": "string",
         "selectedItems": "string[]",
         "selection": "ButtonGroupSelection ('multiple' | 'single' | 'single-required')",
-        "static tagName": "readonly string"
+        "static formAssociated": "readonly boolean",
+        "static tagName": "readonly string",
+        "validationMessage": "readonly string",
+        "validity": "readonly ValidityState",
+        "value": "string[]",
+        "willValidate": "readonly boolean"
       },
       "methods": {
+        "checkValidity": "() => boolean",
+        "reportValidity": "() => boolean",
+        "setCustomValidity": "(message: string) => void",
         "static register": "() => void"
       },
       "events": {
+        "igcChange": "unknown",
         "igcDeselect": "unknown",
         "igcSelect": "unknown"
       },
@@ -513,7 +578,7 @@
         "hideOutsideDays": "boolean",
         "locale": "string",
         "orientation": "ContentOrientation ('horizontal' | 'vertical')",
-        "resourceStrings": "TGet",
+        "resourceStrings": "IgcCalendarResourceStrings & Required<ICalendarResourceStrings>",
         "selection": "CalendarSelection ('multiple' | 'range' | 'single')",
         "showWeekNumbers": "boolean",
         "specialDates": "DateRangeDescriptor[] | undefined",
@@ -560,11 +625,13 @@
         "navigation",
         "navigation-button",
         "navigation-buttons",
+        "picker-dates",
         "preview",
         "range",
         "selected",
         "single",
         "special",
+        "vertical",
         "week-number",
         "week-number-inner",
         "weekend",
@@ -680,12 +747,12 @@
         "disable-pause-on-interaction": "boolean",
         "hide-indicators": "boolean",
         "hide-navigation": "boolean",
-        "indicators-label-format": "unknown",
+        "indicators-label-format": "string",
         "indicators-orientation": "CarouselIndicatorsOrientation ('end' | 'start')",
         "interval": "number | undefined",
         "locale": "string",
         "maximum-indicators-count": "number",
-        "slides-label-format": "unknown",
+        "slides-label-format": "string",
         "vertical": "boolean"
       },
       "properties": {
@@ -695,21 +762,23 @@
         "disablePauseOnInteraction": "boolean",
         "hideIndicators": "boolean",
         "hideNavigation": "boolean",
-        "indicatorsLabelFormat": "unknown",
+        "indicatorsLabelFormat": "string",
         "indicatorsOrientation": "CarouselIndicatorsOrientation ('end' | 'start')",
         "interval": "number | undefined",
         "isPaused": "readonly boolean",
         "isPlaying": "readonly boolean",
         "locale": "string",
         "maximumIndicatorsCount": "number",
-        "resourceStrings": "TGet",
+        "resourceStrings": "Required<ICarouselResourceStrings>",
         "slides": "readonly IgcCarouselSlideComponent[]",
-        "slidesLabelFormat": "unknown",
+        "slidesLabelFormat": "string",
         "static tagName": "readonly string",
         "total": "readonly number",
         "vertical": "boolean"
       },
       "methods": {
+        "blur": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "next": "() => Promise<boolean>",
         "pause": "() => void",
         "play": "() => void",
@@ -731,6 +800,9 @@
       "cssParts": [
         "active",
         "dot",
+        "inactive",
+        "indicator",
+        "indicators",
         "label",
         "navigation",
         "next",
@@ -803,15 +875,19 @@
     },
     "igc-chat": {
       "class": "IgcChatComponent",
-      "attributes": {},
+      "attributes": {
+        "locale": "string"
+      },
       "properties": {
         "draftMessage": "IgcChatDraftMessage",
+        "locale": "string",
         "messages": "IgcChatMessage[]",
         "options": "IgcChatOptions | undefined",
         "resourceStrings": "IgcChatResourceStrings & IChatResourceStrings",
         "static tagName": "readonly string"
       },
       "methods": {
+        "focusInput": "(options?: FocusOptions) => Promise<void>",
         "scrollToMessage": "(messageId: string) => void",
         "static register": "() => void"
       },
@@ -826,6 +902,7 @@
         "igcInputFocus": "unknown",
         "igcMessageCreated": "unknown",
         "igcMessageReact": "unknown",
+        "igcNavigate": "unknown",
         "igcTypingChange": "unknown"
       },
       "slots": [
@@ -891,14 +968,7 @@
       "methods": {
         "static register": "() => void"
       },
-      "events": {
-        "igcAttachmentDrag": "unknown",
-        "igcAttachmentDrop": "unknown",
-        "igcInputBlur": "unknown",
-        "igcInputChange": "unknown",
-        "igcInputFocus": "unknown",
-        "igcTypingChange": "unknown"
-      },
+      "events": {},
       "slots": [],
       "cssParts": [
         "actions-container",
@@ -977,11 +1047,16 @@
       ],
       "cssParts": [
         "base",
+        "checked",
         "control",
+        "focused",
+        "indeterminate",
         "indicator",
         "label"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-chip": {
       "class": "IgcChipComponent",
@@ -999,13 +1074,15 @@
         "locale": "string",
         "outlined": "boolean",
         "removable": "boolean",
-        "resourceStrings": "TGet",
+        "resourceStrings": "Required<IChipResourceStrings>",
         "selectable": "boolean",
         "selected": "boolean",
         "static tagName": "readonly string",
         "variant": "StyleVariant | undefined ('danger' | 'info' | 'primary' | 'success' | 'warning' | undefined)"
       },
       "methods": {
+        "blur": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "static register": "() => void"
       },
       "events": {
@@ -1082,7 +1159,10 @@
         "gradient"
       ],
       "cssParts": [
+        "base",
+        "counter",
         "fill",
+        "fraction",
         "gradient_end",
         "gradient_start",
         "indeterminate",
@@ -1093,36 +1173,112 @@
       ],
       "cssProperties": []
     },
+    "igc-color-panel": {
+      "class": "IgcColorPanelComponent",
+      "attributes": {
+        "active-view": "ColorPanelView ('gradient' | 'swatches')",
+        "contrast-against": "string",
+        "format": "ColorFormat ('hex' | 'hsl' | 'oklch' | 'rgb')",
+        "hide-formats": "boolean",
+        "locale": "string",
+        "show-alpha": "boolean",
+        "value": "string",
+        "views": "string"
+      },
+      "properties": {
+        "activeView": "ColorPanelView ('gradient' | 'swatches')",
+        "contrastAgainst": "string",
+        "contrastRatio": "readonly number | null",
+        "format": "ColorFormat ('hex' | 'hsl' | 'oklch' | 'rgb')",
+        "hideFormats": "boolean",
+        "locale": "string",
+        "resourceStrings": "Required<IColorPickerResourceStrings>",
+        "showAlpha": "boolean",
+        "static tagName": "readonly string",
+        "swatches": "string[]",
+        "value": "string",
+        "views": "string"
+      },
+      "methods": {
+        "static register": "() => void",
+        "valueAs": "(format: ColorFormat) => string"
+      },
+      "events": {
+        "igcChange": "unknown",
+        "igcInput": "unknown"
+      },
+      "slots": [
+        ""
+      ],
+      "cssParts": [
+        "active",
+        "alpha",
+        "alpha-input",
+        "alpha-row",
+        "base",
+        "buttons",
+        "contrast",
+        "contrast-mark",
+        "contrast-ratio",
+        "copy",
+        "dragging",
+        "eye-dropper",
+        "fail",
+        "format-select",
+        "hue",
+        "inputs-row",
+        "main-row",
+        "marker",
+        "pass",
+        "picker-canvas",
+        "selected",
+        "swatch",
+        "swatches",
+        "view-button",
+        "view-switcher"
+      ],
+      "cssProperties": []
+    },
     "igc-color-picker": {
       "class": "IgcColorPickerComponent",
       "attributes": {
+        "active-view": "ColorPanelView ('gradient' | 'swatches')",
+        "contrast-against": "string",
         "disabled": "boolean",
-        "format": "ColorFormat ('hex' | 'hsl' | 'rgb')",
+        "format": "ColorFormat ('hex' | 'hsl' | 'oklch' | 'rgb')",
         "hide-formats": "boolean",
         "invalid": "boolean",
         "label": "string | undefined",
+        "locale": "string",
         "mode": "ColorPickerMode ('default' | 'input')",
         "name": "string",
         "open": "boolean",
         "required": "boolean",
         "scroll-strategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selection-commit": "ColorPickerSelectionCommit ('confirm' | 'immediate')",
         "show-alpha": "boolean",
-        "value": "string"
+        "value": "string",
+        "views": "string"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "activeView": "ColorPanelView ('gradient' | 'swatches')",
+        "contrastAgainst": "string",
+        "contrastRatio": "readonly number | null",
+        "defaultValue": "string",
         "disabled": "boolean",
-        "emitEvent": "<\n    K extends keyof ToggleEventMap,\n    D extends UnpackCustomEvent<ToggleEventMap[K]>,\n  >(\n    event: K,\n    eventInitDict?: CustomEventInit<D>\n  ) => boolean",
         "form": "readonly HTMLFormElement | null",
-        "format": "ColorFormat ('hex' | 'hsl' | 'rgb')",
+        "format": "ColorFormat ('hex' | 'hsl' | 'oklch' | 'rgb')",
         "hideFormats": "boolean",
         "invalid": "boolean",
         "label": "string | undefined",
+        "locale": "string",
         "mode": "ColorPickerMode ('default' | 'input')",
         "name": "string",
         "open": "boolean",
         "required": "boolean",
+        "resourceStrings": "Required<IColorPickerResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selectionCommit": "ColorPickerSelectionCommit ('confirm' | 'immediate')",
         "showAlpha": "boolean",
         "static formAssociated": "readonly boolean",
         "static tagName": "readonly string",
@@ -1130,16 +1286,21 @@
         "validationMessage": "readonly string",
         "validity": "readonly ValidityState",
         "value": "string",
+        "views": "string",
         "willValidate": "readonly boolean"
       },
       "methods": {
+        "blur": "() => void",
         "checkValidity": "() => boolean",
+        "clear": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "hide": "() => Promise<boolean>",
         "reportValidity": "() => boolean",
         "setCustomValidity": "(message: string) => void",
         "show": "() => Promise<boolean>",
         "static register": "() => void",
-        "toggle": "() => Promise<boolean>"
+        "toggle": "() => Promise<boolean>",
+        "valueAs": "(format: ColorFormat) => string"
       },
       "events": {
         "igcChange": "unknown",
@@ -1150,27 +1311,100 @@
         "igcOpening": "unknown"
       },
       "slots": [
+        "",
+        "clear-icon",
         "custom-error",
+        "footer",
         "helper-text",
         "invalid",
         "value-missing"
       ],
       "cssParts": [
+        "actions",
+        "active",
         "alpha",
+        "alpha-input",
         "alpha-row",
         "anchor",
+        "apply-button",
         "buttons",
+        "cancel-button",
+        "clear-icon",
+        "color-picker",
+        "contrast",
+        "contrast-mark",
+        "contrast-ratio",
         "copy",
+        "dragging",
         "empty",
         "eye-dropper",
+        "fail",
+        "field",
+        "footer",
         "format-select",
         "hue",
+        "input",
+        "input-mode",
         "inputs-row",
         "label",
         "main-row",
+        "marker",
+        "native-input",
+        "pass",
         "picker",
+        "picker-canvas",
+        "prefix",
+        "preview",
+        "preview-current",
+        "preview-initial",
+        "selected",
+        "suffix",
         "swatch",
-        "swatches"
+        "swatches",
+        "view-button",
+        "view-switcher"
+      ],
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
+    },
+    "igc-color-swatch": {
+      "class": "IgcColorSwatchComponent",
+      "attributes": {
+        "color": "string | undefined",
+        "label": "string | undefined"
+      },
+      "properties": {
+        "color": "string | undefined",
+        "label": "string | undefined",
+        "static tagName": "readonly string"
+      },
+      "methods": {
+        "static register": "() => void"
+      },
+      "events": {},
+      "slots": [],
+      "cssParts": [
+        "base"
+      ],
+      "cssProperties": []
+    },
+    "igc-color-swatch-group": {
+      "class": "IgcColorSwatchGroupComponent",
+      "attributes": {},
+      "properties": {
+        "static tagName": "readonly string"
+      },
+      "methods": {
+        "static register": "() => void"
+      },
+      "events": {},
+      "slots": [
+        "",
+        "label"
+      ],
+      "cssParts": [
+        "label"
       ],
       "cssProperties": []
     },
@@ -1183,12 +1417,14 @@
         "disable-clear": "boolean",
         "disable-filtering": "boolean",
         "disabled": "boolean",
-        "display-key": "unknown",
+        "display-key": "Keys<T> | undefined",
         "filtering-options": "FilteringOptions<T>",
         "group-key": "Keys<T> | string | undefined",
-        "group-sorting": "\"asc\" | \"desc\" | \"none\" ('asc' | 'desc' | 'none')",
+        "group-selection": "boolean",
+        "group-sorting": "'asc' | 'desc' | 'none'",
         "invalid": "boolean",
         "label": "string | undefined",
+        "loading": "boolean",
         "locale": "string",
         "name": "string",
         "open": "boolean",
@@ -1197,7 +1433,10 @@
         "placeholder-search": "string",
         "required": "boolean",
         "scroll-strategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selection-commit": "ComboSelectionCommit ('confirm' | 'immediate')",
+        "show-select-all": "boolean",
         "single-select": "boolean",
+        "total-item-count": "number | undefined",
         "value": "ComboValue<T>[]",
         "value-key": "Keys<T> | undefined"
       },
@@ -1206,33 +1445,38 @@
         "autofocusList": "boolean",
         "caseSensitiveIcon": "boolean",
         "data": "T[]",
-        "defaultValue": "unknown",
+        "defaultValue": "ComboValue<T>[]",
         "disableClear": "boolean",
         "disabled": "boolean",
         "disableFiltering": "boolean",
-        "displayKey": "unknown",
-        "emitEvent": "<\n    K extends keyof ToggleEventMap,\n    D extends UnpackCustomEvent<ToggleEventMap[K]>,\n  >(\n    event: K,\n    eventInitDict?: CustomEventInit<D>\n  ) => boolean",
+        "displayKey": "Keys<T> | undefined",
         "filteringOptions": "FilteringOptions<T>",
         "form": "readonly HTMLFormElement | null",
-        "groupHeaderTemplate": "ComboItemTemplate<T>",
+        "groupHeaderTemplate": "ComboGroupHeaderTemplate<T>",
         "groupKey": "Keys<T> | string | undefined",
-        "groupSorting": "\"asc\" | \"desc\" | \"none\" ('asc' | 'desc' | 'none')",
+        "groupSelection": "boolean",
+        "groupSorting": "'asc' | 'desc' | 'none'",
         "invalid": "boolean",
         "itemTemplate": "ComboItemTemplate<T>",
         "label": "string | undefined",
+        "loading": "boolean",
         "locale": "string",
         "name": "string",
         "open": "boolean",
         "outlined": "boolean",
+        "pendingValue": "readonly ComboValue<T>[]",
         "placeholder": "string | undefined",
         "placeholderSearch": "string",
         "required": "boolean",
-        "resourceStrings": "TGet",
+        "resourceStrings": "Required<IComboResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
         "selection": "readonly T[]",
+        "selectionCommit": "ComboSelectionCommit ('confirm' | 'immediate')",
+        "showSelectAll": "boolean",
         "singleSelect": "boolean",
         "static formAssociated": "readonly boolean",
         "static tagName": "readonly string",
+        "totalItemCount": "number | undefined",
         "validationMessage": "readonly string",
         "validity": "readonly ValidityState",
         "value": "ComboValue<T>[]",
@@ -1241,12 +1485,16 @@
       },
       "methods": {
         "blur": "() => void",
+        "cancelSelection": "() => void",
         "checkValidity": "() => boolean",
+        "commitSelection": "() => void",
         "deselect": "(items?: Item<T> | Item<T>[]) => void",
+        "deselectAllItems": "(ignoreFilter?: boolean) => void",
         "focus": "(options?: FocusOptions) => void",
         "hide": "() => Promise<boolean>",
         "reportValidity": "() => boolean",
         "select": "(items?: Item<T> | Item<T>[]) => void",
+        "selectAllItems": "(ignoreFilter?: boolean) => void",
         "setCustomValidity": "(message: string) => void",
         "show": "() => Promise<boolean>",
         "static register": "() => void",
@@ -1256,8 +1504,11 @@
         "igcChange": "unknown",
         "igcClosed": "unknown",
         "igcClosing": "unknown",
+        "igcDataRequest": "unknown",
         "igcOpened": "unknown",
-        "igcOpening": "unknown"
+        "igcOpening": "unknown",
+        "igcPendingChange": "unknown",
+        "igcSearchInput": "unknown"
       },
       "slots": [
         "clear-icon",
@@ -1267,34 +1518,83 @@
         "header",
         "helper-text",
         "invalid",
+        "loading",
         "prefix",
         "suffix",
         "toggle-icon",
         "value-missing"
       ],
       "cssParts": [
+        "actions",
         "active",
+        "apply-button",
+        "cancel-button",
         "case-icon",
         "checkbox",
         "checkbox-indicator",
         "checked",
         "clear-icon",
         "empty",
+        "filled",
+        "filter-input",
         "footer",
         "group-header",
         "header",
         "helper-text",
+        "indeterminate",
         "input",
         "item",
         "label",
         "list",
         "list-wrapper",
+        "loading",
         "native-input",
+        "placeholder",
         "prefix",
         "search-input",
+        "select-all",
         "selected",
         "suffix",
         "toggle-icon"
+      ],
+      "cssProperties": [
+        "--ig-combo-item-indent",
+        "--ig-helper-min-lines",
+        "--ig-skeleton-border-radius",
+        "--ig-skeleton-shape-color"
+      ]
+    },
+    "igc-copy-to-clipboard": {
+      "class": "IgcCopyToClipboardComponent",
+      "attributes": {
+        "disable-interaction": "boolean",
+        "format": "CopyToClipboardFormat ('plain' | 'preserve')",
+        "locale": "string"
+      },
+      "properties": {
+        "disableInteraction": "boolean",
+        "format": "CopyToClipboardFormat ('plain' | 'preserve')",
+        "locale": "string",
+        "resourceStrings": "Required<ICopyToClipboardResourceStrings>",
+        "static tagName": "readonly string"
+      },
+      "methods": {
+        "blur": "() => void",
+        "copy": "() => Promise<IgcCopyToClipboardEventArgs>",
+        "focus": "(options?: FocusOptions) => void",
+        "static register": "() => void"
+      },
+      "events": {
+        "igcCopy": "unknown"
+      },
+      "slots": [
+        "",
+        "copy-icon",
+        "error-icon",
+        "success-icon"
+      ],
+      "cssParts": [
+        "button"
       ],
       "cssProperties": []
     },
@@ -1333,11 +1633,10 @@
       },
       "properties": {
         "activeDate": "Date",
-        "defaultValue": "unknown",
+        "defaultValue": "Date | null",
         "disabled": "boolean",
         "disabledDates": "DateRangeDescriptor[]",
         "displayFormat": "string",
-        "emitEvent": "<\n    K extends keyof ToggleEventMap,\n    D extends UnpackCustomEvent<ToggleEventMap[K]>,\n  >(\n    event: K,\n    eventInitDict?: CustomEventInit<D>\n  ) => boolean",
         "form": "readonly HTMLFormElement | null",
         "headerOrientation": "CalendarHeaderOrientation ('horizontal' | 'vertical')",
         "hideHeader": "boolean",
@@ -1360,7 +1659,7 @@
         "prompt": "string",
         "readOnly": "boolean",
         "required": "boolean",
-        "resourceStrings": "IgcCalendarResourceStrings &\n    DatePickerResourceStringsType",
+        "resourceStrings": "IgcCalendarResourceStrings & Required<IDatePickerResourceStrings> & Required<ICalendarResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
         "selectionEnd": "readonly number",
         "selectionStart": "readonly number",
@@ -1376,8 +1675,10 @@
         "willValidate": "readonly boolean"
       },
       "methods": {
+        "blur": "() => void",
         "checkValidity": "() => boolean",
         "clear": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "hide": "() => Promise<boolean>",
         "reportValidity": "() => boolean",
         "select": "() => void",
@@ -1421,6 +1722,7 @@
         "calendar-icon",
         "calendar-icon-open",
         "calendar-label",
+        "calendar-label-inner",
         "clear-icon",
         "container",
         "current",
@@ -1429,8 +1731,10 @@
         "days-row",
         "days-view",
         "days-view-container",
+        "dialog-base",
         "disabled",
         "first",
+        "footer",
         "header",
         "header-date",
         "header-title",
@@ -1443,6 +1747,7 @@
         "month",
         "month-inner",
         "months-navigation",
+        "months-row",
         "months-view",
         "navigation",
         "navigation-button",
@@ -1454,6 +1759,7 @@
         "single",
         "special",
         "suffix",
+        "title",
         "week-number",
         "week-number-inner",
         "weekend",
@@ -1461,9 +1767,12 @@
         "year-inner",
         "years-navigation",
         "years-range",
+        "years-row",
         "years-view"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-date-range-picker": {
       "class": "IgcDateRangePickerComponent",
@@ -1497,6 +1806,7 @@
         "readonly": "boolean",
         "required": "boolean",
         "scroll-strategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selected-range": "string | null",
         "show-week-numbers": "boolean",
         "use-predefined-ranges": "boolean",
         "use-two-inputs": "boolean",
@@ -1508,11 +1818,10 @@
       "properties": {
         "activeDate": "Date",
         "customRanges": "CustomDateRange[]",
-        "defaultValue": "unknown",
+        "defaultValue": "DateRangeValue | null",
         "disabled": "boolean",
         "disabledDates": "DateRangeDescriptor[]",
         "displayFormat": "string",
-        "emitEvent": "<\n    K extends keyof ToggleEventMap,\n    D extends UnpackCustomEvent<ToggleEventMap[K]>,\n  >(\n    event: K,\n    eventInitDict?: CustomEventInit<D>\n  ) => boolean",
         "form": "readonly HTMLFormElement | null",
         "headerOrientation": "CalendarHeaderOrientation ('horizontal' | 'vertical')",
         "hideHeader": "boolean",
@@ -1536,11 +1845,13 @@
         "placeholder": "string",
         "placeholderEnd": "string",
         "placeholderStart": "string",
+        "predefinedRanges": "PredefinedRangeKey[]",
         "prompt": "string",
         "readOnly": "boolean",
         "required": "boolean",
-        "resourceStrings": "IgcDateRangePickerResourceStrings &\n    DateRangePickerResourceStringsType",
+        "resourceStrings": "IgcDateRangePickerResourceStrings & Required<IDateRangePickerResourceStrings> & Required<ICalendarResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
+        "selectedRange": "string | null",
         "showWeekNumbers": "boolean",
         "specialDates": "DateRangeDescriptor[]",
         "static formAssociated": "readonly boolean",
@@ -1555,8 +1866,10 @@
         "willValidate": "readonly boolean"
       },
       "methods": {
+        "blur": "() => void",
         "checkValidity": "() => boolean",
         "clear": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "hide": "() => Promise<boolean>",
         "reportValidity": "() => boolean",
         "select": "(value: DateRangeValue | null) => void",
@@ -1571,7 +1884,8 @@
         "igcClosing": "unknown",
         "igcInput": "unknown",
         "igcOpened": "unknown",
-        "igcOpening": "unknown"
+        "igcOpening": "unknown",
+        "igcSelectedRangeChange": "unknown"
       },
       "slots": [
         "actions",
@@ -1611,6 +1925,7 @@
         "calendar-icon-open-start",
         "calendar-icon-start",
         "calendar-label",
+        "calendar-label-inner",
         "clear-icon",
         "clear-icon-end",
         "clear-icon-start",
@@ -1620,8 +1935,10 @@
         "days-row",
         "days-view",
         "days-view-container",
+        "dialog-base",
         "disabled",
         "first",
+        "footer",
         "header",
         "header-date",
         "header-title",
@@ -1629,11 +1946,13 @@
         "hidden",
         "inactive",
         "input",
+        "inputs",
         "label",
         "last",
         "month",
         "month-inner",
         "months-navigation",
+        "months-row",
         "months-view",
         "navigation",
         "navigation-button",
@@ -1647,6 +1966,7 @@
         "single",
         "special",
         "suffix",
+        "title",
         "week-number",
         "week-number-inner",
         "weekend",
@@ -1654,9 +1974,12 @@
         "year-inner",
         "years-navigation",
         "years-range",
+        "years-row",
         "years-view"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-date-time-input": {
       "class": "IgcDateTimeInputComponent",
@@ -1675,13 +1998,12 @@
         "placeholder": "string",
         "prompt": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "spin-loop": "boolean",
         "value": "Date | null"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "Date | null",
         "disabled": "boolean",
         "displayFormat": "string",
         "form": "readonly HTMLFormElement | null",
@@ -1706,14 +2028,13 @@
         "static tagName": "readonly string",
         "validationMessage": "readonly string",
         "validity": "readonly ValidityState",
-        "value": "T | null",
+        "value": "Date | null",
         "willValidate": "readonly boolean"
       },
       "methods": {
         "blur": "() => void",
         "checkValidity": "() => boolean",
         "clear": "() => void",
-        "emitEvent": "(name: string, init?: CustomEventInit) => boolean",
         "focus": "(options?: FocusOptions) => void",
         "hasDateParts": "() => boolean",
         "hasTimeParts": "() => boolean",
@@ -1742,13 +2063,23 @@
       ],
       "cssParts": [
         "container",
+        "end",
+        "filled",
+        "filler",
         "helper-text",
         "input",
         "label",
+        "labelled",
+        "notch",
         "prefix",
-        "suffix"
+        "prefixed",
+        "start",
+        "suffix",
+        "suffixed"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-days-view": {
       "class": "IgcDaysViewComponent",
@@ -1762,7 +2093,7 @@
         "show-week-numbers": "boolean",
         "value": "Date | null",
         "values": "Date[]",
-        "week-day-format": "'long' | 'short' | 'narrow' ('long' | 'narrow' | 'short')",
+        "week-day-format": "'long' | 'short' | 'narrow'",
         "week-start": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "properties": {
@@ -1773,14 +2104,14 @@
         "hideTrailingDays": "boolean",
         "locale": "string",
         "rangePreviewDate": "Date | undefined",
-        "resourceStrings": "TGet",
+        "resourceStrings": "IgcCalendarResourceStrings & Required<ICalendarResourceStrings>",
         "selection": "CalendarSelection ('multiple' | 'range' | 'single')",
         "showWeekNumbers": "boolean",
         "specialDates": "DateRangeDescriptor[] | undefined",
         "static tagName": "readonly string",
         "value": "Date | null",
         "values": "Date[]",
-        "weekDayFormat": "'long' | 'short' | 'narrow' ('long' | 'narrow' | 'short')",
+        "weekDayFormat": "'long' | 'short' | 'narrow'",
         "weekStart": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "methods": {
@@ -1807,6 +2138,7 @@
         "close-on-outside-click": "boolean",
         "hide-default-action": "boolean",
         "keep-open-on-escape": "boolean",
+        "locale": "string",
         "open": "boolean",
         "title": "string"
       },
@@ -1814,7 +2146,9 @@
         "closeOnOutsideClick": "boolean",
         "hideDefaultAction": "boolean",
         "keepOpenOnEscape": "boolean",
+        "locale": "string",
         "open": "boolean",
+        "resourceStrings": "Required<IDialogResourceStrings>",
         "returnValue": "string | undefined",
         "static tagName": "readonly string",
         "title": "string"
@@ -1836,12 +2170,12 @@
         "title"
       ],
       "cssParts": [
-        "animating",
-        "backdrop",
         "base",
         "content",
+        "footed",
         "footer",
-        "title"
+        "title",
+        "titled"
       ],
       "cssProperties": []
     },
@@ -1883,7 +2217,6 @@
       },
       "properties": {
         "distance": "number",
-        "emitEvent": "<\n    K extends keyof ToggleEventMap,\n    D extends UnpackCustomEvent<ToggleEventMap[K]>,\n  >(\n    event: K,\n    eventInitDict?: CustomEventInit<D>\n  ) => boolean",
         "flip": "boolean",
         "groups": "readonly IgcDropdownGroupComponent[]",
         "items": "readonly IgcDropdownItemComponent[]",
@@ -1914,6 +2247,8 @@
       },
       "slots": [
         "",
+        "footer",
+        "header",
         "target"
       ],
       "cssParts": [
@@ -2003,10 +2338,10 @@
         "static tagName": "readonly string"
       },
       "methods": {
-        "hide": "() => ",
-        "show": "() => ",
+        "hide": "() => Promise<boolean>",
+        "show": "() => Promise<boolean>",
         "static register": "() => void",
-        "toggle": "() => "
+        "toggle": "() => Promise<boolean>"
       },
       "events": {
         "igcClosed": "unknown",
@@ -2035,6 +2370,7 @@
       "attributes": {
         "accept": "string",
         "autofocus": "boolean",
+        "directory": "boolean",
         "disabled": "boolean",
         "invalid": "boolean",
         "label": "string",
@@ -2049,7 +2385,8 @@
       "properties": {
         "accept": "string",
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "null",
+        "directory": "boolean",
         "disabled": "boolean",
         "files": "readonly FileList",
         "form": "readonly HTMLFormElement | null",
@@ -2061,7 +2398,7 @@
         "outlined": "boolean",
         "placeholder": "string",
         "required": "boolean",
-        "resourceStrings": "TGet",
+        "resourceStrings": "Required<IFileInputResourceStrings>",
         "static formAssociated": "readonly boolean",
         "static tagName": "readonly string",
         "validationMessage": "readonly string",
@@ -2094,15 +2431,26 @@
       ],
       "cssParts": [
         "container",
+        "end",
         "file-names",
+        "file-parts",
         "file-selector-button",
+        "filled",
+        "filler",
         "helper-text",
         "input",
         "label",
+        "labelled",
+        "notch",
         "prefix",
-        "suffix"
+        "prefixed",
+        "start",
+        "suffix",
+        "suffixed"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-focus-trap": {
       "class": "IgcFocusTrapComponent",
@@ -2111,8 +2459,8 @@
       },
       "properties": {
         "disabled": "boolean",
-        "focusableElements": "readonly unknown",
-        "focused": "readonly unknown",
+        "focusableElements": "readonly HTMLElement[]",
+        "focused": "readonly boolean",
         "static tagName": "readonly string"
       },
       "methods": {
@@ -2215,7 +2563,9 @@
         "variant": "IconButtonVariant ('contained' | 'flat' | 'outlined')"
       },
       "methods": {
+        "blur": "() => void",
         "click": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "static register": "() => void"
       },
       "events": {},
@@ -2246,7 +2596,6 @@
         "pattern": "string | undefined",
         "placeholder": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "step": "number | undefined",
         "type": "InputType ('email' | 'number' | 'password' | 'search' | 'tel' | 'text' | 'url')",
@@ -2256,7 +2605,7 @@
       "properties": {
         "autocomplete": "string",
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "inputMode": "string",
@@ -2318,13 +2667,23 @@
       ],
       "cssParts": [
         "container",
+        "end",
+        "filled",
+        "filler",
         "helper-text",
         "input",
         "label",
+        "labelled",
+        "notch",
         "prefix",
-        "suffix"
+        "prefixed",
+        "start",
+        "suffix",
+        "suffixed"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-linear-progress": {
       "class": "IgcLinearProgressComponent",
@@ -2359,12 +2718,16 @@
         ""
       ],
       "cssParts": [
+        "base",
+        "counter",
         "danger",
         "fill",
+        "fraction",
         "indeterminate",
         "info",
         "label",
         "primary",
+        "secondary",
         "striped",
         "success",
         "track",
@@ -2375,8 +2738,11 @@
     },
     "igc-list": {
       "class": "IgcListComponent",
-      "attributes": {},
+      "attributes": {
+        "navigation": "ListNavigation ('grid' | 'listbox' | 'none')"
+      },
       "properties": {
+        "navigation": "ListNavigation ('grid' | 'listbox' | 'none')",
         "static tagName": "readonly string"
       },
       "methods": {
@@ -2384,7 +2750,8 @@
       },
       "events": {},
       "slots": [
-        ""
+        "",
+        "empty"
       ],
       "cssParts": [],
       "cssProperties": []
@@ -2447,13 +2814,12 @@
         "placeholder": "string",
         "prompt": "string",
         "readonly": "boolean",
-        "readOnly": "boolean",
         "required": "boolean",
         "value": "string",
         "value-mode": "MaskInputValueMode ('raw' | 'withFormatting')"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "invalid": "boolean",
@@ -2502,23 +2868,33 @@
       ],
       "cssParts": [
         "container",
+        "end",
+        "filled",
+        "filler",
         "helper-text",
         "input",
         "label",
+        "labelled",
+        "notch",
         "prefix",
-        "suffix"
+        "prefixed",
+        "start",
+        "suffix",
+        "suffixed"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-months-view": {
       "class": "IgcMonthsViewComponent",
       "attributes": {
         "locale": "string",
-        "month-format": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow' ('2-digit' | 'long' | 'narrow' | 'numeric' | 'short')"
+        "month-format": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow'"
       },
       "properties": {
         "locale": "string",
-        "monthFormat": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow' ('2-digit' | 'long' | 'narrow' | 'numeric' | 'short')",
+        "monthFormat": "'numeric' | '2-digit' | 'long' | 'short' | 'narrow'",
         "static tagName": "readonly string",
         "value": "Date"
       },
@@ -2566,6 +2942,7 @@
       ],
       "cssParts": [
         "base",
+        "hidden",
         "main",
         "mini"
       ],
@@ -2609,7 +2986,8 @@
       "cssParts": [
         "base",
         "content",
-        "icon"
+        "icon",
+        "mini"
       ],
       "cssProperties": []
     },
@@ -2640,14 +3018,19 @@
       "class": "IgcPickerCanvasComponent",
       "attributes": {
         "currentColor": "string",
+        "gamut": "Gamut ('display-p3' | 'srgb')",
         "markerColor": "string",
-        "markerLabel": "string"
+        "markerLabel": "string",
+        "markerValueText": "string | undefined"
       },
       "properties": {
         "brightness": "number",
         "currentColor": "string",
+        "gamut": "Gamut ('display-p3' | 'srgb')",
+        "hue": "number",
         "markerColor": "string",
         "markerLabel": "string",
+        "markerValueText": "string | undefined",
         "saturation": "number",
         "static tagName": "readonly string",
         "x": "number",
@@ -2658,6 +3041,7 @@
         "static register": "() => void"
       },
       "events": {
+        "change": "Event",
         "igcColorPicked": "unknown"
       },
       "slots": [],
@@ -2681,6 +3065,7 @@
       },
       "properties": {
         "anchor": "Element | string | undefined",
+        "anchorRect": "PopoverRect | null",
         "arrow": "HTMLElement | null",
         "arrowOffset": "number",
         "flip": "boolean",
@@ -2709,13 +3094,20 @@
     "igc-predefined-ranges-area": {
       "class": "IgcPredefinedRangesAreaComponent",
       "attributes": {
+        "locale": "string",
         "use-predefined-ranges": "boolean"
       },
       "properties": {
         "customRanges": "CustomDateRange[]",
-        "resourceStrings": "IgcDateRangePickerResourceStrings &\n    DateRangePickerResourceStringsType",
+        "dateConstraints": "DateRangeDescriptor[]",
+        "disabled": "boolean",
+        "locale": "string",
+        "predefinedRanges": "PredefinedRangeKey[]",
+        "resourceStrings": "IgcDateRangePickerResourceStrings & Required<IDateRangePickerResourceStrings> & Required<ICalendarResourceStrings>",
+        "selectedRange": "string | null",
         "static tagName": "readonly string",
-        "usePredefinedRanges": "boolean"
+        "usePredefinedRanges": "boolean",
+        "weekStart": "WeekDays ('friday' | 'monday' | 'saturday' | 'sunday' | 'thursday' | 'tuesday' | 'wednesday')"
       },
       "methods": {
         "static register": "() => void"
@@ -2730,31 +3122,42 @@
     "igc-qr-code": {
       "class": "IgcQrCodeComponent",
       "attributes": {
-        "dot-style": "QrDotStyle ('circle' | 'rounded' | 'square')",
+        "corner-dot-style": "QrCornerDotStyle | undefined ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle' | undefined)",
+        "dot-scale": "number",
+        "dot-style": "QrDotStyle ('circle' | 'diamond' | 'horizontal-bars' | 'liquid' | 'plus' | 'rounded' | 'square' | 'squircle' | 'vertical-bars')",
         "error-level": "QrErrorCorrectionLevel ('H' | 'L' | 'M' | 'Q')",
+        "gradient": "QrGradient | undefined ('linear' | 'radial' | undefined)",
+        "gradient-angle": "number",
         "logo-margin": "number | undefined",
+        "logo-shape": "QrLogoShape ('circle' | 'rounded' | 'square' | 'squircle')",
         "logo-size": "number",
         "logo-src": "string | undefined",
         "margin": "number",
         "size": "number",
-        "square-style": "QrCornerSquareStyle ('circle' | 'rounded' | 'square')",
+        "square-style": "QrCornerSquareStyle ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle')",
         "value": "string | undefined",
         "version": "number | undefined"
       },
       "properties": {
-        "dotStyle": "QrDotStyle ('circle' | 'rounded' | 'square')",
+        "cornerDotStyle": "QrCornerDotStyle | undefined ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle' | undefined)",
+        "dotScale": "number",
+        "dotStyle": "QrDotStyle ('circle' | 'diamond' | 'horizontal-bars' | 'liquid' | 'plus' | 'rounded' | 'square' | 'squircle' | 'vertical-bars')",
         "errorLevel": "QrErrorCorrectionLevel ('H' | 'L' | 'M' | 'Q')",
+        "gradient": "QrGradient | undefined ('linear' | 'radial' | undefined)",
+        "gradientAngle": "number",
         "logoMargin": "number | undefined",
+        "logoShape": "QrLogoShape ('circle' | 'rounded' | 'square' | 'squircle')",
         "logoSize": "number",
         "logoSrc": "string | undefined",
         "margin": "number",
         "size": "number",
-        "squareStyle": "QrCornerSquareStyle ('circle' | 'rounded' | 'square')",
+        "squareStyle": "QrCornerSquareStyle ('circle' | 'leaf' | 'rounded' | 'square' | 'squircle')",
         "static tagName": "readonly string",
         "value": "string | undefined",
         "version": "number | undefined"
       },
       "methods": {
+        "copyToClipboard": "(options?: QrCodeCopyOptions) => Promise<QrCodeCopyFormat>",
         "static register": "() => void",
         "toBlob": "() => Promise<Blob>",
         "toImage": "(options?: QrCodeExportOptions) => Promise<File>"
@@ -2762,6 +3165,7 @@
       "events": {},
       "slots": [],
       "cssParts": [
+        "alignment",
         "background",
         "corner-dot",
         "corner-square",
@@ -2771,7 +3175,9 @@
         "--ig-qr-code-background",
         "--ig-qr-code-corner-dot-color",
         "--ig-qr-code-corner-square-color",
-        "--ig-qr-code-dark-color"
+        "--ig-qr-code-dark-color",
+        "--ig-qr-code-gradient-end",
+        "--ig-qr-code-gradient-start"
       ]
     },
     "igc-radio": {
@@ -2822,10 +3228,15 @@
       ],
       "cssParts": [
         "base",
+        "checked",
         "control",
-        "label"
+        "focused",
+        "label",
+        "ripple"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-radio-group": {
       "class": "IgcRadioGroupComponent",
@@ -2908,10 +3319,13 @@
         "igcChange": "unknown",
         "igcInput": "unknown"
       },
-      "slots": [],
+      "slots": [
+        ""
+      ],
       "cssParts": [
         "base",
         "fill",
+        "focused",
         "inactive",
         "steps",
         "thumb",
@@ -2945,7 +3359,7 @@
       },
       "properties": {
         "allowReset": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "number",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "hoverPreview": "boolean",
@@ -2971,8 +3385,8 @@
         "reportValidity": "() => boolean",
         "setCustomValidity": "(message: string) => void",
         "static register": "() => void",
-        "stepDown": "(n: unknown) => void",
-        "stepUp": "(n: unknown) => void"
+        "stepDown": "(n: number) => void",
+        "stepUp": "(n: number) => void"
       },
       "events": {
         "igcChange": "unknown",
@@ -3032,7 +3446,9 @@
       "events": {},
       "slots": [],
       "cssParts": [],
-      "cssProperties": []
+      "cssProperties": [
+        "--color"
+      ]
     },
     "igc-select": {
       "class": "IgcSelectComponent",
@@ -3055,10 +3471,9 @@
       },
       "properties": {
         "autofocus": "boolean",
-        "defaultValue": "unknown",
+        "defaultValue": "string | undefined",
         "disabled": "boolean",
         "distance": "number",
-        "emitEvent": "<\n    K extends keyof ToggleEventMap,\n    D extends UnpackCustomEvent<ToggleEventMap[K]>,\n  >(\n    event: K,\n    eventInitDict?: CustomEventInit<D>\n  ) => boolean",
         "form": "readonly HTMLFormElement | null",
         "groups": "readonly IgcSelectGroupComponent[]",
         "invalid": "boolean",
@@ -3116,15 +3531,20 @@
         "value-missing"
       ],
       "cssParts": [
+        "base",
+        "filled",
         "helper-text",
         "input",
         "label",
         "list",
+        "native-input",
         "prefix",
         "suffix",
         "toggle-icon"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-select-group": {
       "class": "IgcSelectGroupComponent",
@@ -3196,6 +3616,33 @@
       ],
       "cssProperties": []
     },
+    "igc-skeleton": {
+      "class": "IgcSkeletonComponent",
+      "attributes": {
+        "animation": "'none' | 'breathe' | 'wave'",
+        "loading": "boolean"
+      },
+      "properties": {
+        "animation": "'none' | 'breathe' | 'wave'",
+        "loading": "boolean",
+        "static tagName": "readonly string"
+      },
+      "methods": {
+        "static register": "() => void"
+      },
+      "events": {},
+      "slots": [
+        ""
+      ],
+      "cssParts": [
+        "content",
+        "shape"
+      ],
+      "cssProperties": [
+        "--ig-skeleton-border-radius",
+        "--ig-skeleton-shape-color"
+      ]
+    },
     "igc-slider": {
       "class": "IgcSliderComponent",
       "attributes": {
@@ -3220,7 +3667,7 @@
         "value-format": "string | undefined"
       },
       "properties": {
-        "defaultValue": "unknown",
+        "defaultValue": "number",
         "disabled": "boolean",
         "discreteTrack": "boolean",
         "form": "readonly HTMLFormElement | null",
@@ -3255,17 +3702,20 @@
         "reportValidity": "() => boolean",
         "setCustomValidity": "(message: string) => void",
         "static register": "() => void",
-        "stepDown": "(stepDecrement: unknown) => void",
-        "stepUp": "(stepIncrement: unknown) => void"
+        "stepDown": "(stepDecrement: number) => void",
+        "stepUp": "(stepIncrement: number) => void"
       },
       "events": {
         "igcChange": "unknown",
         "igcInput": "unknown"
       },
-      "slots": [],
+      "slots": [
+        ""
+      ],
       "cssParts": [
         "base",
         "fill",
+        "focused",
         "inactive",
         "steps",
         "thumb",
@@ -3353,7 +3803,7 @@
         "locale": "string",
         "maxAlternatives": "number",
         "provider": "SpeechToTextProvider | undefined",
-        "resourceStrings": "TGet",
+        "resourceStrings": "Required<ISpeechToTextResourceStrings>",
         "silenceTimeout": "number",
         "state": "readonly SpeechToTextState ('idle' | 'listening' | 'starting' | 'stopping')",
         "static isSupported": "readonly boolean",
@@ -3364,6 +3814,8 @@
       },
       "methods": {
         "abort": "() => void",
+        "blur": "() => void",
+        "focus": "(options?: FocusOptions) => void",
         "start": "() => Promise<void>",
         "static register": "() => void",
         "stop": "() => void",
@@ -3399,6 +3851,7 @@
         "end-size": "string | undefined",
         "hide-collapse-buttons": "boolean",
         "hide-drag-handle": "boolean",
+        "locale": "string",
         "orientation": "SplitterOrientation ('horizontal' | 'vertical')",
         "start-collapsed": "boolean",
         "start-max-size": "string | undefined",
@@ -3414,7 +3867,9 @@
         "endSize": "string | undefined",
         "hideCollapseButtons": "boolean",
         "hideDragHandle": "boolean",
+        "locale": "string",
         "orientation": "SplitterOrientation ('horizontal' | 'vertical')",
+        "resourceStrings": "Required<ISplitterResourceStrings>",
         "startCollapsed": "boolean",
         "startMaxSize": "string | undefined",
         "startMinSize": "string | undefined",
@@ -3436,6 +3891,7 @@
         "start"
       ],
       "cssParts": [
+        "base",
         "drag-handle",
         "end-collapse-btn",
         "end-expand-btn",
@@ -3581,7 +4037,9 @@
       ],
       "cssParts": [
         "base",
+        "checked",
         "control",
+        "focused",
         "label",
         "thumb"
       ],
@@ -3591,19 +4049,27 @@
       "class": "IgcTabComponent",
       "attributes": {
         "disabled": "boolean",
+        "href": "string | undefined",
         "label": "string",
-        "selected": "boolean"
+        "rel": "string | undefined",
+        "selected": "boolean",
+        "target": "'_blank' | '_parent' | '_self' | '_top' | undefined"
       },
       "properties": {
         "disabled": "boolean",
+        "href": "string | undefined",
         "label": "string",
+        "rel": "string | undefined",
         "selected": "boolean",
-        "static tagName": "readonly string"
+        "static tagName": "readonly string",
+        "target": "'_blank' | '_parent' | '_self' | '_top' | undefined"
       },
       "methods": {
         "static register": "() => void"
       },
-      "events": {},
+      "events": {
+        "igcNavigate": "unknown"
+      },
       "slots": [
         "",
         "label",
@@ -3611,6 +4077,7 @@
         "suffix"
       ],
       "cssParts": [
+        "base",
         "content",
         "prefix",
         "suffix",
@@ -3623,11 +4090,13 @@
       "class": "IgcTabsComponent",
       "attributes": {
         "activation": "TabsActivation ('auto' | 'manual')",
-        "alignment": "TabsAlignment ('center' | 'end' | 'justify' | 'start')"
+        "alignment": "TabsAlignment ('center' | 'end' | 'justify' | 'start')",
+        "header-position": "TabsHeaderPosition ('end' | 'start' | 'top')"
       },
       "properties": {
         "activation": "TabsActivation ('auto' | 'manual')",
         "alignment": "TabsAlignment ('center' | 'end' | 'justify' | 'start')",
+        "headerPosition": "TabsHeaderPosition ('end' | 'start' | 'top')",
         "selected": "readonly string",
         "selectedTab": "readonly IgcTabComponent | null",
         "static tagName": "readonly string",
@@ -3646,8 +4115,11 @@
       "cssParts": [
         "end-scroll-button",
         "header",
+        "inner",
+        "scrollable",
         "selected-indicator",
-        "start-scroll-button"
+        "start-scroll-button",
+        "tabs"
       ],
       "cssProperties": []
     },
@@ -3677,7 +4149,7 @@
       "properties": {
         "autocapitalize": "string",
         "autocomplete": "string",
-        "defaultValue": "unknown",
+        "defaultValue": "string",
         "disabled": "boolean",
         "form": "readonly HTMLFormElement | null",
         "inputMode": "string",
@@ -3705,7 +4177,9 @@
         "wrap": "'hard' | 'soft' | 'off'"
       },
       "methods": {
+        "blur": "() => void",
         "checkValidity": "() => boolean",
+        "focus": "(options?: FocusOptions) => void",
         "reportValidity": "() => boolean",
         "scrollTo": "(x?: unknown, y?: unknown) => void",
         "select": "() => void",
@@ -3731,13 +4205,24 @@
       ],
       "cssParts": [
         "container",
+        "end",
+        "filled",
+        "filler",
         "helper-text",
         "input",
         "label",
+        "labelled",
+        "notch",
+        "placeholder",
         "prefix",
-        "suffix"
+        "prefixed",
+        "start",
+        "suffix",
+        "suffixed"
       ],
-      "cssProperties": []
+      "cssProperties": [
+        "--ig-helper-min-lines"
+      ]
     },
     "igc-theme-provider": {
       "class": "IgcThemeProviderComponent",
@@ -3768,6 +4253,7 @@
         "disable-fullscreen": "boolean",
         "disable-maximize": "boolean",
         "disable-resize": "boolean",
+        "locale": "string",
         "maximized": "boolean",
         "position": "number",
         "row-span": "number",
@@ -3780,8 +4266,10 @@
         "disableMaximize": "boolean",
         "disableResize": "boolean",
         "fullscreen": "readonly boolean",
+        "locale": "string",
         "maximized": "boolean",
         "position": "number",
+        "resourceStrings": "Required<ITileResourceStrings>",
         "rowSpan": "number",
         "rowStart": "number | null",
         "static tagName": "readonly string"
@@ -3836,6 +4324,7 @@
         "column-count": "number",
         "drag-mode": "TileManagerDragMode ('none' | 'tile' | 'tile-header')",
         "gap": "string | undefined",
+        "locale": "string",
         "min-column-width": "string | undefined",
         "min-row-height": "string | undefined",
         "resize-mode": "TileManagerResizeMode ('always' | 'hover' | 'none')"
@@ -3844,11 +4333,12 @@
         "columnCount": "number",
         "dragMode": "TileManagerDragMode ('none' | 'tile' | 'tile-header')",
         "gap": "string | undefined",
+        "locale": "string",
         "minColumnWidth": "string | undefined",
         "minRowHeight": "string | undefined",
         "resizeMode": "TileManagerResizeMode ('always' | 'hover' | 'none')",
         "static tagName": "readonly string",
-        "tiles": "readonly unknown"
+        "tiles": "readonly IgcTileComponent[]"
       },
       "methods": {
         "loadLayout": "(data: string) => void",
@@ -3866,6 +4356,7 @@
       "cssProperties": [
         "--column-count",
         "--grid-gap",
+        "--grid-padding",
         "--min-col-width",
         "--min-row-height"
       ]
@@ -3935,6 +4426,7 @@
         "anchor": "Element | string | undefined",
         "hide-delay": "number",
         "hide-triggers": "string",
+        "locale": "string",
         "message": "string",
         "offset": "number",
         "open": "boolean",
@@ -3949,10 +4441,12 @@
         "anchor": "Element | string | undefined",
         "hideDelay": "number",
         "hideTriggers": "string",
+        "locale": "string",
         "message": "string",
         "offset": "number",
         "open": "boolean",
         "placement": "PopoverPlacement ('bottom' | 'bottom-end' | 'bottom-start' | 'left' | 'left-end' | 'left-start' | 'right' | 'right-end' | 'right-start' | 'top' | 'top-end' | 'top-start')",
+        "resourceStrings": "Required<ITooltipResourceStrings>",
         "scrollStrategy": "PopoverScrollStrategy ('close' | 'hide' | 'scroll')",
         "showDelay": "number",
         "showTriggers": "string",
@@ -3963,6 +4457,7 @@
       "methods": {
         "hide": "() => Promise<boolean>",
         "show": "(target?: Element | string) => Promise<boolean>",
+        "showAt": "(rect: TooltipRect) => Promise<boolean>",
         "static register": "() => void",
         "toggle": "() => Promise<boolean>"
       },
@@ -3994,10 +4489,8 @@
       "properties": {
         "items": "readonly IgcTreeItemComponent[]",
         "locale": "string",
-        "navService": "unknown",
-        "resourceStrings": "TGet",
+        "resourceStrings": "Required<ITreeResourceStrings>",
         "selection": "TreeSelection ('cascade' | 'multiple' | 'none')",
-        "selectionService": "unknown",
         "singleBranchExpand": "boolean",
         "static tagName": "readonly string",
         "toggleNodeOnClick": "boolean"
@@ -4044,7 +4537,7 @@
         "parent": "IgcTreeItemComponent | null",
         "path": "readonly IgcTreeItemComponent[]",
         "selected": "boolean",
-        "static tagName": "readonly unknown",
+        "static tagName": "readonly 'igc-tree-item'",
         "tree": "readonly IgcTreeComponent | undefined",
         "value": "any"
       },
@@ -4066,6 +4559,7 @@
       "cssParts": [
         "active",
         "focused",
+        "indentation",
         "indicator",
         "label",
         "select",
@@ -4101,8 +4595,8 @@
     "igc-virtual-scroll": {
       "class": "IgcVirtualScrollComponent",
       "attributes": {
-        "estimated-item-size": "unknown",
-        "orientation": "'vertical' | 'horizontal' ('horizontal' | 'vertical')",
+        "estimated-item-size": "number",
+        "orientation": "'vertical' | 'horizontal'",
         "over-scan": "number"
       },
       "properties": {
@@ -4111,8 +4605,7 @@
         "itemTemplate": "VirtualScrollItemTemplate<T> | null",
         "keyFunction": "VirtualScrollKeyFunction<T> | null",
         "layoutComplete": "readonly Promise<void>",
-        "onSizeChange": "unknown",
-        "orientation": "'vertical' | 'horizontal' ('horizontal' | 'vertical')",
+        "orientation": "'vertical' | 'horizontal'",
         "overScan": "number",
         "static tagName": "readonly string"
       },

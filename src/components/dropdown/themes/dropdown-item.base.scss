@@ -23,7 +23,7 @@
     font: inherit;
 }
 
-[part='content'] {
+[part~='content'] {
     @include ellipsis();
 
     display: block;
@@ -31,21 +31,22 @@
     align-items: center;
 }
 
-[part='prefix'],
-[part='suffix'] {
+[part~='prefix'],
+[part~='suffix'] {
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 [name='prefix']::slotted(*) {
-    --component-size: var(--dropdown-size) !important;
+    // Only the Bootstrap dropdown and the select set --dropdown-size.
+    --ig-size: var(--dropdown-size, var(--ig-size-small, 1));
 
     margin-inline-end: pad-inline(rem(8px));
 }
 
 [name='suffix']::slotted(*) {
-    --component-size: var(--dropdown-size) !important;
+    --ig-size: var(--dropdown-size, var(--ig-size-small, 1));
 
     margin-inline-start: pad-inline(rem(8px));
 }

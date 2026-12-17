@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing, render } from 'lit';
 import { guard } from 'lit/directives/guard.js';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 
 import {
@@ -24,232 +23,31 @@ import {
   today,
 } from './story-dates.js';
 import {
-  disableStoryControls,
   plural,
   renderInto,
   storyStyles,
   wholeDollars,
+  orDefault,
 } from './story.js';
 
 defineComponents(IgcButtonComponent, IgcCalendarComponent, IgcSelectComponent);
 
-// region default
 const metadata: Meta<IgcCalendarComponent> = {
   title: 'Calendar',
   component: 'igc-calendar',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Represents a calendar that lets users\nto select a date value in a variety of different ways.',
-      },
-    },
-    actions: { handles: ['igcChange'] },
-  },
-  argTypes: {
-    hideOutsideDays: {
-      type: 'boolean',
-      description:
-        'Whether to hide the dates that do not belong to the current active month.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideHeader: {
-      type: 'boolean',
-      description:
-        'Whether to render the calendar header part.\nWhen the calendar selection is set to `multiple` the header is always hidden.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    headerOrientation: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description: 'The orientation of the calendar header.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    orientation: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description:
-        'The orientation of the calendar months when more than one month\nis being shown.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    visibleMonths: {
-      type: 'number',
-      description: 'The number of months displayed in the days view.',
-      control: 'number',
-      table: { defaultValue: { summary: '1' } },
-    },
-    activeView: {
-      type: { name: 'enum', value: ['days', 'months', 'years'] },
-      description: 'The current active view of the component.',
-      options: ['days', 'months', 'years'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'days' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale for the resource strings. Falls back to the global locale.',
-      control: 'text',
-    },
-    value: {
-      type: 'date',
-      description:
-        'The current value of the calendar.\nUsed when selection is set to single',
-      control: 'date',
-    },
-    activeDate: {
-      type: 'date',
-      description:
-        'Get/Set the date which is shown in view and is highlighted. By default it is the current date.',
-      control: 'date',
-    },
-    selection: {
-      type: { name: 'enum', value: ['multiple', 'single', 'range'] },
-      description: 'Sets the type of selection in the component.',
-      options: ['multiple', 'single', 'range'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'single' } },
-    },
-    showWeekNumbers: {
-      type: 'boolean',
-      description: 'Whether to show the week numbers.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    weekStart: {
-      type: {
-        name: 'enum',
-        value: [
-          'sunday',
-          'monday',
-          'tuesday',
-          'wednesday',
-          'thursday',
-          'friday',
-          'saturday',
-        ],
-      },
-      description: 'Gets/Sets the first day of the week.',
-      options: [
-        'sunday',
-        'monday',
-        'tuesday',
-        'wednesday',
-        'thursday',
-        'friday',
-        'saturday',
-      ],
-      control: { type: 'select' },
-    },
-  },
-  args: {
-    hideOutsideDays: false,
-    hideHeader: false,
-    headerOrientation: 'horizontal',
-    orientation: 'horizontal',
-    visibleMonths: 1,
-    activeView: 'days',
-    selection: 'single',
-    showWeekNumbers: false,
-  },
 };
 
 export default metadata;
 
-interface IgcCalendarArgs {
-  /** Whether to hide the dates that do not belong to the current active month. */
-  hideOutsideDays: boolean;
-  /**
-   * Whether to render the calendar header part.
-   * When the calendar selection is set to `multiple` the header is always hidden.
-   */
-  hideHeader: boolean;
-  /** The orientation of the calendar header. */
-  headerOrientation: 'horizontal' | 'vertical';
-  /**
-   * The orientation of the calendar months when more than one month
-   * is being shown.
-   */
-  orientation: 'horizontal' | 'vertical';
-  /** The number of months displayed in the days view. */
-  visibleMonths: number;
-  /** The current active view of the component. */
-  activeView: 'days' | 'months' | 'years';
-  /** The locale for the resource strings. Falls back to the global locale. */
-  locale: string;
-  /**
-   * The current value of the calendar.
-   * Used when selection is set to single
-   */
-  value: Date;
-  /** Get/Set the date which is shown in view and is highlighted. By default it is the current date. */
-  activeDate: Date;
-  /** Sets the type of selection in the component. */
-  selection: 'multiple' | 'single' | 'range';
-  /** Whether to show the week numbers. */
-  showWeekNumbers: boolean;
-  /** Gets/Sets the first day of the week. */
-  weekStart:
-    | 'sunday'
-    | 'monday'
-    | 'tuesday'
-    | 'wednesday'
-    | 'thursday'
-    | 'friday'
-    | 'saturday';
-}
-type Story = StoryObj<IgcCalendarArgs>;
+type Story = StoryObj<IgcCalendarComponent>;
 
-// endregion
-
-Object.assign(metadata.argTypes!, {
-  weekDayFormat: {
-    type: '"long" | "short" | "narrow"',
-    description: 'The `weekday` option of `formatOptions`.',
-    options: ['long', 'short', 'narrow'],
-    control: {
-      type: 'inline-radio',
-    },
-  },
-  monthFormat: {
-    type: '"numeric" | "2-digit" | "long" | "short" | "narrow"',
-    description: 'The `month` option of `formatOptions`.',
-    options: ['numeric', '2-digit', 'long', 'short', 'narrow'],
-    control: {
-      type: 'inline-radio',
-    },
-  },
-  title: {
-    type: 'string',
-    description: 'The content of the `title` slot.',
-    control: 'text',
-  },
-  values: {
-    type: 'string',
-    description:
-      'The `values` attribute: ISO dates separated by commas, for the `multiple` and `range` selection.',
-    control: 'text',
-  },
-});
-
-Object.assign(metadata.args!, {
-  weekDayFormat: 'narrow',
-  monthFormat: 'long',
-});
-
-/** The knobs added above are not attributes, so they are not in the generated args. */
-type CalendarStory = StoryObj<
-  IgcCalendarArgs & {
-    weekDayFormat: 'long' | 'short' | 'narrow';
-    monthFormat: 'numeric' | '2-digit' | 'long' | 'short' | 'narrow';
-    title: string;
-    values: string;
-  }
->;
+/** `values` as text, and two `formatOptions` fields. */
+type CalendarArgs = Omit<IgcCalendarComponent, 'values'> & {
+  weekDayFormat: 'long' | 'short' | 'narrow';
+  monthFormat: 'numeric' | '2-digit' | 'long' | 'short' | 'narrow';
+  values: string;
+};
+type CalendarStory = StoryObj<CalendarArgs>;
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
@@ -339,7 +137,53 @@ const styles = html`
 `;
 
 export const Default: CalendarStory = {
+  argTypes: {
+    weekDayFormat: {
+      description: 'The `weekday` option of `formatOptions`.',
+      options: ['long', 'short', 'narrow'],
+      control: { type: 'inline-radio' },
+    },
+    monthFormat: {
+      description: 'The `month` option of `formatOptions`.',
+      options: ['numeric', '2-digit', 'long', 'short', 'narrow'],
+      control: { type: 'inline-radio' },
+    },
+    title: {
+      description: 'The content of the `title` slot.',
+      control: 'text',
+    },
+    values: {
+      description:
+        'The `values` attribute: ISO dates separated by commas, for the `multiple` and `range` selection.',
+      control: 'text',
+    },
+  },
+  args: {
+    weekDayFormat: 'narrow',
+    monthFormat: 'long',
+  },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'hideOutsideDays',
+        'hideHeader',
+        'headerOrientation',
+        'orientation',
+        'visibleMonths',
+        'activeView',
+        'locale',
+        'value',
+        'activeDate',
+        'selection',
+        'showWeekNumbers',
+        'weekStart',
+        'weekDayFormat',
+        'monthFormat',
+        'title',
+        'values',
+      ] satisfies (keyof CalendarArgs)[],
+    },
     docs: {
       description: {
         story:
@@ -352,19 +196,19 @@ export const Default: CalendarStory = {
       ?hide-header=${args.hideHeader}
       ?show-week-numbers=${args.showWeekNumbers}
       ?hide-outside-days=${args.hideOutsideDays}
-      header-orientation=${ifDefined(args.headerOrientation)}
-      orientation=${ifDefined(args.orientation)}
-      week-start=${ifDefined(args.weekStart)}
-      locale=${ifDefined(args.locale)}
-      selection=${ifDefined(args.selection)}
-      active-view=${ifDefined(args.activeView)}
+      .headerOrientation=${orDefault(args.headerOrientation)}
+      .orientation=${orDefault(args.orientation)}
+      .weekStart=${orDefault(args.weekStart)}
+      .locale=${orDefault(args.locale)}
+      .selection=${orDefault(args.selection)}
+      .activeView=${orDefault(args.activeView)}
       .activeDate=${guard(
         [args.activeDate, args.value],
         () => new Date(args.activeDate ?? args.value ?? today)
       )}
       .value=${dateArg(args.value)}
       .values=${guard([args.values], () => parseDates(args.values))}
-      visible-months=${ifDefined(args.visibleMonths)}
+      .visibleMonths=${orDefault(args.visibleMonths)}
       .formatOptions=${guard([args.monthFormat, args.weekDayFormat], () => ({
         month: args.monthFormat,
         weekday: args.weekDayFormat,
@@ -376,7 +220,6 @@ export const Default: CalendarStory = {
 };
 
 export const Booking: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -566,7 +409,6 @@ export const Booking: Story = {
 };
 
 export const Delivery: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -674,7 +516,6 @@ export const Delivery: Story = {
 };
 
 export const TimeOff: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -837,7 +678,6 @@ export const TimeOff: Story = {
 };
 
 export const Agenda: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -946,7 +786,6 @@ const locales = [
 ];
 
 export const Localization: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

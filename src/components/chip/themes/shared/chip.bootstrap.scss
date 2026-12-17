@@ -7,21 +7,21 @@ $theme: $bootstrap;
     --component-size: var(--ig-size, #{var-get($theme, 'default-size')});
 }
 
-:host [part='base'] {
+:host [part~='base'] {
     &:focus-within {
         outline: rem(4px) solid var-get($theme, 'focus-shadow-color');
     }
 }
 
-:host([selected]:not([disabled])) [part='base'] {
+:host([selected]:not([disabled])) [part~='base'] {
     &:focus-within {
         outline: rem(4px) solid var-get($theme, 'focus-selected-shadow-color');
     }
 }
 
 @mixin chip-variants($variant, $variant-color) {
-    :host([variant='#{$variant}']) [part='base'],
-    :host([selected][variant='#{$variant}']:not([disabled])) [part='base'] {
+    :host([variant='#{$variant}']) [part~='base'],
+    :host([selected][variant='#{$variant}']:not([disabled])) [part~='base'] {
         color: contrast-color($variant-color, 700);
 
         &:focus-within {
@@ -44,8 +44,8 @@ $theme: $bootstrap;
 @include chip-variants('danger', error);
 
 @mixin chip-outlined-variants($variant, $variant-color) {
-    :host([outlined][variant='#{$variant}']) [part='base'],
-    :host([selected][outlined][variant='#{$variant}']:not([disabled])) [part='base'] {
+    :host([outlined][variant='#{$variant}']) [part~='base'],
+    :host([selected][outlined][variant='#{$variant}']:not([disabled])) [part~='base'] {
         background: transparent;
 
         &:hover {

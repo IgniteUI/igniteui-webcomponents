@@ -19,6 +19,7 @@
       - [Configuring spin behavior](#configuring-spin-behavior)
       - [Programmatic control](#programmatic-control)
       - [Labeling from the light DOM](#labeling-from-the-light-dom)
+      - [Combobox over a list of the page](#combobox-over-a-list-of-the-page)
       - [Form integration](#form-integration)
       - [Composition inside other components](#composition-inside-other-components)
     - [Localization](#localization)
@@ -29,18 +30,38 @@
     - [Events](#events)
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
+    - [CSS custom states](#css-custom-states)
+    - [CSS custom properties](#css-custom-properties)
   - [Test scenarios](#test-scenarios)
-    - [Rendering and formats](#rendering-and-formats)
-    - [Uncommitted edits](#uncommitted-edits)
-    - [Undo and redo](#undo-and-redo)
-    - [Value and spinning](#value-and-spinning)
-    - [Keyboard, wheel and pointer](#keyboard-wheel-and-pointer)
+    - [With the default format](#with-the-default-format)
+      - [Rendering and formats](#rendering-and-formats)
+      - [Value and spinning](#value-and-spinning)
+      - [Keyboard, wheel and pointer](#keyboard-wheel-and-pointer)
+      - [Validity and events](#validity-and-events)
+      - [Uncommitted edits](#uncommitted-edits)
+      - [Undo and redo](#undo-and-redo)
     - [Form integration](#form-integration-1)
     - [defaultValue](#defaultvalue)
     - [Validation message slots](#validation-message-slots)
+    - [Validation messages](#validation-messages)
     - [External label association](#external-label-association)
-    - [Date part and parser unit suites](#date-part-and-parser-unit-suites)
     - [Host ARIA](#host-aria)
+    - [Value state motion](#value-state-motion)
+    - [DatePart Classes - createDatePart factory](#datepart-classes---createdatepart-factory)
+    - [DatePart Classes - getValue formatting](#datepart-classes---getvalue-formatting)
+    - [DatePart Classes - validate ranges](#datepart-classes---validate-ranges)
+    - [DatePart Classes - spin of each part](#datepart-classes---spin-of-each-part)
+    - [DateTimeMaskParser - Format Parsing](#datetimemaskparser---format-parsing)
+    - [DateTimeMaskParser - Mask Application](#datetimemaskparser---mask-application)
+    - [DateTimeMaskParser - Date Formatting](#datetimemaskparser---date-formatting)
+    - [DateTimeMaskParser - Date Parsing](#datetimemaskparser---date-parsing)
+    - [DateTimeMaskParser - Edit Parsing](#datetimemaskparser---edit-parsing)
+    - [DateTimeMaskParser - Part Queries](#datetimemaskparser---part-queries)
+    - [DateTimeMaskParser - Mask Change](#datetimemaskparser---mask-change)
+    - [Date-time mask parser properties - Parsing and formatting](#date-time-mask-parser-properties---parsing-and-formatting)
+    - [Date-time mask parser properties - Part editing](#date-time-mask-parser-properties---part-editing)
+    - [Constraint changes](#constraint-changes)
+    - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -57,6 +78,35 @@
 |       4 | 2026-10-02 | Focus after form checks; `invalid` only on checks                         |
 |       5 | 2026-10-02 | Forward the host `aria-describedby`; expose `required` as `aria-required` |
 |       6 | 2026-10-07 | Read-only `selectionStart` and `selectionEnd`                             |
+|       7 | 2026-10-21 | API descriptions aligned with the JSDoc.                                  |
+|       8 | 2026-10-21 | `stepUp` and `stepDown` update the value at once, also while focused      |
+|       9 | 2026-10-23 | The date-time input makes a stacking context, so the z-index of the input and the container does not compete with the layers of the page |
+|      10 | 2026-10-28 | Forward the host combobox state; the pickers project only `aria-haspopup`, `aria-required` and labels |
+|      11 | 2026-11-02 | A `focus()` call before the first render applies after the render                                     |
+|      12 | 2026-11-06 | A value set from code is not a user change, also while focused, so no `igcChange` reports it; `filled` only while the input shows more than the placeholder or the empty mask |
+|      13 | 2026-11-06 | A canceled <kbd>Enter</kbd> `keydown`, or the <kbd>Enter</kbd> that commits an IME composition, does not submit the form |
+|      14 | 2026-11-11 | The keys that an IME handles do nothing |
+|      15 | 2026-11-11 | <kbd>Enter</kbd> submits as in a native form, after the `keypress` |
+|      16 | 2026-11-18 | `igcChange` compares the committed value with the last reported value: the last `igcChange` or the last value set from code |
+|      17 | 2026-11-18 | The parser owns the spin, the part at the caret, the default part and the part navigation. <kbd>Ctrl</kbd> + arrow stops at part edges, also without separators; the AM/PM spin reads the value, not the shown text |
+|      18 | 2026-11-18 | Add the strict and the lenient value parse to the parser property suite; the round-trip uses `formatValue` |
+|      19 | 2026-11-20 | A form reset discards the text that the user typed and did not commit; a focused input then shows the empty mask or the default; an empty value from code replaces the text of the old value |
+|      20 | 2026-11-20 | A year spin stops at year 1 and at year 9999 and does not loop; a year outside them only moves toward them; the value accepts an ISO string with a signed six digit year |
+|      21 | 2026-11-20 | A value from code and the first render show at once, also the Material label that moves up; no transitions with reduced motion; while a change shows at once, the transitions that the app sets on parts and slotted elements stop too |
+|      22 | 2026-11-25 | Add the edit parse, which gives a picker calendar the typed date, the previous date while the date is incomplete, or `null` for a blank mask; a strict parse reads the prompt only in the date parts, so a literal can be the prompt |
+|      23 | 2026-11-25 | `name` and `readOnly` update their attributes at once |
+|      24 | 2026-11-25 | The first render shows the slotted content |
+|      25 | 2026-11-27 | The focused editor shows every digit of a year past 9999 or before year 1; typing keeps at most four year digits |
+|      26 | 2026-11-27 | Test scenarios mirror the `With the default format` block and its groups, the `Validation messages` block and each block of the unit suites; the unit suites move to the suite list |
+|      27 | 2026-12-08 | Test scenario for the year width of a format without a long year |
+|      28 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      29 | 2026-12-15 | `mask` is a deprecated alias of `inputFormat`: a `mask` set at creation stays after the first render, a later write shows the new format, and `inputFormat` takes priority when both are set before the first render |
+|      30 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
+|      31 | 2026-12-15 | A change of `readOnly` from code shows at once; the gap in its test |
+|      32 | 2026-12-16 | A blur commits and reports a date that the user typed before `readOnly` was set, as a native input does |
+|      33 | 2026-12-16 | The editor alone keeps the edit and gives its owner picker the edit selection, the typed date and an end of the edit |
+|      34 | 2026-12-16 | A change of `inputFormat` or `mask` updates the `min` and `max` validity at once; scenario 84 |
+|      35 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the input |
 
 ## Overview
 
@@ -82,9 +132,9 @@ Typical scenarios include:
 - **Separate display format**: predefined locale styles (`short`, `medium`, `long`, `full` and their date-only and
   time-only variants) or a custom format string.
 - **Locale awareness**: the default input and display formats are resolved from the active locale and follow runtime
-  localization changes.
+  locale changes.
 - **Deferred value commit**: typing never mutates the public `value`; the edit is committed - and `igcChange`
-  emitted - when the editor is blurred.
+  emitted - when the editor is blurred. A value set from code emits nothing, also while the editor is focused.
 - **Partial input completion**: an incompletely filled mask is completed from defaults on commit, and a mask that
   cannot resolve to a date clears the value.
 - **Spinning**: increment or decrement the part under the caret through the keyboard, the mouse wheel, or the
@@ -108,7 +158,7 @@ Typical scenarios include:
 - The public `value` must only ever hold a committed value; intermediate editing state must not be observable
   through it.
 - The component must emit `igcInput` while the user is editing, and `igcChange` only when a committed value differs
-  from the value the editor was focused with.
+  from the value the editor was focused with or the last value set from code.
 - The component must complete partially entered dates on commit, and clear the value when the entered text cannot
   resolve to a valid date.
 - The component must correctly manage and report its validation state for `required`, `min`, `max` and custom
@@ -192,7 +242,18 @@ visual states follow the conventions of the other input-like components of the l
   keeping the caret in place.
 - **Mouse wheel**: while the editor is focused, scrolling spins the part under the caret; the page does not scroll.
 - **Boundaries**: with `spinLoop` enabled - the default - a part wraps around at its boundary, so minutes go from
-  `59` to `00`; otherwise it clamps at the boundary.
+  `59` to `00`; otherwise it clamps at the boundary. The year never wraps: a spin stops at year 1 and at year 9999.
+  A year outside them, such as one set from code, only moves toward them.
+- **Long years**: while the editor has focus, a year past 9999 or before year 1 shows every digit, with a sign
+  before a year below 0, such as `01/01/10000` or `01/01/-0001`. The year part keeps that width while the user types.
+  Typing in such a year replaces the whole year, and the part takes at most four typed digits, which complete it. A
+  commit, a spin or <kbd>Ctrl</kbd> + <kbd>;</kbd> sets the width for the new year, and the selection stays on the
+  same part. An undo restores the width of the text that it restores.
+- **Step**: the `delta` argument, else the `spinDelta` of the part, else `1`. A `0` counts as no value. The method
+  sets the direction, so `stepDown(DatePart.Date, -1)` also steps down.
+- **Empty value**: a spin sets the current date and time, the same value as <kbd>Ctrl</kbd> + <kbd>;</kbd>, without
+  a step.
+- **AM/PM**: a spin moves the time 12 hours to the other half of the same day.
 
 **Feedback and accessibility**
 
@@ -201,6 +262,11 @@ visual states follow the conventions of the other input-like components of the l
   and invalid state are announced natively.
 - **Validation**: the invalid state is applied after the editor has been interacted with, and the matching
   validation message slot replaces the helper text.
+
+**Motion.** A change of `value`, `disabled`, `outlined` or `readOnly` from code shows at once, and so does the first
+render: in the Material theme, the label moves up at once when code fills the input. Typing, a spin, the focus and the
+invalid state animate. A picker that selects a date in its calendar animates its input. With `prefers-reduced-motion:
+reduce`, the input has no transitions of its own.
 
 ### Developer experience
 
@@ -260,6 +326,9 @@ In a `yyyy` part, one or two typed digits resolve like `yy`. Three or four typed
 <!-- Date and 12-hour time -->
 <igc-date-time-input input-format="MM/dd/yyyy hh:mm tt"></igc-date-time-input>
 ```
+
+The `mask` property and attribute are a deprecated alias of `inputFormat`. When both are set before the first render,
+`inputFormat` takes priority; after it, the last write wins.
 
 Setting `prompt` changes the character used for the positions that are not filled in yet:
 
@@ -349,7 +418,7 @@ input.addEventListener('igcInput', ({ detail }) => {
 });
 
 // Observe committed values only. Fired on blur, and only when the committed
-// value differs from the one the editor was focused with.
+// value differs from the last igcChange or the last value set from code.
 input.addEventListener('igcChange', ({ detail }) => {
   console.log('committed:', detail); // Date | null
 });
@@ -357,7 +426,15 @@ input.addEventListener('igcChange', ({ detail }) => {
 
 This is what makes the component safe to two-way bind: a host re-rendering with the value it last received from
 `igcChange` does not reset a half-typed mask. Assigning a genuinely different value while the user is typing still
-wins and replaces the mask.
+wins and replaces the mask. This includes an empty value: the focused editor then shows the empty mask, not the text
+of the old value.
+
+A value set from code is not a user change, so it emits no `igcChange`, also while the editor is focused. This
+applies to `value`, `clear()`, `stepUp()`, `stepDown()`, `setRangeText()` and a form reset. The next commit compares
+the edit of the user with that value.
+
+A read-only editor emits no `igcChange`, with one exception. A date that the user typed before `readOnly` was set
+still commits on blur and emits `igcChange`, as a native input does.
 
 The value accepts a `Date`, an ISO string, or `null`:
 
@@ -371,12 +448,15 @@ input.value = '2026-08-07T14:30:00';
 input.value = null; // clears the editor
 ```
 
+An ISO string can also have the signed six digit year that `toISOString()` gives outside the years 0 to 9999, such as
+`+010000-01-01`.
+
 Commit is lenient by design:
 
 - A **partially filled** mask is completed from defaults - year `2000`, month January, day `1` and zeroed time parts
   - so typing `07/__/____` commits as July 1st, 2000.
 - A mask that resolves to an **invalid** date - `02/30/2023`, `13/01/2023` - commits as `null`.
-- `clear()` empties the mask and sets the value to `null`.
+- `clear()` empties the mask and sets the value to `null`, with no `igcChange`.
 
 #### Constraint validation
 
@@ -446,7 +526,9 @@ const { selectionStart, selectionEnd } = input;
 ```
 
 Calling `stepUp` or `stepDown` on an empty editor initializes the value first. With no part argument, the part under
-the caret is spun.
+the caret is spun, or, without focus, the day, else the hours, else the first part. A part that the input format does
+not show, such as `DatePart.Minutes` in `MM/dd/yyyy`, still changes in the value. Both update `value` at once, also
+while the editor is focused, as `setRangeText()` does. A keyboard or wheel spin stays in the masked text until blur.
 
 `selectionStart` and `selectionEnd` are read-only. They count in the text that the input shows: the input format
 while the input has focus, and the display format when it does not. After `setRangeText()`, they report the new
@@ -467,11 +549,32 @@ onto the native input as an element reference (`ariaLabelledByElements`). Clicki
 editor.
 
 The same channel carries the ARIA of a composite host: [`igc-date-picker`](../date-picker/spec.md) and
-[`igc-date-range-picker`](../date-range-picker/spec.md) project their `role`, `aria-haspopup`, `aria-expanded`,
-`aria-controls` and their own labels onto the native input of the date time input they wrap.
+[`igc-date-range-picker`](../date-range-picker/spec.md) project their `aria-haspopup`, `aria-required` and their own
+labels onto the native input of the date time input they wrap.
 
 The name follows the [naming order](../input/spec.md#naming-order), so the host `aria-labelledby` and `aria-label` also
 name the control.
+
+#### Combobox over a list of the page
+
+The editor forwards the host combobox state as the [input](../input/spec.md#combobox-over-a-list-of-the-page) does. A
+value that a picker projects wins over the host state.
+
+```html
+<igc-date-time-input
+  label="Date"
+  role="combobox"
+  aria-expanded="true"
+  aria-controls="dates"
+  aria-activedescendant="date-1"
+></igc-date-time-input>
+<div id="dates" role="listbox" aria-label="Recent dates">
+  <div id="date-1" role="option">…</div>
+</div>
+```
+
+<kbd>Arrow Up</kbd> and <kbd>Arrow Down</kbd> still change the date part, so move the active option with modified
+presses that the editor ignores, for example <kbd>Alt</kbd> + <kbd>Arrow Down</kbd>. The limitations of the input apply.
 
 #### Form integration
 
@@ -483,8 +586,14 @@ name the control.
 ```
 
 - The value is submitted under `name`.
-- A form reset restores `defaultValue`, which is taken from the `value` attribute.
+- A form reset restores `defaultValue`, which is taken from the `value` attribute, and discards the text that the user
+  typed and did not commit yet. As in a native date input, a focused editor then shows the empty mask or the default,
+  and the next blur commits nothing.
 - An invalid editor blocks submission, and pressing <kbd>Enter</kbd> submits the owning form only when it is valid.
+  The editor is a text field, and <kbd>Enter</kbd> submits as in a native text field (see the [input specification](../input/spec.md#form-integration)): through the default
+  button, or from the only text field of a form with no submit button. A `keydown` or `keypress` listener on the host
+  or an ancestor that calls `preventDefault()` stops the submission. The <kbd>Enter</kbd> that commits an IME
+  composition does not submit.
 
 As for a native control, a failed submit or `form.reportValidity()` moves the focus to the first invalid control of
 the form, and `reportValidity()` moves it to the control when it is invalid. `form.checkValidity()` and
@@ -497,6 +606,10 @@ The component is the text-entry surface of [`igc-date-picker`](../date-picker/sp
 [`igc-date-range-picker`](../date-range-picker/spec.md). Those hosts own the popover, the calendar and the ARIA
 semantics, and they forward their format, locale and constraint properties to the editor.
 
+Inside a picker, the editor alone keeps the edit. The calendar of the picker shows its edit selection: the last date
+that the edit spells out in full, or no date for a blank edit. A pick in the calendar ends the edit, and the editor
+shows the value.
+
 ### Localization
 
 The component has no static text of its own, so nothing needs to be translated. Everything locale-dependent is
@@ -508,9 +621,10 @@ derived from the active locale:
 - `displayFormat` falls back to the default date-time format of the locale, and the predefined styles as well as the
   month, weekday and time period names are rendered through the data of the locale.
 
-The `locale` property overrides the locale for a single editor; when it is not set, the editor follows the global
-locale of the library. A runtime change of the global locale or of the localization resources re-resolves the
-default mask and re-renders the displayed value.
+The `locale` property overrides the locale for a single editor. When it is not set, the editor takes its own `lang`,
+else the locale of the nearest ancestor that has a `locale` (a component) or a `lang`, and then the global locale of the
+library. A runtime change of the global locale re-resolves the default mask and re-renders the displayed value, also
+when the editor is out of the document during the change.
 
 ```html
 <igc-date-time-input locale="ja"></igc-date-time-input>
@@ -532,10 +646,11 @@ localized by the application.
 | <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>;</kbd>                       | Sets the current date and time as the value of the editor.                                 |
 | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Cmd</kbd> + <kbd>Z</kbd>        | Undoes the last edit step.                                                                 |
 | <kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> | Redoes the last undone step.                                                  |
-| <kbd>Enter</kbd>                                                      | Submits the owning form, if any and if the editor is valid.                                |
+| <kbd>Enter</kbd>                                                      | Submits the owning form as a native text field does, if the editor is valid. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 All of the above are no-ops while the editor is `readonly`. Modified arrow presses other than the ones listed - for
 example <kbd>Alt</kbd> + <kbd>Arrow Up</kbd> - are ignored, so they stay available to composing components.
+A key that an IME handles, such as the <kbd>Enter</kbd> that commits a composition, does nothing here.
 
 ## API
 
@@ -544,28 +659,28 @@ example <kbd>Alt</kbd> + <kbd>Arrow Up</kbd> - are ignored, so they stay availab
 | Property          | Attribute      | Reflected | Type                        | Default           | Description                                                                 |
 | ----------------- | -------------- | --------- | --------------------------- | ----------------- | --------------------------------------------------------------------------- |
 | value             | value          | No        | `Date \| null`              | -                 | The committed value of the input. Accepts a `Date`, an ISO string or `null`. |
-| inputFormat       | input-format   | No        | `string`                    | from the locale   | The date format to apply on the input.                                      |
-| displayFormat     | display-format | No        | `string`                    | `inputFormat`     | Format to display the value in when not editing.                            |
+| inputFormat       | input-format   | No        | `string`                    | from the locale   | The date format of the input while the user edits the value. Without it, the input uses the input format of the locale. |
+| displayFormat     | display-format | No        | `string`                    | -               | The format of the value while the input does not have focus. Without it, the input uses `inputFormat` when set, else the display format of the locale. |
 | min               | min            | No        | `Date \| null`              | -                 | The minimum value required for the input to remain valid.                   |
 | max               | max            | No        | `Date \| null`              | -                 | The maximum value required for the input to remain valid.                   |
 | prompt            | prompt         | No        | `string`                    | `_`               | The prompt symbol for the unfilled parts of the mask pattern.               |
-| spinDelta         | -              | No        | `DatePartDeltas \| undefined` | all parts `1`   | Delta values used to increment or decrement each part on step actions.      |
-| spinLoop          | spin-loop      | No        | `boolean`                   | true              | Whether to loop over the currently spun segment.                            |
+| spinDelta         | -              | No        | `DatePartDeltas \| undefined` | all parts `1`   | The amount by which a step action increments or decrements each date part.  |
+| spinLoop          | spin-loop      | No        | `boolean`                   | true              | Whether a spun date part wraps around at its limits. When false, the part stops at its minimum or maximum. |
 | label             | label          | No        | `string`                    | -                 | The label for the control.                                                  |
 | placeholder       | placeholder    | No        | `string`                    | the input format  | The placeholder text of the control.                                        |
-| outlined          | outlined       | Yes       | `boolean`                   | false             | Whether the control will have outlined appearance.                          |
-| readOnly          | readonly       | Yes       | `boolean`                   | false             | Makes the control a readonly field.                                         |
-| required          | required       | Yes       | `boolean`                   | false             | Makes the component a required field for validation.                        |
-| disabled          | disabled       | Yes       | `boolean`                   | false             | The disabled state of the component.                                        |
-| invalid           | invalid        | No        | `boolean`                   | false             | Sets the control into invalid state (visual state only).                    |
+| outlined          | outlined       | Yes       | `boolean`                   | false             | Whether the control has an outlined appearance.                             |
+| readOnly          | readonly       | Yes       | `boolean`                   | false             | Whether the control is read-only. The user cannot change its value.                                         |
+| required          | required       | Yes       | `boolean`                   | false             | Whether the control is required. A required control that has no value, or is not checked, fails validation.                        |
+| disabled          | disabled       | Yes       | `boolean`                   | false             | Whether the control is disabled. A disabled control is not validated, and the form does not submit its value.                                        |
+| invalid           | invalid        | No        | `boolean`                   | false             | Whether the control shows the invalid state. It changes only the visual state, not the validity.                    |
 | name              | name           | Yes       | `string`                    | -                 | The name of the control, submitted with the form data.                      |
-| locale            | locale         | No        | `string`                    | the global locale | The locale used to format the display value and resolve the resource strings. |
-| mask              | mask           | No        | `string`                    | from the format   | The mask pattern of the component. Inherited; set `inputFormat` instead.    |
-| defaultValue      | -              | No        | `Date \| null`              | -                 | The initial value of the control, restored on a form reset.                 |
-| form              | -              | No        | `HTMLFormElement \| null`   | -                 | Read-only. The form associated with this element.                           |
-| validity          | -              | No        | `ValidityState`             | -                 | Read-only. The validity state of the element.                               |
-| validationMessage | -              | No        | `string`                    | -                 | Read-only. The validation message of the element.                           |
-| willValidate      | -              | No        | `boolean`                   | -                 | Read-only. Whether the element is a candidate for constraint validation.    |
+| locale            | locale         | No        | `string`                    | the inherited or global locale | The locale used to format the display value.                                |
+| mask              | mask           | No        | `string`                    | from the locale   | Deprecated since 7.6.0, use `inputFormat`. An alias of `inputFormat`. When both are set before the first render, `inputFormat` takes priority. |
+| defaultValue      | -              | No        | `Date \| null`              | -                 | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it.                 |
+| form              | -              | No        | `HTMLFormElement \| null`   | -                 | Read-only. The form that the control is associated with, or `null`.                           |
+| validity          | -              | No        | `ValidityState`             | -                 | Read-only. The validity state of the control.                               |
+| validationMessage | -              | No        | `string`                    | -                 | Read-only. The validation message of the control. It is empty when the control is valid.                           |
+| willValidate      | -              | No        | `boolean`                   | -                 | Read-only. Whether the control is a candidate for constraint validation.    |
 | selectionStart    | -              | No        | `number`                    | 0                 | Read-only. The offset of the start of the text selection.                   |
 | selectionEnd      | -              | No        | `number`                    | 0                 | Read-only. The offset of the end of the text selection.                     |
 
@@ -573,19 +688,19 @@ example <kbd>Alt</kbd> + <kbd>Arrow Up</kbd> - are ignored, so they stay availab
 
 | Name              | Type signature                                                                                | Description                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| stepUp            | `(datePart?: DatePart, delta?: number): void`                                                 | Increments a date/time portion.                                         |
-| stepDown          | `(datePart?: DatePart, delta?: number): void`                                                 | Decrements a date/time portion.                                         |
-| clear             | `(): void`                                                                                    | Clears the input element of user input.                                 |
-| hasDateParts      | `(): boolean`                                                                                 | Whether the current format holds a day, month or year part.             |
-| hasTimeParts      | `(): boolean`                                                                                 | Whether the current format holds an hours, minutes or seconds part.     |
+| stepUp            | `(datePart?: DatePart, delta?: number): void`                                                 | Increments a date or time part by `delta`, or by its `spinDelta` value. Without `datePart`, it changes the part at the cursor or a default part. The `value` updates at once. |
+| stepDown          | `(datePart?: DatePart, delta?: number): void`                                                 | Decrements a date or time part by `delta`, or by its `spinDelta` value. Without `datePart`, it changes the part at the cursor or a default part. The `value` updates at once. |
+| clear             | `(): void`                                                                                    | Clears the value and the text of the input.                             |
+| hasDateParts      | `(): boolean`                                                                                 | Returns whether the input format has a date part: day, month or year.   |
+| hasTimeParts      | `(): boolean`                                                                                 | Returns whether the input format has a time part: hours, minutes or seconds. |
 | select            | `(): void`                                                                                    | Selects all the text inside the input.                                  |
 | setSelectionRange | `(start?: number, end?: number, direction?: SelectionRangeDirection): void`                   | Sets the text selection range of the control.                           |
-| setRangeText      | `(replacement: string, start?: number, end?: number, selectMode?: RangeTextSelectMode): void` | Replaces the selected text and re-applies the mask.                     |
+| setRangeText      | `(replacement: string, start?: number, end?: number, selectMode?: RangeTextSelectMode): void` | Replaces the text from `start` to `end` in the input and re-applies the mask. Without `start` and `end`, replaces the selected text. The `value` updates at once. |
 | focus             | `(options?: FocusOptions): void`                                                              | Sets focus on the control.                                              |
 | blur              | `(): void`                                                                                    | Removes focus from the control.                                         |
-| checkValidity     | `(): boolean`                                                                                 | Checks validity and emits `invalid` when the control is invalid.        |
-| reportValidity    | `(): boolean`                                                                                 | Checks validity; when invalid, emits `invalid` and focuses the control. |
-| setCustomValidity | `(message: string): void`                                                                     | Sets a custom message. Invalid while `message` is not empty.            |
+| checkValidity     | `(): boolean`                                                                                 | Checks validity and emits `invalid` when the control is invalid. Returns `true` when the control is valid.        |
+| reportValidity    | `(): boolean`                                                                                 | Checks validity. As for a native control, an invalid control emits `invalid` and takes the focus. It shows its own validation messages, not the message of the browser. Returns `true` when the control is valid. |
+| setCustomValidity | `(message: string): void`                                                                     | Sets a custom validation message. The control is invalid while the message is not empty. An empty string removes the custom error.            |
 
 ```typescript
 enum DatePart {
@@ -604,19 +719,19 @@ enum DatePart {
 | Name      | Cancellable | Detail                | Description                                                |
 | --------- | ----------- | --------------------- | ---------------------------------------------------------- |
 | igcInput  | false       | `string \| undefined` | Emitted while the user edits. The detail is the typed date as an ISO string, or `undefined` while the mask is incomplete. |
-| igcChange | false       | `Date \| null`        | Emitted on blur, when the committed value differs from the one the editor was focused with. |
+| igcChange | false       | `Date \| null`        | Emitted on blur, when the committed value differs from the last `igcChange` or the last value set from code. |
 
 ### Slots
 
 | Name              | Description                                                                      |
 | ----------------- | --------------------------------------------------------------------------------- |
 | `prefix`          | Renders content before the input.                                                |
-| `suffix`          | Renders content after input.                                                     |
+| `suffix`          | Renders content after the input.                                                 |
 | `helper-text`     | Renders content below the input.                                                 |
 | `value-missing`   | Renders content when the required validation fails.                              |
 | `range-overflow`  | Renders content when the max validation fails.                                   |
 | `range-underflow` | Renders content when the min validation fails.                                   |
-| `custom-error`    | Renders content when setCustomValidity(message) is set.                          |
+| `custom-error`    | Renders content when a custom message is set with `setCustomValidity()`.         |
 | `invalid`         | Renders content when the component is in invalid state (validity.valid = false). |
 
 ### CSS Shadow parts
@@ -629,6 +744,26 @@ enum DatePart {
 | `prefix`      | The prefix wrapper.                                  |
 | `suffix`      | The suffix wrapper.                                  |
 | `helper-text` | The helper text wrapper.                             |
+| `prefixed`    | Added to the container and the input when an element that is not hidden is in the prefix slot. |
+| `suffixed`    | Added to the container and the input when an element that is not hidden is in the suffix slot. |
+| `filled`      | Added to the container and the input while the input shows more than the placeholder or the empty mask. |
+| `labelled`    | Added to the container in the material theme when the control has a label. |
+| `start`       | The wrapper of the prefix in the material theme.     |
+| `notch`       | The wrapper of the label in the material theme.      |
+| `filler`      | The outline segment between the notch and the end in the material theme. |
+| `end`         | The wrapper of the suffix in the material theme.     |
+
+### CSS custom states
+
+| State        | Description                                                                            |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `ig-invalid` | Set while the control shows its invalid state, that is while `invalid` returns `true`. |
+
+### CSS custom properties
+
+| Property                | Description                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ig-helper-min-lines` | The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`. |
 
 ## Test scenarios
 
@@ -638,119 +773,260 @@ The component is covered by four suites in this directory, all running in a real
 | Suite | Scope |
 | ----- | ----- |
 | [`date-time-input.spec.ts`](./date-time-input.spec.ts) | The component: formats, editing, spinning, validation and form integration. |
-| [`date-part.spec.ts`](./date-part.spec.ts) | The date part classes on their own. |
-| [`datetime-mask-parser.spec.ts`](./datetime-mask-parser.spec.ts) | The date-time mask parser on its own. |
-| [`datetime-mask-parser.property.spec.ts`](./datetime-mask-parser.property.spec.ts) | Property-based (fuzz) tests for the parser, with generated formats, dates and input. |
+| [`date-part.spec.ts`](./date-part.spec.ts) | The date part classes on their own: the factory, the formatting, the validation ranges and the spin of each part. |
+| [`datetime-mask-parser.spec.ts`](./datetime-mask-parser.spec.ts) | The date-time mask parser on its own: it turns a format into a mask and back, and gives a picker calendar the edit parse. |
+| [`datetime-mask-parser.property.spec.ts`](./datetime-mask-parser.property.spec.ts) | Property-based (fuzz) tests for the parser, with generated formats, dates and input, also for the part editing. |
 
 The component suite additionally reuses `createFormAssociatedTestBed`, `runValidationContainerTests`,
 `runExternalLabelAssociationTests`, the `simulate*` helpers and `ValidityHelpers` from
-[`src/internals/testing`](../../internals/testing). The groups below mirror the `describe` blocks.
+[`src/internals/testing`](../../internals/testing). The groups below mirror the `describe` blocks, file by file in
+the order of the table.
 
-### Rendering and formats
+### With the default format
+
+The groups follow the nested `describe` blocks of `With the default format`.
+
+#### Rendering and formats
 
 1. Sets the default values correctly.
-2. Updates `inputFormat` according to the locale, with and without a value, including through the localization API.
-3. Uses `inputFormat` when no `displayFormat` is defined - issue #1114 - and uses `displayFormat` when it is.
-4. Updates the mask according to the `inputFormat` on focus when a value is set - issue #1320.
-5. Switches correctly between the predefined date formats.
+2. Has the `filled` part only while the input shows more than the placeholder or the empty mask.
+3. Updates `inputFormat` according to the locale, with and without a value, including through the localization API.
+4. Uses `inputFormat` when no `displayFormat` is defined - issue #1114 - and uses `displayFormat` when it is.
+5. Updates the mask according to the `inputFormat` on focus when a value is set - issue #1320.
+6. Emits `igcChange` on blur after an incomplete mask has been parsed - issue #1695.
+7. Switches correctly between the predefined date formats.
+8. `mask` is an alias of `inputFormat`. A `mask` attribute stays after the first render, a later write shows the new
+   format, and `inputFormat` takes priority when both are set before the first render.
 
-### Uncommitted edits
+#### Value and spinning
+
+9. `clear` empties the editor.
+10. Sets the value through the attribute, the property, a string property binding, and a time-only portion.
+11. `stepUp` and `stepDown` initialize a new date when the value is empty, and spin correctly otherwise.
+12. `setRangeText` replaces the range and re-applies the mask.
+13. `selectionStart` and `selectionEnd` report the selection.
+14. Respects `spinDelta`. `stepUp` and `stepDown` switch AM/PM also while the display format differs from the input
+    format.
+
+#### Keyboard, wheel and pointer
+
+15. The mouse wheel spins the part under the caret, and is a no-op without focus and while read-only.
+16. <kbd>Arrow Up</kbd> and <kbd>Arrow Down</kbd> spin the focused part, and are a no-op while read-only and when
+    an IME handles them.
+17. A year past 9999 shows every digit while the editor has focus, also through an edit of another part, and a spin
+    or <kbd>Ctrl</kbd> + <kbd>;</kbd> into the year range narrows the year part at once and keeps it selected, also
+    before another part. Typing in such a year keeps at most four digits.
+18. <kbd>Alt</kbd> + arrow presses are a no-op.
+19. No change event is emitted while read-only, except for a date that the user typed before `readOnly` was set: the
+    blur commits and reports it.
+20. The caret does not move away from the focused part when `stepUp` or `stepDown` are invoked, and the value
+    updates at once, also for a part that is not in the input format and over a keyboard draft.
+21. <kbd>Ctrl</kbd> + <kbd>Arrow Left</kbd> and <kbd>Arrow Right</kbd> navigate to the beginning and the end of a date
+    section, stop at each part edge in a format without separators, and skip a separator of more than one character.
+22. An arrow key does not spin while the caret is inside a literal.
+23. Non-filled parts get their default value on blur; an invalid date sets a `null` value on blur; a complete input
+    commits its value.
+24. <kbd>Ctrl</kbd> + <kbd>;</kbd> sets the current date.
+25. Respects `spinLoop`.
+26. Drag enter, drag leave with and without focus, and drop behavior.
+
+#### Validity and events
+
+27. `min` and `max` set the validity of the value. `required` makes an empty editor invalid, but not while it is
+    disabled.
+28. The arrow keys and the mouse wheel emit `igcInput`, and a blur after a change emits `igcChange`, also after typed
+    input.
+
+#### Uncommitted edits
 
 Grouped as `Uncommitted edits - issue #1346` in the suite.
 
-6. Does not mutate `value` while typing, neither partially nor fully.
-7. Exposes the typed date through `igcInput` while `value` stays put.
-8. Re-applying an equal value while typing does not reset the mask.
-9. Emits a single `igcChange` on blur, carrying the committed value.
-10. A genuinely different value assigned while typing still wins.
-11. Emptying the mask commits an empty value, not a date filled from the defaults.
-12. Emits `igcChange` on blur after an incomplete mask has been parsed - issue #1695.
+29. Does not mutate `value` while typing, neither partially nor fully.
+30. Exposes the typed date through `igcInput` while `value` stays put. Gives its owner an edit selection that starts
+    from the value, takes each complete date and keeps it while the date is incomplete, is nothing for a blank edit,
+    and ends on blur. Ending the edit for the owner shows the value, and the blur then commits nothing.
+31. Re-applying an equal value while typing does not reset the mask.
+32. Emits a single `igcChange` on blur, carrying the committed value.
+33. A genuinely different value assigned while typing still wins. An empty value assigned while focused replaces the
+    text of the old value.
+34. Does not report a value set from code while focused, also over a typed draft.
+35. Does not report `clear()` while focused.
+36. Reports an edit against the last value set from code.
+37. Emptying the mask commits an empty value, not a date filled from the defaults.
 
-### Undo and redo
+#### Undo and redo
 
-13. Restores the mask without committing the value, and commits the restored draft on blur.
-14. Redoes a restored draft.
-15. Emits no `igcChange` when undone back to the value the editor was focused with.
-16. Keeps consecutive spins as separate steps.
-17. Emits `igcInput` when a step is restored.
-18. Does nothing while read-only, and drops the history when the input format changes.
+Grouped as `Undo / redo` in the suite.
 
-### Value and spinning
-
-19. Sets the value through the attribute, the property, a string property binding, and a time-only portion.
-20. `clear` empties the editor.
-21. `stepUp` and `stepDown` initialize a new date when the value is empty, and spin correctly otherwise.
-22. Respects `spinDelta` and `spinLoop`.
-23. `setRangeText` replaces the range and re-applies the mask.
-24. `selectionStart` and `selectionEnd` report the selection.
-25. Non-filled parts get their default value on blur; an invalid date sets a `null` value on blur; a complete input
-    commits its value.
-
-### Keyboard, wheel and pointer
-
-26. <kbd>Arrow Up</kbd> and <kbd>Arrow Down</kbd> spin the focused part, and are a no-op while read-only.
-27. <kbd>Alt</kbd> + arrow presses are a no-op.
-28. The caret does not move away from the focused part when `stepUp` or `stepDown` are invoked.
-29. <kbd>Arrow Left</kbd> and <kbd>Arrow Right</kbd> navigate to the beginning and the end of a date section.
-30. <kbd>Ctrl</kbd> + <kbd>;</kbd> sets the current date.
-31. The mouse wheel spins the part under the caret, and is a no-op without focus and while read-only.
-32. No change event is emitted while read-only.
-33. Drag enter, drag leave with and without focus, and drop behavior.
+38. Restores the mask without committing the value, and commits the restored draft on blur.
+39. Redoes a restored draft.
+40. Emits no `igcChange` when undone back to the value the editor was focused with.
+41. Keeps consecutive spins as separate steps. An undo after a spin into the year range restores the wider year.
+42. Emits `igcInput` when a step is restored.
+43. Does nothing while read-only, and drops the history when the input format changes.
 
 ### Form integration
 
 Driven by `createFormAssociatedTestBed`.
 
-34. Is form associated, and is not associated on submit without a value.
-35. Is associated on submit.
-36. Is correctly reset on form reset, and resets to the new default after a `setAttribute` call.
-37. Is correctly submitted on <kbd>Enter</kbd>, and does not submit while the value is invalid.
-38. Reflects the disabled state of an ancestor `fieldset`.
-39. Fulfils the required, min, max - both as dates and as string property bindings - and custom constraints.
+44. Is form associated, and is not associated on submit without a value.
+45. Is associated on submit.
+46. Is correctly reset on form reset, and resets to the new default after a `setAttribute` call. A reset while focused
+    discards the typed text and shows the empty mask or the default, the next blur keeps the restored value, and a
+    reset that empties the value shows the empty mask.
+47. Is correctly submitted on <kbd>Enter</kbd>, and does not submit while the value is invalid. A real <kbd>Enter</kbd>
+    submits once.
+48. Reflects the disabled state of an ancestor `fieldset`.
+49. Fulfils the required, min, max - both as dates and as string property bindings - and custom constraints.
 
 The focus after the form checks and the `invalid` event rules come from the form-associated mixin. The
 [input suite](../input/spec.md#form-validity-checks) covers them.
 
 ### defaultValue
 
-40. Form integration - correct initial state, correct submission and correct reset.
-41. Validation - fails and passes required validation, and fails and passes the min and max validation.
+50. Form integration - correct initial state, correct submission and correct reset.
+51. Validation - fails and passes required validation, and fails and passes the min and max validation.
 
 ### Validation message slots
 
 Generated by `runValidationContainerTests`.
 
-42. `value-missing`, `range-underflow`, `range-overflow`, `custom-error` and `invalid` render for their matching
+52. `value-missing`, `range-underflow`, `range-overflow`, `custom-error` and `invalid` render for their matching
     constraint.
+
+### Validation messages
+
+53. The validation message formats a bound as the input displays it, in the locale of the input.
 
 ### External label association
 
 Generated by `runExternalLabelAssociationTests`.
 
-43. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
+54. An external `label` bound through `for`, and a `label` wrapping the host, are projected onto the native input as
     `ariaLabelledByElements`, and clicking it focuses the control. A `label` added after the first render names the
     control from the first focus, an axe audit passes with only an external `label`, and the host `aria-labelledby` and
     `aria-label` follow the [naming order](../input/spec.md#naming-order).
 
-### Date part and parser unit suites
-
-44. [`date-part.spec.ts`](./date-part.spec.ts) covers the part classes: the factory for every part type, `getValue`
-    formatting per token, `validate` ranges - including the day validated against its month and year context - and
-    `spin` for every part, with leap year adjustment, looping and clamping.
-45. [`datetime-mask-parser.spec.ts`](./datetime-mask-parser.spec.ts) covers the parser that turns a format into a
-    mask and back, including the year format normalization with its case kept, a literal that is a mask flag, the
-    century threshold, the calendar of years below 100, and UTF-16 part positions after an astral literal.
-46. [`datetime-mask-parser.property.spec.ts`](./datetime-mask-parser.property.spec.ts) checks, for generated formats:
-    the `formatDate` / `parseDate` round-trip for dates from year 0 to 9999, the two-digit year range, no throw or
-    invalid date for any string, and the parts that tile the mask and agree with the format-level part queries.
-
 ### Host ARIA
 
-47. The shared host description suite: the host `aria-describedby` describes the native control after the helper
+55. The shared host description suite: the host `aria-describedby` describes the native control after the helper
     text, and follows a change and a removal. `required` sets `aria-required`.
+56. The shared host combobox suite (`runHostComboboxTests`): the cases of the
+    [input](../input/spec.md#host-combobox-state), without the projection case.
+57. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+    the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
+    that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
+    takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
+    `disabled` set does not cancel an earlier call on another element.
+
+### Value state motion
+
+Generated by `runValueStateMotionTests` in the Material theme.
+
+58. A focus and an <kbd>ArrowUp</kbd> spin start transitions.
+59. A change from code starts none.
+60. A first render in the changed state starts none.
+61. With reduced motion, a focus and an <kbd>ArrowUp</kbd> spin start none.
+
+### DatePart Classes - createDatePart factory
+
+62. `createDatePart` creates the year, month, date, hours, minutes, seconds, AM/PM and literal parts, and throws for
+    an unknown part type.
+
+### DatePart Classes - getValue formatting
+
+63. `getValue` formats each part by its token: a full (`yyyy`) or a two-digit (`yy`) year, a padded month, date,
+    minutes and seconds, 24-hour (`HH`) and 12-hour (`hh`) hours, AM or PM, and the format string of a literal.
+
+### DatePart Classes - validate ranges
+
+64. `validate` accepts any integer year, also a negative one, the months 0 to 11, the dates 1 to 31 or the days of the
+    month and year of the context, the hours 0 to 23, and the minutes and seconds 0 to 59. An AM/PM part and a literal
+    always validate.
+
+### DatePart Classes - spin of each part
+
+65. The year spins up and down, adjusts the date for a leap year, stops at the years 1 and 9999 also with `spinLoop`,
+    and moves a year outside 1 to 9999 only toward that range.
+66. The month spins up and down, loops from December to January with `spinLoop`, stops at December without it, and
+    clamps the date to the last day of the target month.
+67. The date, the hours, the minutes and the seconds spin up, and the date spins down. The date and the hours loop
+    with `spinLoop`.
+68. AM/PM toggles both ways, does nothing without an AM/PM value, and restores the original date when the toggle rolls
+    over the day. A literal does nothing when spun.
+
+### DateTimeMaskParser - Format Parsing
+
+69. Parses date, time and AM/PM formats into parts with their positions.
+70. Widens a year format other than `yy` to `yyyy` in the mask and the parts, with its case kept. Keeps a literal
+    that is a mask flag, and the UTF-16 part positions after an astral literal.
+
+### DateTimeMaskParser - Mask Application
+
+71. Generates the empty mask, and applies complete, partial and time input.
+
+### DateTimeMaskParser - Date Formatting
+
+72. Formats a date with leading zeros, 24-hour time and 12-hour time with AM/PM, and gives the empty mask for a `null`
+    date.
+73. The year part widens for a year past 9999 and narrows again for a year in the range. A year before 1 shows with a
+    sign and keeps it through an edit of another part. A widened year part keeps at most four typed digits, and is
+    complete with four. A format without a long year fits no year width to its text.
+
+### DateTimeMaskParser - Date Parsing
+
+74. Parses a date, a time and AM/PM, also an AM/PM marker in a format without hours, and gives `null` for an invalid
+    month or date.
+75. A two-digit year uses the century threshold, also for each year part by its own digits and for a partially typed
+    `yyyy` year. A four-digit year below 100 stays as typed, and uses the calendar of that year for the days of the
+    month.
+
+### DateTimeMaskParser - Edit Parsing
+
+76. The edit parse for a picker calendar gives the date of a complete mask, the previous date for an incomplete or
+    invalid date, and `null` for a blank mask. A complete mask parses strictly also when a literal is the prompt.
+
+### DateTimeMaskParser - Part Queries
+
+77. Gets the part at a caret position, tells the date parts from the time parts, and gets the first date part and a
+    part by its type.
+
+### DateTimeMaskParser - Mask Change
+
+78. A change of mask parses the date parts again.
+
+### Date-time mask parser properties - Parsing and formatting
+
+79. For generated formats: a complete mask parses the same in the strict and the lenient value parse, a partial mask
+    gives `null` when strict, and a blank mask gives `null`. The prompt is read only in the parts, so a prompt that is
+    also a literal parses and edits like the default prompt.
+80. A date from year 0 to 9999 round-trips through `formatValue` and `parseDate`, and a two-digit year resolves to the
+    1950 to 2049 range. No string throws or parses to an invalid date, and the parts tile the mask and agree with the
+    format-level part queries.
+
+### Date-time mask parser properties - Part editing
+
+81. A step uses the delta, else `spinDelta`, else 1, in the direction of the request. An empty value gets a copy of the
+    seed without a step, and AM/PM switches to the other half of the same day.
+82. A complete mask spins its date, and a partial mask gets the seed. The default part is the date, else the hours,
+    else the first part.
+83. <kbd>Ctrl</kbd> + arrow visits every part edge in order, moves to the edges of the part at the caret, and stops at
+    the literal edges when one character separates each part.
+
+### Constraint changes
+
+84. A change of `inputFormat`, or of the deprecated `mask`, that adds or removes the date or time parts updates the
+    `min` and `max` validity at once, without an update.
+
+### Not covered by the suite
+
+No theme fades a read-only field, so no case checks that a change of `readOnly` from code shows at once.
 
 ## Assumptions and limitations
 
+- While a change from code shows at once, the control turns off every transition in its shadow tree and on its
+  slotted elements with `!important`. A transition that the app sets with `::part()` or on slotted content does not
+  run in those frames either. The transitions turn on again in the first frame with no change from code.
 - The component does not expose a `type` attribute, since the underlying element is always an input of type `text`.
 - The `value` is a local `Date`; time zones are not modelled. A display format including a time zone renders the
   time zone of the runtime.
@@ -758,12 +1034,17 @@ Generated by `runExternalLabelAssociationTests`.
   are not supported as input format tokens.
 - Any year token other than `yy` is normalized to `yyyy` for editing purposes.
 - Two-digit years below `50` resolve to the 2000s; `50` and above resolve to the 1900s.
+- The user reaches only the years 1 to 9999: a year spin stops at them, and a typed year has at most four digits.
+  Code can set a year outside them, and the focused editor shows all its digits.
 - A single-character token - `d`, `M`, `h` - yields a single editable position; use the doubled token when a
   zero-padded, two-position section is required.
-- The `mask` and `prompt` members are inherited from the shared masked editor behavior. Only `prompt` is supported
-  here; `inputFormat` is the supported way of setting the pattern.
+- `prompt` comes from the shared masked editor behavior. `mask` is a deprecated alias of `inputFormat`: when both are
+  set before the first render, `inputFormat` takes priority, and after it the last write wins.
 - Only one date and time value is edited per component; ranges are covered by
   [`igc-date-range-picker`](../date-range-picker/spec.md).
+- An `igc-icon` in the `prefix` or `suffix` slot takes its size from the input, through `--ig-size`, and in Indigo
+  also through `--ig-icon-size`. These tokens on the icon have priority over the values of the input. On an
+  ancestor, they do not.
 
 ## Accessibility
 
@@ -779,6 +1060,7 @@ Generated by `runExternalLabelAssociationTests`.
 - A host `aria-describedby` describes the native control after the helper text, by element reference.
 - `required` is exposed as `aria-required` on the native input, not as the native `required`, which would validate
   the mask prompts.
+- The host combobox state goes to the native input. See [Combobox over a list of the page](#combobox-over-a-list-of-the-page).
 
 ### Keyboard support
 

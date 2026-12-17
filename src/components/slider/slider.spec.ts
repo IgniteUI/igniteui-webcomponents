@@ -7,7 +7,7 @@ import {
   nextFrame,
   waitUntil,
 } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '@web/test-runner-commands';
+import { emulateMedia, resetMouse, sendMouse } from '@web/test-runner-commands';
 import { spy } from 'sinon';
 
 import {
@@ -25,10 +25,22 @@ import {
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import {
   createFormAssociatedTestBed,
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  allowMotion,
+  frameFixture,
+  isFocused,
+} from '#internals/testing/helpers.spec.js';
+import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateKeyboard,
   simulateLostPointerCapture,
@@ -38,6 +50,8 @@ import {
   simulatePointerMove,
   simulateScroll,
 } from '#internals/testing/simulate.spec.js';
+import { ValidityHelpers } from '#internals/testing/validity-helpers.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
 import { asPercent } from '#internals/utils/math.js';
 import IgcDialogComponent from '../dialog/dialog.js';
@@ -47,6 +61,8 @@ import type { IgcSliderBaseComponent } from './slider-base.js';
 import IgcSliderComponent from './slider.js';
 
 describe('Slider component', () => {
+  before(() => defineComponents(IgcSliderComponent, IgcRangeSliderComponent));
+
   describe('Regular', () => {
     let slider: IgcSliderComponent;
 
@@ -624,6 +640,17 @@ describe('Slider component', () => {
       expect(thumbs.label).to.be.null;
     });
 
+    it('styles a user change that fails validation at once', async () => {
+      slider.setCustomValidity('invalid');
+      await elementUpdated(slider);
+      ValidityHelpers.hasInvalidStyles(slider).to.be.false;
+
+      simulateKeyboard(slider, arrowRight);
+      await elementUpdated(slider);
+
+      ValidityHelpers.hasInvalidStyles(slider).to.be.true;
+    });
+
     it('value should be increased or decreased with 1 step when pressing right/top or down/left arrow keys', async () => {
       const eventSpy = spy(slider, 'emitEvent');
       slider.step = 2;
@@ -793,7 +820,7 @@ describe('Slider component', () => {
     });
   });
 
-  describe('Label association', () => {
+  describe('External label association', () => {
     before(() => {
       defineComponents(IgcSliderComponent);
     });
@@ -1635,6 +1662,33 @@ describe('Slider component', () => {
       expect(slider.value).to.equal(10);
     });
 
+    const LABELS =
+      '<igc-slider-label>Low</igc-slider-label><igc-slider-label>Medium</igc-slider-label><igc-slider-label>High</igc-slider-label>';
+
+    it('resolves the value against the labels in the first render', async () => {
+      const slider = document.createElement(IgcSliderComponent.tagName);
+      slider.setAttribute('value', '5');
+      slider.innerHTML = LABELS;
+
+      const first = await readFirstUpdate(slider, () => [
+        slider.max,
+        slider.value,
+        getDOM(slider).thumbs.current.ariaValueText,
+      ]);
+
+      expect(first).to.eql([2, 2, 'High']);
+    });
+
+    it('resolves the value against the labels after a hydration', async () => {
+      const slider = parseServerRendered(IgcSliderComponent.tagName, LABELS);
+
+      slider.value = 5;
+      await waitForHydration(slider);
+
+      expect([slider.max, slider.value]).to.eql([2, 2]);
+      expect(getDOM(slider).thumbs.current.ariaValueText).to.equal('High');
+    });
+
     it('renders a scale where min equals max', async () => {
       const slider = await fixture<IgcSliderComponent>(
         html`<igc-slider max="0" discrete-track></igc-slider>`
@@ -1682,6 +1736,36 @@ describe('Slider component', () => {
     });
 
     describe('Range', () => {
+      it('resolves the values against the labels in the first render', async () => {
+        const slider = document.createElement(IgcRangeSliderComponent.tagName);
+        slider.setAttribute('lower', '1');
+        slider.setAttribute('upper', '5');
+        slider.innerHTML = LABELS;
+
+        const first = await readFirstUpdate(slider, () => [
+          slider.max,
+          slider.lower,
+          slider.upper,
+          getDOM(slider).thumbs.upper.ariaValueText,
+        ]);
+
+        expect(first).to.eql([2, 1, 2, 'High']);
+      });
+
+      it('resolves the values against the labels after a hydration', async () => {
+        const slider = parseServerRendered(
+          IgcRangeSliderComponent.tagName,
+          LABELS
+        );
+
+        slider.lower = 1;
+        slider.upper = 5;
+        await waitForHydration(slider);
+
+        expect([slider.max, slider.lower, slider.upper]).to.eql([2, 1, 2]);
+        expect(getDOM(slider).thumbs.upper.ariaValueText).to.equal('High');
+      });
+
       it('applies lower, upper and max in any order', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
           html`<igc-range-slider
@@ -1728,50 +1812,198 @@ describe('Slider component', () => {
         expect([slider.lower, slider.upper]).to.eql([20, 60]);
       });
 
-      it('follows upperBound again after the upper attribute is removed', async () => {
+      /** The values mirror: `sign` is -1 toward `min` and 1 toward `max`. */
+      const thumbs = [
+        {
+          name: 'lower',
+          other: 'upper',
+          bound: 'lowerBound',
+          limit: 'min',
+          sign: -1,
+          towardKey: arrowLeft,
+          boundKey: homeKey,
+          pressAt: 0.1,
+        },
+        {
+          name: 'upper',
+          other: 'lower',
+          bound: 'upperBound',
+          limit: 'max',
+          sign: 1,
+          towardKey: arrowRight,
+          boundKey: endKey,
+          pressAt: 0.9,
+        },
+      ] as const;
+
+      for (const thumb of thumbs) {
+        const { name, other, bound, limit, sign } = thumb;
+
+        it(`follows ${bound} with ${name} until ${name} is set`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+
+          expect([slider.lower, slider.upper]).to.eql([-100, 100]);
+
+          slider[limit] = sign * 200;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 200);
+
+          slider[bound] = sign * 50;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 50);
+
+          slider[name] = sign * 20;
+          slider[bound] = sign * 80;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 20);
+        });
+
+        it(`follows ${bound} again after the ${name} attribute is removed`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider
+              min="-100"
+              lower="-20"
+              upper="20"
+            ></igc-range-slider>`
+          );
+
+          slider.removeAttribute(name);
+          await elementUpdated(slider);
+          expect([slider[name], slider[other]]).to.eql([
+            sign * 100,
+            -sign * 20,
+          ]);
+
+          slider[bound] = sign * 50;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 50);
+        });
+
+        it(`keeps an unset ${name} when the ${other} thumb moves`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+          slider[other] = -sign * 20;
+          await elementUpdated(slider);
+          const eventSpy = spy(slider, 'emitEvent');
+
+          getDOM(slider).thumbs[other].focus();
+          simulateKeyboard(slider, thumb.towardKey);
+          await elementUpdated(slider);
+
+          expect(eventSpy).calledWith('igcChange', {
+            detail: { [name]: sign * 100, [other]: -sign * 19 },
+          });
+
+          slider[bound] = sign * 50;
+          await elementUpdated(slider);
+          expect([slider[name], slider[other]]).to.eql([sign * 50, -sign * 19]);
+        });
+
+        it(`keeps an unset ${name} when the ${other} thumb meets it`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+          const { thumbs: dom } = getDOM(slider);
+
+          dom[other].focus();
+          simulateKeyboard(slider, thumb.boundKey);
+          await elementUpdated(slider);
+
+          expect([slider[name], slider[other]]).to.eql([
+            sign * 100,
+            sign * 100,
+          ]);
+          expect(isFocused(dom[name])).to.be.true;
+
+          slider[limit] = sign * 200;
+          await elementUpdated(slider);
+          expect([slider[name], slider[other]]).to.eql([
+            sign * 200,
+            sign * 100,
+          ]);
+        });
+
+        it(`sets an unset ${name} on a drag`, async () => {
+          const slider = await fixture<IgcRangeSliderComponent>(
+            html`<igc-range-slider min="-100"></igc-range-slider>`
+          );
+          const { x, width } = slider.getBoundingClientRect();
+
+          simulatePointerDown(slider, { clientX: x + width * thumb.pressAt });
+          simulateLostPointerCapture(slider);
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 80);
+
+          slider[limit] = sign * 200;
+          await elementUpdated(slider);
+          expect(slider[name]).to.equal(sign * 80);
+        });
+      }
+
+      it('starts the unset thumbs on the bounds', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
-          html`<igc-range-slider upper="30"></igc-range-slider>`
+          html`<igc-range-slider
+            min="-100"
+            lower-bound="-50"
+            upper-bound="50"
+          ></igc-range-slider>`
         );
 
+        expect([slider.lower, slider.upper]).to.eql([-50, 50]);
+      });
+
+      it('follows both bounds after both attributes are removed', async () => {
+        const slider = await fixture<IgcRangeSliderComponent>(
+          html`<igc-range-slider
+            min="-100"
+            lower="-20"
+            upper="20"
+          ></igc-range-slider>`
+        );
+
+        slider.removeAttribute('lower');
         slider.removeAttribute('upper');
         await elementUpdated(slider);
-        expect(slider.upper).to.equal(100);
 
-        slider.max = 50;
-        await elementUpdated(slider);
-        expect(slider.upper).to.equal(50);
+        expect([slider.lower, slider.upper]).to.eql([-100, 100]);
       });
 
-      it('keeps an unset upper when the lower thumb moves', async () => {
+      it('follows the bounds on a step again after lower and upper are set to null or undefined', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
-          html`<igc-range-slider lower="20"></igc-range-slider>`
+          html`<igc-range-slider
+            step="10"
+            lower-bound="15"
+            upper-bound="85"
+          ></igc-range-slider>`
         );
 
-        getDOM(slider).thumbs.lower.focus();
-        simulateKeyboard(slider, arrowRight);
-        await elementUpdated(slider);
+        for (const unset of [null, undefined]) {
+          slider.lower = 30;
+          slider.upper = 70;
+          await elementUpdated(slider);
 
-        slider.max = 200;
-        await elementUpdated(slider);
+          slider.lower = unset;
+          slider.upper = unset;
+          await elementUpdated(slider);
 
-        expect([slider.lower, slider.upper]).to.eql([21, 200]);
+          expect([slider.lower, slider.upper]).to.eql([20, 80]);
+        }
       });
 
-      it('follows upperBound with upper until upper is set', async () => {
+      it('ignores a lower or upper that is not a number', async () => {
         const slider = await fixture<IgcRangeSliderComponent>(
-          html`<igc-range-slider lower="20"></igc-range-slider>`
+          html`<igc-range-slider min="-100" upper="20"></igc-range-slider>`
         );
 
-        expect([slider.lower, slider.upper]).to.eql([20, 100]);
-
-        slider.max = 50;
+        slider.setAttribute('lower', 'abc');
+        slider.setAttribute('upper', 'abc');
+        slider.min = -200;
         await elementUpdated(slider);
-        expect(slider.upper).to.equal(50);
 
-        slider.upper = 30;
-        slider.max = 80;
-        await elementUpdated(slider);
-        expect(slider.upper).to.equal(30);
+        expect([slider.lower, slider.upper]).to.eql([-200, 20]);
       });
 
       it('falls back to min and max when a bound attribute is removed', async () => {
@@ -2139,6 +2371,29 @@ describe('Slider component', () => {
       await elementUpdated(slider);
 
       expect(labelShown(slider)).to.be.false;
+    });
+
+    it('hides a hovered label on Escape in the window of an iframe', async () => {
+      const slider = await fixture<IgcSliderComponent>(
+        html`<igc-slider></igc-slider>`
+      );
+      const home = slider.parentElement!;
+      const doc = (await frameFixture()).contentDocument!;
+
+      doc.body.append(slider);
+
+      try {
+        simulatePointerEnter(getDOM(slider).thumbs.current);
+        await elementUpdated(slider);
+        expect(labelShown(slider)).to.be.true;
+
+        simulateKeyboard(doc.body, escapeKey);
+        await elementUpdated(slider);
+
+        expect(labelShown(slider)).to.be.false;
+      } finally {
+        home.append(slider);
+      }
     });
 
     it('listens for Escape on the page only while the label shows', async () => {
@@ -2664,7 +2919,7 @@ describe('Slider component', () => {
     });
   });
 
-  describe('defaultValue', () => {
+  describe('Default value', () => {
     describe('Form integration', () => {
       const spec = createFormAssociatedTestBed<IgcSliderComponent>(
         html`<igc-slider name="slider" .defaultValue=${3}></igc-slider>`
@@ -2689,6 +2944,66 @@ describe('Slider component', () => {
 
         expect(spec.element.value).to.equal(3);
       });
+    });
+  });
+
+  runHiddenAncestorTests(html`
+    <igc-slider value="40"></igc-slider>
+    <igc-range-slider lower="20" upper="60"></igc-range-slider>
+  `);
+
+  runFocusBeforeRenderTests(html`<igc-slider></igc-slider>`);
+  runFocusBeforeRenderTests(html`<igc-range-slider></igc-range-slider>`);
+
+  runSettingMotionTests<HTMLElement>({
+    template: html`<div>
+      <igc-slider></igc-slider>
+      <igc-range-slider></igc-range-slider>
+    </div>`,
+    settings: {
+      '`disabled` of the slider': (container) =>
+        (container.querySelector(IgcSliderComponent.tagName)!.disabled = true),
+      '`disabled` of the range slider': (container) =>
+        (container.querySelector(IgcRangeSliderComponent.tagName)!.disabled =
+          true),
+    },
+  });
+
+  describe('Reduced motion', () => {
+    allowMotion();
+
+    /** The transition durations of the parts and the Material ripple. */
+    const partDurations = (): Promise<string[]> =>
+      withTheme('material', async () => {
+        const slider = await fixture<IgcSliderComponent>(
+          html`<igc-slider
+            discrete-track
+            step="10"
+            primary-ticks="3"
+          ></igc-slider>`
+        );
+        const part = (name: string) =>
+          slider.renderRoot.querySelector(`[part~='${name}']`)!;
+        const thumb = part('thumb');
+
+        return [
+          ...[part('inactive'), part('steps'), part('tick-label'), thumb].map(
+            (element) => getComputedStyle(element).transitionDuration
+          ),
+          getComputedStyle(thumb, '::after').transitionDuration,
+        ];
+      });
+
+    const isZero = (duration: string): boolean =>
+      duration.split(',').every((value) => Number.parseFloat(value) === 0);
+
+    it('fades and moves its parts without reduced motion', async () => {
+      expect((await partDurations()).filter(isZero)).to.be.empty;
+    });
+
+    it('has no transitions of its own with reduced motion', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      expect((await partDurations()).every(isZero)).to.be.true;
     });
   });
 });

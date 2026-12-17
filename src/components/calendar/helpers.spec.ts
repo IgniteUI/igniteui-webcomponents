@@ -3,8 +3,10 @@ import { expect } from '@open-wc/testing';
 import { CalendarDay } from '#internals/date/model.js';
 import {
   createDateConstraints,
+  datesChanged,
   getViewElement,
   isDateInRanges,
+  rangesChanged,
 } from './helpers.js';
 import type { DateRangeDescriptor } from './types.js';
 import { DateRangeType } from './types.js';
@@ -111,6 +113,22 @@ describe('Calendar helpers', () => {
         { type: DateRangeType.After, dateRange: [max] },
         extra,
       ]);
+    });
+  });
+
+  describe('hasChanged helpers', () => {
+    it('datesChanged treats an empty value as an empty list', () => {
+      expect(datesChanged(undefined, [])).to.be.false;
+      expect(datesChanged(null, [start])).to.be.true;
+    });
+
+    it('rangesChanged treats an empty value as an empty list', () => {
+      const weekends: DateRangeDescriptor[] = [
+        { type: DateRangeType.Weekends },
+      ];
+
+      expect(rangesChanged(undefined, [])).to.be.false;
+      expect(rangesChanged(null, weekends)).to.be.true;
     });
   });
 

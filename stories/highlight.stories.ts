@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing, render } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 
 import {
@@ -15,7 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, storyStyles } from './story.js';
+import { storyStyles } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -30,55 +29,14 @@ defineComponents(
 
 registerMaterialIcons('search', 'arrow-up', 'arrow-down');
 
-// region default
 const metadata: Meta<IgcHighlightComponent> = {
   title: 'Highlight',
   component: 'igc-highlight',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The highlight component provides efficient searching and highlighting of text\nprojected into it via its default slot. It uses the native CSS Custom Highlight API\nto apply highlight styles to matched text nodes without modifying the DOM.\n\nThe component supports case-sensitive matching, programmatic navigation between\nmatches, and automatic scroll-into-view of the active match.',
-      },
-    },
-  },
-  argTypes: {
-    caseSensitive: {
-      type: 'boolean',
-      description:
-        'Whether to match the searched text with case sensitivity in mind.\nWhen `true`, only exact-case occurrences of `searchText` are highlighted.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    searchText: {
-      type: 'string',
-      description:
-        'The string to search and highlight in the DOM content of the component.\nSetting this property triggers a new search automatically.\nAn empty string clears all highlights.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-  },
-  args: { caseSensitive: false, searchText: '' },
 };
 
 export default metadata;
 
-interface IgcHighlightArgs {
-  /**
-   * Whether to match the searched text with case sensitivity in mind.
-   * When `true`, only exact-case occurrences of `searchText` are highlighted.
-   */
-  caseSensitive: boolean;
-  /**
-   * The string to search and highlight in the DOM content of the component.
-   * Setting this property triggers a new search automatically.
-   * An empty string clears all highlights.
-   */
-  searchText: string;
-}
-type Story = StoryObj<IgcHighlightArgs>;
-
-// endregion
+type Story = StoryObj<IgcHighlightComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -284,6 +242,13 @@ function createFinder(
 export const Default: Story = {
   args: { searchText: 'cold brew' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'caseSensitive',
+        'searchText',
+      ] satisfies (keyof IgcHighlightComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -293,10 +258,7 @@ export const Default: Story = {
   },
   render: ({ searchText, caseSensitive }) => html`
     ${styles}
-    <igc-highlight
-      search-text=${ifDefined(searchText)}
-      ?case-sensitive=${caseSensitive}
-    >
+    <igc-highlight search-text=${searchText} ?case-sensitive=${caseSensitive}>
       <p class="hl-text">
         Cold brew is coffee that steeps in cold water for 12 to 24 hours.
         Because the water is cold, less acid comes out of the beans, so cold
@@ -371,7 +333,6 @@ function openPanelsWithMatches(highlight: IgcHighlightComponent) {
 }
 
 export const FindInPage: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -490,12 +451,11 @@ const settings = [
 ];
 
 export const SettingsSearch: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'A search in the settings of an application. The list shows only the settings that contain the search text, and the highlight marks the text in each setting. The component does not observe its content: after a render, its ranges point to text that has changed. Lit sets the properties of an element before it updates the children, so a `searchText` binding searches the old list. That is why the story sets `searchText` after each render, or calls `search()` when the text stays the same. Turn on "Show advanced settings" to add settings to the list while the search text stays the same.',
+          'A search in the settings of an application. The list shows only the settings that contain the search text, and the highlight marks the text in each setting. The highlight searches again when the list changes, so the story only binds `searchText`. Turn on "Show advanced settings" to add settings to the list while the search text stays the same.',
       },
     },
   },
@@ -548,7 +508,7 @@ export const SettingsSearch: Story = {
                   : `No settings contain "${text}".`
               }
             </p>
-            <igc-highlight>
+            <igc-highlight search-text=${text}>
               <ul>
                 ${visible.map(
                   ({ name, section, description }) => html`
@@ -565,14 +525,6 @@ export const SettingsSearch: Story = {
         `,
         host
       );
-
-      const highlight = host.querySelector('igc-highlight')!;
-
-      if (highlight.searchText === text) {
-        highlight.search();
-      } else {
-        highlight.searchText = text;
-      }
     };
 
     const mount = (element?: Element) => {
@@ -630,7 +582,6 @@ let log: string[] | undefined;
 const getLog = () => (log ??= createLog(3000));
 
 export const LogViewer: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

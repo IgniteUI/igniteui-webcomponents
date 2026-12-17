@@ -1,10 +1,10 @@
-import {
-  adoptStyles,
-  type LitElement,
-  type ReactiveController,
-  type ReactiveControllerHost,
+import type {
+  LitElement,
+  ReactiveController,
+  ReactiveControllerHost,
 } from 'lit';
 import { sameItems } from '../utils/arrays.js';
+import type { ElementWindow } from '../utils/element-window.js';
 import { getOrInsertComputed } from '../utils/objects.js';
 
 const observerConfig: MutationObserverInit = { childList: true, subtree: true };
@@ -16,7 +16,7 @@ const observerConfig: MutationObserverInit = { childList: true, subtree: true };
 function getCloneableRules(sheet: CSSStyleSheet): CSSRule[] {
   try {
     return Array.from(sheet.cssRules).filter(
-      (rule) => !(rule instanceof CSSImportRule)
+      (rule) => rule.constructor.name !== 'CSSImportRule'
     );
   } catch {
     return [];
@@ -60,6 +60,7 @@ class DocumentStyleSheets {
   private _clones = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
   private _sheets: CSSStyleSheet[] = [];
   private _isStale = true;
+  private _syncQueued = false;
 
   /**
    * The head, so a body change makes no mutation record. The fallbacks cover
@@ -108,13 +109,26 @@ class DocumentStyleSheets {
     if (this._consumers.delete(consumer) && this._consumers.size === 0) {
       this._observer.disconnect();
       this._document.removeEventListener('load', this, { capture: true });
+      // Unobserved, the list can go out of date.
+      this._isStale = true;
     }
   }
 
-  /** Drops the cloned stylesheets. The next access clones them again. */
+  /**
+   * Clones the stylesheets again, and adopts the clones in every consumer. The
+   * calls of one task share one pass, as each chat calls it on a theme change.
+   */
   public invalidate(): void {
     this._clones = new WeakMap();
     this._isStale = true;
+
+    if (this._consumers.size > 0 && !this._syncQueued) {
+      this._syncQueued = true;
+      queueMicrotask(() => {
+        this._syncQueued = false;
+        this._synchronize();
+      });
+    }
   }
 
   //#endregion
@@ -200,7 +214,9 @@ class DocumentStyleSheets {
       return null;
     }
 
-    const clone = new CSSStyleSheet();
+    // A document without a window, such as one from `createHTMLDocument()`, clones here.
+    const view = (this._document.defaultView ?? globalThis) as ElementWindow;
+    const clone = new view.CSSStyleSheet();
 
     for (const rule of rules) {
       try {
@@ -237,7 +253,11 @@ class AdoptedStylesController implements ReactiveController {
 
   private _adoptedSheets: ReadonlySet<CSSStyleSheet> = new Set();
   private _shouldAdopt = false;
-  private _hasAdoptedStyles = false;
+  /**
+   * The styles of the document that the host adopted from. A move to another
+   * document changes `ownerDocument` before the disconnect.
+   */
+  private _subscription?: DocumentStyleSheets;
 
   private get _documentStyles(): DocumentStyleSheets {
     return DocumentStyleSheets.for(this._host.ownerDocument);
@@ -295,7 +315,7 @@ class AdoptedStylesController implements ReactiveController {
    * @param doc - The document whose cache to invalidate.
    */
   public invalidateCache(doc: Document): void {
-    DocumentStyleSheets.for(doc).invalidate();
+    invalidateDocumentStyles(doc);
   }
 
   /**
@@ -322,28 +342,34 @@ class AdoptedStylesController implements ReactiveController {
     const documentStyles = this._documentStyles;
     const sheets = documentStyles.sheets;
 
-    adoptStyles(shadowRoot, [...this._getHostSheets(shadowRoot), ...sheets]);
+    shadowRoot.adoptedStyleSheets = [
+      ...this._getHostSheets(shadowRoot),
+      ...sheets,
+    ];
 
     this._adoptedSheets = new Set(sheets);
-    this._hasAdoptedStyles = true;
 
-    documentStyles.subscribe(this);
+    if (this._subscription !== documentStyles) {
+      this._subscription?.unsubscribe(this);
+      this._subscription = documentStyles;
+      documentStyles.subscribe(this);
+    }
   }
 
   private _clearAdoptedStyles(): void {
-    if (!this._hasAdoptedStyles) {
+    if (!this._subscription) {
       return;
     }
 
     const shadowRoot = this._host.shadowRoot;
 
     if (shadowRoot) {
-      adoptStyles(shadowRoot, this._getHostSheets(shadowRoot));
+      shadowRoot.adoptedStyleSheets = this._getHostSheets(shadowRoot);
     }
 
     this._adoptedSheets = new Set();
-    this._hasAdoptedStyles = false;
-    this._documentStyles.unsubscribe(this);
+    this._subscription.unsubscribe(this);
+    this._subscription = undefined;
   }
 
   /** Returns the shadow root stylesheets that this controller does not own. */
@@ -354,6 +380,11 @@ class AdoptedStylesController implements ReactiveController {
   }
 
   //#endregion
+}
+
+/** Re-clones the stylesheets of `doc` for every consumer, for an unseen in-place change. */
+export function invalidateDocumentStyles(doc: Document): void {
+  DocumentStyleSheets.for(doc).invalidate();
 }
 
 /**

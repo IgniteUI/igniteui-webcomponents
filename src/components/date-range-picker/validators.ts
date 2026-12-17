@@ -1,30 +1,20 @@
-import { ValidationResourceStringsEN } from 'igniteui-i18n-core';
-import { calendarRange } from '#internals/date/model.js';
 import { isEmpty } from '#internals/utils/arrays.js';
-import { formatString } from '#internals/utils/strings.js';
 import {
-  createMaxDateTimeValidator,
-  createMinDateTimeValidator,
+  localizeMessage,
+  requiredValidator,
   type Validator,
 } from '#internals/validators.js';
-import { isDateInRanges } from '../calendar/helpers.js';
-import type { DateRangeValue } from '../types.js';
+import { createDateBoundValidators } from '../date-time-input/validators.js';
 import type IgcDateRangePickerComponent from './date-range-picker.js';
+import { isCompleteDateRange, rangeOverlaps } from './range-shape.js';
 
 /** The ends of the current range, each validated against the bound on its own. */
 function rangeEnds({ value }: IgcDateRangePickerComponent) {
   return [value?.start, value?.end];
 }
 
-const minDateRangeValidator =
-  createMinDateTimeValidator<IgcDateRangePickerComponent>(rangeEnds);
-
-const maxDateRangeValidator =
-  createMaxDateTimeValidator<IgcDateRangePickerComponent>(rangeEnds);
-
 const requiredDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
-  key: 'valueMissing',
-  message: ValidationResourceStringsEN.required_validation_error!,
+  ...requiredValidator,
   isValid: (host) => {
     return host.required ? isCompleteDateRange(host.value) : true;
   },
@@ -32,9 +22,11 @@ const requiredDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
 
 const badInputDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
   key: 'badInput',
-  message: (host) =>
-    formatString(
-      ValidationResourceStringsEN.disabled_date_validation_error!,
+  message: (host, formatValue) =>
+    localizeMessage(
+      host,
+      formatValue,
+      'disabled_date_validation_error',
       host.value
     ),
   isValid: (host) => {
@@ -48,21 +40,13 @@ const badInputDateRangeValidator: Validator<IgcDateRangePickerComponent> = {
       return true;
     }
 
-    return Array.from(
-      calendarRange({ start: value.start, end: value.end, inclusive: true })
-    ).every((date) => !isDateInRanges(date, disabledDates));
+    return !rangeOverlaps(value, disabledDates);
   },
+  reads: ['disabledDates'],
 };
 
 export const dateRangeValidators: Validator<IgcDateRangePickerComponent>[] = [
   requiredDateRangeValidator,
-  minDateRangeValidator,
-  maxDateRangeValidator,
+  ...createDateBoundValidators(rangeEnds),
   badInputDateRangeValidator,
 ];
-
-export function isCompleteDateRange(
-  value: DateRangeValue | null
-): value is { start: Date; end: Date } {
-  return value != null && value.start != null && value.end != null;
-}

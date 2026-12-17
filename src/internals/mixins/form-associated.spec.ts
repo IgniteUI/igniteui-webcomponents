@@ -5,10 +5,20 @@ import {
   html,
   unsafeStatic,
 } from '@open-wc/testing';
+import {
+  registerI18n,
+  setCurrentI18n,
+  ValidationResourceStringsEN,
+} from 'igniteui-i18n-core';
+import { ValidationResourceStringsBG } from 'igniteui-i18n-resources';
 import { LitElement } from 'lit';
+import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { StaticValue } from 'lit/static-html.js';
+import { spy } from 'sinon';
+import { formatString } from '../utils/strings.js';
 import {
+  localizeMessage,
   maxLengthValidator,
   minLengthValidator,
   requiredValidator,
@@ -22,6 +32,7 @@ import {
   type FormRequiredInterface,
   InternalInvalidEvent,
 } from './forms/types.js';
+import { I18nMixin } from './i18n.js';
 
 type FormAssociatedTestProps = {
   value?: string;
@@ -75,6 +86,10 @@ describe('Form associated mixin tests', () => {
           initialValue: '',
         });
 
+        protected override get _blocksImplicitSubmission(): boolean {
+          return true;
+        }
+
         private _minLength!: number;
         private _maxLength!: number;
 
@@ -119,7 +134,8 @@ describe('Form associated mixin tests', () => {
         ?required=${props?.required}
         value=${ifDefined(props?.value)}
         minlength=${ifDefined(props?.minLength)}
-        maxlength=${ifDefined(props?.maxLength)}>
+        maxlength=${ifDefined(props?.maxLength)}
+      >
       </${tagName}>`
     );
   }
@@ -134,7 +150,8 @@ describe('Form associated mixin tests', () => {
         <${tagName}
           name="test"
           ?required=${props?.required}
-          value=${ifDefined(props?.value)}>
+          value=${ifDefined(props?.value)}
+        >
         </${tagName}>
       </form>`
     );
@@ -248,9 +265,7 @@ describe('Form associated mixin tests', () => {
   it('pressing Enter in an invalid control surfaces validation feedback', async () => {
     await createFormFixture({ required: true });
 
-    instance['_handleEnterKeydown'](
-      new KeyboardEvent('keydown', { key: 'Enter' })
-    );
+    instance['_handleEnterKey'](new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(submitEvents).to.equal(0);
     expect(internalInvalidEvents).to.equal(1);
@@ -258,9 +273,7 @@ describe('Form associated mixin tests', () => {
 
     instance.value = '123';
 
-    instance['_handleEnterKeydown'](
-      new KeyboardEvent('keydown', { key: 'Enter' })
-    );
+    instance['_handleEnterKey'](new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(submitEvents).to.equal(1);
   });
@@ -274,6 +287,15 @@ describe('Form associated mixin tests', () => {
     expect(instance.checkValidity()).to.be.false;
     expect(hasValidityFlags(instance, 'valueMissing')).to.be.true;
     expect(instance.validationMessage).to.equal('This field is required');
+  });
+
+  it('reports the plain text message of a failing validator', async () => {
+    await createFixture();
+    instance.alwaysFailingValidator = true;
+    instance.value = 'abc';
+
+    expect(hasValidityFlags(instance, 'badInput')).to.be.true;
+    expect(instance.validationMessage).to.equal('Always failing');
   });
 
   it('setCustomValidity() + other constraints', async () => {
@@ -332,6 +354,310 @@ describe('Form associated mixin without a value property', () => {
     expect(committed).to.be.false;
     expect(events).to.be.empty;
     expect('value' in element).to.be.false;
+  });
+});
+
+describe('Form associated mixin validation messages', () => {
+  const BG = ValidationResourceStringsBG;
+  const EN = ValidationResourceStringsEN;
+
+  class ControlElement extends FormAssociatedRequiredMixin(LitElement) {
+    public minLength?: number;
+
+    protected override _formValue = createFormValueState(this, {
+      initialValue: '',
+    });
+
+    protected override get __validators(): Validator<this>[] {
+      return [requiredValidator, minLengthValidator];
+    }
+
+    public set value(value: string) {
+      this._formValue.setValueAndFormState(value);
+    }
+
+    public get value(): string {
+      return this._formValue.value;
+    }
+  }
+
+  type Control = ControlElement & { locale?: string };
+  type LocaleHost = LitElement & { locale: string };
+
+  let control: StaticValue;
+  let localeHost: StaticValue;
+  let localizedControl: StaticValue;
+
+  before(() => {
+    registerI18n(BG, 'bg');
+    control = unsafeStatic(defineCE(ControlElement));
+    localeHost = unsafeStatic(
+      defineCE(class extends I18nMixin(LitElement, { defaultEN: {} }) {})
+    );
+    localizedControl = unsafeStatic(
+      defineCE(class extends I18nMixin(ControlElement, { defaultEN: {} }) {})
+    );
+  });
+
+  afterEach(() => setCurrentI18n('en'));
+
+  it('takes the messages of the global locale', async () => {
+    setCurrentI18n('bg');
+    const element = await fixture<Control>(
+      html`<${control} required></${control}>`
+    );
+
+    expect(element.validationMessage).to.equal(BG.required_validation_error);
+
+    element.required = false;
+    element.minLength = 3;
+    element.value = 'ab';
+
+    expect(element.validationMessage).to.equal(
+      formatString(BG.min_length_validation_error!, 3)
+    );
+  });
+
+  it('follows a change of the global locale', async () => {
+    const element = await fixture<Control>(
+      html`<${control} required></${control}>`
+    );
+
+    expect(element.validationMessage).to.equal(EN.required_validation_error);
+
+    setCurrentI18n('bg');
+
+    expect(element.validationMessage).to.equal(BG.required_validation_error);
+  });
+
+  it('follows the strings registered for the current locale', async () => {
+    setCurrentI18n('de');
+    const element = await fixture<Control>(
+      html`<${control} required></${control}>`
+    );
+
+    expect(element.validationMessage).to.equal(EN.required_validation_error);
+
+    registerI18n({ required_validation_error: 'Pflichtfeld' }, 'de');
+
+    expect(element.validationMessage).to.equal('Pflichtfeld');
+  });
+
+  it('takes the locale of an ancestor component', async () => {
+    const host = await fixture<LocaleHost>(
+      html`<${localeHost} locale="bg">
+        <${control} required></${control}>
+      </${localeHost}>`
+    );
+    const element = host.firstElementChild as Control;
+
+    expect(element.validationMessage).to.equal(BG.required_validation_error);
+
+    host.locale = 'en';
+
+    expect(element.validationMessage).to.equal(EN.required_validation_error);
+  });
+
+  it('takes the own locale of a localized control', async () => {
+    setCurrentI18n('bg');
+    const element = await fixture<Control>(
+      html`<${localizedControl} required locale="en"></${localizedControl}>`
+    );
+
+    expect(element.validationMessage).to.equal(EN.required_validation_error);
+
+    element.locale = 'foo_bar';
+
+    expect(element.validationMessage).to.equal(BG.required_validation_error);
+  });
+
+  it('takes the English message for a key that the locale lacks', async () => {
+    registerI18n(
+      {
+        required_validation_error: 'Champ obligatoire',
+        min_length_validation_error: '',
+      },
+      'fr'
+    );
+    setCurrentI18n('fr');
+    const element = await fixture<Control>(html`<${control}></${control}>`);
+
+    element.minLength = 3;
+    element.value = 'ab';
+
+    expect(element.validationMessage).to.equal(
+      formatString(EN.min_length_validation_error!, 3)
+    );
+  });
+
+  it('formats a value that is not a number as text', async () => {
+    const tag = unsafeStatic(
+      defineCE(
+        class extends ControlElement {
+          protected override get __validators(): Validator<this>[] {
+            return [
+              {
+                key: 'badInput',
+                message: (host, formatValue) =>
+                  localizeMessage(
+                    host,
+                    formatValue,
+                    'min_validation_error',
+                    'today'
+                  ),
+                isValid: () => false,
+              },
+            ];
+          }
+        }
+      )
+    );
+    const element = await fixture<Control>(html`<${tag}></${tag}>`);
+
+    expect(element.validationMessage).to.equal(
+      formatString(EN.min_validation_error!, 'today')
+    );
+  });
+
+  it('keeps a custom message on a change of the locale', async () => {
+    const element = await fixture<Control>(
+      html`<${control} required></${control}>`
+    );
+
+    element.setCustomValidity('Custom');
+    setCurrentI18n('bg');
+
+    expect(element.validationMessage).to.equal('Custom');
+  });
+});
+
+describe('Form associated mixin constraint reads', () => {
+  const limitValidator: Validator<{ limit: number; value: string }> = {
+    key: 'rangeUnderflow',
+    message: 'Too short',
+    isValid: ({ limit, value }) => value.length >= limit,
+    reads: ['limit'],
+  };
+
+  /** The submission reads `suffix` too. */
+  const suffixValidator: Validator<{ suffix: string }> = {
+    key: 'badInput',
+    message: 'Bad suffix',
+    isValid: ({ suffix }) => suffix !== '!',
+    reads: ['suffix'],
+  };
+
+  const upperCaseValidator: Validator<{ value: string }> = {
+    key: 'patternMismatch',
+    message: 'Not upper case',
+    isValid: ({ value }) => value === value.toUpperCase(),
+  };
+
+  const limitValidators = [limitValidator, suffixValidator];
+  const upperCaseValidators = [upperCaseValidator];
+
+  class ReadsElement extends FormAssociatedMixin(LitElement) {
+    @property({ type: Number })
+    public limit = 0;
+
+    /** Picks the list of validators. No validator reads it. */
+    @property()
+    public mode: 'limit' | 'upperCase' = 'limit';
+
+    /** No validator and no submission reads it. */
+    @property()
+    public label = '';
+
+    @property()
+    public suffix = '';
+
+    protected override _formValue = createFormValueState(this, {
+      initialValue: '',
+      transformers: {
+        setFormValue: (value) => `${value}${this.suffix}`,
+        reads: ['suffix'],
+      },
+    });
+
+    protected override get __validators(): Validator<this>[] {
+      return this.mode === 'limit' ? limitValidators : upperCaseValidators;
+    }
+
+    @property()
+    public set value(value: string) {
+      this._formValue.setValueAndFormState(value);
+    }
+
+    public get value(): string {
+      return this._formValue.value;
+    }
+  }
+
+  const tag = defineCE(ReadsElement);
+  const tagName = unsafeStatic(tag);
+
+  const spyValidate = (element: ReadsElement) =>
+    spy(element as unknown as { _validate(): void }, '_validate');
+
+  const createElement = () =>
+    fixture<ReadsElement>(html`<${tagName} value="ab"></${tagName}>`);
+
+  it('validates at once when a constraint that a validator reads changes', async () => {
+    const element = await createElement();
+
+    element.limit = 3;
+    expect(element.validity.rangeUnderflow).to.be.true;
+
+    element.limit = 2;
+    expect(element.validity.rangeUnderflow).to.be.false;
+  });
+
+  it('does not validate for a property that no validator reads, or for the same value', async () => {
+    const element = await createElement();
+    const validate = spyValidate(element);
+
+    element.label = 'Name';
+    element.limit = 0;
+
+    expect(validate.called).to.be.false;
+  });
+
+  it('validates at once when a change gives other validators', async () => {
+    const element = await createElement();
+
+    element.mode = 'upperCase';
+    expect(element.validity.patternMismatch).to.be.true;
+
+    element.mode = 'limit';
+    expect(element.validity.patternMismatch).to.be.false;
+  });
+
+  it('validates once for a constraint that the submission also reads', async () => {
+    const element = await createElement();
+    const validate = spyValidate(element);
+
+    element.suffix = '!';
+
+    expect(validate.callCount).to.equal(1);
+    expect(element.validity.badInput).to.be.true;
+  });
+
+  it('validates the writes before the first connect when it connects', async () => {
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const element = document.createElement(tag) as ReadsElement;
+    element.value = 'ab';
+    const validate = spyValidate(element);
+
+    element.limit = 3;
+    element.mode = 'upperCase';
+    element.mode = 'limit';
+
+    expect(validate.called).to.be.false;
+
+    container.append(element);
+
+    expect(validate.callCount).to.equal(1);
+    expect(element.validity.rangeUnderflow).to.be.true;
   });
 });
 

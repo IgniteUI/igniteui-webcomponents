@@ -2,26 +2,20 @@
 
 > **Part of the [`igniteui-wc-choose-components`](../SKILL.md) skill hub.**
 
-## Contents
-
-- [Setting Up the Ignite UI CLI MCP Server](#setting-up-the-ignite-ui-cli-mcp-server)
-  - [Contents](#contents)
-  - [VS Code](#vs-code)
-  - [Cursor](#cursor)
-  - [Claude Desktop](#claude-desktop)
-  - [WebStorm / JetBrains IDEs](#webstorm--jetbrains-ides)
-  - [Verifying the Setup](#verifying-the-setup)
-
 With the Ignite UI CLI MCP server, AI assistants can find Ignite UI components, read component documentation, and support related Ignite UI workflows. You must configure the server in your editor before these tools become available.
 
-## VS Code
+<!-- mcp-setup igniteui-cli level=2 -->
+`npx -y igniteui-cli ai-config` in the project root configures this server and the Ignite UI Theming server in one step. It keeps the entries that the configuration already has. A project that `npx igniteui-cli new` created has both servers. Use the steps below when `ai-config` does not support your editor.
 
-Create or edit `.vscode/mcp.json` in your project:
+## VS Code and Claude Code
+
+Create or edit `.mcp.json` in the workspace root. VS Code, Claude Code and GitHub Copilot read this file. The older `.vscode/mcp.json` (with a `servers` key) is deprecated, so do not create it.
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "igniteui-cli": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "igniteui-cli", "mcp"]
     }
@@ -29,7 +23,13 @@ Create or edit `.vscode/mcp.json` in your project:
 }
 ```
 
-This configuration works when `igniteui-cli` is installed locally in `node_modules`. It also works when `npx` must download `igniteui-cli` from the npm registry. `npx -y` handles both cases.
+`npx -y` runs `igniteui-cli` from `node_modules` when the project has it. Otherwise it downloads the package from the npm registry.
+
+To add the server to Claude Code outside the project file, run:
+
+```bash
+claude mcp add igniteui-cli -- npx -y igniteui-cli mcp
+```
 
 ## Cursor
 
@@ -48,7 +48,7 @@ Create or edit `.cursor/mcp.json`:
 
 ## Claude Desktop
 
-Edit the Claude Desktop config file:
+Edit the configuration file of Claude Desktop:
 
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
@@ -64,21 +64,14 @@ Edit the Claude Desktop config file:
 }
 ```
 
-## WebStorm / JetBrains IDEs
+## JetBrains IDEs
 
-1. Go to **Settings → Tools → AI Assistant → MCP Servers**
-2. Click **+ Add MCP Server**
-3. Set Command to `npx`
-4. Set Arguments to `-y igniteui-cli mcp`
-5. Click OK
-6. Restart the AI Assistant
-
-> The `-y` flag skips interactive prompts if `igniteui-cli` is not already installed locally.
+1. Open **Settings → Tools → AI Assistant → MCP Servers**.
+2. Click **+ Add MCP Server**.
+3. Set **Command** to `npx` and **Arguments** to `-y igniteui-cli mcp`.
+4. Click **OK**, and restart the AI Assistant.
 
 ## Verifying the Setup
 
-After you configure the MCP server, ask your AI assistant:
-
-> "List all available Ignite UI components"
-
-If the MCP server is running, the `list_components` tool returns all available components for the detected framework.
+Ask your AI assistant: "List all available Ignite UI Web Components." When the server runs, the `list_components` tool returns the components for `framework: "webcomponents"`.
+<!-- /mcp-setup -->

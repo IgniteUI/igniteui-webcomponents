@@ -38,8 +38,19 @@
     - [Item elements](#item-elements)
     - [Coordinate compression tests](#coordinate-compression-tests)
     - [RTL tests](#rtl-tests)
-    - [Engine unit tests](#engine-unit-tests)
-    - [Recycle directive tests](#recycle-directive-tests)
+    - [Additional behavior](#additional-behavior)
+    - [VirtualScrollEngine - Sizes and offsets](#virtualscrollengine---sizes-and-offsets)
+    - [VirtualScrollEngine - Estimated size](#virtualscrollengine---estimated-size)
+    - [VirtualScrollEngine - Adapted estimate](#virtualscrollengine---adapted-estimate)
+    - [VirtualScrollEngine - Resizing](#virtualscrollengine---resizing)
+    - [VirtualScrollEngine - Change notifications](#virtualscrollengine---change-notifications)
+    - [VirtualScrollEngine - Visible range](#virtualscrollengine---visible-range)
+    - [VirtualScrollEngine - Alignment](#virtualscrollengine---alignment)
+    - [VirtualScrollEngine - Scroll offset resolution](#virtualscrollengine---scroll-offset-resolution)
+    - [VirtualScrollEngine - Coordinate compression](#virtualscrollengine---coordinate-compression)
+    - [Recycle directive - Keyed rendering](#recycle-directive---keyed-rendering)
+    - [Recycle directive - Detached part pool](#recycle-directive---detached-part-pool)
+    - [Recycle directive - Unbound DOM state](#recycle-directive---unbound-dom-state)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -58,7 +69,13 @@
 |       5 | 2026-09-29 | `layoutComplete` waits for the measurements, so `scrollToIndex` aligns items of any size   |
 |       6 | 2026-09-29 | Compression maps the scroll ranges, and the content follows each scroll                   |
 |       7 | 2026-09-30 | A `data` change measures the rendered items again from the first changed index             |
+|       8 | 2026-10-21 | API descriptions aligned with the JSDoc.                                                   |
 |       8 | 2026-10-05 | The stylesheet comes back after other code replaces the sheets of the tree scope           |
+|       9 | 2026-11-11 | `scrollToIndex` renders the new window in the same task; a hidden list keeps its window    |
+|      10 | 2026-11-12 | A detached list updates without adopting the stylesheet, and adopts it once attached       |
+|      11 | 2026-11-13 | `scrollToIndex` on a hidden or detached list scrolls when the list shows                  |
+|      12 | 2026-11-27 | Test scenarios mirror the engine and recycle blocks one heading each; `Additional behavior` |
+|      13 | 2026-12-08 | The probed browser maximum gives up one float32 step, so a list past the maximum of Firefox scrolls |
 
 ## Overview
 
@@ -218,6 +235,16 @@ Items outside the rendered window carry only an estimate, so the first jump can 
 point are then measured and the offset is corrected, repeatedly, until it is stable. The returned promise resolves
 on the final offset, and a caller that only needs the approximate scroll can ignore it.
 
+A hidden list (`checkVisibility()` is `false`, for example in a closed popover) or a detached list cannot scroll. It
+keeps the call and scrolls when it shows, before it renders the old window, and the promise resolves after that
+scroll. The list sees that it shows from its resize observer, from a check at the next frame (a list that is hidden
+and shown again in one frame keeps its size), and after its first update in the document. A newer call replaces the
+kept call, and the promise of the kept call resolves at once. A list in a `content-visibility: hidden` subtree that
+shows with the same size scrolls at its next update.
+
+The list renders the window of the new offset in the same task, before the `scroll` event. So a `data` change right
+after the call renders at the new offset.
+
 #### Infinite scrolling
 
 When the rendered window comes within five items of the end of `data`, `igcDataRequest` is emitted with the first
@@ -236,7 +263,9 @@ scroll.addEventListener('igcDataRequest', async ({ detail }) => {
 
 When the virtual size of the content passes the maximum scroll coordinate of the browser, the component maps the
 virtual positions onto the DOM scroll positions through a ratio: the virtual scroll range over the DOM one. So the
-end of the DOM scroll range shows the last item.
+end of the DOM scroll range shows the last item. The maximum comes from a layout rect, which Firefox keeps as a
+float32 and can round up past its real limit. A size past the limit collapses to 0 there, so the component takes
+the maximum one float32 step lower (2 px at the current limits).
 
 The items render at their real size, and the viewport shows the virtual pixels from the scroll position times the
 ratio. So the content wrapper moves by the ratio for each DOM pixel of scroll, and the component moves it on each
@@ -281,13 +310,13 @@ items belongs to the `itemTemplate`.
 
 | Method          | Signature                                                          | Description                                                      |
 | --------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `scrollToIndex` | `(index: number, options?: ScrollIntoViewOptions): Promise<void>`  | Scrolls to the item at `index` and resolves on the final offset.  |
+| `scrollToIndex` | `(index: number, options?: ScrollIntoViewOptions): Promise<void>`  | Scrolls to the item at `index` and resolves on the final offset. A hidden or detached list scrolls when it shows. |
 
 ### Events
 
 | Event            | Detail                      | Cancelable | Description                                                                 |
 | ---------------- | --------------------------- | ---------- | --------------------------------------------------------------------------- |
-| `igcStateChange` | `VirtualScrollState`        | no         | The rendered window changed.                                                 |
+| `igcStateChange` | `VirtualScrollState`        | no         | Emitted when the rendered window, the viewport size or the total content size changes. |
 | `igcDataRequest` | `VirtualScrollDataRequest`  | no         | The window came within five items of the end of the loaded data.             |
 
 `VirtualScrollState`
@@ -323,11 +352,11 @@ scope, the component adopts its stylesheet again on its next update.
 
 ## Test scenarios
 
-| Suite                 | File                       |
-| --------------------- | -------------------------- |
-| `VirtualScroll`       | `virtualization.spec.ts`   |
-| `VirtualScrollEngine` | `engine.spec.ts`           |
-| `recycle directive`   | `recycle.spec.ts`          |
+| Suite                 | File                     | Scope                                                                                  |
+| --------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
+| `VirtualScroll`       | `virtualization.spec.ts` | The component in a real browser                                                        |
+| `VirtualScrollEngine` | `engine.spec.ts`         | Unit tests of the size tree, the visible range, the alignment math and the compression |
+| `recycle directive`   | `recycle.spec.ts`        | Unit tests of the keyed directive that reuses the item elements                        |
 
 ### Accessibility tests
 
@@ -345,7 +374,8 @@ scope, the component adopts its stylesheet again on its next update.
 ### Rendering
 
 4. Nothing is rendered without an `itemTemplate`, and the track and the content elements are rendered with one.
-5. The stylesheet is adopted again on the next update after other code replaces the sheets of the tree scope.
+5. The stylesheet is adopted again on the next update after other code replaces the sheets of the tree scope. A
+   detached list updates and keeps its styles once attached again.
 
 ### Events tests
 
@@ -361,7 +391,10 @@ scope, the component adopts its stylesheet again on its next update.
 
 ### Public API
 
-10. `scrollToIndex` sets `scrollTop` in the vertical orientation and `scrollLeft` in the horizontal one.
+10. `scrollToIndex` sets `scrollTop` in the vertical orientation and `scrollLeft` in the horizontal one. It renders
+    the new window before the `scroll` event, and a call on a hidden list keeps the window. A hidden list scrolls
+    when it shows, before it renders the old window, also when it shows again in the same frame. A detached list
+    scrolls in its first update after it connects. A newer call replaces the kept call and resolves its promise.
 11. It settles on the last index instead of waiting out the scroll timeout, and does nothing for `block: nearest`
     when the item is already in view, including an item that already fills the viewport.
 12. It keeps the requested index aligned once the real item sizes differ from the estimate, including a far-away
@@ -395,7 +428,8 @@ scope, the component adopts its stylesheet again on its next update.
     the requested edge, also while the last item is in the over-scan, the largest scroll offset shows the last item
     without over-scan, and the items move by
     the ratio for each scroll step, also across item boundaries. Positions are checked to 2 px, the precision of
-    the browser at such offsets.
+    the browser at such offsets. The tracked item stays rendered for a ratio up to 3.5, that is for a browser
+    maximum of about 14.3 million px or more.
 
 ### RTL tests
 
@@ -404,51 +438,87 @@ scope, the component adopts its stylesheet again on its next update.
 25. The content element gets a negative `translateX` when scrolled, `igcStateChange` carries valid indices, and
     the first data item is rendered as the right-most one.
 
-### Engine unit tests
+### Additional behavior
 
-26. **Sizing**: new items take the estimate, an unsized engine reports zero, a measurement applies to the later
-    offsets, out-of-range measurements are ignored, offsets are clamped to the item count, and a range sum is
-    clamped the same way.
-27. **Estimated size**: a new estimate applies only to unmeasured items, and a measurement equal to the current
-    size still counts as a measurement.
-28. **Adapted estimate**: the average measured size replaces the estimate, the first average applies anywhere, a
-    later one waits until each item before the window is measured, the average survives a resize and a replacement,
-    a new configured estimate replaces it, only the sizes measured since then count, and a change notifies.
-29. **Resizing**: measured sizes survive an append and a removal, are discarded at and beyond the retained count
-    and marked unmeasured again, a changed estimate reaches every unmeasured item, and a matching length with
-    everything retained is a no-op.
-30. **Change notifications**: a resize, a measurement and an estimate change notify, and nothing notifies when
-    nothing changes.
-31. **Visible range**: an empty range without items or viewport, coverage of the viewport from the top, an offset
-    exactly on an item boundary, the expansion by the over-scan clamped to the item count, and measured sizes.
-32. **Alignment**: leading, centered and trailing alignment, never a negative offset, clamping to the largest
-    reachable offset, the in-view report including an item larger than the viewport, an out-of-range index, and an
-    empty tree.
-33. **Scroll offset resolution**: `start`, `center` and `end` match the alignment math, an unknown position is
-    `start`, and `nearest` keeps an item in view, aligns an item after or before the viewport to the closer edge,
-    scrolls an item larger than the viewport until it covers it, and keeps the offset on an empty tree.
-34. **Coordinate compression**: the DOM size clamped to the browser maximum and untouched below it, the mapping of
-    the DOM scroll range onto the virtual one, the end of the list at the largest DOM offset, the content offset
-    that puts the virtual position of the viewport at its leading edge, a rendered window sized by the viewport
-    rather than by the ratio,
-    the alignment slack converted into DOM space, `nearest` resolved in DOM space, and a document probed only once,
-    including from an already scrolled document.
+26. A non-positive `estimatedItemSize` falls back to the default estimate.
+27. Nullish `data` renders no items and a track of zero size.
+28. The item context passes `isFirst` and `isLast`.
+29. In the horizontal orientation, `scrollToIndex` aligns by `block` when `inline` is not set.
+30. A newer `scrollToIndex` call stops the correction of an earlier scroll.
 
-### Recycle directive tests
+### VirtualScrollEngine - Sizes and offsets
 
-35. Items render in order; the element of a key that stays is kept; a full replacement of the keys reuses every
+31. New items take the estimate, an unsized engine reports zero, a measurement applies to the later offsets,
+    out-of-range measurements are ignored, offsets are clamped to the item count, and a range sum is clamped the
+    same way.
+
+### VirtualScrollEngine - Estimated size
+
+32. A new estimate applies only to unmeasured items, and a measurement equal to the current size still counts as a
+    measurement. An estimate set before any items exist applies to the items of the next resize.
+
+### VirtualScrollEngine - Adapted estimate
+
+33. The average measured size replaces the estimate, and nothing changes without measured items. The first average
+    applies anywhere, a later one waits until each item before the window is measured, the average survives a resize
+    and a replacement, a new configured estimate replaces it, only the sizes measured since then count, and a change
+    notifies.
+
+### VirtualScrollEngine - Resizing
+
+34. Measured sizes survive an append and a removal, are discarded at and beyond the retained count and marked
+    unmeasured again, a changed estimate reaches every unmeasured item, and a matching length with everything
+    retained is a no-op.
+
+### VirtualScrollEngine - Change notifications
+
+35. A resize, a measurement and an estimate change notify, and nothing notifies when nothing changes.
+
+### VirtualScrollEngine - Visible range
+
+36. An empty range without items or viewport, coverage of the viewport from the top, an offset exactly on an item
+    boundary, the expansion by the over-scan clamped to the item count, and measured sizes.
+
+### VirtualScrollEngine - Alignment
+
+37. Leading, centered and trailing alignment, never a negative offset, clamping to the largest reachable offset, the
+    in-view report including an item larger than the viewport, an out-of-range index, and an empty tree.
+
+### VirtualScrollEngine - Scroll offset resolution
+
+38. `start`, `center` and `end` match the alignment math, an unknown position is `start`, and `nearest` keeps an
+    item in view, aligns an item after or before the viewport to the closer edge, scrolls an item larger than the
+    viewport until it covers it, and keeps the offset on an empty tree.
+
+### VirtualScrollEngine - Coordinate compression
+
+39. The DOM size clamped to the browser maximum and untouched below it, the mapping of the DOM scroll range onto the
+    virtual one, the end of the list at the largest DOM offset, the content offset that puts the virtual position of
+    the viewport at its leading edge, a rendered window sized by the viewport rather than by the ratio, the alignment
+    slack converted into DOM space, `nearest` resolved in DOM space, and a document probed only once, including from
+    an already scrolled document. A probed size from 2^23 px up is taken one float32 step lower.
+
+### Recycle directive - Keyed rendering
+
+40. Items render in order; the element of a key that stays is kept; a full replacement of the keys reuses every
     element without a DOM move; a shift moves only the recycled elements, unless the kept elements are fewer than
     half the recycled ones.
-36. No element is created once the window has its full size, each item keeps exactly two markers, and no comment
+41. No element is created once the window has its full size, each item keeps exactly two markers, and no comment
     node leaks.
-37. Any change of keys, including reversals, shuffles, growth, shrinkage, duplicate keys and random changes, gives key
+42. Any change of keys, including reversals, shuffles, growth, shrinkage, duplicate keys and random changes, gives key
     order.
-38. A focused element in a kept item keeps the focus while the keys shift, reverse, or the other kept elements move.
-39. Removed parts disconnect their async directives; the directive takes over from and gives way to other content.
-40. **Pool**: a detached part is reused when the window grows, the pool holds at most as many parts as the window,
-    an empty window drops the pool, pooled parts disconnect their async directives and reconnect on reuse, and a
-    detached part stays in the document of the list, also after the list moves to another document.
-41. **Unbound DOM state** moves with a recycled element to the entering key, and stays with its key in a `keyed`
+43. A focused element in a kept item keeps the focus while the keys shift, reverse, or the other kept elements move.
+44. Removed parts disconnect their async directives; the directive takes over from and gives way to other content.
+
+### Recycle directive - Detached part pool
+
+45. A detached part is reused when the window grows, the pool holds at most as many parts as the window, an empty
+    window drops the pool, pooled parts disconnect their async directives and reconnect on reuse, and a detached
+    part stays in the document of the list, also after the list moves to another document.
+
+### Recycle directive - Unbound DOM state
+
+46. Unbound DOM state moves with a recycled element to the entering key, and stays with its key in a `keyed`
     template.
 
 ### Not covered by the suite

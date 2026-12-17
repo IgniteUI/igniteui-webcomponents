@@ -12,11 +12,11 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   dollars,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -27,93 +27,14 @@ defineComponents(
 );
 registerMaterialIcons('delete');
 
-// region default
 const metadata: Meta<IgcRadioComponent> = {
   title: 'Radio',
   component: 'igc-radio',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The radio component allows the user to select a single option from an available set of options that are listed side by side.',
-      },
-    },
-    actions: { handles: ['igcChange'] },
-  },
-  argTypes: {
-    required: {
-      type: 'boolean',
-      description:
-        'When set, makes the component a required field for validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    value: {
-      type: 'string',
-      description: 'The value of the control.',
-      control: 'text',
-    },
-    checked: {
-      type: 'boolean',
-      description: 'The checked state of the control.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    labelPosition: {
-      type: { name: 'enum', value: ['after', 'before'] },
-      description: 'The label position of the radio control.',
-      options: ['after', 'before'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'after' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description: 'The disabled state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description: 'Sets the control into invalid state (visual state only).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: {
-    required: false,
-    checked: false,
-    labelPosition: 'after',
-    disabled: false,
-    invalid: false,
-  },
 };
 
 export default metadata;
 
-interface IgcRadioArgs {
-  /** When set, makes the component a required field for validation. */
-  required: boolean;
-  /** The value of the control. */
-  value: string;
-  /** The checked state of the control. */
-  checked: boolean;
-  /** The label position of the radio control. */
-  labelPosition: 'after' | 'before';
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /** The disabled state of the component. */
-  disabled: boolean;
-  /** Sets the control into invalid state (visual state only). */
-  invalid: boolean;
-}
-type Story = StoryObj<IgcRadioArgs>;
-
-// endregion
+type Story = StoryObj<IgcRadioComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -163,6 +84,18 @@ export const Default: Story = {
     value: 'express',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'required',
+        'value',
+        'checked',
+        'labelPosition',
+        'name',
+        'disabled',
+        'invalid',
+      ] satisfies (keyof IgcRadioComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -172,7 +105,7 @@ export const Default: Story = {
   },
   render: (args) => html`
     <igc-radio
-      .labelPosition=${args.labelPosition}
+      .labelPosition=${orDefault(args.labelPosition)}
       .name=${args.name}
       .value=${args.value}
       ?disabled=${args.disabled}
@@ -218,7 +151,6 @@ const subtotal = 84;
 const priceOf = (price: number) => (price ? dollars.format(price) : 'Free');
 
 export const DeliveryOptions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -344,7 +276,6 @@ const addresses = [
 ];
 
 export const SavedAddresses: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -480,7 +411,6 @@ const reasons = [
 ];
 
 export const CancelSubscription: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

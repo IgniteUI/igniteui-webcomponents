@@ -6,7 +6,15 @@ import {
   unsafeStatic,
 } from '@open-wc/testing';
 
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { captureSubmit } from '#internals/testing/form-testbed.spec.js';
+import {
+  expectForcedColorsFocusOutline,
+  hoverWithMouse,
+} from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { simulateClick } from '#internals/testing/simulate.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { defineComponents, IgcIconButtonComponent } from '../../index.js';
 
 describe('IconButton component', () => {
@@ -26,7 +34,7 @@ describe('IconButton component', () => {
   };
   let el: IgcIconButtonComponent;
 
-  describe('', () => {
+  describe('Icon button tests', () => {
     beforeEach(async () => {
       el = await createIconButtonComponent();
     });
@@ -216,6 +224,21 @@ describe('IconButton component', () => {
         }
       );
     });
+
+    it('submits its form without the icon name', async () => {
+      const form = document.createElement('form');
+      el.replaceWith(form);
+      form.append(el);
+      el.type = 'submit';
+      el.name = 'biking';
+      await elementUpdated(el);
+
+      const submit = captureSubmit(form, () =>
+        simulateClick(el.renderRoot.querySelector('[part~="base"]')!)
+      );
+      expect(submit?.submitter).to.be.null;
+      expect(submit?.data.has('biking')).to.be.false;
+    });
   });
 
   it('applies all anchor specific properties to the wrapped base element', async () => {
@@ -238,9 +261,43 @@ describe('IconButton component', () => {
       DIFF_OPTIONS
     );
   });
+
+  it('forwards the host `aria-expanded` and `aria-haspopup` to the native button', async () => {
+    el = await createIconButtonComponent(
+      '<igc-icon-button variant="flat" aria-label="Collapse"></igc-icon-button>'
+    );
+    el.setAttribute('aria-expanded', 'true');
+    el.setAttribute('aria-haspopup', 'menu');
+    await elementUpdated(el);
+
+    const button = el.renderRoot.querySelector('button')!;
+    expect(button.getAttribute('aria-expanded')).to.equal('true');
+    expect(button.getAttribute('aria-haspopup')).to.equal('menu');
+    await expect(el).to.be.accessible();
+  });
   const createIconButtonComponent = (
     template = '<igc-icon-button aria-label="Icon button"/>'
   ) => {
     return fixture<IgcIconButtonComponent>(html`${unsafeStatic(template)}`);
   };
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused icon button in the system highlight color', async () => {
+      el = await createIconButtonComponent();
+      await expectForcedColorsFocusOutline(el, 'base');
+    });
+  });
+
+  runFocusBeforeRenderTests(
+    html`<igc-icon-button aria-label="Label"></igc-icon-button>`
+  );
+
+  runSettingMotionTests<IgcIconButtonComponent>({
+    template: html`<igc-icon-button></igc-icon-button>`,
+    settings: {
+      '`disabled`': (button) => (button.disabled = true),
+      '`variant`': (button) => (button.variant = 'outlined'),
+    },
+    changeByUser: (button) => hoverWithMouse(button),
+  });
 });

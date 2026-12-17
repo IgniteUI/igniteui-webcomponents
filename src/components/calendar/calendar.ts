@@ -14,14 +14,13 @@ import {
   pageUpKey,
   shiftKey,
 } from '#internals/controllers/key-bindings.js';
-import { CalendarDay } from '#internals/date/model.js';
+import { CalendarDay, YEAR_RANGE } from '#internals/date/model.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { partMap } from '#internals/part-map.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import { getElementFromPath } from '#internals/utils/events.js';
-import { clamp } from '#internals/utils/math.js';
+import { clamp, clampToward } from '#internals/utils/math.js';
 import { formatString } from '#internals/utils/strings.js';
 import { all } from '#themes/calendar/themes/calendar.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -35,7 +34,9 @@ import {
   isDateInRanges,
   isDatePartBefore,
   MONTHS_PER_ROW,
+  monthIndex,
   monthOffset,
+  YEAR_RANGE_DAYS,
   YEARS_PER_PAGE,
   YEARS_PER_ROW,
 } from './helpers.js';
@@ -50,21 +51,25 @@ import IgcYearsViewComponent from './years-view/years-view.js';
 
 export const focusActiveDate = Symbol();
 
+export type ShowDateOptions = {
+  /** Puts the date in the first month, also when the calendar shows it. */
+  first?: boolean;
+};
+
 /** The maximum number of consecutive disabled days that keyboard navigation skips. */
 const MAX_DISABLED_DATE_SKIP = 1000;
 
 /* blazorIndirectRender */
 /* blazorSupportsVisualChildren */
 /**
- * Represents a calendar that lets users
- * to select a date value in a variety of different ways.
+ * A calendar that lets the user select a single date, multiple dates or a date range.
  *
  * @element igc-calendar
  *
  * @slot title - Renders the title of the calendar header.
  * @slot header-date - Renders content instead of the current date/range in the calendar header.
  *
- * @fires igcChange - Emitted when calendar changes its value.
+ * @fires igcChange - Emitted when the user changes the value of the calendar.
  *
  * @csspart header - The header element of the calendar.
  * @csspart header-title - The header title element of the calendar.
@@ -72,11 +77,13 @@ const MAX_DISABLED_DATE_SKIP = 1000;
  * @csspart content - The content element which contains the views and navigation elements of the calendar.
  * @csspart content-vertical - The content element which contains the views and navigation elements of the calendar in vertical orientation.
  * @csspart navigation - The navigation container element of the calendar.
+ * @csspart picker-dates - The container of the month and year navigation buttons, or of the years range.
  * @csspart months-navigation - The months navigation button element of the calendar.
  * @csspart years-navigation - The years navigation button element of the calendar.
  * @csspart years-range - The years range element of the calendar.
  * @csspart navigation-buttons - The navigation buttons container of the calendar.
  * @csspart navigation-button - Previous/next navigation button of the calendar.
+ * @csspart vertical - Added to the navigation-button part when the orientation is `vertical`.
  * @csspart days-view-container - The days view container element of the calendar.
  * @csspart days-view - Days view element of the calendar.
  * @csspart months-view - The months view element of the calendar.
@@ -111,10 +118,10 @@ const MAX_DISABLED_DATE_SKIP = 1000;
  */
 export default class IgcCalendarComponent extends EventEmitterMixin<
   IgcCalendarComponentEventMap,
-  Constructor<IgcCalendarBaseComponent>
+  typeof IgcCalendarBaseComponent
 >(IgcCalendarBaseComponent) {
   public static readonly tagName = 'igc-calendar';
-  public static styles = [componentBase, styles];
+  public static override styles = [componentBase, styles];
 
   /* blazorSuppress */
   public static register(): void {
@@ -192,7 +199,7 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   //#region Public attributes and properties
 
   /**
-   * Whether to hide the dates that do not belong to the current active month.
+   * Whether the calendar hides the dates that do not belong to the current month.
    * @attr hide-outside-days
    * @default false
    */
@@ -200,8 +207,8 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   public hideOutsideDays = false;
 
   /**
-   * Whether to render the calendar header part.
-   * When the calendar selection is set to `multiple` the header is always hidden.
+   * Whether the calendar hides its header.
+   * In `multiple` selection mode, the header is always hidden.
    *
    * @attr hide-header
    * @default false
@@ -235,7 +242,7 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   public visibleMonths = 1;
 
   /**
-   * The current active view of the component.
+   * The active view of the calendar: `days`, `months` or `years`.
    * @attr active-view
    * @default "days"
    */
@@ -378,12 +385,11 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   }
 
   private _handleActiveDateChange(event: CustomEvent<Date>): void {
+    event.stopPropagation();
+
+    // Only the days views of the template bind this listener.
     const view = event.target as IgcDaysViewComponent;
     const index = Array.from(this._daysViews).indexOf(view);
-
-    if (index < 0) {
-      return;
-    }
 
     // Read before the state changes, because the view dates derive from it.
     const renderedMonth = this._getActiveDates()[index];
@@ -398,6 +404,7 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   }
 
   private _handleRangePreviewChange(event: CustomEvent<Date>): void {
+    event.stopPropagation();
     this._rangePreviewDate = event.detail
       ? CalendarDay.from(event.detail)
       : undefined;
@@ -414,7 +421,27 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
   }
 
   private _navigate(delta: -1 | 1): void {
-    this._activeDate = this._pageDate(delta);
+    this._activeDate = this._keepInYearRange(this._pageDate(delta));
+  }
+
+  /** Whether a page in the direction of `delta` shows more of the year range. */
+  private _canPage(delta: -1 | 1): boolean {
+    const { min, max } = YEAR_RANGE;
+
+    if (this._isDayView) {
+      const months = this._getActiveDates();
+      const { first, last } = YEAR_RANGE_DAYS;
+
+      return delta < 0
+        ? monthIndex(firstOf(months)!) > monthIndex(first)
+        : monthIndex(lastOf(months)!) < monthIndex(last);
+    }
+
+    const { start, end } = getYearRange(
+      this._activeDate,
+      this._isYearView ? YEARS_PER_PAGE : 1
+    );
+    return delta < 0 ? start > min : end < max;
   }
 
   /** Opens `view`. From the days view, the month at `viewIndex` becomes the active one. */
@@ -473,16 +500,42 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
    */
   private _getNextEnabledDate(start: CalendarDay, delta: -1 | 1): CalendarDay {
     const disabled = this._disabledDates;
-    let current = start;
+    let current = this._keepInYearRange(start);
 
     for (let i = 0; i <= MAX_DISABLED_DATE_SKIP; i++) {
       if (!isDateInRanges(current, disabled)) {
         return current;
       }
-      current = current.add('day', delta);
+
+      const next = this._keepInYearRange(current.add('day', delta));
+
+      // A disabled edge date of the year range: no date is left to try.
+      if (next.equalTo(current)) {
+        break;
+      }
+
+      current = next;
     }
 
     return this._activeDate;
+  }
+
+  /**
+   * Keeps `target` in the year range. An active date outside it, such as one set
+   * from code, only moves toward it.
+   */
+  private _keepInYearRange(target: CalendarDay): CalendarDay {
+    const { first, last } = YEAR_RANGE_DAYS;
+    const time = clampToward(
+      target.timestamp,
+      this._activeDate.timestamp,
+      first.timestamp,
+      last.timestamp
+    );
+
+    return time === target.timestamp
+      ? target
+      : CalendarDay.from(new Date(time));
   }
 
   /** Makes the first enabled date from `start` the active one and focuses it. */
@@ -502,6 +555,7 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
       <button
         part=${part}
         aria-label=${this._getNavigationLabel(delta)}
+        ?disabled=${!this._canPage(delta)}
         @click=${() => this._navigate(delta)}
       >
         <igc-icon
@@ -625,19 +679,26 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
     return html`
       <div part="navigation">
         <div part="picker-dates">
-          ${
-            this._isDayView
-              ? this._renderDayViewNavigation(activeDate, viewIndex)
-              : this._isMonthView
-                ? this._renderYearButtonNavigation(activeDate, viewIndex)
-                : this._isYearView
-                  ? this._renderYearRangeNavigation(activeDate)
-                  : nothing
-          }
+          ${this._renderViewNavigation(activeDate, viewIndex)}
         </div>
         ${showButtons ? this._renderNavigationButtons() : nothing}
       </div>
     `;
+  }
+
+  private _renderViewNavigation(date: CalendarDay, viewIndex: number) {
+    /* c8 ignore next 3 -- subclass only: an unknown view */
+    if (!(this._isDayView || this._isMonthView || this._isYearView)) {
+      return nothing;
+    }
+
+    if (this._isDayView) {
+      return this._renderDayViewNavigation(date, viewIndex);
+    }
+
+    return this._isMonthView
+      ? this._renderYearButtonNavigation(date, viewIndex)
+      : this._renderYearRangeNavigation(date);
   }
 
   protected _renderHeader() {
@@ -748,8 +809,12 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
             part="days-view"
             exportparts="days-row, label, label-inner, date-inner, week-number-inner, week-number, date, first, last, selected, inactive, hidden, current, content-vertical, weekend, range, special, disabled, single, preview"
             .active=${this._activeDaysViewIndex === idx}
-            .activeDate=${date.native}
-            .disabledDates=${this._disabledDates}
+            .activeDate=${
+              // Inactive views read only the month; day 1 spares them a render.
+              (idx === this._activeDaysViewIndex ? date : date.set({ date: 1 }))
+                .native
+            }
+            .disabledDates=${this._unreachableDates}
             .hideLeadingDays=${this.hideOutsideDays || idx !== 0}
             .hideTrailingDays=${this.hideOutsideDays || idx !== length}
             .locale=${this.locale}
@@ -817,6 +882,25 @@ export default class IgcCalendarComponent extends EventEmitterMixin<
       </div>
     `;
   }
+}
+
+/**
+ * Makes `date` the active date of `calendar`. A date in a shown month keeps the months; any other date goes in the
+ * first month. For the pickers: the calendar has no public member for it.
+ */
+export function showDate(
+  calendar: IgcCalendarComponent,
+  date: Date,
+  { first = false }: ShowDateOptions = {}
+): void {
+  const index = first
+    ? 0
+    : calendar['_activeDaysViewIndex'] +
+      monthOffset(date, calendar['_activeDate']);
+
+  calendar['_activeDaysViewIndex'] =
+    index >= 0 && index < Math.max(calendar.visibleMonths, 1) ? index : 0;
+  calendar.activeDate = date;
 }
 
 declare global {

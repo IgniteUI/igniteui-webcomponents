@@ -24,6 +24,12 @@ export type ComponentThemes = Record<
   Partial<Record<Theme | 'shared', ThemeStyles>>
 >;
 
+/** Element styles with their themes, which a host can adopt in place of its own. */
+export type ComponentStyles = {
+  styles: readonly CSSResult[];
+  themes: ComponentThemes;
+};
+
 /** A {@link ComponentThemes} map with one style sheet per entry. */
 export type Themes = Record<
   ThemeVariant,

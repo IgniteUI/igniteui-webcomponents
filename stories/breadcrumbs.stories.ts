@@ -10,7 +10,7 @@ import {
 } from 'igniteui-webcomponents';
 import { html, render } from 'lit';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcBreadcrumbsComponent,
@@ -31,42 +31,14 @@ registerMaterialIcons(
   'unfold-more'
 );
 
-// region default
 const metadata: Meta<IgcBreadcrumbsComponent> = {
   title: 'Breadcrumbs',
   component: 'igc-breadcrumbs',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A breadcrumb navigation component that renders an ordered list of breadcrumb items.',
-      },
-    },
-  },
-  argTypes: {
-    separator: {
-      type: 'string',
-      description:
-        'The icon name used as the default separator between breadcrumb items.\nCan be overridden per-item using the `separator` slot on an individual breadcrumb item.',
-      control: 'text',
-      table: { defaultValue: { summary: 'tree_expand' } },
-    },
-  },
-  args: { separator: 'tree_expand' },
 };
 
 export default metadata;
 
-interface IgcBreadcrumbsArgs {
-  /**
-   * The icon name used as the default separator between breadcrumb items.
-   * Can be overridden per-item using the `separator` slot on an individual breadcrumb item.
-   */
-  separator: string;
-}
-type Story = StoryObj<IgcBreadcrumbsArgs>;
-
-// endregion
+type Story = StoryObj<IgcBreadcrumbsComponent>;
 
 /**
  * Simulates single-page-application routing: following a link does not reload the
@@ -97,6 +69,10 @@ const crumbs = (links: [href: string, label: string][]) =>
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: ['separator'] satisfies (keyof IgcBreadcrumbsComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -106,7 +82,7 @@ export const Default: Story = {
   },
   render: ({ separator }) => html`
     <nav aria-label="Breadcrumb">
-      <igc-breadcrumbs separator=${separator}>
+      <igc-breadcrumbs .separator=${orDefault(separator)}>
         ${crumbs([
           ['/', 'Home'],
           ['/electronics', 'Electronics'],
@@ -123,7 +99,6 @@ export const Default: Story = {
 };
 
 export const DocumentationSite: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -169,7 +144,6 @@ export const DocumentationSite: Story = {
 };
 
 export const AdminConsole: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -393,7 +367,6 @@ function createFileExplorer(container: HTMLElement): void {
 }
 
 export const FileExplorer: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -410,7 +383,6 @@ export const FileExplorer: Story = {
 };
 
 export const LongTrail: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -444,7 +416,6 @@ const environments = ['Production', 'Staging', 'Preview'];
 const slug = (text: string) => text.toLowerCase().replaceAll(' ', '-');
 
 export const ProjectSwitcher: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

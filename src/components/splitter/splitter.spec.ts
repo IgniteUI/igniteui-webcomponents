@@ -5,8 +5,10 @@ import {
   html,
   nextFrame,
 } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '@web/test-runner-commands';
-import { spy } from 'sinon';
+import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
+import { registerI18n } from 'igniteui-i18n-core';
+import { SplitterResourceStringsBG } from 'igniteui-i18n-resources';
+import { spy, stub } from 'sinon';
 import {
   arrowDown,
   arrowLeft,
@@ -15,9 +17,17 @@ import {
   ctrlKey,
   endKey,
   homeKey,
+  tabKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { finishAnimationsFor } from '#internals/testing/helpers.spec.js';
+import {
+  finishAnimationsFor,
+  hoverWithMouse,
+  isUnderPageLayer,
+  painted,
+} from '#internals/testing/helpers.spec.js';
+import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateKeyboard,
   simulateLostPointerCapture,
@@ -25,7 +35,8 @@ import {
   simulatePointerMove,
   simulatePointerUp,
 } from '#internals/testing/simulate.spec.js';
-import { asPercent, roundPrecise } from '#internals/utils/math.js';
+import { asNumber, asPercent, roundPrecise } from '#internals/utils/math.js';
+import { configureTheme } from '#theming/config.js';
 import IgcTreeItemComponent from '../tree/tree-item.js';
 import IgcTreeComponent from '../tree/tree.js';
 import type { SplitterOrientation } from '../types.js';
@@ -78,6 +89,32 @@ describe('Splitter', () => {
 
       expect(bar.getAttribute('aria-label')).to.equal('Resize panes');
       expect(bar.getAttribute('aria-valuetext')).to.equal('0%');
+    });
+
+    it('paints the focused bar under an earlier page layer', () => {
+      const bar = getSplitterPart(splitter, BAR_PART);
+
+      bar.focus();
+
+      expect(bar.matches(':focus-visible')).to.be.true;
+      expect(isUnderPageLayer(splitter, bar)).to.be.true;
+    });
+
+    it('keeps the focused bar above the positioned content of the panes', () => {
+      const bar = getSplitterPart(splitter, BAR_PART);
+
+      for (const content of splitter.querySelectorAll('div')) {
+        content.style.cssText = 'position: fixed; inset: 0; z-index: 100';
+      }
+      bar.focus();
+
+      const { left, top, width, height } = bar.getBoundingClientRect();
+      const hit = splitter.shadowRoot!.elementFromPoint(
+        left + width / 2,
+        top + height / 2
+      );
+
+      expect(bar.contains(hit)).to.be.true;
     });
 
     it('should render both panes with equal sizes if no explicit sizes set', async () => {
@@ -171,7 +208,6 @@ describe('Splitter', () => {
       expect(endCollapseBtn.hidden).to.be.true;
       expect(dragHandle.hidden).to.be.false;
 
-      // verify this with programmatic expand/collapse as well
       splitter.toggle('start');
       await elementUpdated(splitter);
 
@@ -332,6 +368,28 @@ describe('Splitter', () => {
     });
   });
 
+  describe('Localization', () => {
+    before(() => registerI18n(SplitterResourceStringsBG, 'bg'));
+
+    it('names the bar in its locale', async () => {
+      splitter.locale = 'bg';
+      await elementUpdated(splitter);
+
+      expect(
+        getSplitterPart(splitter, BAR_PART).getAttribute('aria-label')
+      ).to.equal(SplitterResourceStringsBG.splitter_resize_panes);
+    });
+
+    it('takes the bar name from `resourceStrings`', async () => {
+      splitter.resourceStrings = { splitter_resize_panes: 'Größe ändern' };
+      await elementUpdated(splitter);
+
+      expect(
+        getSplitterPart(splitter, BAR_PART).getAttribute('aria-label')
+      ).to.equal('Größe ändern');
+    });
+  });
+
   describe('Host ARIA', () => {
     it('names the bar through the host `aria-label`, and follows a change and a removal', async () => {
       const bar = getSplitterPart(splitter, BAR_PART);
@@ -459,7 +517,7 @@ describe('Splitter', () => {
   });
 
   describe('Properties', () => {
-    it('should reset pane sizes when orientation changes', async () => {
+    it('should keep the authored sizes and constraints when orientation changes', async () => {
       splitter = await fixture<IgcSplitterComponent>(
         createTwoPanesWithSizesAndConstraints({
           orientation: 'horizontal',
@@ -480,28 +538,203 @@ describe('Splitter', () => {
       splitter.orientation = 'vertical';
       await elementUpdated(splitter);
 
-      expect(splitter.startSize).to.equal('auto');
-      expect(style.flex).to.equal('1 1 0px');
+      expect(splitter.startSize).to.equal('200px');
+      expect(style.flex).to.equal('0 1 200px');
 
-      expect(splitter.startMinSize).to.be.undefined;
-      expect(splitter.startMaxSize).to.be.undefined;
+      expect(splitter.startMinSize).to.equal('100px');
+      expect(splitter.startMaxSize).to.equal('300px');
 
-      // The DOM must not keep asserting sizes the component no longer holds
-      for (const attribute of [
-        'start-size',
-        'start-min-size',
-        'start-max-size',
-        'end-size',
-        'end-min-size',
-        'end-max-size',
-      ]) {
-        expect(splitter.hasAttribute(attribute), attribute).to.be.false;
-      }
-
-      expect(style.minHeight).to.equal('0px');
-      expect(style.maxHeight).to.equal('100%');
+      expect(style.minHeight).to.equal('100px');
+      expect(style.maxHeight).to.equal('300px');
       expect(style.minWidth).to.equal('0px');
       expect(style.maxWidth).to.equal('100%');
+    });
+
+    it('should keep the size attributes when orientation changes', async () => {
+      splitter = await fixture<IgcSplitterComponent>(html`
+        <igc-splitter
+          style="width: 500px; height: 500px;"
+          start-size="200px"
+          start-min-size="100px"
+          end-max-size="400px"
+        >
+          <div slot="start">Pane 1</div>
+          <div slot="end">Pane 2</div>
+        </igc-splitter>
+      `);
+
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+
+      expect(splitter.getAttribute('start-size')).to.equal('200px');
+      expect(splitter.getAttribute('start-min-size')).to.equal('100px');
+      expect(splitter.getAttribute('end-max-size')).to.equal('400px');
+      expect(splitter.startSize).to.equal('200px');
+      expect(splitter.startMinSize).to.equal('100px');
+      expect(splitter.endMaxSize).to.equal('400px');
+    });
+
+    it('should keep a size set in the same update as the orientation', async () => {
+      splitter.orientation = 'vertical';
+      splitter.startSize = '100px';
+      await elementUpdated(splitter);
+      // The bar transitions to its new shape
+      finishAnimationsFor(splitter.shadowRoot!);
+
+      expect(splitter.startSize).to.equal('100px');
+      expect(getPanesSizes(splitter, 'height').startSize).to.equal(100);
+    });
+
+    it('should drop the dragged sizes when orientation changes', async () => {
+      await resize(splitter, 50, 0);
+      expect(splitter.startSize).to.contain('%');
+
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+      finishAnimationsFor(splitter.shadowRoot!);
+
+      expect(splitter.startSize).to.equal('auto');
+      expect(splitter.endSize).to.equal('auto');
+
+      splitter.startSize = '200px';
+      await elementUpdated(splitter);
+
+      await resize(splitter, 0, 50);
+      expect(splitter.startSize).to.equal('250px');
+
+      splitter.orientation = 'horizontal';
+      await elementUpdated(splitter);
+      finishAnimationsFor(splitter.shadowRoot!);
+
+      expect(splitter.startSize).to.equal('200px');
+      expect(getPanesSizes(splitter, 'width').startSize).to.equal(200);
+    });
+
+    it('should expand to the authored size after an orientation change while collapsed', async () => {
+      splitter.startSize = '200px';
+      await elementUpdated(splitter);
+
+      await resize(splitter, 50, 0);
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+
+      expect(splitter.startCollapsed).to.be.true;
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+      finishAnimationsFor(splitter.shadowRoot!);
+
+      expect(splitter.startSize).to.equal('200px');
+      expect(getPanesSizes(splitter, 'height').startSize).to.equal(200);
+    });
+
+    it('should keep the dragged sizes when the orientation returns to the same axis', async () => {
+      await resize(splitter, 50, 0);
+      const dragged = splitter.startSize;
+
+      splitter.orientation = 'vertical';
+      splitter.orientation = 'horizontal';
+      await elementUpdated(splitter);
+
+      expect(splitter.startSize).to.equal(dragged);
+    });
+
+    it('should not animate the bar from the old orientation', async () => {
+      // The Indigo theme scales the bar on the axis of its orientation.
+      configureTheme('indigo');
+
+      try {
+        await nextFrame();
+        splitter.orientation = 'vertical';
+        await elementUpdated(splitter);
+
+        expect(getSplitterPart(splitter, BAR_PART).getAnimations()).to.be.empty;
+      } finally {
+        configureTheme('bootstrap');
+      }
+    });
+
+    it('should take an orientation that changes while it is disconnected', async () => {
+      const parent = splitter.parentElement!;
+
+      splitter.remove();
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+
+      parent.append(splitter);
+      await elementUpdated(splitter);
+
+      const bar = getSplitterPart(splitter, BAR_PART);
+      expect(bar.getAttribute('aria-orientation')).to.equal('vertical');
+      expect(bar.getAnimations()).to.be.empty;
+    });
+
+    it('should report the restored sizes as changed properties', async () => {
+      await resize(splitter, 50, 0);
+      const updated = spy(
+        splitter as unknown as { updated(changed: Map<string, unknown>): void },
+        'updated'
+      );
+
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+
+      expect(updated.lastCall.args[0].has('startSize')).to.be.true;
+      updated.restore();
+    });
+
+    it('should cancel a drag when the orientation changes', async () => {
+      splitter.startSize = '200px';
+      await elementUpdated(splitter);
+
+      const eventSpy = spy(splitter, 'emitEvent');
+      const bar = getSplitterPart(splitter, BAR_PART);
+      const pointer = { clientX: 0, clientY: 0, pointerId: 1 };
+
+      simulatePointerDown(bar, pointer);
+      simulatePointerMove(bar, pointer, { x: 50 });
+      await elementUpdated(splitter);
+
+      splitter.orientation = 'vertical';
+      await elementUpdated(splitter);
+
+      // The pointer no longer drives the panes
+      simulatePointerMove(bar, pointer, { y: 100 });
+      simulatePointerUp(bar, { ...pointer, clientY: 100 });
+      await elementUpdated(splitter);
+
+      expect(splitter.startSize).to.equal('200px');
+
+      const ends = getResizeDetails(eventSpy, 'igcResizeEnd');
+      expect(ends).to.have.length(1);
+      expect(ends[0].delta).to.equal(0);
+    });
+
+    it('should not resize to a negative size when the minimums do not fit', async () => {
+      splitter = await fixture<IgcSplitterComponent>(
+        createTwoPanesWithSizesAndConstraints({
+          startSize: '100px',
+          startMinSize: '300px',
+          endMinSize: '300px',
+          endMaxSize: '50px',
+        })
+      );
+      const eventSpy = spy(splitter, 'emitEvent');
+      const bar = getSplitterPart(splitter, BAR_PART);
+
+      bar.focus();
+      simulateKeyboard(bar, arrowRight);
+      await elementUpdated(splitter);
+
+      // Neither minimum renders, so neither limits the resize
+      const [end] = getResizeDetails(eventSpy, 'igcResizeEnd');
+      expect(end.startPanelSize).to.equal(110);
+      expect(end.endPanelSize).to.equal(40);
+      expect(splitter.endSize).not.to.match(/^-/);
     });
 
     it('should set pane sizes to alternative CSS units such as em, rem, etc.', async () => {
@@ -1991,6 +2224,31 @@ describe('Splitter', () => {
       expect(sizes.endSize).to.be.closeTo(expectedEndMax, 2);
     };
 
+    it('does not move a pane whose minimum is above its maximum', async () => {
+      const splitter = await fixture<IgcSplitterComponent>(
+        createTwoPanesWithSizesAndConstraints({
+          startSize: '200px',
+          startMinSize: '300px',
+          startMaxSize: '100px',
+        })
+      );
+      await elementUpdated(splitter);
+
+      // The minimum wins over the maximum in CSS.
+      const previousSizes = getPanesSizes(splitter, 'width');
+      expect(previousSizes.startSize).to.equal(300);
+
+      const bar = getSplitterPart(splitter, BAR_PART);
+      bar.focus();
+
+      for (const key of [arrowRight, arrowLeft]) {
+        simulateKeyboard(bar, key);
+        await elementUpdated(splitter);
+
+        expect(getPanesSizes(splitter, 'width')).to.deep.equal(previousSizes);
+      }
+    });
+
     const testConflictingConstraintsInPx = async (
       orientation: SplitterOrientation
     ) => {
@@ -2322,7 +2580,6 @@ describe('Splitter', () => {
 
       const currentSizes = getPanesSizes(splitter, 'width');
       expect(currentSizes.startSize).to.equal(previousSizes.startSize + deltaX);
-      // end pane size should be decreased to fit the splitter width
       expect(currentSizes.endSize).to.equal(
         totalSplitterSize - barSize - currentSizes.startSize
       );
@@ -2355,7 +2612,6 @@ describe('Splitter', () => {
 
       const currentSizes = getPanesSizes(splitter, 'height');
       expect(currentSizes.startSize).to.equal(previousSizes.startSize + deltaY);
-      // end pane size should be decreased to fit the splitter height
       expect(currentSizes.endSize).to.equal(
         totalSplitterSize - barSize - currentSizes.startSize
       );
@@ -2374,7 +2630,8 @@ describe('Splitter', () => {
           startSize: '100px',
           startMinSize: '100px',
           startMaxSize: '300px',
-          endSize: '100px',
+          // Room for the end pane to shrink to its minimum
+          endSize: '200px',
           endMinSize: '100px',
           endMaxSize: '300px',
         })
@@ -2386,6 +2643,8 @@ describe('Splitter', () => {
       await elementUpdated(splitter);
 
       const previousSizes = getPanesSizes(splitter, 'width');
+      expect(previousSizes.startSize).to.equal(100);
+
       const deltaX = 100;
 
       await resize(splitter, deltaX, 0);
@@ -3300,6 +3559,44 @@ describe('Splitter', () => {
       expect(eventSpy.calledWith('igcLayoutChanged')).to.be.true;
     });
 
+    it('should cancel a drag when a pane collapses', async () => {
+      const previousSizes = getPanesSizes(splitter, 'width');
+      const eventSpy = spy(splitter, 'emitEvent');
+      const bar = getSplitterPart(splitter, BAR_PART);
+      const pointer = { clientX: 0, clientY: 0, pointerId: 1 };
+      // Firefox throws on the capture of a synthetic pointer.
+      stub(bar, 'setPointerCapture');
+
+      simulatePointerDown(bar, pointer);
+      simulatePointerMove(bar, pointer, { x: 50, y: 0 });
+      await elementUpdated(splitter);
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+
+      const ends = getResizeDetails(eventSpy, 'igcResizeEnd');
+      expect(ends).to.have.lengthOf(1);
+      expect(ends[0].delta).to.equal(0);
+
+      // The pointer no longer drives the panes.
+      eventSpy.resetHistory();
+      splitter.endSize = '100px';
+      simulatePointerMove(bar, pointer, { x: 100, y: 0 });
+      simulatePointerUp(bar, { ...pointer, clientX: 100 });
+      await elementUpdated(splitter);
+
+      expect(eventSpy.calledWith('igcResizing')).to.be.false;
+      expect(eventSpy.calledWith('igcResizeEnd')).to.be.false;
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+
+      expect(splitter.endSize).to.equal('100px');
+      expect(getPanesSizes(splitter, 'width').startSize).to.equal(
+        previousSizes.startSize + previousSizes.endSize - 100
+      );
+    });
+
     it('should finalize a drag exactly once when pointer capture is lost after pointerup', async () => {
       const eventSpy = spy(splitter, 'emitEvent');
 
@@ -3373,6 +3670,22 @@ describe('Splitter', () => {
       expect(getPanesSizes(splitter, 'width')).to.deep.equal(previousSizes);
     });
 
+    it('should ignore a pointer move and up without a drag', async () => {
+      const previousSizes = getPanesSizes(splitter, 'width');
+      const eventSpy = spy(splitter, 'emitEvent');
+      const bar = getSplitterPart(splitter, BAR_PART);
+      const { left, top } = bar.getBoundingClientRect();
+      // The pointer ID of an event from no pointing device.
+      const origin = { clientX: left, clientY: top, pointerId: -1 };
+
+      simulatePointerMove(bar, origin, { x: 50, y: 0 });
+      simulatePointerUp(bar, { ...origin, clientX: left + 50 });
+      await elementUpdated(splitter);
+
+      expect(eventSpy).not.called;
+      expect(getPanesSizes(splitter, 'width')).to.deep.equal(previousSizes);
+    });
+
     it('should ignore a second pointer while a drag is in progress', async () => {
       const previousSizes = getPanesSizes(splitter, 'width');
       const eventSpy = spy(splitter, 'emitEvent');
@@ -3438,6 +3751,24 @@ describe('Splitter', () => {
         previousSizes.startSize + 60,
         1
       );
+    });
+
+    it('should collapse a pane from a button on the hovered bar in indigo', async () => {
+      // Indigo hides the bar buttons with `pointer-events: none` until the bar is hovered or focused.
+      await withTheme('indigo', async () => {
+        await elementUpdated(splitter);
+
+        await hoverWithMouse(getSplitterPart(splitter, BAR_PART));
+        finishAnimationsFor(splitter.shadowRoot!);
+
+        const { startCollapseBtn } = getButtonParts(splitter);
+        await hoverWithMouse(startCollapseBtn);
+        await sendMouse({ type: 'down' });
+        await sendMouse({ type: 'up' });
+        await elementUpdated(splitter);
+
+        expect(splitter.startCollapsed).to.be.true;
+      });
     });
 
     it('should ignore Home/End while resizing is disabled', async () => {
@@ -3543,7 +3874,6 @@ describe('Splitter', () => {
       await elementUpdated(splitter);
       expect(splitter.startSize).to.equal('auto');
 
-      // percentages over 100% are also considered invalid
       splitter.startSize = '150%';
       await elementUpdated(splitter);
       expect(splitter.startSize).to.equal('auto');
@@ -3560,12 +3890,10 @@ describe('Splitter', () => {
       await elementUpdated(splitter);
       expect(splitter.endSize).to.equal('auto');
 
-      // values with spaces should be trimmed and accepted if numeric part is valid
       splitter.startSize = '  200px  ';
       await elementUpdated(splitter);
       expect(splitter.startSize).to.equal('200px');
 
-      // 0% and 100% are valid
       splitter.startSize = '0%';
       await elementUpdated(splitter);
       expect(splitter.startSize).to.equal('0%');
@@ -3789,6 +4117,477 @@ describe('Splitter', () => {
       expect(partialSplitter.startSize).to.equal('300px');
     });
   });
+
+  describe('Sizing', () => {
+    const orientations = ['horizontal', 'vertical'] as const;
+    // `space`: triangle to icon box edge. `idle`, `indigoSpace`: the Indigo values.
+    const steps = [
+      {
+        size: 'small',
+        value: '1',
+        bar: 6,
+        handle: 4,
+        expander: 4,
+        radius: 2,
+        space: 5,
+        idle: 1,
+        indigoSpace: 3,
+      },
+      {
+        size: 'medium',
+        value: '2',
+        bar: 12,
+        handle: 6,
+        expander: 5,
+        radius: 8,
+        space: 5,
+        idle: 4,
+        indigoSpace: 3,
+      },
+      {
+        size: 'large',
+        value: '3',
+        bar: 18,
+        handle: 8,
+        expander: 6,
+        radius: 8,
+        space: 6,
+        idle: 8,
+        indigoSpace: 6,
+      },
+    ];
+
+    function measure(target: IgcSplitterComponent) {
+      // `near` and `far` are the edges along the bar length.
+      const [extent, length, start, near, far] =
+        target.orientation === 'horizontal'
+          ? (['width', 'height', 'left', 'top', 'bottom'] as const)
+          : (['height', 'width', 'top', 'left', 'right'] as const);
+      const center = (rect: DOMRect) => rect[start] + rect[extent] / 2;
+      const handlePart = getSplitterPart(target, DRAG_HANDLE_PART);
+      const { startCollapseBtn, endCollapseBtn } = getButtonParts(target);
+      const bar = getSplitterPart(target, BAR_PART).getBoundingClientRect();
+      const handle = handlePart.getBoundingClientRect();
+      const first = startCollapseBtn.getBoundingClientRect();
+      const last = endCollapseBtn.getBoundingClientRect();
+
+      return {
+        bar: bar[extent],
+        barLength: bar[length],
+        handle: handle[extent],
+        handleLength: handle[length],
+        expanderBase: first[length],
+        handleOffset: center(handle) - center(bar),
+        handleRadius: getComputedStyle(handlePart).borderRadius,
+        handleGaps: [handle[near] - first[far], last[near] - handle[far]],
+        buttonsGap: last[near] - first[far],
+        inside: first[near] >= bar[near] && last[far] <= bar[far],
+      };
+    }
+
+    /** Waits for the update and finishes the transitions that it starts. */
+    async function settle() {
+      await elementUpdated(splitter);
+      await nextFrame();
+      finishAnimationsFor(splitter.shadowRoot!);
+    }
+
+    it('renders the small size without --ig-size', () => {
+      const { bar, handle, expanderBase, handleRadius } = measure(splitter);
+
+      expect(bar).to.equal(6);
+      expect(handle).to.equal(4);
+      expect(handleRadius).to.equal('2px');
+      expect(expanderBase).to.equal(8);
+    });
+
+    it('sizes the bar, the drag handle and the expanders at medium and large, in both orientations', async () => {
+      for (const orientation of orientations) {
+        splitter.orientation = orientation;
+
+        for (const step of steps.slice(1)) {
+          const label = `${orientation} ${step.size}`;
+          splitter.style.setProperty('--ig-size', step.value);
+          await elementUpdated(splitter);
+
+          const { bar, handle, expanderBase, handleOffset, handleRadius } =
+            measure(splitter);
+
+          expect(bar, label).to.equal(step.bar);
+          expect(handle, label).to.equal(step.handle);
+          expect(expanderBase, label).to.equal(step.expander * 2);
+          expect(handleOffset, label).to.equal(0);
+          expect(handleRadius, label).to.equal(`${step.radius}px`);
+        }
+      }
+    });
+
+    it('adds each step to an overridden --ig-splitter-size', async () => {
+      splitter.style.setProperty('--ig-splitter-size', '10px');
+
+      for (const step of steps) {
+        splitter.style.setProperty('--ig-size', step.value);
+        await elementUpdated(splitter);
+
+        const { bar, handle, expanderBase } = measure(splitter);
+
+        // 6px more than the default 4px size at every step.
+        expect(bar, step.size).to.equal(step.bar + 6);
+        expect(handle, step.size).to.equal(step.handle + 6);
+        expect(expanderBase, step.size).to.equal((step.expander + 6) * 2);
+      }
+    });
+
+    it('keeps 48px between the drag handle and the icon box of each expander, at every size', async () => {
+      for (const step of steps) {
+        splitter.style.setProperty('--ig-size', step.value);
+        await elementUpdated(splitter);
+
+        const gap = 48 + step.space;
+        expect(measure(splitter).handleGaps, step.size).to.eql([gap, gap]);
+      }
+    });
+
+    function hitboxes(target: IgcSplitterComponent) {
+      const { startCollapseBtn, endCollapseBtn } = getButtonParts(target);
+
+      return [startCollapseBtn, endCollapseBtn].map((expander) => {
+        const border = getComputedStyle(expander);
+        const box = getComputedStyle(expander, '::before');
+        const width = asNumber(box.width);
+        const height = asNumber(box.height);
+
+        return {
+          width,
+          height,
+          offsetX:
+            asNumber(box.left) +
+            width / 2 -
+            (asNumber(border.borderRightWidth) -
+              asNumber(border.borderLeftWidth)) /
+              2,
+          offsetY:
+            asNumber(box.top) +
+            height / 2 -
+            (asNumber(border.borderBottomWidth) -
+              asNumber(border.borderTopWidth)) /
+              2,
+        };
+      });
+    }
+
+    it('sizes the hitbox of each expander to the icon box and centers it on the triangle, in both orientations', async () => {
+      // No theme tokens load, so the border shorthand needs a color.
+      splitter.style.setProperty('--expander-color', 'currentColor');
+
+      for (const orientation of orientations) {
+        splitter.orientation = orientation;
+
+        for (const step of steps) {
+          splitter.style.setProperty('--ig-size', step.value);
+          await elementUpdated(splitter);
+
+          const box = 2 * step.expander + 2 * step.space;
+          const centered = { width: box, height: box, offsetX: 0, offsetY: 0 };
+          expect(hitboxes(splitter), `${step.size} ${orientation}`).to.eql([
+            centered,
+            centered,
+          ]);
+        }
+      }
+    });
+
+    /** Expects a hit on each expander 1px inside every corner of its icon box. */
+    function expectBoxHits(box: number, label: string) {
+      const { startCollapseBtn, endCollapseBtn } = getButtonParts(splitter);
+      const reach = box / 2 - 1;
+
+      for (const expander of [startCollapseBtn, endCollapseBtn]) {
+        const { left, top, width, height } = expander.getBoundingClientRect();
+        const x = left + width / 2;
+        const y = top + height / 2;
+
+        for (const [dx, dy] of [
+          [-reach, -reach],
+          [reach, -reach],
+          [-reach, reach],
+          [reach, reach],
+        ]) {
+          const hit = splitter.shadowRoot!.elementFromPoint(x + dx, y + dy);
+          expect(hit, `${label} ${expander.part} ${dx},${dy}`).to.equal(
+            expander
+          );
+        }
+      }
+    }
+
+    it('takes the pointer on the whole icon box of each expander, also over the panes', async () => {
+      const [small] = steps;
+      // No theme tokens load, so the border shorthand needs a color.
+      splitter.style.setProperty('--expander-color', 'currentColor');
+
+      // The expanders of the idle bar are translucent, a stacking context of their own.
+      for (const orientation of orientations) {
+        splitter.orientation = orientation;
+        await elementUpdated(splitter);
+
+        expectBoxHits(2 * (small.expander + small.space), orientation);
+      }
+
+      // The hovered bar of indigo keeps its transform, a stacking context of its own.
+      try {
+        await withTheme('indigo', async () => {
+          for (const orientation of orientations) {
+            splitter.orientation = orientation;
+            await elementUpdated(splitter);
+            await hoverWithMouse(getSplitterPart(splitter, BAR_PART));
+            finishAnimationsFor(splitter.shadowRoot!);
+
+            expectBoxHits(
+              2 * (small.expander + small.indigoSpace),
+              `indigo ${orientation}`
+            );
+          }
+        });
+      } finally {
+        await resetMouse();
+      }
+    });
+
+    it('uses the smaller icon box of indigo for the gaps', async () => {
+      await withTheme('indigo', async () => {
+        for (const step of steps) {
+          splitter.style.setProperty('--ig-size', step.value);
+          await elementUpdated(splitter);
+
+          const gap = 48 + step.indigoSpace;
+          expect(measure(splitter).handleGaps, step.size).to.eql([gap, gap]);
+        }
+      });
+    });
+
+    it('keeps the 48px margins around the drag handle with a collapsed pane', async () => {
+      const handleTop = () =>
+        getSplitterPart(splitter, DRAG_HANDLE_PART).getBoundingClientRect()
+          .top -
+        getSplitterPart(splitter, BAR_PART).getBoundingClientRect().top;
+      // The 125px handle, two 48px margins and one 18px box, centered in the 500px bar.
+      const groupStart = (500 - (125 + 96 + 18)) / 2;
+
+      splitter.toggle('start');
+      await elementUpdated(splitter);
+      expect(handleTop()).to.equal(groupStart + 48);
+
+      splitter.toggle('start');
+      splitter.toggle('end');
+      await elementUpdated(splitter);
+      expect(handleTop()).to.equal(groupStart + 18 + 48);
+    });
+
+    it('keeps the drag handle at 25% of a short bar and narrows the gaps, at every size and in both orientations', async () => {
+      for (const orientation of orientations) {
+        splitter.orientation = orientation;
+        splitter.style.width = orientation === 'vertical' ? '128px' : '500px';
+        splitter.style.height =
+          orientation === 'horizontal' ? '128px' : '500px';
+
+        for (const step of steps) {
+          const label = `${orientation} ${step.size}`;
+          splitter.style.setProperty('--ig-size', step.value);
+          await elementUpdated(splitter);
+
+          const { handleLength, handleGaps, inside } = measure(splitter);
+          // Half of what the handle leaves, less the triangle and its far space.
+          const gap = (128 - 32) / 2 - step.expander * 2 - step.space;
+
+          expect(handleLength, label).to.equal(32);
+          expect(handleGaps, label).to.eql([gap, gap]);
+          expect(inside, label).to.be.true;
+        }
+      }
+    });
+
+    it('keeps the expander boxes 48px apart without a drag handle and inside a bar too short for it', async () => {
+      splitter.hideDragHandle = true;
+      splitter.style.setProperty('--ig-size', '3');
+
+      for (const orientation of orientations) {
+        const length = orientation === 'horizontal' ? 'height' : 'width';
+        splitter.orientation = orientation;
+
+        splitter.style[length] = '500px';
+        await elementUpdated(splitter);
+        // 48px between the two icon boxes, and 6px from each box edge to its triangle.
+        expect(measure(splitter).buttonsGap, orientation).to.equal(48 + 12);
+
+        // The two 24px boxes leave 20px of the bar.
+        splitter.style[length] = '68px';
+        await elementUpdated(splitter);
+
+        const { buttonsGap, inside } = measure(splitter);
+        expect(buttonsGap, orientation).to.equal(20 + 12);
+        expect(inside, orientation).to.be.true;
+
+        splitter.style[length] = '500px';
+      }
+    });
+
+    // Resize observers report after the rAF callbacks of a frame.
+    async function observerReport() {
+      await painted();
+      await elementUpdated(splitter);
+    }
+
+    it('drops the minimum sizes that no longer fit when the size makes the bar thicker', async () => {
+      // 490px of minimums fit beside the 6px bar, and not beside the 18px one.
+      splitter.startMinSize = '245px';
+      splitter.endMinSize = '245px';
+      await observerReport();
+
+      splitter.style.setProperty('--ig-size', '3');
+      await observerReport();
+
+      const { startSize, endSize } = getPanesSizes(splitter, 'width');
+      expect(startSize + endSize).to.equal(500 - 18);
+    });
+
+    it('counts a fractional bar thickness against the minimum sizes', async () => {
+      // The 6.375px bar leaves 493.625px, less than the 493.75px of minimums.
+      splitter.style.setProperty('--ig-splitter-size', '4.375px');
+      splitter.startMinSize = '246.875px';
+      splitter.endMinSize = '246.875px';
+      await observerReport();
+
+      const { startSize, endSize } = getPanesSizes(splitter, 'width');
+      expect(startSize + endSize).to.be.closeTo(493.625, 0.05);
+    });
+
+    it('measures the bar in the coordinates of a scaled ancestor', async () => {
+      // 495px of minimums do not fit beside the 6px bar.
+      splitter.parentElement!.style.transform = 'scale(2)';
+      splitter.parentElement!.style.transformOrigin = '0 0';
+      splitter.startMinSize = '49.5%';
+      splitter.endMinSize = '49.5%';
+      await observerReport();
+
+      try {
+        const { startSize, endSize } = getPanesSizes(splitter, 'width');
+        expect(startSize + endSize).to.equal((500 - 6) * 2);
+      } finally {
+        splitter.parentElement!.style.transform = '';
+      }
+    });
+
+    it('keeps the minimum sizes that fit beside the idle bar under a rotated ancestor in indigo', async () => {
+      await withTheme('indigo', async () => {
+        try {
+          splitter.parentElement!.style.rotate = '1deg';
+          splitter.style.setProperty('--ig-size', '3');
+          await settle();
+
+          // 450px of minimums fit beside the 18px bar.
+          splitter.startMinSize = '225px';
+          splitter.endMinSize = '225px';
+          await elementUpdated(splitter);
+
+          const pane = getSplitterPart(splitter, START_PART);
+          expect(pane.style.minWidth).to.equal('225px');
+        } finally {
+          splitter.parentElement!.style.rotate = '';
+        }
+      });
+    });
+
+    it('keeps a 1px, 4px and 8px idle bar by size, also with an overridden size, in indigo', async () => {
+      await withTheme('indigo', async () => {
+        await elementUpdated(splitter);
+
+        for (const step of steps) {
+          splitter.style.setProperty('--ig-size', step.value);
+          await settle();
+
+          expect(measure(splitter).bar, step.size).to.be.closeTo(
+            step.idle,
+            0.01
+          );
+        }
+
+        splitter.orientation = 'vertical';
+        await settle();
+
+        expect(measure(splitter).bar, 'vertical').to.be.closeTo(8, 0.01);
+
+        splitter.style.setProperty('--ig-splitter-size', '10px');
+        await settle();
+
+        expect(measure(splitter).bar, 'overridden size').to.be.closeTo(8, 0.01);
+      });
+    });
+
+    it('takes the full bar thickness from the panes while the bar is idle in indigo', async () => {
+      await withTheme('indigo', async () => {
+        splitter.style.setProperty('--ig-size', '3');
+        await settle();
+
+        // 488px of minimums do not fit beside the 18px bar.
+        splitter.startMinSize = '244px';
+        splitter.endMinSize = '244px';
+        await elementUpdated(splitter);
+
+        const { startSize, endSize } = getPanesSizes(splitter, 'width');
+
+        expect(measure(splitter).bar).to.be.closeTo(8, 0.01);
+        expect(startSize + endSize).to.equal(500 - 18);
+      });
+    });
+
+    it('shows the full bar thickness on hover at every size in indigo', async () => {
+      await withTheme('indigo', async () => {
+        await elementUpdated(splitter);
+        await hoverWithMouse(getSplitterPart(splitter, BAR_PART));
+
+        for (const step of steps) {
+          splitter.style.setProperty('--ig-size', step.value);
+          await settle();
+
+          expect(measure(splitter).bar, step.size).to.equal(step.bar);
+        }
+      });
+    });
+
+    it('shows the full bar thickness on keyboard focus at every size, in both orientations, in indigo', async () => {
+      const bar = getSplitterPart(splitter, BAR_PART);
+      // A hovered bar has the full thickness too.
+      await resetMouse();
+
+      await withTheme('indigo', async () => {
+        // The bar is the first tab stop of the page.
+        await sendKeys({ press: tabKey });
+
+        for (const orientation of orientations) {
+          splitter.orientation = orientation;
+          await elementUpdated(splitter);
+
+          expect(bar.matches(':focus-visible'), orientation).to.be.true;
+
+          for (const step of steps) {
+            const label = `${orientation} ${step.size}`;
+            splitter.style.setProperty('--ig-size', step.value);
+            await settle();
+
+            expect(measure(splitter).bar, label).to.equal(step.bar);
+          }
+        }
+      });
+    });
+  });
+
+  runHiddenAncestorTests(html`
+    <igc-splitter style="height: 200px">
+      <div slot="start">Start</div>
+      <div slot="end">End</div>
+    </igc-splitter>
+  `);
 });
 
 function createSplitter() {

@@ -1,6 +1,22 @@
-import { elementUpdated, expect } from '@open-wc/testing';
+import {
+  elementUpdated,
+  expect,
+  fixture,
+  html,
+  waitUntil,
+} from '@open-wc/testing';
+import { resetMouse, sendMouse } from '@web/test-runner-commands';
 import { spy } from 'sinon';
 
+import { spaceBar } from '#internals/controllers/key-bindings.js';
+import {
+  allowMotion,
+  clickWithMouse,
+  painted,
+} from '#internals/testing/helpers.spec.js';
+import { transitionsIn, withTheme } from '#internals/testing/motion.spec.js';
+import { simulateKeyboard } from '#internals/testing/simulate.spec.js';
+import { getCenterPoint } from '#internals/utils/dom.js';
 import { defineComponents, type IgcCheckboxComponent } from '../../index.js';
 import IgcTreeItemComponent from './tree-item.js';
 import {
@@ -23,7 +39,7 @@ describe('Tree Selection', () => {
   let treeSelectionService: IgcTreeSelectionService;
   let initialSelection: IgcTreeItemComponent[];
 
-  describe('Basic', () => {
+  describe('Basic selection', () => {
     beforeEach(async () => {
       tree = await TreeTestFunctions.createTreeElement(selectedItemsTree);
       treeSelectionService = tree.selectionService;
@@ -172,7 +188,7 @@ describe('Tree Selection', () => {
     });
   });
 
-  describe('Multiple', () => {
+  describe('Multiple selection', () => {
     let topLevelItems: IgcTreeItemComponent[];
     let eventSpy: any;
 
@@ -195,6 +211,63 @@ describe('Tree Selection', () => {
       item12.selected = true;
       await elementUpdated(tree);
       TreeTestFunctions.verifyItemSelection(item12, true);
+    });
+
+    it('keeps the igcChange of the checkbox inside on a real click', async () => {
+      const item = topLevelItems[0];
+      const checkbox = item.shadowRoot!.querySelector(PARTS.select)!
+        .children[0] as IgcCheckboxComponent;
+      const checkboxSpy = spy();
+      const treeSpy = spy();
+
+      checkbox.addEventListener('igcChange', checkboxSpy);
+      tree.addEventListener('igcChange', treeSpy);
+
+      // The tree smoothly scrolls its active last item into view after the first render,
+      // and this item out of it. Let the scroll end, then scroll the checkbox back in.
+      let top = Number.NaN;
+      await waitUntil(() => {
+        const previous = top;
+        top = checkbox.getBoundingClientRect().top;
+        return top === previous;
+      }, 'The tree did not stop scrolling');
+      checkbox.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+
+      const { x, y } = getCenterPoint(checkbox);
+
+      try {
+        await sendMouse({
+          type: 'click',
+          position: [Math.round(x), Math.round(y)],
+        });
+        await elementUpdated(tree);
+      } finally {
+        await resetMouse();
+      }
+
+      // The item cancels the click, so the checkbox sends no `igcChange`.
+      TreeTestFunctions.verifyItemSelection(item, false);
+      expect(eventSpy).calledWith('igcSelection');
+      expect(checkboxSpy).not.called;
+      expect(treeSpy).not.called;
+    });
+
+    it('ignores a click on a checkbox that still shows after the selection turns off', async () => {
+      const item = topLevelItems[0].getChildren()[1];
+      const checkbox = item.shadowRoot!.querySelector(PARTS.select)!
+        .children[0] as IgcCheckboxComponent;
+
+      TreeTestFunctions.verifyItemSelection(item, false);
+
+      // The item drops the checkbox only in its next update.
+      tree.selection = 'none';
+      // A click that does not bubble: a simulated one would also toggle the
+      // checkbox itself, which a real click on the item does not.
+      checkbox.dispatchEvent(new MouseEvent('click'));
+      await elementUpdated(tree);
+
+      expect(eventSpy).not.calledWith('igcSelection');
+      TreeTestFunctions.verifyItemSelection(item, false);
     });
 
     it('Should select/deselect an item by clicking on the checkbox and emit igcSelection event with proper arguments', async () => {
@@ -378,7 +451,7 @@ describe('Tree Selection', () => {
     });
   });
 
-  describe('Cascading', () => {
+  describe('Cascading selection', () => {
     let topLevelItems: IgcTreeItemComponent[];
 
     beforeEach(async () => {
@@ -782,7 +855,7 @@ describe('Tree Selection', () => {
     });
   });
 
-  describe('Removal', () => {
+  describe('Subtree removal', () => {
     beforeEach(async () => {
       tree = await TreeTestFunctions.createTreeElement(cascadeSelectionTree);
       treeSelectionService = tree.selectionService;
@@ -912,6 +985,86 @@ describe('Tree Selection', () => {
       TreeTestFunctions.verifyItemSelection(added, true);
       TreeTestFunctions.verifyItemSelection(parent, true);
       expect(byLabel('Tree Item 2').indeterminate).to.be.true;
+    });
+  });
+
+  describe('Value state motion', () => {
+    allowMotion();
+    afterEach(() => resetMouse());
+
+    const checkboxOf = (item: IgcTreeItemComponent) =>
+      item.renderRoot.querySelector<IgcCheckboxComponent>('igc-checkbox')!;
+
+    async function createCascade(): Promise<IgcTreeItemComponent[]> {
+      tree = await fixture<IgcTreeComponent>(html`
+        <igc-tree selection="cascade">
+          <igc-tree-item label="Parent" expanded>
+            <igc-tree-item label="Child"></igc-tree-item>
+          </igc-tree-item>
+        </igc-tree>
+      `);
+      await painted();
+      return tree.items;
+    }
+
+    it('animates the checkboxes of a cascade by the user', async () => {
+      await withTheme('material', async () => {
+        const [parent, child] = await createCascade();
+
+        await clickWithMouse(checkboxOf(parent));
+        await painted();
+
+        expect(child.selected).to.be.true;
+        expect(transitionsIn(checkboxOf(parent))).to.not.be.empty;
+        expect(transitionsIn(checkboxOf(child))).to.not.be.empty;
+      });
+    });
+
+    it('shows a selection from code at once', async () => {
+      await withTheme('material', async () => {
+        const [parent, child] = await createCascade();
+
+        tree.select([parent]);
+        await painted();
+
+        expect(child.selected).to.be.true;
+        expect(transitionsIn(checkboxOf(parent))).to.eql([]);
+        expect(transitionsIn(checkboxOf(child))).to.eql([]);
+      });
+    });
+
+    it('animates the checkboxes of a cascade that Space selects', async () => {
+      await withTheme('material', async () => {
+        const [parent, child] = await createCascade();
+
+        simulateKeyboard(parent, spaceBar);
+        await painted();
+
+        expect(child.selected).to.be.true;
+        expect(transitionsIn(checkboxOf(parent))).to.not.be.empty;
+        expect(transitionsIn(checkboxOf(child))).to.not.be.empty;
+      });
+    });
+
+    it('shows a deselect() call and a selected item from code at once', async () => {
+      await withTheme('material', async () => {
+        const [parent, child] = await createCascade();
+        tree.select([parent]);
+        await painted();
+
+        tree.deselect([parent]);
+        await painted();
+
+        expect(child.selected).to.be.false;
+        expect(transitionsIn(checkboxOf(parent))).to.eql([]);
+        expect(transitionsIn(checkboxOf(child))).to.eql([]);
+
+        child.selected = true;
+        await painted();
+
+        expect(transitionsIn(checkboxOf(parent))).to.eql([]);
+        expect(transitionsIn(checkboxOf(child))).to.eql([]);
+      });
     });
   });
 });

@@ -3,8 +3,8 @@
 
 $theme: $material;
 
-[part='start-scroll-button'],
-[part='end-scroll-button'] {
+[part~='start-scroll-button'],
+[part~='end-scroll-button'] {
     --foreground: #{var-get($theme, 'button-color')};
     --background: #{var-get($theme, 'button-background')};
     --hover-foreground: #{var-get($theme, 'button-hover-color')};
@@ -25,6 +25,16 @@ $theme: $material;
 
 [part~='header'] {
     background: var-get($theme, 'header-background');
+}
+
+// The indicator of Material and Fluent. Indigo and Bootstrap change it.
+[part~='selected-indicator'] {
+    --_indicator-size: #{rem(2px)};
+    --_indicator-overlap: #{rem(2px)};
+
+    span {
+        background: var-get($theme, 'indicator-color');
+    }
 }
 
 igc-icon-button::part(icon) {

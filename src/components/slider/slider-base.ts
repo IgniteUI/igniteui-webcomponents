@@ -5,15 +5,11 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
-import {
-  property,
-  query,
-  queryAssignedElements,
-  state,
-} from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { type StyleInfo, styleMap } from 'lit/directives/style-map.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import {
   type ARIABindings,
   ariaBindings,
@@ -32,12 +28,15 @@ import {
   pageDownKey,
   pageUpKey,
 } from '#internals/controllers/key-bindings.js';
+import { addSlotController, DefaultSlot } from '#internals/controllers/slot.js';
 import { blazorDeepImport } from '#internals/decorators/blazorDeepImport.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { createTimer } from '#internals/timing.js';
 import { isLTR, pointToFraction } from '#internals/utils/dom.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import {
   addSafeEventListener,
-  toggleEventListener,
+  createMovableListener,
 } from '#internals/utils/events.js';
 import {
   asNumber,
@@ -52,6 +51,7 @@ import { isDefined } from '#internals/utils/types.js';
 import { all } from '#themes/slider/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcPopoverComponent from '../popover/popover.js';
 import type {
   SliderTickLabelRotation,
@@ -76,6 +76,8 @@ function stepFrom(base: number, step: number, steps: number): number {
   return roundPrecise(base + steps * step, decimals);
 }
 
+const NO_FORMAT_OPTIONS: Intl.NumberFormatOptions = Object.freeze({});
+
 /**
  * Counts the steps from `base` to the step nearest to `value`. As a native
  * range does, it compares the decimal distances, and a tie goes to the higher
@@ -95,16 +97,19 @@ function stepsTo(value: number, base: number, step: number): number {
 
 @blazorDeepImport
 export class IgcSliderBaseComponent extends LitElement {
-  public static override styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   @query(`[part~='thumb']`)
   protected _thumb!: HTMLElement;
 
-  @query(`[part='base']`, true)
+  @query(`[part~='base']`, true)
   protected _base!: HTMLDivElement;
 
-  @queryAssignedElements({ selector: 'igc-slider-label' })
-  private _labelElements!: HTMLElement[];
+  private readonly _slots = addSlotController(this, {
+    slots: [DefaultSlot],
+    onChange: this._handleSlotChange,
+    requestUpdate: false,
+  });
 
   private _min = 0;
   private _max = 100;
@@ -121,9 +126,13 @@ export class IgcSliderBaseComponent extends LitElement {
   private _numberFormat?: Intl.NumberFormat;
   protected _activeThumb?: HTMLElement;
 
-  private readonly _thumbLabelTimer = createTimer(() => {
-    this._thumbLabelsVisible = false;
-  }, 750);
+  private readonly _thumbLabelTimer = createTimer(
+    () => {
+      this._thumbLabelsVisible = false;
+    },
+    750,
+    this
+  );
 
   @state()
   protected _thumbLabelsVisible = false;
@@ -146,7 +155,7 @@ export class IgcSliderBaseComponent extends LitElement {
    * update checks the values after all of them are set, so the order of the
    * attributes has no effect.
    *
-   * If `labels` are provided (projected), then `min` is always 0.
+   * With slider labels in the default slot, `min` is always 0.
    *
    * If `lowerBound` is less than `min`, the slider uses `min` as the lower bound.
    * @attr
@@ -167,7 +176,7 @@ export class IgcSliderBaseComponent extends LitElement {
    * update checks the values after all of them are set, so the order of the
    * attributes has no effect.
    *
-   * If `labels` are provided (projected), then `max` is always the number of
+   * With slider labels in the default slot, `max` is always the number of
    * labels minus one.
    *
    * If `upperBound` is greater than `max`, the slider uses `max` as the upper bound.
@@ -217,33 +226,32 @@ export class IgcSliderBaseComponent extends LitElement {
   }
 
   /**
-   * Disables the UI interactions of the slider.
+   * Whether the slider is disabled. A disabled slider ignores user interaction.
    * @attr
    */
   @property({ type: Boolean, reflect: true })
   public disabled = false;
 
   /**
-   * Marks the slider track as discrete so it displays the steps.
-   * If the `step` is 0, the slider will remain continuous even if `discreteTrack` is `true`.
+   * Whether the track shows the steps. It has no effect when `step` is 0.
    * @attr discrete-track
    */
   @property({ type: Boolean, attribute: 'discrete-track' })
   public discreteTrack = false;
 
   /**
-   * Hides the thumb tooltip.
+   * Whether the thumb tooltip is hidden.
    * @attr hide-tooltip
    */
   @property({ type: Boolean, attribute: 'hide-tooltip' })
   public hideTooltip = false;
 
   /**
-   * Specifies the granularity that the value must adhere to.
+   * The interval between two valid values, counted from `min`.
    *
    * If set to 0 no stepping is implied and any value in the range is allowed.
    * A negative step is not valid, so the previous step stays.
-   * If `labels` are provided (projected) then the step is always assumed to be 1 since it is a discrete slider.
+   * With slider labels in the default slot, the step is always 1.
    *
    * @attr
    * @default 1
@@ -266,28 +274,30 @@ export class IgcSliderBaseComponent extends LitElement {
   public primaryTicks = 0;
 
   /**
-   * The number of secondary ticks. It defaults to 0 which means no secondary ticks are displayed.
+   * The number of secondary ticks between two primary ticks. Without primary
+   * ticks, it is the total number of ticks. The default 0 shows no secondary ticks.
    * @attr secondary-ticks
    */
   @property({ type: Number, attribute: 'secondary-ticks' })
   public secondaryTicks = 0;
 
   /**
-   * Changes the orientation of the ticks.
+   * Where the ticks are drawn: before the track (`start`), after it (`end`),
+   * or on both sides (`mirror`).
    * @attr tick-orientation
    */
   @property({ attribute: 'tick-orientation' })
   public tickOrientation: SliderTickOrientation = 'end';
 
   /**
-   * Hides the primary tick labels.
+   * Whether the labels of the primary ticks are hidden.
    * @attr hide-primary-labels
    */
   @property({ type: Boolean, attribute: 'hide-primary-labels' })
   public hidePrimaryLabels = false;
 
   /**
-   * Hides the secondary tick labels.
+   * Whether the labels of the secondary ticks are hidden.
    * @attr hide-secondary-labels
    */
   @property({ type: Boolean, attribute: 'hide-secondary-labels' })
@@ -302,6 +312,7 @@ export class IgcSliderBaseComponent extends LitElement {
 
   /**
    * String format used for the thumb and tick label values in the slider.
+   * The `{0}` placeholder holds the formatted number.
    * @attr value-format
    */
   @property({ attribute: 'value-format' })
@@ -325,6 +336,7 @@ export class IgcSliderBaseComponent extends LitElement {
     super();
 
     addThemingController(this, all);
+    addChangeMotion(this, { settings: () => [this.disabled] });
 
     addSafeEventListener(this, 'pointerdown', this._pointerDown);
     addSafeEventListener(this, 'pointermove', this._pointerMove);
@@ -345,13 +357,11 @@ export class IgcSliderBaseComponent extends LitElement {
   }
 
   protected override willUpdate(changedProperties: PropertyValues): void {
-    // `valueFormatOptions` can change in place, so the update keeps a copy.
-    const formatSource: [string, Intl.NumberFormatOptions] = [
-      this.locale,
-      { ...this.valueFormatOptions },
-    ];
-    if (!equal(formatSource, this._formatSource)) {
-      this._formatSource = formatSource;
+    // Copy, as the options change in place; a new copy only on a change.
+    const options = this.valueFormatOptions ?? NO_FORMAT_OPTIONS;
+    const source = this._formatSource;
+    if (!source || this.locale !== source[0] || !equal(options, source[1])) {
+      this._formatSource = [this.locale, { ...options }];
       this._numberFormat = undefined;
     }
 
@@ -366,15 +376,16 @@ export class IgcSliderBaseComponent extends LitElement {
       [this._min, this._max] = this._scale;
     }
 
-    this._scale = [this._min, this._max];
+    if (this._scale[0] !== this._min || this._scale[1] !== this._max) {
+      this._scale = [this._min, this._max];
+    }
 
     const constraintsChanged =
       changedProperties.has('min') ||
       changedProperties.has('max') ||
       changedProperties.has('lowerBound') ||
       changedProperties.has('upperBound') ||
-      changedProperties.has('step') ||
-      changedProperties.has('_labels');
+      changedProperties.has('step');
 
     // Attributes apply one at a time, so the update resolves the values as set.
     this._normalizeValue(constraintsChanged);
@@ -402,12 +413,14 @@ export class IgcSliderBaseComponent extends LitElement {
   public override focus(options?: FocusOptions): void {
     if (!(this.disabled || this._activeThumb)) {
       this._thumb?.focus(options);
+      deferFocus(this, options);
     }
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the thumb. */
   public override blur(): void {
+    cancelDeferredFocus(this);
     this._activeThumb?.blur();
   }
 
@@ -455,12 +468,17 @@ export class IgcSliderBaseComponent extends LitElement {
   }
 
   /** The labels override `min`, `max` and `step` in their getters. */
-  protected _handleSlotChange() {
-    const labels = this._labelElements.map((label) => label.textContent ?? '');
+  protected _handleSlotChange(): void {
+    const labels = this._slots
+      .getAssignedElements(DefaultSlot, {
+        selector: IgcSliderLabelComponent.tagName,
+      })
+      .map((label) => label.textContent ?? '');
 
     // A new array with the same labels would cost one more update.
     if (!equal(labels, this._labels)) {
       this._labels = labels;
+      this._normalizeValue(true);
     }
   }
 
@@ -645,16 +663,18 @@ export class IgcSliderBaseComponent extends LitElement {
    * reaches a dialog around the slider.
    */
   private _listenForEscape(active: boolean): void {
-    toggleEventListener(globalThis, active, 'keydown', this._handleEscape, {
-      capture: true,
-    });
+    this._escapeListener(active ? windowOf(this) : undefined);
   }
 
-  private readonly _handleEscape = (event: Event): void => {
-    if (isKey(event as KeyboardEvent, escapeKey)) {
-      this._dismissThumbLabels();
-    }
-  };
+  private readonly _escapeListener = createMovableListener(
+    ['keydown'],
+    (event) => {
+      if (isKey(event as KeyboardEvent, escapeKey)) {
+        this._dismissThumbLabels();
+      }
+    },
+    { capture: true }
+  );
 
   /** Moves the active thumb to the step nearest to the pointer. */
   private _updateSlider(clientX: number) {
@@ -870,7 +890,7 @@ export class IgcSliderBaseComponent extends LitElement {
         <div part="thumbs" ${ariaBindings(this._thumbsAria())}>
           ${this._renderThumbs()}
         </div>
-        <slot @slotchange=${this._handleSlotChange}></slot>
+        <slot></slot>
       </div>
     `;
   }

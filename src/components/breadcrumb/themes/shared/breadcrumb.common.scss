@@ -94,9 +94,11 @@ $theme: $material;
 }
 
 :host([disabled]) {
+    // The slotted content inherits `pointer-events`.
+    pointer-events: none;
+
     ::slotted(a) {
         color: var-get($theme, 'disabled-text-color');
-        pointer-events: none;
     }
 
     ::slotted([slot='suffix']),
@@ -105,7 +107,7 @@ $theme: $material;
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     color: var-get($theme, 'separator-color');
     padding-inline: rem(2px);
 }

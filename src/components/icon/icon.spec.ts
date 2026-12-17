@@ -727,6 +727,10 @@ describe('Broadcast payload serialization for cross-browser compatibility', () =
 describe('Internal icons library', () => {
   const parser = new SvgIconParser();
 
+  before(() => {
+    defineComponents(IgcIconComponent);
+  });
+
   it('every icon is well-formed and scales with its box', () => {
     for (const [name, icon] of internalIcons) {
       expect(
@@ -734,6 +738,34 @@ describe('Internal icons library', () => {
         `${name} is malformed`
       ).to.not.throw();
       expect(icon.svg, `${name} has no viewBox`).to.include('viewBox');
+    }
+  });
+
+  it('every icon paints a shape in the component', async () => {
+    const container = await fixture<HTMLDivElement>(
+      html`<div>
+        ${[...internalIcons.keys()].map(
+          (name) =>
+            html`<igc-icon name=${name} collection="internal"></igc-icon>`
+        )}
+      </div>`
+    );
+    const icons = [
+      ...container.querySelectorAll<IgcIconComponent>(IgcIconComponent.tagName),
+    ];
+    await Promise.all(icons.map((icon) => icon.updateComplete));
+
+    for (const icon of icons) {
+      const painted = [
+        ...icon.renderRoot.querySelectorAll(
+          ':is(circle, ellipse, line, path, polygon, polyline, rect):not(defs *)'
+        ),
+      ].some((shape) => {
+        const { fill, stroke } = getComputedStyle(shape);
+        return fill !== 'none' || stroke !== 'none';
+      });
+
+      expect(painted, `${icon.name} paints nothing`).to.be.true;
     }
   });
 });
@@ -1112,6 +1144,47 @@ describe('Icon component', () => {
 
       expect(svg1!.innerHTML).to.include('M10 10');
       expect(svg2!.innerHTML).to.include('M10 10');
+    });
+  });
+
+  describe('Fill', () => {
+    const textColor = 'rgb(255, 0, 0)';
+
+    /** Renders a one-path icon with the given root attributes, in the text color. */
+    async function shapeStyle(rootAttributes = '') {
+      registerIconFromText(
+        'fill-test',
+        `<svg viewBox="0 0 24 24" ${rootAttributes}><path d="M3 10 12 3l9 7v11H3z"/></svg>`
+      );
+      const icon = await fixture<IgcIconComponent>(
+        html`<igc-icon name="fill-test" style="color: ${textColor}"></igc-icon>`
+      );
+
+      return getComputedStyle(icon.renderRoot.querySelector('path')!);
+    }
+
+    it('keeps an outline icon unfilled and strokes it with the text color', async () => {
+      const { fill, stroke } = await shapeStyle(
+        'fill="none" stroke="currentColor"'
+      );
+
+      expect(fill).to.equal('none');
+      expect(stroke).to.equal(textColor);
+    });
+
+    it('fills a solid icon with the text color', async () => {
+      expect((await shapeStyle()).fill).to.equal(textColor);
+    });
+
+    it('fills a solid icon with the text color, not the fill color of its root', async () => {
+      expect((await shapeStyle('fill="#e3e3e3"')).fill).to.equal(textColor);
+    });
+
+    it('paints nothing when the root has fill="none" and there is no stroke', async () => {
+      const { fill, stroke } = await shapeStyle('fill="none"');
+
+      expect(fill).to.equal('none');
+      expect(stroke).to.equal('none');
     });
   });
 });

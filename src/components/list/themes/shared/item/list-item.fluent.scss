@@ -1,6 +1,6 @@
 @use 'styles/utilities' as *;
 
-[part='title'],
-[part='subtitle'] {
+[part~='title'],
+[part~='subtitle'] {
     @include type-style('caption');
 }

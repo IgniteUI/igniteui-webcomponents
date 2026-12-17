@@ -21,14 +21,16 @@ export default class GroupDataOperation<T extends object> {
       (item) => (item.value[groupKey] as string) ?? 'Other'
     );
 
-    const keys = Array.from(grouped.keys());
+    const groups = Array.from(grouped);
 
     if (direction !== 'none') {
       const orderBy = OrderBy[direction];
-      keys.sort((a, b) => orderBy * controller.compareCollator.compare(a, b));
+      groups.sort(
+        ([a], [b]) => orderBy * controller.compareCollator.compare(a, b)
+      );
     }
 
-    return keys.flatMap((key) => {
+    return groups.flatMap(([key, items]) => {
       return [
         {
           value: {
@@ -38,8 +40,9 @@ export default class GroupDataOperation<T extends object> {
           } as T,
           header: true,
           position: -1,
+          group: key,
         },
-        ...(grouped.get(key) ?? []),
+        ...items,
       ];
     });
   }

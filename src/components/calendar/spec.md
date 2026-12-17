@@ -29,13 +29,29 @@
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
   - [Test scenarios](#test-scenarios)
-    - [Rendering](#rendering)
-    - [Locale](#locale)
-    - [Interactions](#interactions)
-    - [Selection model](#selection-model)
-    - [Keyboard navigation](#keyboard-navigation)
-    - [Year and month views](#year-and-month-views)
-    - [Helpers](#helpers)
+    - [Calendar Rendering - DOM](#calendar-rendering---dom)
+    - [Calendar Rendering - Properties and active date](#calendar-rendering---properties-and-active-date)
+    - [Calendar Rendering - Change detection](#calendar-rendering---change-detection)
+    - [Calendar Rendering - Locale](#calendar-rendering---locale)
+    - [Calendar Rendering - RTL](#calendar-rendering---rtl)
+    - [Calendar interactions - Selection, navigation and disabled dates](#calendar-interactions---selection-navigation-and-disabled-dates)
+    - [Calendar interactions - Show a date](#calendar-interactions---show-a-date)
+    - [Calendar interactions - Inner events](#calendar-interactions---inner-events)
+    - [Calendar keyboard interaction - Focus state](#calendar-keyboard-interaction---focus-state)
+    - [Calendar keyboard interaction - Days view](#calendar-keyboard-interaction---days-view)
+    - [Calendar keyboard interaction - Months view](#calendar-keyboard-interaction---months-view)
+    - [Calendar keyboard interaction - Years view](#calendar-keyboard-interaction---years-view)
+    - [Calendar keyboard interaction - Multiple visible months](#calendar-keyboard-interaction---multiple-visible-months)
+    - [Calendar selection - Single selection](#calendar-selection---single-selection)
+    - [Calendar selection - Multiple selection](#calendar-selection---multiple-selection)
+    - [Calendar selection - Range selection](#calendar-selection---range-selection)
+    - [Calendar selection - Disabled dates](#calendar-selection---disabled-dates)
+    - [Year and month calendar views - Months view](#year-and-month-calendar-views---months-view)
+    - [Year and month calendar views - Years view](#year-and-month-calendar-views---years-view)
+    - [Calendar helpers - DateRange descriptors](#calendar-helpers---daterange-descriptors)
+    - [Calendar helpers - createDateConstraints](#calendar-helpers---createdateconstraints)
+    - [Calendar helpers - hasChanged helpers](#calendar-helpers---haschanged-helpers)
+    - [Calendar helpers - getViewElement](#calendar-helpers---getviewelement)
     - [Not covered by the suites](#not-covered-by-the-suites)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -50,6 +66,16 @@
 |       1 | 2026-09-21 | Initial specification |
 |       2 | 2026-09-23 | Remove the default slot, which the calendar does not render |
 |       3 | 2026-10-01 | Descriptor labels; the initial active date is derived before the first render |
+|       4 | 2026-10-21 | API descriptions aligned with the JSDoc.                                      |
+|       5 | 2026-11-02 | The events of the days view stay inside the calendar.                         |
+|       6 | 2026-11-18 | An internal function brings a date into view for the pickers, and keeps the months when the date is shown |
+|       7 | 2026-11-20 | The date properties accept an ISO string with a signed six digit year |
+|       8 | 2026-11-27 | The user stays in the years 1 to 9999: the keys stop, the buttons are disabled at the ends, the dates outside are disabled and the years outside are hidden |
+|       9 | 2026-11-27 | Test scenarios mirror each `describe` block of the six suites: one heading for each block, not for each file |
+|      10 | 2026-12-02 | The navigation buttons follow `dir` on any ancestor, also `dir="auto"`, in all browsers |
+|      11 | 2026-12-08 | Test scenarios for an unknown active view, a disabled first date of the year range, `disabledDates` set to `undefined` and the `hasChanged` helpers |
+|      12 | 2026-12-17 | TOC entry for the `Calendar Rendering - RTL` scenarios |
+|      13 | 2026-12-17 | Each row of week numbers shows the ISO week that holds most of its days, for every `weekStart` (#2722) |
 
 ## Overview
 
@@ -58,7 +84,11 @@ individual dates, or a range of dates. It renders one of three views - days, mon
 shows the current selection and a navigation area for moving through time.
 
 The component is the date surface shared by the pickers of the library: [`igc-date-picker`](../date-picker/spec.md)
-and [`igc-date-range-picker`](../date-range-picker/spec.md) render an `igc-calendar` inside their popover.
+and [`igc-date-range-picker`](../date-range-picker/spec.md) render an `igc-calendar` inside their popover. They
+move it through two internal APIs of the calendar module: the `focusActiveDate` symbol method focuses the active
+date, and the `showDate(calendar, date)` function makes a date the active date. With more than one visible month,
+`showDate` keeps the months when the date is in one of them, and puts any other date in the first month. The pickers
+ask for the first month when they open.
 
 ### Key features
 
@@ -137,6 +167,12 @@ preview the range as it is being drawn, and the second activated date completes 
 clears the range.
 
 Disabled dates are rendered as disabled and cannot be selected, but arrow key navigation still passes over them.
+
+The user stays in the years 1 to 9999. The keys stop at the first and the last date of these years. The previous and
+next buttons are disabled on the first and the last page. The calendar disables the dates outside these years, and
+the years view hides the years outside them. Code can set an active date or a value outside the range. The keys and
+the buttons then move the active date only toward the range.
+
 The header is shown for the single and multiple modes; with `multiple` selection the header is always hidden.
 
 ### Developer experience
@@ -183,6 +219,7 @@ the whole set of months.
 ```
 
 The first week of the year is determined according to [ISO 8601](https://en.wikipedia.org/wiki/ISO_week_date#First_week).
+Each row shows the ISO week that holds most of its days, for every `weekStart`.
 
 #### Disabled and special dates
 
@@ -259,21 +296,23 @@ they define the structure and the parts that the calendar re-exports:
 | ----------------- | ------------------------------------------------------------------------------------------------ |
 | `igc-days-view`   | Renders the weeks of a month as a grid, with the week numbers, the weekday labels and the date cells. Carries the selection, the disabled and special dates, the range preview and `weekDayFormat`. |
 | `igc-months-view` | Renders the twelve months of a year in rows of three, formatted through `monthFormat` and the locale. |
-| `igc-years-view`  | Renders a page of years in rows of three; the page size is `yearsPerPage`, which defaults to 15. |
+| `igc-years-view`  | Renders a page of years in rows of three; the page size is `yearsPerPage`, which defaults to 15. It hides the years outside 1 to 9999. |
 
 Each view exposes a `focusActiveDate` method and keeps a single tab stop. The days view emits
 `igcActiveDateChange` and `igcRangePreviewDateChange`, and the month and year views emit an `igcChange` carrying the
-activated date; the calendar consumes these internally and surfaces a single public `igcChange`.
+activated date; the calendar consumes these internally and surfaces a single public `igcChange`. The calendar stops
+the view events, so they do not reach the listeners on the calendar.
 
 ### Localization
 
 The rendered strings and formats resolve through the library i18n mechanism and the `Intl` APIs:
 
-- `locale` selects the locale for the month names, the weekday labels and the header date, and falls back to the
-  global locale of the library.
+- `locale` selects the locale for the month names, the weekday labels and the header date. Without it, the calendar
+  takes its own `lang`, else the locale of the nearest ancestor that has a `locale` (a component) or a `lang`, and then
+  the global locale of the library.
 - `resourceStrings` overrides the calendar resource strings, such as the labels of the navigation buttons.
-- The first day of the week is derived from the locale when `weekStart` is not set, falling back to Sunday in
-  engines without `Intl.Locale.prototype.getWeekInfo()`. An explicit `weekStart` always wins.
+- The first day of the week is derived from the locale when `weekStart` is not set. An explicit `weekStart` always
+  wins.
 - The header date is rendered in the field order of the locale, and the month and year navigation buttons are
   ordered per locale.
 
@@ -304,7 +343,7 @@ When a date cell is focused:
 Navigating past the first or last rendered day moves into the neighbouring month; with several months in view, the
 set shifts by one month and focus stays in the edge view. Disabled dates are passed over rather than skipped, and
 navigation stays put when every date in the direction of travel is disabled. Week numbers and weekday labels are
-not reachable with the arrow keys.
+not reachable with the arrow keys. No key moves the active date past the years 1 to 9999.
 
 In the months and years views the arrow keys move by one cell horizontally and by one row vertically,
 <kbd>Home</kbd> and <kbd>End</kbd> move to the first and last cell, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move
@@ -316,25 +355,27 @@ by a year or by a page of years, and <kbd>Enter</kbd> or <kbd>Space</kbd> activa
 
 | Property         | Attribute          | Reflected | Type                                                     | Default                                 | Description                                                                 |
 | ---------------- | ------------------ | --------- | -------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------- |
-| value            | value              | No        | `Date \| null`                                           | -                                       | The current value of the calendar, used when selection is `single`.         |
-| values           | values             | No        | `Date[]`                                                 | `[]`                                    | The current values, used when selection is `multiple` or `range`.           |
-| activeDate       | active-date        | No        | `Date`                                                   | the current date                        | The date shown in view and highlighted.                                     |
-| selection        | selection          | No        | `CalendarSelection`                                      | `single`                                | The type of selection in the component.                                     |
-| activeView       | active-view        | No        | `CalendarActiveView`                                     | `days`                                  | The current active view of the component.                                   |
+| value            | value              | No        | `Date \| null`                                           | -                                       | The value of the calendar in `single` selection mode.                       |
+| values           | values             | No        | `Date[]`                                                 | `[]`                                    | The values of the calendar in `multiple` and `range` selection modes.       |
+| activeDate       | active-date        | No        | `Date`                                                   | the current date                        | The date that the calendar shows and highlights. It changes when the user navigates. Without it, the calendar starts at its value, or at the current date when there is no value. |
+| selection        | selection          | No        | `CalendarSelection`                                      | `single`                                | The selection mode of the calendar: `single`, `multiple` or `range`. A change after the first render clears the value and the values. |
+| activeView       | active-view        | No        | `CalendarActiveView`                                     | `days`                                  | The active view of the calendar: `days`, `months` or `years`.               |
 | visibleMonths    | visible-months     | No        | `number`                                                 | 1                                       | The number of months displayed in the days view.                            |
 | orientation      | orientation        | No        | `ContentOrientation`                                     | `horizontal`                            | The orientation of the months when more than one is shown.                  |
 | headerOrientation| header-orientation | Yes       | `CalendarHeaderOrientation`                              | `horizontal`                            | The orientation of the calendar header.                                     |
-| hideHeader       | hide-header        | Yes       | `boolean`                                                | false                                   | Whether to render the calendar header. Always hidden for `multiple`.        |
-| hideOutsideDays  | hide-outside-days  | Yes       | `boolean`                                                | false                                   | Whether to hide the dates that do not belong to the active month.           |
-| showWeekNumbers  | show-week-numbers  | Yes       | `boolean`                                                | false                                   | Whether to show the week numbers.                                           |
+| hideHeader       | hide-header        | Yes       | `boolean`                                                | false                                   | Whether the calendar hides its header. In `multiple` selection mode, the header is always hidden. |
+| hideOutsideDays  | hide-outside-days  | Yes       | `boolean`                                                | false                                   | Whether the calendar hides the dates that do not belong to the current month. |
+| showWeekNumbers  | show-week-numbers  | Yes       | `boolean`                                                | false                                   | Whether the calendar shows the week numbers.                                |
 | weekStart        | week-start         | No        | `WeekDays`                                               | from the locale                         | The first day of the week.                                                  |
 | formatOptions    | -                  | No        | `Pick<Intl.DateTimeFormatOptions, 'month' \| 'weekday'>` | `{ month: 'long', weekday: 'narrow' }`  | The options used to format the months and the weekdays.                     |
-| disabledDates    | -                  | No        | `DateRangeDescriptor[] \| undefined`                     | -                                       | The disabled dates of the component.                                        |
-| specialDates     | -                  | No        | `DateRangeDescriptor[] \| undefined`                     | -                                       | The special dates of the component.                                         |
-| locale           | locale             | No        | `string`                                                 | the global locale                       | The locale for the resource strings and the date formatting.                |
-| resourceStrings  | -                  | No        | `IgcCalendarResourceStrings`                             | EN                                      | The resource strings for localization.                                      |
+| disabledDates    | -                  | No        | `DateRangeDescriptor[] \| undefined`                     | -                                       | The date ranges that the user cannot select.                                |
+| specialDates     | -                  | No        | `DateRangeDescriptor[] \| undefined`                     | -                                       | The date ranges that the calendar marks as special.                         |
+| locale           | locale             | No        | `string`                                                 | the inherited or global locale         | The locale for the resource strings and the date formatting.                |
+| resourceStrings  | -                  | No        | `IgcCalendarResourceStrings`                             | EN                                      | The texts of the component. The strings that you set replace the strings of the current locale. Reading returns all the strings, with your strings over the locale strings.                                      |
 
 `value`, `values` and `activeDate` accept `Date` objects and ISO date strings, including through their attributes.
+An ISO string can also have the signed six digit year that `toISOString()` gives outside the years 0 to 9999, such as
+`+010000-01-01`. The calendar shows such a date, but the user cannot select it or navigate to it.
 
 ### Methods
 
@@ -344,7 +385,7 @@ None applicable. The component is driven entirely through its properties.
 
 | Name      | Cancellable | Detail            | Description                            |
 | --------- | ----------- | ----------------- | -------------------------------------- |
-| igcChange | false       | `Date \| Date[]`  | Emitted when the calendar changes its value. The detail is a single `Date` in `single` selection and a `Date[]` in `multiple` and `range` selection. |
+| igcChange | false       | `Date \| Date[]`  | Emitted when the user changes the value of the calendar. The detail is a single `Date` in `single` selection and a `Date[]` in `multiple` and `range` selection. |
 
 ### Slots
 
@@ -363,11 +404,13 @@ None applicable. The component is driven entirely through its properties.
 | `content`             | The content element which contains the views and navigation elements.       |
 | `content-vertical`    | The content element in vertical orientation.                                |
 | `navigation`          | The navigation container element of the calendar.                           |
+| `picker-dates`        | The container of the month and year navigation buttons, or of the years range. |
 | `months-navigation`   | The months navigation button element of the calendar.                       |
 | `years-navigation`    | The years navigation button element of the calendar.                        |
 | `years-range`         | The years range element of the calendar.                                    |
 | `navigation-buttons`  | The navigation buttons container of the calendar.                           |
 | `navigation-button`   | Previous/next navigation button of the calendar.                            |
+| `vertical`            | Added to the navigation-button part when the orientation is `vertical`.     |
 | `days-view-container` | The days view container element of the calendar.                            |
 | `days-view`           | Days view element of the calendar.                                          |
 | `months-view`         | The months view element of the calendar.                                    |
@@ -405,28 +448,32 @@ with `@open-wc/testing` fixtures and assertions:
 
 | Suite | Scope |
 | ----- | ----- |
-| [`calendar-rendering.spec.ts`](./calendar-rendering.spec.ts) | DOM, public API and locale-driven rendering. |
-| [`calendar.interaction.spec.ts`](./calendar.interaction.spec.ts) | Pointer interaction, selection and disabled dates. |
-| [`calendar-keyboard-navigation.spec.ts`](./calendar-keyboard-navigation.spec.ts) | Keyboard navigation in all three views. |
+| [`calendar-rendering.spec.ts`](./calendar-rendering.spec.ts) | DOM, properties and the active date, change detection, locale-driven rendering, and the direction from `dir`. |
+| [`calendar.interaction.spec.ts`](./calendar.interaction.spec.ts) | Pointer interaction, selection and disabled dates, showing a date, and the inner events of the days view. |
+| [`calendar-keyboard-navigation.spec.ts`](./calendar-keyboard-navigation.spec.ts) | Keyboard navigation in all three views, the focus state and more than one visible month. |
 | [`selection.spec.ts`](./selection.spec.ts) | The selection model, independent of the DOM. |
 | [`year-month-views.spec.ts`](./year-month-views.spec.ts) | The months and years views on their own. |
-| [`helpers.spec.ts`](./helpers.spec.ts) | The date range descriptor helpers. |
+| [`helpers.spec.ts`](./helpers.spec.ts) | The date range descriptor helpers, `createDateConstraints`, the `hasChanged` helpers and `getViewElement`. |
 
-The groups below mirror the `describe` blocks of those suites.
+The groups below mirror the `describe` blocks of those suites, file by file in the order of the table.
 
-### Rendering
+### Calendar Rendering - DOM
 
 1. Passes the a11y audit, including issue #1636 - a week of hidden days.
 2. Renders the calendar successfully, compared against a DOM snapshot.
 3. Renders the `title` and `header-date` slots.
+
+### Calendar Rendering - Properties and active date
+
 4. Enables `hideOutsideDays`.
 5. Applies the vertical orientation part.
 6. Enables and disables `hideHeader`, and changes the header orientation.
 7. Displays more than one month.
 8. Exposes a single live region for the active period, and a single tab stop with more than one visible month.
-9. Renders the correct active view.
+9. Renders the correct active view, and no view for an unknown one.
 10. Renders the header container based on the selection mode.
-11. Renders the week numbers, including issue #2035 - correct ISO 8601 week numbering.
+11. Renders the week numbers, including issue #2035 - correct ISO 8601 week numbering, and issue #2722 - a week that
+    starts on Friday, Saturday or Sunday, with the same numbers as before for a Monday start.
 12. Renders the weekday labels based on `weekStart`, and aligns the days grid with the initial `week-start` and when
     `weekStart` changes at run time.
 13. Reacts to `weekDayFormat` and `monthFormat`.
@@ -439,69 +486,137 @@ The groups below mirror the `describe` blocks of those suites.
     labels of several descriptors without duplicates, adds nothing for a descriptor without a label, and adds no
     special label to a date of an adjacent month.
 
-### Locale
+### Calendar Rendering - Change detection
 
-18. Derives the week start from the locale when `week-start` is not set, and prefers an explicit `week-start`.
-19. Re-aligns the days grid when the locale changes at run time.
-20. Falls back to Sunday in engines without `Intl.Locale.prototype.getWeekInfo()`.
-21. Renders the header date in the field order of the locale.
-22. Orders the month and year navigation buttons per locale.
+18. A write of the current `activeDate`, `values` or `specialDates` requests no update.
+19. A render with the same state does not update the days views, and a changed value still updates them.
 
-### Interactions
+### Calendar Rendering - Locale
 
-23. Is accessible (axe audit).
-24. Sets `value` and `values` through attributes and through string property bindings.
-25. Clicking the previous and next buttons navigates in the days, months and years views.
-26. Single selection, including a date outside the current month, and issue #1443.
-27. Multiple selection.
-28. Starting and cancelling a range selection, and starting and completing one.
-29. Emits `igcActiveDateChange` when the active date is selected, and `igcRangePreviewDateChange` during a range
-    preview.
-30. Switches to the month of the activated navigation button.
-31. Moves focus along when a date outside the rendered month is selected, and keeps it in place otherwise.
-32. Disables dates for every `DateRangeType` - Before, After, Between, Specific, Weekdays and Weekends - including
-    equal boundaries, an inverted range, overlapping ranges and multiple descriptors.
-33. Does not select disabled dates in range selection, and creates no range when the selection is `multiple`.
+20. Derives the week start from the locale when `week-start` is not set, and prefers an explicit `week-start`.
+21. Re-aligns the days grid when the locale changes at run time.
+22. Renders the header date in the field order of the locale.
+23. Orders the month and year navigation buttons per locale.
 
-### Selection model
+### Calendar Rendering - RTL
 
-34. Single - selects a date, does not change when the selected date is activated again, and leaves the dates of the
-    other modes alone.
-35. Multiple - adds a date keeping the collection sorted, removes an already selected date, and does not mutate the
-    input.
-36. Range - starts a range from one date, expands it over every covered date, handles a backwards selection, clears
-    on re-activating the start, restarts from a completed range, and leaves disabled dates out.
-37. Disabled dates are never selected, while the dates around them are.
+24. Mirrors the navigation buttons with `dir="rtl"` on the calendar or an ancestor, and with `dir="auto"` on an
+    ancestor with RTL text, and not inside a nested `dir="ltr"`.
 
-### Keyboard navigation
+### Calendar interactions - Selection, navigation and disabled dates
 
-38. Focus is retained when switching to the months and to the years view.
-39. Days view - is accessible; <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and their <kbd>Shift</kbd> variants move by
-    month and by year; the arrow keys move by day and by week; <kbd>Home</kbd> and <kbd>End</kbd> move to the start
-    and the end of the month; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
-40. Days view - skips disabled dates, stays put when every date in the direction of travel is disabled, and when
-    both weekdays and weekends are disabled.
-41. Months view - is accessible; <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and the
-    arrow keys navigate by month and by row; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
-42. Years view - is accessible; <kbd>Home</kbd>, <kbd>End</kbd> and the arrow keys navigate by year and by row;
-    <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move by `yearsPerPage`; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
+25. Is accessible (axe audit).
+26. Sets `value` and `values` through attributes and through string property bindings.
+27. Clicking the previous and next buttons navigates in the days, months and years views.
+28. Single selection, including a date outside the current month, and issue #1443.
+29. Multiple selection.
+30. Starting and cancelling a range selection, and starting and completing one.
+31. The days view emits `igcActiveDateChange` when the active date is selected, and `igcRangePreviewDateChange`
+    during a range preview.
+32. Switches to the month of the activated navigation button.
+33. Moves focus along when a date outside the rendered month is selected, and keeps it in place otherwise.
+34. Disables dates for every `DateRangeType` - Before, After, Between, Specific, Weekdays and Weekends - including
+    equal boundaries, an inverted range, overlapping ranges and multiple descriptors. Setting `disabledDates` to
+    `undefined` enables the dates again.
+35. Does not select disabled dates in range selection, and creates no range when the selection is `multiple`.
+36. A click on the selected date emits no `igcChange`, and a click on a disabled date or on a week number does not
+    change the selection.
+37. The range preview clears when the range is complete, starts only from a day, also under an element with
+    `data-value`, and marks a previewed date before the range start as its first date.
 
-### Year and month views
+### Calendar interactions - Show a date
 
-43. Months view - passes the a11y audit, renders twelve months in rows of three, renders the expected parts and ARIA
-    state on a cell, marks the current month, exposes a single tab stop, follows `monthFormat` and `locale`, and
-    emits `igcChange` with the activated month.
-44. Years view - passes the a11y audit, renders a page of years in rows of three, renders the expected parts and
-    ARIA state on a cell, marks the current year, follows `yearsPerPage`, and emits `igcChange` with the activated
-    year.
+38. Shows a date with more than one visible month: a date in a shown month keeps the months and makes its month the
+    active view, a date that is not shown goes in the first month, and `first` always puts it in the first month.
 
-### Helpers
+### Calendar interactions - Inner events
 
-45. The `DateRangeDescriptor` helpers resolve the After, Before, Between, Specific, Weekday and Weekends types.
+39. The `igcActiveDateChange` and `igcRangePreviewDateChange` events of the days view do not reach a listener on the
+    calendar.
+
+### Calendar keyboard interaction - Focus state
+
+40. Focus is retained when switching to the months and to the years view.
+
+### Calendar keyboard interaction - Days view
+
+41. Is accessible; <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and their <kbd>Shift</kbd> variants move by month and by
+    year; the arrow keys move by day and by week; <kbd>Home</kbd> and <kbd>End</kbd> move to the start and the end of
+    the month; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
+42. Skips disabled dates, stays put when every date in the direction of travel is disabled, when both weekdays and
+    weekends are disabled, and when the first date of the year range is disabled.
+43. The keys stop at the first and the last date of the years 1 to 9999, the previous or the next button is disabled
+    there, the days of January 10000 are disabled, and an active date from code outside the range moves only toward
+    it.
+
+### Calendar keyboard interaction - Months view
+
+44. Is accessible; <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and the arrow keys
+    navigate by month and by row; <kbd>Enter</kbd> and <kbd>Space</kbd> select.
+
+### Calendar keyboard interaction - Years view
+
+45. Is accessible; <kbd>Home</kbd>, <kbd>End</kbd> and the arrow keys navigate by year and by row; <kbd>Page Up</kbd>
+    and <kbd>Page Down</kbd> move by `yearsPerPage`; <kbd>Enter</kbd> and <kbd>Space</kbd> select. The years view hides
+    year 0 and the years past 9999, and <kbd>Page Down</kbd> and <kbd>End</kbd> stop at 9999.
+
+### Calendar keyboard interaction - Multiple visible months
+
+46. With two visible months, an arrow key that leaves the month of the active view moves the active view along, and
+    back. The active view stays while the arrow key stays in its month.
+
+### Calendar selection - Single selection
+
+47. Selects a date, does not change when the selected date is activated again, and leaves the dates of the other modes
+    alone.
+
+### Calendar selection - Multiple selection
+
+48. Adds a date keeping the collection sorted, removes an already selected date, and does not mutate the input.
+
+### Calendar selection - Range selection
+
+49. Starts a range from one date, expands it over every covered date, handles a backwards selection, clears on
+    re-activating the start, restarts from a completed range, and leaves disabled dates out.
+
+### Calendar selection - Disabled dates
+
+50. Disabled dates are never selected, while the dates around them are.
+
+### Year and month calendar views - Months view
+
+51. Passes the a11y audit, renders twelve months in rows of three, renders the expected parts and ARIA state on a
+    cell, marks the current month, exposes a single tab stop, follows `monthFormat` and `locale`, and emits `igcChange`
+    with the activated month.
+
+### Year and month calendar views - Years view
+
+52. Passes the a11y audit, renders a page of years in rows of three, renders the expected parts and ARIA state on a
+    cell, marks the current year, follows `yearsPerPage`, and emits `igcChange` with the activated year.
+
+### Calendar helpers - DateRange descriptors
+
+53. The `DateRangeDescriptor` helpers resolve the After, Before, Between, Specific, Weekday and Weekends types.
+    Weekdays and Weekends ignore a date range, and an unknown descriptor type disables nothing.
+
+### Calendar helpers - createDateConstraints
+
+54. Returns no constraints without `min`, `max` and disabled dates, and turns `min` and `max` into Before and After
+    descriptors ahead of the other descriptors.
+
+### Calendar helpers - hasChanged helpers
+
+55. `datesChanged` and `rangesChanged` treat an empty value as an empty list.
+
+### Calendar helpers - getViewElement
+
+56. Returns the value of the activated view element, and -1 when the event path holds no view element.
 
 ### Not covered by the suites
 
 There is no dedicated case for the `resourceStrings` override; the locale group covers the formatting side only.
+
+The suites run only in Chromium. The `dir` mirroring on an ancestor was checked once in Firefox and WebKit.
 
 ## Assumptions and limitations
 
@@ -510,6 +625,8 @@ There is no dedicated case for the `resourceStrings` override; the locale group 
 - The component has no time component; it selects dates only.
 - With more than one visible month, the dates outside each rendered month are always hidden, regardless of
   `hideOutsideDays`.
+- The user reaches only the years 1 to 9999. Code can set a date outside them, and the calendar shows it, but the
+  user cannot select such a date.
 
 ## Accessibility
 
@@ -521,7 +638,8 @@ There is no dedicated case for the `resourceStrings` override; the locale group 
 - Date, month and year cells carry their selected and current state, and disabled cells are announced as disabled.
 - The accessible name of a date cell is the date, followed by the `label` of each matching disabled and special
   descriptor. The special state has no ARIA equivalent, so a label is the only way to announce it.
-- The navigation buttons have accessible names resolved from the resource strings.
+- The navigation buttons have accessible names resolved from the resource strings. On the first or the last page of
+  the years 1 to 9999, the previous or the next button is disabled.
 - Week numbers and weekday labels are presentational and are not reachable with the arrow keys.
 
 ### Keyboard support
@@ -531,4 +649,5 @@ Already covered by the [relevant section of the specification](#keyboard-interac
 ### Right to Left support
 
 The component works in a Right-to-Left context without additional setup or configuration. The grid direction, the
-order of the navigation buttons and the horizontal arrow navigation follow the inline direction.
+order of the navigation buttons and the horizontal arrow navigation follow the inline direction. The direction comes
+from `dir` on the calendar or on any ancestor, such as `<html>`.

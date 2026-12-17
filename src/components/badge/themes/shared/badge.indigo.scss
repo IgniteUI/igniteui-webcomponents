@@ -9,11 +9,11 @@ $theme: $indigo;
 
     igc-icon,
     ::slotted(igc-icon) {
-        --size: #{sizable(rem(8px), rem(10px), rem(12px))};
+        --ig-icon-size: #{sizable(rem(8px), rem(10px), rem(12px))};
     }
 }
 
-:host(:not(:empty, [dot])) [part='base'] {
+:host(:not(:empty, [dot])) [part~='base']:where(:not([part~='icon'])) {
     padding-inline: pad-inline(rem(4px), rem(6px), rem(6px));
 }
 

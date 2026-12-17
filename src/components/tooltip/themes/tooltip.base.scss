@@ -18,7 +18,6 @@
     display: flex;
     align-items: flex-start;
     gap: rem(8px);
-    position: relative;
 }
 
 [part~="simple-text"] {
@@ -29,10 +28,6 @@
     position: absolute;
     width: 0;
     height: 0;
-}
-
-igc-popover::part(container) {
-    background-color: transparent;
 }
 
 slot[name='close-button'] {

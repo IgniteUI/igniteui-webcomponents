@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 
 import { fc } from '#internals/testing/fast-check-setup.spec.js';
 import { parseGridTrack } from './resize-state.js';
+import { calculatePosition } from './resize-util.js';
 
 const line = fc.integer({ min: 1, max: 1000 });
 const negativeLine = fc.integer({ min: -1000, max: -1 });
@@ -38,8 +39,8 @@ describe('Tile resize state properties', () => {
     element.remove();
   });
 
-  it('parses the start and the span of a computed placement', () => {
-    fc.assert(
+  it('parses the start and the span of a computed placement', async () => {
+    await fc.assert(
       fc.property(line, line, tileSpan, (start, span, fallback) => {
         const value = computed(`${start} / span ${span}`);
 
@@ -48,8 +49,8 @@ describe('Tile resize state properties', () => {
     );
   });
 
-  it('gives start -1 for a computed placement without a start', () => {
-    fc.assert(
+  it('gives start -1 for a computed placement without a start', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom('span', 'auto / span'),
         line,
@@ -63,8 +64,8 @@ describe('Tile resize state properties', () => {
     );
   });
 
-  it('gives start -1 and the span of the tile for another computed placement', () => {
-    fc.assert(
+  it('gives start -1 and the span of the tile for another computed placement', async () => {
+    await fc.assert(
       fc.property(otherPlacement, tileSpan, (placement, fallback) => {
         const value = computed(placement);
 
@@ -76,8 +77,31 @@ describe('Tile resize state properties', () => {
     );
   });
 
-  it('gives start -1 or a line, and a positive whole span, for any text', () => {
-    fc.assert(
+  it('gives the line of the track at a position, and line 1 past the tracks', async () => {
+    const sizes = fc.array(fc.integer({ min: 1, max: 500 }), {
+      minLength: 1,
+      maxLength: 12,
+    });
+    const gap = fc.integer({ min: 0, max: 50 });
+
+    await fc.assert(
+      fc.property(sizes, gap, fc.nat(), (sizes, gap, pick) => {
+        const index = pick % sizes.length;
+        const offsets = sizes.map((_, i) =>
+          sizes.slice(0, i).reduce((sum, size) => sum + size + gap, 0)
+        );
+        const end = offsets.at(-1)! + sizes.at(-1)!;
+
+        expect(calculatePosition(offsets[index], sizes, gap)).to.equal(
+          index + 1
+        );
+        expect(calculatePosition(end, sizes, gap)).to.equal(1);
+      })
+    );
+  });
+
+  it('gives start -1 or a line, and a positive whole span, for any text', async () => {
+    await fc.assert(
       fc.property(fc.string(), tileSpan, (value, fallback) => {
         const { start, span } = parseGridTrack(value, fallback);
 

@@ -1,7 +1,10 @@
-import { isServer } from 'lit';
-import { getRoot, isPopoverOpen } from '#internals/utils/dom.js';
-import { toggleEventListener } from '#internals/utils/events.js';
-import { clamp } from '#internals/utils/math.js';
+import { createFrame, type FrameTimer } from '#internals/timing.js';
+import { isHTMLElement, isPopoverOpen } from '#internals/utils/dom.js';
+import { windowOf } from '#internals/utils/element-window.js';
+import {
+  createMovableListener,
+  SCROLL_LISTENER_OPTIONS,
+} from '#internals/utils/events.js';
 import {
   applyArrowStyles,
   getPlacementSide,
@@ -9,61 +12,9 @@ import {
   OPPOSITE_SIDE,
 } from './arrow.js';
 import { PopoverPositionStrategy } from './strategy.js';
-import {
-  getForcedPopoverPositionStrategy,
-  resolvePlacement,
-  SCROLL_LISTENER_OPTIONS,
-} from './types.js';
+import { getForcedPopoverPositionStrategy, resolvePlacement } from './types.js';
 
 const OFFSET_PROPERTY = '--_igc-popover-offset';
-
-let nativeSupport: boolean | undefined;
-
-/**
- * Tests the native CSS anchor positioning once, with a real popover.
- * `CSS.supports` cannot test `showPopover({ source })`, which Chromium 125 to
- * 132 ignores.
- */
-function supportsNativeAnchoring(): boolean {
-  nativeSupport ??= probeNativeAnchoring();
-  return nativeSupport;
-}
-
-function probeNativeAnchoring(): boolean {
-  if (
-    isServer ||
-    typeof CSS === 'undefined' ||
-    !CSS.supports('anchor-name: --a')
-  ) {
-    return false;
-  }
-
-  const anchor = document.createElement('div');
-  const popover = document.createElement('div');
-
-  popover.popover = 'manual';
-  anchor.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px';
-  // `span-right` also tests the span keywords that the aligned placements need.
-  popover.style.cssText =
-    'margin:0;inset:auto;border:none;padding:0;width:1px;height:1px;position-area:bottom span-right';
-
-  try {
-    document.body.append(anchor, popover);
-    popover.showPopover({ source: anchor });
-
-    // An anchored popover sits directly below the 1px anchor. A browser that
-    // ignores `source` centers it.
-    const anchored = Math.abs(popover.getBoundingClientRect().top - 1) <= 1;
-
-    popover.hidePopover();
-    return anchored;
-  } catch {
-    return false;
-  } finally {
-    anchor.remove();
-    popover.remove();
-  }
-}
 
 /**
  * True if the native CSS anchor positioning can position the `target`.
@@ -78,7 +29,7 @@ export function shouldUseNativeAnchorPositioning(
     return forced === 'native';
   }
 
-  return target instanceof HTMLElement && supportsNativeAnchoring();
+  return isHTMLElement(target);
 }
 
 /**
@@ -91,7 +42,13 @@ export function shouldUseNativeAnchorPositioning(
 export class NativePositionStrategy extends PopoverPositionStrategy {
   /** The anchor that the container currently shows against. */
   private _shownSource?: Element;
-  private _arrowFrame = 0;
+  private _arrowFrame?: FrameTimer;
+  /** The scroll and resize listeners of the arrow, on the element window. */
+  private readonly _arrowListener = createMovableListener(
+    ['scroll', 'resize'],
+    () => this._scheduleArrowUpdate(),
+    SCROLL_LISTENER_OPTIONS
+  );
 
   /**
    * Detects the removal of the anchor. It misses the removal of a shadow host
@@ -106,30 +63,32 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
   public override attach(target: Element, container: HTMLElement): void {
     super.attach(target, container);
 
+    this._arrowFrame ??= createFrame(() => this._updateArrow(), container);
     container.toggleAttribute('data-anchored', true);
-    this._anchorObserver.observe(getRoot(target), {
+    this._anchorObserver.observe(target.getRootNode(), {
       childList: true,
       subtree: true,
     });
   }
 
+  /** The host calls it after `attach`, which sets the container and target. */
   public show(): void {
-    const container = this._container;
-    const target = this._target;
-
-    if (!(container && target)) {
-      return;
-    }
+    const container = this._container!;
+    const target = this._target!;
 
     // The browser binds the implicit anchor only in `showPopover`, so a new
-    // anchor needs a hide and a show. The focus moves out and then back.
-    if (isPopoverOpen(container)) {
-      if (this._shownSource !== target) {
-        container.hidePopover();
-        container.showPopover({ source: target as HTMLElement });
-        this._shownSource = target;
+    // anchor needs a hide and a show. The browser keeps a flip of the previous
+    // anchor until a rendering update finds the container hidden, so the
+    // container can start flipped at the new anchor.
+    const open = isPopoverOpen(container);
+
+    if (!open || this._shownSource !== target) {
+      if (open) {
+        this.hide();
+        // Firefox needs a style flush here, or it keeps the old anchor.
+        void getComputedStyle(container).display;
       }
-    } else {
+
       container.showPopover({ source: target as HTMLElement });
       this._shownSource = target;
     }
@@ -137,16 +96,16 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
     this.update();
   }
 
-  public override hide(): void {
-    this._shownSource = undefined;
-    super.hide();
-  }
-
   public update(): void {
     this._syncOffset();
     this._syncArrowListeners();
     // The browser positions the container. The arrow follows in the next
     // frame, when the content has its final size.
+    this._scheduleArrowUpdate();
+  }
+
+  /** The browser moves the container with the anchor. The arrow follows. */
+  public reposition(): void {
     this._scheduleArrowUpdate();
   }
 
@@ -171,50 +130,27 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
 
   //#region Arrow support
 
+  private _syncArrowListeners(
+    active = this._host.arrow != null && isPopoverOpen(this._container)
+  ): void {
+    this._arrowListener(
+      active && this._container ? windowOf(this._container) : undefined
+    );
+
+    if (!active) {
+      this._arrowFrame?.stop();
+    }
+  }
+
   /**
    * The arrow needs JavaScript: CSS gives no position-try signal, and a
    * descendant of the container cannot reference the implicit anchor.
    */
-  private readonly _handleArrowInvalidation = (): void => {
-    this._scheduleArrowUpdate();
+  private readonly _scheduleArrowUpdate = (): void => {
+    if (this._host.arrow && this._arrowFrame && !this._arrowFrame.active) {
+      this._arrowFrame.start();
+    }
   };
-
-  /** Keeps the invalidation listeners bound while an open popover has an arrow. */
-  private _syncArrowListeners(
-    active = this._host.arrow != null &&
-      this._container != null &&
-      isPopoverOpen(this._container)
-  ): void {
-    toggleEventListener(
-      window,
-      active,
-      'scroll',
-      this._handleArrowInvalidation,
-      SCROLL_LISTENER_OPTIONS
-    );
-    toggleEventListener(
-      window,
-      active,
-      'resize',
-      this._handleArrowInvalidation
-    );
-
-    if (!active) {
-      cancelAnimationFrame(this._arrowFrame);
-      this._arrowFrame = 0;
-    }
-  }
-
-  private _scheduleArrowUpdate(): void {
-    if (this._arrowFrame || !this._host.arrow) {
-      return;
-    }
-
-    this._arrowFrame = requestAnimationFrame(() => {
-      this._arrowFrame = 0;
-      this._updateArrow();
-    });
-  }
 
   private _updateArrow(): void {
     const { arrow, arrowOffset } = this._host;
@@ -227,18 +163,9 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
 
     const anchorRect = target.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
-    const placementSide = getPlacementSide(resolvePlacement(this._host));
-    const block = isBlockSide(placementSide);
-
-    // The main axis carries the placement. The cross axis centers the arrow.
+    const block = isBlockSide(getPlacementSide(resolvePlacement(this._host)));
     const main = block ? 'top' : 'left';
     const mainSize = block ? 'height' : 'width';
-    const cross = block ? 'left' : 'top';
-    const crossSize = block ? 'width' : 'height';
-    const arrowSize = block ? arrow.offsetWidth : arrow.offsetHeight;
-    const containerSize = block
-      ? container.clientWidth
-      : container.clientHeight;
 
     // Compare the centers to find the side after a flip. This works for any offset.
     const nearSide =
@@ -246,17 +173,7 @@ export class NativePositionStrategy extends PopoverPositionStrategy {
       anchorRect[main] + anchorRect[mainSize] / 2;
     const side = nearSide ? main : OPPOSITE_SIDE[main];
 
-    // Center the arrow on the anchor. Keep the arrow inside the container.
-    const distance = clamp(
-      anchorRect[cross] +
-        anchorRect[crossSize] / 2 -
-        containerRect[cross] -
-        arrowSize / 2,
-      0,
-      containerSize - arrowSize
-    );
-
-    applyArrowStyles(arrow, side, distance, arrowOffset);
+    applyArrowStyles(arrow, container, anchorRect, side, arrowOffset);
   }
 
   //#endregion

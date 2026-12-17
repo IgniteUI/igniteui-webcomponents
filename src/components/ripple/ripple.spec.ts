@@ -1,10 +1,14 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
+import sinon from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { allowMotion } from '#internals/testing/helpers.spec.js';
 import { simulatePointerDown } from '#internals/testing/simulate.spec.js';
 import IgcButtonComponent from '../button/button.js';
 import IgcRippleComponent from './ripple.js';
 
 describe('Ripple', () => {
+  allowMotion();
+
   let ripple: IgcRippleComponent;
   let button: IgcButtonComponent;
 
@@ -20,49 +24,63 @@ describe('Ripple', () => {
     ripple = button.querySelector(IgcRippleComponent.tagName)!;
   });
 
-  it('DOM state before and after ripple animation', async () => {
-    ripple.addEventListener(
-      'animationstart',
-      () =>
-        expect(ripple).shadowDom.to.equal('<span></span>', {
-          ignoreAttributes: ['style'],
-        }),
-      { once: true }
-    );
+  describe('Ripple element', () => {
+    it('DOM state before and during ripple animation', () => {
+      expect(ripple).shadowDom.to.equal('');
 
-    ripple.addEventListener(
-      'animationend',
-      () => expect(ripple).shadowDom.to.equal('<!----><!--?-->'),
-      { once: true }
-    );
+      simulatePointerDown(ripple);
+      expect(ripple).shadowDom.to.equal('<span></span>', {
+        ignoreAttributes: ['style'],
+      });
+    });
 
-    simulatePointerDown(ripple);
+    it('No ripple on non-primary pointer button', () => {
+      simulatePointerDown(ripple, { button: 1 });
+
+      expect(ripple.renderRoot.querySelector('span')).to.be.null;
+    });
+
+    it('removes the ripple element when its animation finishes', async () => {
+      simulatePointerDown(ripple);
+
+      const wave = ripple.renderRoot.querySelector('span')!;
+      expect(wave).to.exist;
+
+      const [animation] = wave.getAnimations();
+      animation.finish();
+      await animation.finished;
+      await elementUpdated(ripple);
+
+      expect(wave.isConnected).to.be.false;
+      expect(ripple.renderRoot.querySelector('span')).to.be.null;
+    });
   });
 
-  it('No ripple on non-primary pointer button', async () => {
-    ripple.addEventListener(
-      'animationstart',
-      () =>
-        expect.fail('Ripple animation should not start on non-primary button'),
-      { once: true }
-    );
+  describe('Motion', () => {
+    afterEach(() => sinon.restore());
 
-    simulatePointerDown(ripple, { button: 1 });
-    await elementUpdated(ripple);
-  });
+    it('plays the wave with a zero duration under reduced motion', () => {
+      sinon.stub(window, 'matchMedia').returns({
+        matches: true,
+      } as MediaQueryList);
 
-  it('removes the ripple element when its animation finishes', async () => {
-    simulatePointerDown(ripple);
+      simulatePointerDown(ripple);
 
-    const wave = ripple.renderRoot.querySelector('span')!;
-    expect(wave).to.exist;
+      const wave = ripple.renderRoot.querySelector('span')!;
+      const [animation] = wave.getAnimations();
 
-    const [animation] = wave.getAnimations();
-    animation.finish();
-    await animation.finished;
-    await elementUpdated(ripple);
+      expect(animation.effect?.getTiming().duration).to.equal(0);
+    });
 
-    expect(wave.isConnected).to.be.false;
-    expect(ripple.renderRoot.querySelector('span')).to.be.null;
+    it('removes the ripple element when its animation is cancelled', async () => {
+      simulatePointerDown(ripple);
+
+      const wave = ripple.renderRoot.querySelector('span')!;
+      const [animation] = wave.getAnimations();
+      animation.cancel();
+      await elementUpdated(ripple);
+
+      expect(wave.isConnected).to.be.false;
+    });
   });
 });

@@ -8,7 +8,7 @@ $theme: $fluent;
 }
 
 :host,
-[part='base'] {
+[part~='base'] {
     gap: rem(6px);
 }
 

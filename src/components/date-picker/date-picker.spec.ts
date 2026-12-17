@@ -3,8 +3,11 @@ import {
   expect,
   fixture,
   html,
+  oneEvent,
   waitUntil,
 } from '@open-wc/testing';
+import { getI18nManager, registerI18n } from 'igniteui-i18n-core';
+import { ValidationResourceStringsBG } from 'igniteui-i18n-resources';
 import { spy } from 'sinon';
 import {
   altKey,
@@ -18,21 +21,38 @@ import {
   getCalendarDOM,
   getDayViewDOM,
   getDOMDate,
+  getRenderedMonths,
 } from '#internals/testing/calendar.spec.js';
+import { runDisabledPopupTests } from '#internals/testing/disabled-popup.spec.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   runAriaProjectionTests,
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
-import { checkDatesEqual, isFocused } from '#internals/testing/helpers.spec.js';
 import {
+  allowMotion,
+  checkDatesEqual,
+  finishAnimationsFor,
+  isFocused,
+  withDocumentSheets,
+} from '#internals/testing/helpers.spec.js';
+import {
+  simulateBackspaceOver,
+  simulateCancelableKeydown,
   simulateClick,
+  simulateComposingKeys,
   simulateInput,
   simulateKeyboard,
   simulateScroll,
+  simulateTypingOver,
 } from '#internals/testing/simulate.spec.js';
-import IgcCalendarComponent from '../calendar/calendar.js';
+import { isUserChange } from '#internals/user-change.js';
+import { formatString } from '#internals/utils/strings.js';
+import IgcCalendarComponent, { focusActiveDate } from '../calendar/calendar.js';
 import { DateRangeType } from '../calendar/types.js';
+import { DatePart } from '../date-time-input/date-part.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
+import IgcDialogComponent from '../dialog/dialog.js';
 import IgcDatePickerComponent from './date-picker.js';
 
 describe('Date picker', () => {
@@ -379,11 +399,35 @@ describe('Date picker', () => {
       expect(calendar).not.to.be.undefined;
       expect(calendar.parentElement).to.equal(dialog);
     });
+
+    it('styles the dialog backdrop through `::part(dialog-base)::backdrop`', async () => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        'igc-date-picker::part(dialog-base)::backdrop { background: rgb(4, 5, 6) }'
+      );
+
+      await withDocumentSheets([sheet], async () => {
+        picker = await fixture<IgcDatePickerComponent>(
+          html`<igc-date-picker open mode="dialog"></igc-date-picker>`
+        );
+        const dialog = picker.renderRoot.querySelector('igc-dialog')!;
+        await elementUpdated(dialog);
+        const native = dialog.renderRoot.querySelector('dialog')!;
+
+        expect(native.matches(':modal')).to.be.true;
+        expect(getComputedStyle(native, '::backdrop').backgroundColor).to.equal(
+          'rgb(4, 5, 6)'
+        );
+      });
+    });
   });
 
   describe('Attributes and properties', () => {
     const currentDate = CalendarDay.today;
-    const tomorrowDate = currentDate.add('day', 1);
+    // In the same month as today, so the calendar opened on it still shows today.
+    const otherDate = currentDate.set({
+      date: currentDate.date === 1 ? 2 : 1,
+    });
 
     it('should set the value trough attribute correctly', async () => {
       expect(picker.value).to.be.null;
@@ -451,7 +495,7 @@ describe('Date picker', () => {
     });
 
     it('should modify value only through calendar selection and not input when nonEditable is true', async () => {
-      picker.value = tomorrowDate.native;
+      picker.value = otherDate.native;
       await elementUpdated(picker);
 
       picker.nonEditable = true;
@@ -476,7 +520,7 @@ describe('Date picker', () => {
     });
 
     it('should not modify value through selection or typing when readOnly is true', async () => {
-      picker.value = tomorrowDate.native;
+      picker.value = otherDate.native;
       await elementUpdated(picker);
 
       picker.readOnly = true;
@@ -492,16 +536,41 @@ describe('Date picker', () => {
 
       expect(eventSpy).not.calledWith('igcChange');
       expect(calendarEventSpy).calledWith('igcChange');
-      checkDatesEqual(picker.value as Date, tomorrowDate);
-      checkDatesEqual(calendar.value as Date, tomorrowDate);
+      checkDatesEqual(picker.value as Date, otherDate);
+      checkDatesEqual(calendar.value as Date, otherDate);
 
       eventSpy.resetHistory();
       simulateKeyboard(dateTimeInput, '1');
       await elementUpdated(picker);
 
       expect(eventSpy).not.called;
-      checkDatesEqual(picker.value as Date, tomorrowDate);
+      checkDatesEqual(picker.value as Date, otherDate);
     });
+
+    for (const [reason, makeReadOnly] of [
+      ['readOnly is set', () => (picker.readOnly = true)],
+      ['nonEditable is set', () => (picker.nonEditable = true)],
+      ['the mode changes to dialog', () => (picker.mode = 'dialog')],
+    ] as const) {
+      it(`commits and reports on blur a date typed before ${reason}`, async () => {
+        picker.inputFormat = 'MM/dd/yyyy';
+        picker.value = new Date(2020, 2, 3);
+        await elementUpdated(picker);
+
+        await simulateTypingOver(dateTimeInput, '10102020');
+        makeReadOnly();
+        await elementUpdated(picker);
+        expect(dateTimeInput.readOnly).to.be.true;
+
+        const eventSpy = spy(picker, 'emitEvent');
+        dateTimeInput.blur();
+        await elementUpdated(picker);
+
+        const typed = new Date(2020, 9, 10);
+        checkDatesEqual(picker.value!, typed);
+        expect(eventSpy).calledOnceWith('igcChange', { detail: typed });
+      });
+    }
 
     it('should set properties of the calendar correctly', async () => {
       const props = {
@@ -709,6 +778,46 @@ describe('Date picker', () => {
         expect(picker.inputFormat).to.equal('dd-MM-yyyy');
         expect(picker.displayFormat).to.equal(picker.inputFormat);
       });
+
+      it('returns the locale formats before the first render', () => {
+        const fresh = document.createElement(IgcDatePickerComponent.tagName);
+
+        expect(fresh.inputFormat).to.equal('MM/dd/yyyy');
+        expect(fresh.displayFormat).to.equal('M/d/yyyy');
+      });
+
+      it('formats the bound of a min/max message before the first render', () => {
+        const fresh = document.createElement(IgcDatePickerComponent.tagName);
+        fresh.inputFormat = 'dd-MM-yyyy';
+        fresh.min = new Date(2025, 0, 10);
+        fresh.value = new Date(2025, 0, 1);
+
+        expect(fresh.displayFormat).to.equal('dd-MM-yyyy');
+        expect(fresh.validationMessage).to.contain('10-01-2025');
+      });
+
+      it('forwards its calendar strings to the calendar', async () => {
+        picker.resourceStrings = { calendar_previous_month: 'Back' };
+        await elementUpdated(picker);
+
+        const pickerCalendar = picker.renderRoot.querySelector(
+          IgcCalendarComponent.tagName
+        )!;
+        expect(pickerCalendar.resourceStrings.calendar_previous_month).to.equal(
+          'Back'
+        );
+      });
+
+      it('does not register resource strings', async () => {
+        const register = spy(getI18nManager(), 'registerI18n');
+
+        try {
+          await fixture(html`<igc-date-picker></igc-date-picker>`);
+          expect(register.called).to.be.false;
+        } finally {
+          register.restore();
+        }
+      });
     });
 
     it('uses its own id for the input and the label', async () => {
@@ -839,6 +948,35 @@ describe('Date picker', () => {
       expect(stepDownSpy).called;
     });
 
+    it('should update the value on stepUp and stepDown', async () => {
+      picker.value = new Date(2024, 0, 15);
+      await elementUpdated(picker);
+
+      picker.stepUp(DatePart.Date);
+      checkDatesEqual(picker.value!, new Date(2024, 0, 16));
+
+      picker.stepDown(DatePart.Date, 2);
+      checkDatesEqual(picker.value!, new Date(2024, 0, 14));
+    });
+
+    it('should apply a step at once while the read-only input is focused', async () => {
+      const eventSpy = spy(picker, 'emitEvent');
+      picker.nonEditable = true;
+      picker.value = new Date(2024, 0, 15);
+      await elementUpdated(picker);
+
+      dateTimeInput.focus();
+      picker.stepUp(DatePart.Date);
+      checkDatesEqual(picker.value!, new Date(2024, 0, 16));
+
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      checkDatesEqual(picker.value!, new Date(2024, 0, 16));
+      checkDatesEqual(dateTimeInput.value!, new Date(2024, 0, 16));
+      expect(eventSpy).not.calledWith('igcChange');
+    });
+
     it('should select the text in the input with the select method', async () => {
       const selectSpy = spy(dateTimeInput, 'select');
       picker.value = new Date();
@@ -921,7 +1059,7 @@ describe('Date picker', () => {
     });
   });
 
-  describe('Uncommitted edits - issue #1346', () => {
+  describe('Uncommitted edits', () => {
     let input: HTMLInputElement;
 
     beforeEach(async () => {
@@ -971,6 +1109,221 @@ describe('Date picker', () => {
     });
   });
 
+  describe('Calendar selection while typing', () => {
+    const march3 = new Date(2020, 2, 3);
+    const october10 = new Date(2020, 9, 10);
+    let input: HTMLInputElement;
+
+    const typeOver = async (text: string) => {
+      await simulateTypingOver(dateTimeInput, text);
+      await elementUpdated(picker);
+    };
+
+    const deleteText = async (start: number, end: number) => {
+      await simulateBackspaceOver(dateTimeInput, start, end);
+      await elementUpdated(picker);
+    };
+
+    beforeEach(async () => {
+      input = dateTimeInput.renderRoot.querySelector('input')!;
+      picker.inputFormat = 'MM/dd/yyyy';
+      picker.value = march3;
+      await picker.show();
+    });
+
+    it('selects a complete typed date and keeps the value', async () => {
+      await typeOver('10102020');
+
+      expect(input.value).to.equal('10/10/2020');
+      checkDatesEqual(calendar.value!, october10);
+      checkDatesEqual(picker.value!, march3);
+    });
+
+    it('keeps the last selection while the date is incomplete', async () => {
+      const eventSpy = spy(picker, 'emitEvent');
+
+      await typeOver('1010');
+
+      expect(input.value).to.equal('10/10/____');
+      checkDatesEqual(calendar.value!, march3);
+      expect(eventSpy).calledWith('igcInput', { detail: null });
+
+      await typeOver('10102020');
+      await deleteText(6, 10);
+
+      expect(input.value).to.equal('10/10/____');
+      checkDatesEqual(calendar.value!, october10);
+    });
+
+    it('keeps the last selection for an invalid date', async () => {
+      await typeOver('02302020');
+
+      expect(input.value).to.equal('02/30/2020');
+      checkDatesEqual(calendar.value!, march3);
+    });
+
+    it('clears the selection when the input is emptied', async () => {
+      dateTimeInput.focus();
+      await elementUpdated(picker);
+
+      await deleteText(0, input.value.length);
+
+      expect(input.value).to.equal('__/__/____');
+      expect(calendar.value).to.be.null;
+      checkDatesEqual(picker.value!, march3);
+    });
+
+    it('keeps the typed selection when code sets the same value', async () => {
+      await typeOver('10102020');
+
+      picker.value = new Date(march3.getTime());
+      await elementUpdated(picker);
+
+      expect(input.value).to.equal('10/10/2020');
+      checkDatesEqual(calendar.value!, october10);
+    });
+
+    it('selects a new value set from code', async () => {
+      const january1 = new Date(2021, 0, 1);
+      await typeOver('10102020');
+
+      picker.value = january1;
+      await elementUpdated(picker);
+
+      checkDatesEqual(calendar.value!, january1);
+    });
+
+    it('drops the typed selection on clear()', async () => {
+      picker.value = null;
+      await typeOver('10102020');
+      checkDatesEqual(calendar.value!, october10);
+
+      picker.clear();
+      await elementUpdated(picker);
+
+      expect(calendar.value).to.be.null;
+    });
+
+    it('selects the value after a blur that commits the same value', async () => {
+      const january1 = new Date(2020, 0, 1);
+      picker.value = january1;
+      await typeOver('10102020');
+
+      // The year stays, so the commit fills the month and the day: January 1.
+      await deleteText(0, 5);
+      expect(input.value).to.equal('__/__/2020');
+      checkDatesEqual(calendar.value!, october10);
+
+      const eventSpy = spy(picker, 'emitEvent');
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      expect(eventSpy).not.calledWith('igcChange');
+      checkDatesEqual(picker.value!, january1);
+      checkDatesEqual(calendar.value!, january1);
+    });
+
+    it('selects the value after stepUp and setRangeText', async () => {
+      const march2 = new Date(2020, 2, 2);
+
+      await typeOver('03022020');
+      checkDatesEqual(calendar.value!, march2);
+
+      picker.stepUp(DatePart.Date);
+      await elementUpdated(picker);
+
+      expect(input.value).to.equal('03/03/2020');
+      checkDatesEqual(picker.value!, march3);
+      checkDatesEqual(calendar.value!, march3);
+
+      await typeOver('03022020');
+      checkDatesEqual(calendar.value!, march2);
+
+      picker.setRangeText('03', 3, 5);
+      await elementUpdated(picker);
+
+      expect(input.value).to.equal('03/03/2020');
+      checkDatesEqual(calendar.value!, march3);
+    });
+
+    it('selects the value when the focus moves to the calendar', async () => {
+      const january1 = new Date(2020, 0, 1);
+      picker.value = january1;
+      await typeOver('10102020');
+      await deleteText(0, 5);
+      checkDatesEqual(calendar.value!, october10);
+
+      calendar[focusActiveDate]();
+      await elementUpdated(picker);
+
+      checkDatesEqual(picker.value!, january1);
+      checkDatesEqual(calendar.value!, january1);
+    });
+
+    it('ends the edit on a pick of the same date while the input keeps the focus', async () => {
+      await typeOver('1010');
+      expect(input.value).to.equal('10/10/____');
+
+      const eventSpy = spy(picker, 'emitEvent');
+
+      // A pick that does not move the focus, such as a click on an element that takes no focus.
+      calendar.dispatchEvent(new CustomEvent('igcChange', { detail: march3 }));
+      await elementUpdated(picker);
+      await elementUpdated(dateTimeInput);
+
+      expect(input.value).to.equal('03/03/2020');
+      checkDatesEqual(calendar.value!, march3);
+
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      checkDatesEqual(picker.value!, march3);
+      expect(eventSpy.withArgs('igcChange')).calledOnce;
+    });
+  });
+
+  describe('Calendar view', () => {
+    it('brings the month of a value set from code into view', async () => {
+      const march1 = new Date(2025, 2, 1);
+      const august20 = new Date(2025, 7, 20);
+
+      picker.value = march1;
+      await picker.show();
+      expect(getRenderedMonths(calendar)).to.eql([3]);
+
+      picker.value = august20;
+      await elementUpdated(picker);
+      await elementUpdated(calendar);
+
+      checkDatesEqual(calendar.activeDate, august20);
+      expect(getRenderedMonths(calendar)).to.eql([8]);
+    });
+
+    it('opens on the value in the first month', async () => {
+      picker.visibleMonths = 2;
+      picker.value = new Date(2025, 4, 20);
+      await picker.show();
+      expect(getRenderedMonths(calendar)).to.eql([5, 6]);
+
+      // A pick in the second month makes it the active view, and closes the picker.
+      simulateClick(
+        getDOMDate(
+          CalendarDay.from(new Date(2025, 5, 10)),
+          getCalendarDOM(calendar).views.allDays[1]
+        )
+      );
+      await picker.hide();
+      expect(getRenderedMonths(calendar)).to.eql([5, 6]);
+
+      picker.focus();
+      simulateKeyboard(picker, [altKey, arrowDown]);
+      await elementUpdated(picker);
+      await elementUpdated(calendar);
+
+      expect(getRenderedMonths(calendar)).to.eql([6, 7]);
+    });
+  });
+
   describe('Interactions', () => {
     it('should close the picker when in open state on pressing Escape', async () => {
       const eventSpy = spy(picker, 'emitEvent');
@@ -995,10 +1348,27 @@ describe('Date picker', () => {
 
       simulateKeyboard(picker, escapeKey);
       await elementUpdated(picker);
+      await waitUntil(() => eventSpy.calledWith('igcClosed'));
 
       expect(eventSpy).calledTwice;
       expect(eventSpy).calledWith('igcClosing');
       expect(eventSpy).calledWith('igcClosed');
+    });
+
+    it('cancels Escape only while open', async () => {
+      expect(simulateCancelableKeydown(picker, escapeKey)).to.be.false;
+
+      await picker.show();
+      expect(simulateCancelableKeydown(picker, escapeKey)).to.be.true;
+    });
+
+    it('stays open on an Escape that an IME handles', async () => {
+      await picker.show();
+
+      simulateComposingKeys(picker, escapeKey);
+      await elementUpdated(picker);
+
+      expect(picker.open).to.be.true;
     });
 
     it('should open the calendar picker on Alt + ArrowDown and close it on Alt + ArrowUp - dropdown mode', async () => {
@@ -1033,6 +1403,7 @@ describe('Date picker', () => {
 
       simulateKeyboard(picker, [altKey, arrowDown]);
       await elementUpdated(picker);
+      await waitUntil(() => eventSpy.calledWith('igcOpened'));
 
       const dialog = picker.renderRoot.querySelector('igc-dialog');
       expect(picker.open).to.be.true;
@@ -1044,6 +1415,7 @@ describe('Date picker', () => {
 
       simulateKeyboard(picker, [altKey, arrowUp]);
       await elementUpdated(picker);
+      await waitUntil(() => eventSpy.calledWith('igcClosed'));
 
       expect(picker.open).to.be.false;
       expect(eventSpy).calledWith('igcClosing');
@@ -1067,6 +1439,342 @@ describe('Date picker', () => {
       expect(dialog.open).to.be.false;
       expect(eventSpy.firstCall).calledWith('igcClosing');
       expect(eventSpy).not.calledWith('igcChange');
+    });
+
+    describe('Dialog mode transitions', () => {
+      allowMotion();
+
+      let dialog: IgcDialogComponent;
+      let nativeDialog: HTMLDialogElement;
+
+      const isAnimating = () => nativeDialog.getAnimations().length > 0;
+      const states = () => [picker.open, dialog.open, nativeDialog.open];
+
+      const settle = async () => {
+        await elementUpdated(picker);
+        await elementUpdated(dialog);
+      };
+
+      const expectSteadyOpen = () => {
+        expect(isAnimating()).to.be.false;
+        expect(nativeDialog.hasAttribute('data-closing')).to.be.false;
+        expect(states()).to.eql([true, true, true]);
+      };
+
+      beforeEach(async () => {
+        picker.mode = 'dialog';
+        await elementUpdated(picker);
+        dialog = picker.renderRoot.querySelector(IgcDialogComponent.tagName)!;
+        nativeDialog = dialog.renderRoot.querySelector('dialog')!;
+      });
+
+      describe('Open', () => {
+        it('sends `igcOpened` after the entrance of the dialog ends', async () => {
+          const eventSpy = spy(picker, 'emitEvent');
+          const opened = oneEvent(picker, 'igcOpened');
+
+          picker.focus();
+          simulateKeyboard(picker, [altKey, arrowDown]);
+          await elementUpdated(dialog);
+
+          expect(picker.open).to.be.true;
+          expect(nativeDialog.open).to.be.true;
+          expect(isAnimating()).to.be.true;
+          expect(eventSpy).calledOnceWith('igcOpening');
+
+          finishAnimationsFor(dialog.shadowRoot!);
+          await opened;
+
+          expect(
+            isFocused(
+              picker.renderRoot.querySelector(IgcCalendarComponent.tagName)!
+            )
+          ).to.be.true;
+        });
+
+        it('closes when `hide()` is called during the entrance', async () => {
+          const opened = picker.show();
+          await elementUpdated(dialog);
+          expect(isAnimating()).to.be.true;
+
+          const closed = picker.hide();
+          finishAnimationsFor(dialog.shadowRoot!);
+
+          expect(await closed).to.be.true;
+          expect(await opened).to.be.false;
+          expect(picker.open).to.be.false;
+          expect(nativeDialog.open).to.be.false;
+        });
+
+        it('closes the dialog at once when `open` is set to `false` during the entrance', async () => {
+          const opened = picker.show();
+          await elementUpdated(dialog);
+
+          picker.open = false;
+          await settle();
+
+          expect(nativeDialog.open).to.be.false;
+          expect(isAnimating()).to.be.false;
+          expect(await opened).to.be.false;
+        });
+
+        it('shows no dialog when `hide()` follows `show()` in the same task', async () => {
+          const opened = picker.show();
+          const closed = picker.hide();
+          await settle();
+
+          expect(nativeDialog.open).to.be.false;
+          expect(await opened).to.be.false;
+          expect(await closed).to.be.true;
+          expect(states()).to.eql([false, false, false]);
+        });
+
+        it('closes the dialog when `open` is set to `false` in the task of `show()`', async () => {
+          const opened = picker.show();
+          picker.open = false;
+          await settle();
+
+          expect(states()).to.eql([false, false, false]);
+          expect(await opened).to.be.false;
+        });
+
+        it('stays open when `open` is set to `false` and then `true` during the entrance', async () => {
+          const opened = picker.show();
+          await elementUpdated(dialog);
+
+          picker.open = false;
+          picker.open = true;
+          await settle();
+          finishAnimationsFor(dialog.shadowRoot!);
+
+          expect(await opened).to.be.false;
+          expectSteadyOpen();
+        });
+      });
+
+      describe('Close', () => {
+        const startExit = async () => {
+          simulateKeyboard(picker, escapeKey);
+          await elementUpdated(dialog);
+        };
+
+        beforeEach(async () => {
+          picker.open = true;
+          await settle();
+        });
+
+        it('keeps `open` until the exit of the dialog ends', async () => {
+          const eventSpy = spy(picker, 'emitEvent');
+          const closed = oneEvent(picker, 'igcClosed');
+
+          await startExit();
+
+          expect(picker.open).to.be.true;
+          expect(nativeDialog.open).to.be.true;
+          expect(nativeDialog.hasAttribute('data-closing')).to.be.true;
+          expect(eventSpy).calledOnceWith('igcClosing');
+
+          finishAnimationsFor(dialog.shadowRoot!);
+          await closed;
+
+          expect(states()).to.eql([false, false, false]);
+        });
+
+        it('keeps the dialog open when `igcClosing` is canceled on an outside click', async () => {
+          picker.addEventListener('igcClosing', (event) =>
+            event.preventDefault()
+          );
+          const { x, y } = dialog.getBoundingClientRect();
+
+          simulateClick(nativeDialog, { clientX: x + 1, clientY: y - 1 });
+          await elementUpdated(dialog);
+
+          expectSteadyOpen();
+        });
+
+        it('ignores a calendar selection during the exit', async () => {
+          const calendar = picker.renderRoot.querySelector(
+            IgcCalendarComponent.tagName
+          )!;
+          picker.activeDate = new Date(2024, 2, 1);
+          await elementUpdated(picker);
+          await elementUpdated(calendar);
+          const eventSpy = spy(picker, 'emitEvent');
+
+          await startExit();
+          simulateClick(
+            getDOMDate(
+              new CalendarDay({ year: 2024, month: 2, date: 15 }),
+              getCalendarDOM(calendar).views.days
+            )
+          );
+          await elementUpdated(calendar);
+
+          expect(picker.value).to.be.null;
+          expect(calendar.value).to.be.null;
+          expect(eventSpy).not.calledWith('igcChange');
+        });
+
+        it('stays open when `show()` is called during the exit', async () => {
+          const eventSpy = spy(picker, 'emitEvent');
+
+          await startExit();
+          expect(await picker.show()).to.be.true;
+          await elementUpdated(dialog);
+
+          expectSteadyOpen();
+          expect(eventSpy).not.calledWith('igcClosed');
+        });
+
+        it('stays open when `open` is set to `false` and then `show()` is called during the exit', async () => {
+          await startExit();
+          picker.open = false;
+          expect(await picker.show()).to.be.true;
+          await elementUpdated(dialog);
+
+          expectSteadyOpen();
+        });
+
+        it('stays open when `open` is set to `false` and then `true` during the exit', async () => {
+          const eventSpy = spy(picker, 'emitEvent');
+
+          await startExit();
+          picker.open = false;
+          picker.open = true;
+          await settle();
+
+          expectSteadyOpen();
+          expect(eventSpy).not.calledWith('igcClosed');
+        });
+
+        it('closes the dialog at once when `open` is set to `false` during the exit', async () => {
+          await startExit();
+          picker.open = false;
+          await settle();
+
+          expect(states()).to.eql([false, false, false]);
+        });
+
+        it('opens a modal dialog again after it is removed during the exit', async () => {
+          const parent = picker.parentElement!;
+          const closed = oneEvent(picker, 'igcClosed');
+
+          await startExit();
+          picker.remove();
+          await closed;
+
+          parent.append(picker);
+          await settle();
+          expect(states()).to.eql([false, false, false]);
+
+          expect(await picker.show()).to.be.true;
+          expect(nativeDialog.matches(':modal')).to.be.true;
+        });
+
+        it('stays open as a modal when it is appended again and shown during the exit', async () => {
+          const parent = picker.parentElement!;
+
+          await startExit();
+          picker.remove();
+          parent.append(picker);
+
+          expect(await picker.show()).to.be.true;
+          await settle();
+
+          expectSteadyOpen();
+          expect(nativeDialog.matches(':modal')).to.be.true;
+        });
+      });
+    });
+
+    it('should not report a value set from code on a later blur', async () => {
+      const eventSpy = spy(picker, 'emitEvent');
+      const modes: Partial<IgcDatePickerComponent>[] = [
+        {},
+        { nonEditable: true },
+        { readOnly: true },
+        { mode: 'dialog' },
+      ];
+
+      for (const [index, mode] of modes.entries()) {
+        Object.assign(
+          picker,
+          { nonEditable: false, readOnly: false, mode: 'dropdown' },
+          mode
+        );
+        await elementUpdated(picker);
+
+        dateTimeInput.focus();
+        picker.value = new Date(2024, 0, 15 + index);
+        await elementUpdated(picker);
+        picker.stepUp(DatePart.Date);
+        await elementUpdated(picker);
+
+        dateTimeInput.blur();
+        await elementUpdated(picker);
+      }
+
+      expect(eventSpy).not.calledWith('igcChange');
+    });
+
+    it('should render a user change at once', async () => {
+      const today = CalendarDay.today;
+      picker.keepOpenOnSelect = true;
+      // Another date of the current month, so that the calendar shows today.
+      picker.value = today.set({ date: today.date === 1 ? 2 : 1 }).native;
+      await picker.show();
+
+      selectCurrentDate(calendar);
+      await elementUpdated(picker);
+      checkDatesEqual(dateTimeInput.value!, CalendarDay.today);
+
+      picker.clear();
+      await elementUpdated(picker);
+      expect(getIcon(pickerClearIcon)).to.be.null;
+    });
+
+    it('should emit igcChange once for a calendar selection in a non-editable dropdown', async () => {
+      const today = CalendarDay.today;
+      picker.nonEditable = true;
+      picker.value = today.set({ date: today.date === 1 ? 2 : 1 }).native;
+      await picker.show();
+
+      const eventSpy = spy(picker, 'emitEvent');
+      dateTimeInput.focus();
+      selectCurrentDate(calendar);
+      await elementUpdated(picker);
+
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      expect(eventSpy.withArgs('igcChange')).calledOnce;
+      checkDatesEqual(picker.value!, today);
+    });
+
+    it('leaves the input and change events of slotted content alone', async () => {
+      const value = new Date(2020, 2, 3);
+      const slotted = document.createElement('span');
+      slotted.slot = 'suffix';
+      picker.append(slotted);
+      picker.value = value;
+      await elementUpdated(picker);
+
+      const eventSpy = spy(picker, 'emitEvent');
+      const reached: string[] = [];
+      const record = ({ type }: Event) => reached.push(type);
+      picker.addEventListener('igcInput', record);
+      picker.addEventListener('igcChange', record);
+
+      for (const type of ['igcInput', 'igcChange']) {
+        slotted.dispatchEvent(
+          new CustomEvent(type, { bubbles: true, composed: true, detail: '' })
+        );
+      }
+      await elementUpdated(picker);
+
+      expect(reached).to.eql(['igcInput', 'igcChange']);
+      expect(eventSpy).not.called;
+      checkDatesEqual(picker.value!, value);
     });
 
     it('should emit or not igcInput according to nonEditable property', async () => {
@@ -1293,6 +2001,108 @@ describe('Date picker', () => {
       });
     });
 
+    it('emits igcChange on blur after the clear icon and a render', async () => {
+      const eventSpy = spy(picker, 'emitEvent');
+      picker.value = CalendarDay.today.native;
+      await elementUpdated(picker);
+
+      dateTimeInput.focus();
+      simulateClick(getIcon(pickerClearIcon));
+      // The render writes the cleared value back into the input.
+      await elementUpdated(picker);
+
+      dateTimeInput.blur();
+      await elementUpdated(picker);
+
+      expect(eventSpy).calledWith('igcChange', { detail: null });
+    });
+
+    it('reports a clear one time, when the focus leaves the picker', async () => {
+      const eventSpy = spy(picker, 'emitEvent');
+      picker.value = CalendarDay.today.native;
+      await picker.show();
+
+      dateTimeInput.focus();
+      simulateClick(getIcon(pickerClearIcon));
+      await elementUpdated(picker);
+
+      // The focus moves to the calendar and stays in the picker.
+      await calendar[focusActiveDate]();
+      await elementUpdated(picker);
+      expect(eventSpy).not.calledWith('igcChange');
+
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+      outside.remove();
+      await elementUpdated(picker);
+
+      expect(eventSpy.withArgs('igcChange')).calledOnceWith('igcChange', {
+        detail: null,
+      });
+    });
+
+    describe('A clear before an open', () => {
+      /** Clears a date set from code with the clear icon, with focus in the editor. */
+      const clearWithIcon = async () => {
+        picker.value = CalendarDay.today.native;
+        await elementUpdated(picker);
+
+        dateTimeInput.focus();
+        simulateClick(getIcon(pickerClearIcon));
+        await elementUpdated(picker);
+      };
+
+      const closeWithOutsideClick = () => {
+        const dialog = picker.renderRoot.querySelector(
+          IgcDialogComponent.tagName
+        )!;
+        const { x, y } = dialog.getBoundingClientRect();
+        simulateClick(dialog.renderRoot.querySelector('dialog')!, {
+          clientX: x + 1,
+          clientY: y - 1,
+        });
+      };
+
+      const cases = [
+        {
+          mode: 'dropdown',
+          closer: 'Escape',
+          close: () => simulateKeyboard(picker, escapeKey),
+        },
+        {
+          mode: 'dialog',
+          closer: 'Escape',
+          close: () => simulateKeyboard(picker, escapeKey),
+        },
+        {
+          mode: 'dialog',
+          closer: 'an outside click',
+          close: closeWithOutsideClick,
+        },
+      ] as const;
+
+      for (const { mode, closer, close } of cases) {
+        it(`reports the clear once after an open and a close with ${closer} (${mode})`, async () => {
+          const eventSpy = spy(picker, 'emitEvent');
+          picker.mode = mode;
+          await clearWithIcon();
+
+          await picker.show();
+          close();
+          await waitUntil(() => !picker.open);
+
+          picker.blur();
+          await elementUpdated(picker);
+
+          expect(
+            eventSpy.withArgs('igcChange').args.map(([, init]) => init?.detail)
+          ).to.eql([null]);
+          expect(picker.value).to.be.null;
+        });
+      }
+    });
+
     describe('Readonly state', () => {
       describe('Dropdown mode', () => {
         beforeEach(async () => {
@@ -1390,4 +2200,88 @@ describe('Date picker', () => {
       expect(calendar.weekStart).to.equal('monday');
     });
   });
+
+  describe('Validation messages', () => {
+    const BG = ValidationResourceStringsBG;
+
+    before(() => registerI18n(BG, 'bg'));
+
+    it('formats the dates as the picker displays them', async () => {
+      const min = new Date(2026, 9, 10);
+      const value = new Date(2026, 9, 1);
+      const date = new Intl.DateTimeFormat('bg', { dateStyle: 'long' });
+
+      picker = await fixture<IgcDatePickerComponent>(
+        html`<igc-date-picker
+          locale="bg"
+          display-format="long"
+          .min=${min}
+          .value=${value}
+        ></igc-date-picker>`
+      );
+
+      expect(picker.validationMessage).to.equal(
+        formatString(BG.min_validation_error!, date.format(min))
+      );
+
+      picker.min = null;
+      picker.disabledDates = [
+        { type: DateRangeType.Specific, dateRange: [value] },
+      ];
+      await elementUpdated(picker);
+
+      expect(picker.validationMessage).to.equal(
+        formatString(BG.disabled_date_validation_error!, date.format(value))
+      );
+    });
+
+    it('formats the maximum date as the picker displays it', async () => {
+      const max = new Date(2026, 9, 1);
+      const date = new Intl.DateTimeFormat('bg', { dateStyle: 'long' });
+
+      picker = await fixture<IgcDatePickerComponent>(
+        html`<igc-date-picker
+          locale="bg"
+          display-format="long"
+          .max=${max}
+          .value=${new Date(2026, 9, 10)}
+        ></igc-date-picker>`
+      );
+
+      expect(picker.validationMessage).to.equal(
+        formatString(BG.max_validation_error!, date.format(max))
+      );
+    });
+  });
+
+  describe('Value state motion', () => {
+    it('marks the input as a user change for a date from the calendar', async () => {
+      await picker.show();
+
+      selectCurrentDate(calendar);
+
+      expect(picker.value).to.not.be.null;
+      expect(isUserChange(dateTimeInput)).to.be.true;
+    });
+
+    it('shows a value that an igcChange handler sets at once', async () => {
+      const other = CalendarDay.today.add('day', 1).native;
+      picker.addEventListener('igcChange', () => {
+        picker.value = other;
+      });
+      await picker.show();
+
+      selectCurrentDate(calendar);
+
+      checkDatesEqual(picker.value as Date, other);
+      expect(isUserChange(dateTimeInput)).to.be.false;
+    });
+  });
+
+  runFocusBeforeRenderTests(
+    html`<igc-date-picker label="Label"></igc-date-picker>`
+  );
 });
+
+// Outside the describe above, whose `beforeEach` builds an unused picker.
+runDisabledPopupTests(IgcDatePickerComponent);

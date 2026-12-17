@@ -15,7 +15,7 @@
     }
 
     ::slotted(igc-icon) {
-        --component-size: var(--ig-size-small) !important;
+        --ig-size: var(--ig-size-small, 1);
     }
 }
 
@@ -49,3 +49,5 @@
 :host([disabled]) {
     pointer-events: none;
 }
+
+@include forced-colors-focus-outline();

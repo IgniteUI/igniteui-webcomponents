@@ -5,7 +5,10 @@
     width: 100%;
     height: 100%;
 
-    [part='base'] {
+    // Keeps the z-index of the parts inside the component.
+    isolation: isolate;
+
+    [part~='base'] {
         width: 100%;
         height: 100%;
         display: flex;
@@ -20,6 +23,9 @@
         height: 100%;
         overflow: auto;
         box-sizing: border-box;
+
+        // Keeps the z-index of the slotted content under the bar.
+        isolation: isolate;
     }
 
     ::slotted(*) {
@@ -31,56 +37,73 @@
         box-sizing: border-box;
     }
 
-    [part='splitter-bar'] {
+    [part~='splitter-bar'] {
+        // Keeps the focus ring and the expander hitboxes above the panes.
+        z-index: 1;
         display: flex;
         flex-shrink: 0;
         justify-content: center;
-        cursor: var(--cursor, default);
+        align-items: center;
         box-sizing: content-box;
+
+        // The margins read the bar length in cq units.
+        container-type: size;
 
         [part*='collapse-btn'],
         [part*='expand-btn'] {
+            position: relative;
             cursor: pointer;
             width: 0;
             height: 0;
+
+            &::before {
+                content: '';
+                position: absolute;
+            }
         }
     }
 }
 
 :host([orientation='horizontal']) {
-    [part='base'] {
+    [part~='base'] {
         flex-direction: row;
     }
 
-    [part='splitter-bar'] {
+    [part~='splitter-bar'] {
         flex-direction: column;
         height: 100%;
+        cursor: col-resize;
     }
 
-    [part='drag-handle'] {
+    [part~='drag-handle'] {
         height: 25%;
-        margin: rem(48px) 0;
     }
 }
 
 :host([orientation='vertical']) {
-    [part='base'] {
+    [part~='base'] {
         flex-direction: column;
     }
 
-    [part='splitter-bar'] {
+    [part~='splitter-bar'] {
         flex-direction: row;
         width: 100%;
+        cursor: row-resize;
     }
 
-    [part='drag-handle'] {
+    [part~='drag-handle'] {
         width: 25%;
-        margin: 0 rem(48px);
+    }
+}
+
+:host(:is([disable-resize], [start-collapsed], [end-collapsed])) {
+    [part~='splitter-bar'] {
+        cursor: default;
     }
 }
 
 :host(:state(start-collapsed)) {
-    [part='start-pane'] {
+    [part~='start-pane'] {
         display: none;
     }
 }
@@ -91,22 +114,8 @@
     }
 }
 
-:host([disable-resize][orientation='horizontal']),
-:host([hide-drag-handle][orientation='horizontal']) {
-    [part='start-collapse-btn'] {
-        margin-block-end: rem(48px);
-    }
-}
-
-:host([disable-resize][orientation='vertical']),
-:host([hide-drag-handle][orientation='vertical']) {
-    [part='start-collapse-btn'] {
-        margin-inline-end: rem(48px);
-    }
-}
-
 @media (forced-colors: active) {
-    [part='splitter-bar'] {
+    [part~='splitter-bar'] {
         border: rem(1px) solid CanvasText;
 
         &:focus {
@@ -114,7 +123,7 @@
         }
     }
 
-    [part='drag-handle'] {
+    [part~='drag-handle'] {
         border: rem(2px) solid CanvasText;
     }
 }

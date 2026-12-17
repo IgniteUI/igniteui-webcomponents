@@ -3,9 +3,11 @@ import {
   expect,
   fixture,
   html,
+  nextFrame,
   unsafeStatic,
 } from '@open-wc/testing';
 import { LitElement } from 'lit';
+import { property } from 'lit/decorators.js';
 import { spy } from 'sinon';
 import type { Constructor } from '../mixins/constructor.js';
 import { EventEmitterMixin } from '../mixins/event-emitter.js';
@@ -13,6 +15,7 @@ import {
   addToggleController,
   type ToggleController,
   type ToggleEventMap,
+  toggleState,
 } from './toggle.js';
 
 describe('Toggle controller', () => {
@@ -34,6 +37,8 @@ describe('Toggle controller', () => {
   let defaultTag: string;
   let customTag: string;
   let supersedeTag: string;
+  let syncTag: string;
+  let syncResultTag: string;
   let instance: ToggleTestElement;
 
   before(() => {
@@ -57,6 +62,20 @@ describe('Toggle controller', () => {
             this.open = open;
             await this.updateComplete;
             return this.transitionResult;
+          },
+        });
+      }
+    );
+
+    // Mirrors the date picker dropdown: a transition without an await.
+    syncResultTag = defineCE(
+      class extends ToggleTestBase {
+        public open = false;
+
+        public readonly toggleController = addToggleController(this, {
+          transition: (open) => {
+            this.open = open;
+            return true;
           },
         });
       }
@@ -91,6 +110,37 @@ describe('Toggle controller', () => {
         });
       }
     );
+
+    // Mirrors the dialog/banner shape: the exit stops when its signal aborts.
+    class SyncHost extends ToggleTestBase {
+      public readonly signals: AbortSignal[] = [];
+
+      public readonly toggleController = addToggleController(this, {
+        transition: async (open, signal) => {
+          this.signals.push(signal);
+
+          if (open) {
+            this.open = true;
+            return true;
+          }
+
+          await nextFrame();
+
+          if (signal.aborted) {
+            return false;
+          }
+
+          this.open = false;
+          return true;
+        },
+      });
+
+      @property({ type: Boolean })
+      @toggleState()
+      public open = false;
+    }
+
+    syncTag = defineCE(SyncHost);
   });
 
   async function createInstance<
@@ -227,6 +277,36 @@ describe('Toggle controller', () => {
       await instance.toggleController.show(true);
       expect(opening.firstCall.firstArg.detail).to.equal(instance);
     });
+
+    it('should report the request in flight as opening or closing', async () => {
+      const { toggleController } = instance;
+      const state = () => [
+        toggleController.busy,
+        toggleController.opening,
+        toggleController.closing,
+      ];
+
+      const opening = toggleController.show();
+      expect(state()).to.eql([true, true, false]);
+      await opening;
+
+      const closing = toggleController.hide();
+      expect(state()).to.eql([true, false, true]);
+      await closing;
+
+      expect(state()).to.eql([false, false, false]);
+    });
+
+    it('should send the "-ed" event as the default transition does for a synchronous result', async () => {
+      const host = await createInstance<ToggleHostElement>(syncResultTag);
+      const opened = spy();
+      host.addEventListener('igcOpened', opened);
+
+      host.toggleController.show(true);
+      await host.updateComplete;
+
+      expect(opened.calledOnce).to.be.true;
+    });
   });
 
   describe('Superseded operations', () => {
@@ -274,6 +354,75 @@ describe('Toggle controller', () => {
       expect(await host.toggleController.hide()).to.be.true;
       expect(host.open).to.be.false;
       expect(await host.toggleController.show()).to.be.true;
+    });
+  });
+
+  describe('Direct changes of `open`', () => {
+    type SyncHostElement = ToggleHostElement & { signals: AbortSignal[] };
+
+    let host: SyncHostElement;
+
+    beforeEach(async () => {
+      host = await createInstance<SyncHostElement>(syncTag);
+      host.open = true;
+    });
+
+    it('should end a request when `open` changes against it', async () => {
+      const closed = spy();
+      host.addEventListener('igcClosed', closed);
+
+      const closing = host.toggleController.hide(true);
+      host.open = false;
+      host.open = true;
+
+      expect(host.signals[0].aborted).to.be.true;
+      expect(await closing).to.be.false;
+      expect(host.open).to.be.true;
+      expect(closed.called).to.be.false;
+    });
+
+    it('should start the next request from `open` in the same task', async () => {
+      host.toggleController.hide();
+      host.open = false;
+      host.open = true;
+
+      expect(await host.toggleController.hide()).to.be.true;
+      expect(host.open).to.be.false;
+    });
+
+    it('should keep a request when `open` changes with it', async () => {
+      const closed = spy();
+      host.addEventListener('igcClosed', closed);
+
+      const closing = host.toggleController.hide(true);
+      host.open = false;
+
+      expect(host.signals[0].aborted).to.be.false;
+      expect(await closing).to.be.true;
+      expect(closed.calledOnce).to.be.true;
+    });
+
+    it('should abort the signal of a superseded request', async () => {
+      const closing = host.toggleController.hide();
+      const opening = host.toggleController.show();
+
+      expect(host.signals[0].aborted).to.be.true;
+      expect(host.signals[1].aborted).to.be.false;
+      await Promise.all([closing, opening]);
+    });
+  });
+
+  describe('Hosts without a controller', () => {
+    it('should store `open` on a host without a controller', () => {
+      class Bare {
+        @toggleState()
+        public open = false;
+      }
+
+      const bare = new Bare();
+      bare.open = true;
+
+      expect(bare.open).to.be.true;
     });
   });
 });

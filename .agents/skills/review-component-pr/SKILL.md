@@ -1,15 +1,24 @@
 ---
+license: MIT
 name: review-component-pr
-description: Code review checklist for component pull requests covering structure, public API, specification accuracy, accessibility, behavior, styles, tests, and build hygiene
+description: "Reviews a component change in this repository against the coding guidelines and the spec.md of the component. WHEN TO USE: reviewing a diff, branch or pull request that adds or changes a component. WHEN NOT TO USE: a change to a skill or an agent instruction file (use skill-authoring)."
+metadata:
+  internal: true
 ---
 
 # Review Component PR
 
 A checklist to use on a diff. The rules are in the [Coding Guidelines](../../../.github/CODING_GUIDELINES.md).
-Read the `spec.md` of the component before the diff. A change that contradicts the spec is a
-bug, or the author must also update the spec.
 
-Review in this order. The public API is hard to change after release, so review it early.
+1. Get the full diff against the base branch, for example `git diff master...HEAD`.
+2. Read the `spec.md` of each changed component before its diff. A change that contradicts the
+   spec is a bug, or the author must also update the spec.
+3. Apply sections 1 to 8 in order. The public API is hard to change after release, so it comes
+   early.
+4. Give the [verdict](#verdict).
+
+The review is done when each section has its findings, "no findings" or "not touched", and
+each finding gives the file, the line and the section of the guidelines that it applies.
 
 ## 1. Structure
 
@@ -29,13 +38,16 @@ Review in this order. The public API is hard to change after release, so review 
 - [ ] `tagName`, `styles` (`componentBase` first), `register()` (with all rendered
       dependencies, directly), `HTMLElementTagNameMap`. A new component is also in
       `defineAllComponents.ts`.
-- [ ] An intended public API change comes with the updated `public-api.json`
-      (`npm run public-api:update`). A removal or a type change has a deprecation plan.
+- [ ] An intended public API change comes with the updated `public-api.json` and
+      `api-reference/` pages (`npm run public-api:update`). A JSDoc change of the public API
+      comes with the updated pages. A removal or a type change has a deprecation plan.
 - [ ] Only primitives are attributes. Complex types use `attribute: false` and do not reflect.
 - [ ] Booleans default to `false`. Multi-word attributes are kebab-case and explicit.
 - [ ] Events use `EventEmitterMixin` with a typed map. Names are `igc` + camelCase, cancelable
       events end in `-ing` and the code checks their return value.
 - [ ] Events come from user interaction, not from property sets or method calls
+- [ ] A composite stops the `igc*` events of the components in its shadow root, on the inner
+      element. The inner events guard of the test runner fails the spec file of a leak.
 - [ ] JSDoc tags come after the description. `@deprecated since [SemVer]. Use the \`[new]\`
       [type] instead.`
 - [ ] No `igc-` tag names in description prose. No "…attribute of…", no `Gets/Sets`. Booleans
@@ -78,7 +90,6 @@ Map each change to a spec section with
 - [ ] Cross-component access uses `internalsOf()`, not new `@hidden` public members
 - [ ] Cross-root ARIA is tested with `runExternalLabelAssociationTests` /
       `runAriaProjectionTests`. Relations are checked by identity readback.
-      `axeReflectedRelationsOptions` is used only next to such a check.
 
 ## 5. Behavior
 
@@ -94,7 +105,8 @@ Map each change to a spec section with
 - [ ] User-facing strings come from `I18nMixin` / `addI18nController`, with defaults from
       `igniteui-i18n-core`
 - [ ] Form controls: the correct mixin, `createFormValueState`, `__validators` from
-      `#internals/validators.js`, `setValueAndFormState()`, re-validation through
+      `#internals/validators.js`, `setValueAndFormState()`, a `reads` entry for each host
+      property that a `setFormValue` transformer reads, re-validation through
       `@coercedProperty` on constraint properties, and `_handleBlur` / `_handleEnterKeydown`
       on the native editor. No copied touched/pristine logic. `formResetCallback` overrides
       call `super`.
@@ -117,7 +129,7 @@ Map each change to a spec section with
 - [ ] No spec imports another component's spec. Shared helpers are in `src/internals/testing/`.
 - [ ] A new or changed parser, converter or serializer has property-based tests in
       `[module].property.spec.ts`
-- [ ] The story's `// region default` block was regenerated (`cem` + `build:meta`), not edited
+- [ ] A new or renamed property is in the `controls.include` list of the playground story
 - [ ] CHANGELOG updated
 
 ## 8. Build and Hygiene
@@ -134,7 +146,7 @@ Map each change to a spec section with
 | Relative import into `internals`          | `npm run check` fails                                            |
 | Alias only in `package.json`              | Breaks only for consumers of the published package               |
 | Relative import of a theme aggregator     | The publish build fails; single-theme bundles get every theme    |
-| `public-api.json` not updated             | `npm run check` lists the additions; the snapshot goes stale     |
+| `public-api:update` not run               | `npm run check` fails on the `api-reference/` pages              |
 | `igc-` in a description                   | Goes into the API docs of every framework wrapper                |
 | Hand-edited story region or `.css.ts`     | Overwritten on the next build                                    |
 | `[part='base']` with `partMap`            | Stops matching when a second part name is added                  |
@@ -150,5 +162,4 @@ Map each change to a spec section with
 or `#` fields are in the code, generated files are edited or stale, themes are incomplete, the
 public API has no documentation, or `spec.md` does not match the behavior.
 
-**Approve** if the checklist passes and `check`, `lint` and `test` pass. Each comment must
-give the file, the line and the guideline it applies.
+**Approve** if the checklist passes and `check`, `lint` and `test` pass.

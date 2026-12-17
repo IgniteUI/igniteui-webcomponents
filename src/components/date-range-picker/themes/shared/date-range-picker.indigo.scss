@@ -27,7 +27,7 @@ $theme: input-theme.$indigo;
     }
 }
 
-[part='actions'] {
+[part~='actions'] {
     min-height: #{sizable(rem(40px), rem(44px), rem(48px))};
     padding: pad-block(rem(8px)) pad-inline(rem(16px));
 }

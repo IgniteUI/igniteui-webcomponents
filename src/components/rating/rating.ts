@@ -16,17 +16,15 @@ import {
   endKey,
   homeKey,
 } from '#internals/controllers/key-bindings.js';
-import {
-  addSlotController,
-  type InferSlotNames,
-  type SlotChangeCallbackParameters,
-  setSlots,
-} from '#internals/controllers/slot.js';
+import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { coercedProperty } from '#internals/decorators/coerced-property.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
-import { FormAssociatedMixin } from '#internals/mixins/forms/associated.js';
+import {
+  FormAssociatedMixin,
+  reflectReadOnly,
+} from '#internals/mixins/forms/associated.js';
 import { FormValueNumberTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { isLTR, pointToFraction } from '#internals/utils/dom.js';
@@ -88,14 +86,14 @@ const Slots = setSlots('symbol', 'value-label');
  * @element igc-rating
  *
  * @slot symbol - Slot for projecting custom rating symbol elements. When used, the number of symbols determines the `max` value.
- * @slot value-label - Slot for custom content displayed alongside the rating value.
+ * @slot value-label - Renders content after the symbols, such as the value as text.
  *
- * @fires igcChange - Emitted when the value of the control changes.
- * @fires igcHover - Emitted when hover is enabled and the user mouses over a symbol of the rating.
+ * @fires igcChange - Emitted when the user changes the value.
+ * @fires igcHover - Emitted when the pointer moves to a new value over the symbols while `hoverPreview` is set.
  *
- * @csspart base - The main wrapper which holds all of the rating elements.
- * @csspart label - The label part.
- * @csspart value-label - The value label part.
+ * @csspart base - The main wrapper which holds the symbols and the value label.
+ * @csspart label - The label of the rating.
+ * @csspart value-label - The wrapper of the `value-label` slot.
  * @csspart symbols - A wrapper for all rating symbols.
  * @csspart symbol - The part of the encapsulated default symbol.
  * @csspart full - The part of the encapsulated full symbols.
@@ -106,14 +104,14 @@ const Slots = setSlots('symbol', 'value-label');
  * @cssproperty --symbol-empty-color - The color of the empty symbol.
  * @cssproperty --symbol-full-filter - The filter(s) applied to projected full symbols, other than icons, when the rating is disabled.
  * @cssproperty --symbol-empty-filter - The filter(s) applied to projected empty symbols, other than icons, when the rating is disabled.
+ *
+ * @cssstate ig-invalid - Set while the control shows its invalid state, that is while `invalid` returns `true`.
  */
 export default class IgcRatingComponent extends FormAssociatedMixin(
-  EventEmitterMixin<IgcRatingComponentEventMap, Constructor<LitElement>>(
-    LitElement
-  )
+  EventEmitterMixin<IgcRatingComponentEventMap>(LitElement)
 ) {
   public static readonly tagName = 'igc-rating';
-  public static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -138,10 +136,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   private _symbols: IgcRatingSymbolComponent[] = [];
 
-  @query('[part="symbols"]', true)
-  private _symbolsContainer?: HTMLElement;
+  @query('[part~="symbols"]', true)
+  private readonly _symbolsContainer!: HTMLElement;
 
-  @query('[part="base"]', true)
+  @query('[part~="base"]', true)
   private readonly _base!: HTMLElement;
 
   @state()
@@ -171,8 +169,8 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   /**
    * The maximum value for the rating.
    *
-   * If there are projected symbols, the maximum value will be resolved
-   * based on the number of symbols.
+   * With projected symbols, the maximum value is the number of symbols. A
+   * maximum below the value also lowers the value.
    *
    * @attr max
    * @default 5
@@ -185,7 +183,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
         : Math.max(0, asNumber(value)),
     onChange: ({ value, host }) => {
       if (value < host.value) {
-        host.value = value;
+        // A clamp of the rating's own value keeps it pristine.
+        host._writeFrom('normalize', () => {
+          host.value = value;
+        });
       }
     },
   })
@@ -196,6 +197,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    *
    * Valid values are in the interval between 0.001 and 1 inclusive.
    * The component clamps a value outside of the interval to the closest bound.
+   * In single selection mode, the step is always 1.
    *
    * @attr step
    * @default 1
@@ -215,10 +217,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   public label?: string;
 
   /**
-   * A format string which sets aria-valuetext. Instances of '{0}' will be replaced
-   * with the current value of the control and instances of '{1}' with the maximum value for the control.
+   * The format of the `aria-valuetext` of the rating. `{0}` stands for the
+   * value and `{1}` for the maximum value.
    *
-   * Important for screen-readers and useful for localization.
+   * Use it for screen readers and for localization.
    * @attr value-format
    */
   @property({ attribute: 'value-format' })
@@ -226,7 +228,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   /* @tsTwoWayProperty(true, "igcChange", "detail", false) */
   /**
-   * The value of the component
+   * The value of the rating, clamped between 0 and `max`.
    *
    * @attr value
    * @default 0
@@ -243,6 +245,20 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
     return this._formValue.value;
   }
 
+  /* blazorCSSuppress */
+  /**
+   * The default value of the control. A form reset restores the value to it.
+   * While the value is unchanged since the start or the last form reset, a
+   * new default also sets the value. The `value` attribute also sets it.
+   */
+  public override set defaultValue(value: number) {
+    super.defaultValue = value;
+  }
+
+  public override get defaultValue(): number {
+    return this._formValue.defaultValue;
+  }
+
   /**
    * Whether to show a preview of the value when hovering over the symbols.
    *
@@ -253,16 +269,20 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   public hoverPreview = false;
 
   /**
-   * Makes the control a readonly field.
+   * Whether the rating is read-only. A read-only rating shows its value but
+   * ignores user input.
    *
    * @attr readonly
+   * @reflect
    * @default false
    */
-  @property({ type: Boolean, reflect: true, attribute: 'readonly' })
+  @property({ type: Boolean, attribute: 'readonly' })
+  @coercedProperty(reflectReadOnly)
   public readOnly = false;
 
   /**
-   * Toggles single selection visual mode.
+   * Whether only the symbol at the value is full, instead of all symbols up
+   * to it. It also sets `step` to 1 and rounds the value up.
    *
    * @attr single
    * @default false
@@ -313,8 +333,10 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   }
 
   protected override firstUpdated(): void {
-    this._formValue.setValueAndFormState(clamp(this.value, 0, this.max));
-    this._pristine = true;
+    // The value can come before `max`, so the first update clamps it again.
+    this._writeFrom('normalize', () =>
+      this._formValue.setValueAndFormState(clamp(this.value, 0, this.max))
+    );
   }
 
   protected override updated(): void {
@@ -348,21 +370,17 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
     }
   }
 
-  private _handleSlotChange({
-    slot,
-  }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
-    if (slot === 'symbol') {
-      this._symbols = this._slots.getAssignedElements('symbol', {
-        selector: IgcRatingSymbolComponent.tagName,
-      });
+  private _handleSlotChange(): void {
+    this._symbols = this._slots.getAssignedElements('symbol', {
+      selector: IgcRatingSymbolComponent.tagName,
+    });
 
-      if (this._hasProjectedSymbols) {
-        this.max = this._symbols.length;
-      }
+    if (this._hasProjectedSymbols) {
+      this.max = this._symbols.length;
     }
   }
 
-  /** Focuses the slider, as a native range input label does. */
+  /** Focuses the rating, as a native range input label does. */
   protected override _handleLabelActivation(): void {
     this.focus();
   }
@@ -381,19 +399,18 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   //#region Private methods
 
   private _emitValueUpdate(next: number): void {
-    this._setTouchedState();
-
     const clamped = clamp(this._normalize(next), 0, this.max);
+
     if (clamped !== this.value) {
-      this.value = clamped;
-      this.emitEvent('igcChange', { detail: this.value });
+      this._commitValue(clamped, 'igcChange');
+    } else {
+      this._setTouchedState();
     }
   }
 
+  /** Only the pointer handlers of the symbols container call it. */
   private _calcNewValue(x: number): number {
-    const fraction = this._symbolsContainer
-      ? pointToFraction(this._symbolsContainer, x, isLTR(this))
-      : 0;
+    const fraction = pointToFraction(this._symbolsContainer, x, isLTR(this));
 
     return clamp(this._ceilToStep(this.max * fraction), this.step, this.max);
   }
@@ -419,8 +436,8 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
 
   private _updateProjectedSymbols(): void {
     const ltr = isLTR(this);
-    const partFull = '[part="symbol full"]';
-    const partEmpty = '[part="symbol empty"]';
+    const partFull = '[part~="symbol"][part~="full"]';
+    const partEmpty = '[part~="symbol"][part~="empty"]';
 
     for (const [i, symbol] of this._symbols.entries()) {
       const full = symbol.renderRoot.querySelector<HTMLElement>(partFull);
@@ -461,7 +478,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    * Increments the value of the control by `n` steps multiplied by the
    * step factor.
    */
-  public stepUp(n = 1): void {
+  public stepUp(n: number = 1): void {
     this.value = this._normalize(this.value + n * this.step);
   }
 
@@ -469,7 +486,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
    * Decrements the value of the control by `n` steps multiplied by
    * the step factor.
    */
-  public stepDown(n = 1): void {
+  public stepDown(n: number = 1): void {
     this.value = this._normalize(this.value - n * this.step);
   }
 
@@ -478,12 +495,14 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   public override focus(options?: FocusOptions): void {
     if (!this.disabled) {
       this._base?.focus(options);
+      deferFocus(this, options);
     }
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the rating. */
   public override blur(): void {
+    cancelDeferredFocus(this);
     this._base?.blur();
   }
 
@@ -516,6 +535,9 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
   protected override render() {
     const hoverActive = this.hoverPreview && this._isInteractive;
     const valueLabelHidden = !this._slots.hasAssignedNodes('value-label', true);
+    const hasProjectedSymbols = this._slots.hasAssignedElements('symbol', {
+      selector: IgcRatingSymbolComponent.tagName,
+    });
 
     return html`
       <label part="label" id="rating-label" ?hidden=${!this.label}
@@ -547,7 +569,7 @@ export default class IgcRatingComponent extends FormAssociatedMixin(
           @pointermove=${bindIf(hoverActive, this._handlePointerMove)}
         >
           <slot name="symbol">
-            ${this._hasProjectedSymbols ? nothing : this._renderSymbols()}
+            ${hasProjectedSymbols ? nothing : this._renderSymbols()}
           </slot>
         </div>
         <label part="value-label" ?hidden=${valueLabelHidden}>

@@ -16,12 +16,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import {
-  delay,
-  disableStoryControls,
-  renderInto,
-  storyStyles,
-} from './story.js';
+import { delay, renderInto, storyStyles } from './story.js';
 
 defineComponents(
   IgcAccordionComponent,
@@ -36,38 +31,14 @@ defineComponents(
 
 registerMaterialIcons('plus', 'minus', 'search');
 
-// region default
 const metadata: Meta<IgcAccordionComponent> = {
   title: 'Accordion',
   component: 'igc-accordion',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The Accordion is a container-based component that can house multiple expansion panels\nand offers keyboard navigation.',
-      },
-    },
-  },
-  argTypes: {
-    singleExpand: {
-      type: 'boolean',
-      description: 'Allows only one panel to be expanded at a time.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { singleExpand: false },
 };
 
 export default metadata;
 
-interface IgcAccordionArgs {
-  /** Allows only one panel to be expanded at a time. */
-  singleExpand: boolean;
-}
-type Story = StoryObj<IgcAccordionArgs>;
-
-// endregion
+type Story = StoryObj<IgcAccordionComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -120,6 +91,10 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: ['singleExpand'] satisfies (keyof IgcAccordionComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -282,7 +257,6 @@ const questionCount = (count: number): string =>
   `${count} ${count === 1 ? 'question' : 'questions'}`;
 
 export const Faq: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -379,7 +353,6 @@ export const Faq: Story = {
 };
 
 export const Checkout: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -704,7 +677,6 @@ const ratings = [
 ];
 
 export const Filters: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -984,7 +956,6 @@ interface OrderState {
 }
 
 export const OrderHistory: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

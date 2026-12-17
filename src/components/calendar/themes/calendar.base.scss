@@ -13,8 +13,8 @@
     letter-spacing: sizable(var(--ig-body-2-letter-spacing), var(--ig-body-2-letter-spacing), var(--ig-body-1-letter-spacing));
     text-transform: sizable(var(--ig-body-2-text-transform), var(--ig-body-2-text-transform), var(--ig-body-1-text-transform));
 
-    [part='days-view-container'] {
-        [part='navigation'],
+    [part~='days-view-container'] {
+        [part~='navigation'],
         igc-days-view {
             min-width: sizable(rem(290px), rem(314px), rem(360px));
         }
@@ -49,7 +49,7 @@
     }
 }
 
-[part='navigation'] {
+[part~='navigation'] {
     position: relative;
     display: flex;
     justify-content: space-between;
@@ -58,8 +58,8 @@
     user-select: none;
 }
 
-[part='months-navigation'],
-[part='years-navigation'],
+[part~='months-navigation'],
+[part~='years-navigation'],
 [part~='navigation-button'] {
     background: transparent;
     display: inline-flex;
@@ -82,16 +82,25 @@
     &[part~='vertical'] {
         transform: rotate(90deg);
     }
+
+    // At the edge of the year range.
+    &:disabled {
+        opacity: .38;
+        pointer-events: none;
+
+        @media (forced-colors: active) {
+            color: GrayText;
+        }
+    }
 }
 
-[part='navigation-buttons'] {
+[part~='navigation-buttons'] {
     display: flex;
     align-items: center;
 
 }
 
-:host-context([dir='rtl']),
-:host([dir='rtl']) {
+:host(:dir(rtl)) {
     [part~="navigation-button"] {
         transform: rotate(180deg);
 
@@ -104,7 +113,7 @@
 :host(igc-calendar[header-orientation='vertical']) {
     flex-direction: row;
 
-    [part='header'] {
+    [part~='header'] {
         width: rem(168px);
         min-width: rem(168px);
         justify-content: flex-start;
@@ -113,7 +122,7 @@
         border-end-end-radius: 0;
     }
 
-    [part='header-date'] {
+    [part~='header-date'] {
         flex-direction: column;
     }
 }
@@ -124,11 +133,11 @@
     gap: rem(4px);
 }
 
-[part='days-view-container'] {
+[part~='days-view-container'] {
     flex-grow: 1;
 }
 
-[part='header'] {
+[part~='header'] {
     border-radius: inherit;
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
@@ -154,12 +163,12 @@
     flex-direction: column;
 }
 
-[part='header-date'],
-[part='header-title'] {
+[part~='header-date'],
+[part~='header-title'] {
     margin: 0;
 }
 
-[part='header-date'] {
+[part~='header-date'] {
     display: flex;
     white-space: pre-wrap;
 }

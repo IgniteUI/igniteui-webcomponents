@@ -8,7 +8,7 @@
 
 ## Core Philosophy
 
-**Measure. Do not estimate by eye.** The goal is design fidelity (does this match the Figma spec?), not visual regression (did this change since last week?). Screenshots show the general appearance. `playwright_browser_evaluate` gives the numbers. Use the numbers to make corrections.
+**Measure. Do not estimate by eye.** The goal is design fidelity (does this match the Figma spec?), not visual regression (did this change since last week?). Screenshots show the general appearance. `browser_evaluate` gives the numbers. Use the numbers to make corrections.
 
 **The Web Components difference:** almost all of the elements that you measure are inside a shadow root. `document.querySelector('igc-card .title')` returns `null`. The element is not missing: the selector cannot cross the shadow boundary. Each snippet below is shadow-aware and includes the helpers that it uses. Use these snippets instead of ad-hoc selectors. A view that is a Lit component has its own shadow root, so use a `host >>> selector` path to get its content (for example, `app-dashboard >>> .kpi-card`).
 
@@ -17,23 +17,23 @@
 ## Phase 5 Tool Sequence
 
 ```
-1.  playwright_browser_navigate       → open the app at the target route
-2.  playwright_browser_console_messages → catch startup/registration errors
-3.  playwright_browser_resize          → match the Figma artboard dimensions
-4.  playwright_browser_navigate        → re-navigate after resize (required)
-5.  playwright_browser_evaluate        → registration + theme audit (fail fast)
-6.  playwright_browser_take_screenshot → capture the full viewport
+1.  browser_navigate       → open the app at the target route
+2.  browser_console_messages → catch startup/registration errors
+3.  browser_resize          → match the Figma artboard dimensions
+4.  browser_navigate        → re-navigate after resize (required)
+5.  browser_evaluate        → registration + theme audit (fail fast)
+6.  browser_take_screenshot → capture the full viewport
 7.  [Visual comparison]                → against the Phase 1c reference, section by section
-8.  playwright_browser_evaluate        → measure EVERY section in the Phase 1g Table B (Layout Surfaces)
+8.  browser_evaluate        → measure EVERY section in the Phase 1g Table B (Layout Surfaces)
 9.  [Surfaces audit]                   → assert background, radius, padding, border
 10. [Action controls audit]            → count and name every control, shadow roots included
 11. [Input variant audit]              → check `outlined` against the Phase 1d variant
 12. [Classify mismatches]              → severity table
 13. [Apply fixes]                      → edit source files
-14. playwright_browser_navigate        → reload after fixes
+14. browser_navigate        → reload after fixes
 15. Repeat 6–14 until the exit condition below is met (only Cosmetic and Accepted items left)
 16. Do NOT advance to the next artboard until then
-17. playwright_browser_snapshot        → accessibility check for this view (once per artboard)
+17. browser_snapshot        → accessibility check for this view (once per artboard)
 ```
 
 ---
@@ -42,24 +42,24 @@
 
 ### 1. Viewport reset after resize
 
-After `playwright_browser_resize`, the browser can navigate to `about:blank`. Then the next screenshots and measurements come back empty.
+After `browser_resize`, the browser can navigate to `about:blank`. Then the next screenshots and measurements come back empty.
 
 ```
-playwright_browser_resize({ width: 1440, height: 900 })
-playwright_browser_navigate({ url: "http://localhost:5173/dashboard" })
+browser_resize({ width: 1440, height: 900 })
+browser_navigate({ url: "http://localhost:5173/dashboard" })
 // NOW safe to screenshot and measure
 ```
 
-### 2. `playwright_browser_evaluate` uses `function`, not `script`
+### 2. `browser_evaluate` uses `function`, not `script`
 
 If you pass `script`, the call fails with *"Invalid input: expected string, received undefined"*.
 
 ```
 // WRONG
-playwright_browser_evaluate({ script: "return document.title;" })
+browser_evaluate({ script: "return document.title;" })
 
 // CORRECT
-playwright_browser_evaluate({ function: "() => document.title" })
+browser_evaluate({ function: "() => document.title" })
 ```
 
 ### 3. Measuring before the components have upgraded
@@ -67,7 +67,7 @@ playwright_browser_evaluate({ function: "() => document.title" })
 Custom elements upgrade asynchronously, and Lit renders on a microtask. If you measure too early, you get pre-upgrade box metrics (frequently `height: 0`). Wait for the registered elements to render. The snippet waits only for tags that are already defined, for a maximum of 3 seconds. Thus an unregistered tag cannot block the snippet. The snippet returns unregistered tags in `undefinedTags`:
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "async () => { const deepQueryAll = (sel, root = document) => { const out = []; const walk = (node) => { out.push(...node.querySelectorAll(sel)); node.querySelectorAll('*').forEach(el => el.shadowRoot && walk(el.shadowRoot)); }; walk(root); return out; }; const els = deepQueryAll('*').filter(e => e.tagName.startsWith('IGC-')); const tags = [...new Set(els.map(e => e.tagName.toLowerCase()))]; const undefinedTags = tags.filter(t => !customElements.get(t)); const timeout = new Promise(r => setTimeout(r, 3000)); await Promise.race([Promise.all(els.filter(e => customElements.get(e.tagName.toLowerCase())).map(e => e.updateComplete).filter(Boolean)), timeout]); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return { upgraded: tags.length - undefinedTags.length, undefinedTags }; }"
 })
 ```
@@ -79,8 +79,8 @@ A missing `defineComponents(...)` call gives **no console error**. The tag rende
 ### 5. Dev server must be running
 
 ```
-playwright_browser_navigate({ url: "http://localhost:5173" })
-playwright_browser_console_messages()
+browser_navigate({ url: "http://localhost:5173" })
+browser_console_messages()
 ```
 
 `ERR_CONNECTION_REFUSED` or a blank page means that the Vite dev server is not running. Ask the user to run `npm start`. Check the port: the Vite default is **5173**.
@@ -122,7 +122,7 @@ All snippets use the `function` parameter.
 ### Registration + theme audit (run first, every page)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQueryAll = (sel, root = document) => { const out = []; const walk = (node) => { out.push(...node.querySelectorAll(sel)); node.querySelectorAll('*').forEach(el => el.shadowRoot && walk(el.shadowRoot)); }; walk(root); return out; }; const tags = [...new Set(deepQueryAll('*').map(e => e.tagName.toLowerCase()).filter(t => t.startsWith('igc-')))]; const undefinedTags = tags.filter(t => !customElements.get(t)); const s = getComputedStyle(document.documentElement); return { tags, undefinedTags, theme: s.getPropertyValue('--ig-theme').trim(), variant: s.getPropertyValue('--ig-theme-variant').trim(), primary500: s.getPropertyValue('--ig-primary-500').trim(), surface500: s.getPropertyValue('--ig-surface-500').trim(), fontFamily: s.getPropertyValue('--ig-font-family').trim() }; }"
 })
 ```
@@ -132,7 +132,7 @@ Assert that `undefinedTags` is empty. Assert that `theme` and `variant` match th
 ### Measure a single element (shadow-aware)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQuery = (path, root = document) => path.split('>>>').map(s => s.trim()).reduce((n, sel) => n && (n.shadowRoot || n).querySelector(sel), root); const el = deepQuery('<YOUR_SELECTOR_PATH>'); if (!el) return { error: 'element not found' }; const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return { fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, color: s.color, backgroundColor: s.backgroundColor, padding: s.padding, margin: s.margin, gap: s.gap, borderRadius: s.borderRadius, border: s.border, boxShadow: s.boxShadow, width: Math.round(r.width), height: Math.round(r.height), top: Math.round(r.top), left: Math.round(r.left) }; }"
 })
 ```
@@ -142,7 +142,7 @@ playwright_browser_evaluate({
 ### Surfaces audit (mandatory — every page, every Phase 1g surface)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const sections = { /* fill from the Phase 1g Table B */ sectionA: '.section-a', sectionB: '.section-b' }; const deepQuery = (path, root = document) => path.split('>>>').map(s => s.trim()).reduce((n, sel) => n && (n.shadowRoot || n).querySelector(sel), root); const out = {}; for (const [key, sel] of Object.entries(sections)) { const el = deepQuery(sel); if (!el) { out[key] = 'NOT FOUND'; continue; } const s = getComputedStyle(el); const r = el.getBoundingClientRect(); out[key] = { bg: s.backgroundColor, radius: s.borderRadius, padding: s.padding, border: s.border, shadow: s.boxShadow, w: Math.round(r.width), h: Math.round(r.height) }; } return out; }"
 })
 ```
@@ -157,7 +157,7 @@ playwright_browser_evaluate({
 ### Action controls audit (mandatory, every page)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const out = []; const walk = (root) => { root.querySelectorAll('igc-button, igc-icon-button, button, [role=button]').forEach(b => { if (b.tagName === 'BUTTON' && b.getRootNode().host?.matches('igc-button, igc-icon-button')) return; out.push((b.textContent || '').trim().replace(/\\s+/g, ' ') || b.getAttribute('aria-label') || b.getAttribute('name') || '(unlabeled)'); }); root.querySelectorAll('*').forEach(el => el.shadowRoot && walk(el.shadowRoot)); }; walk(document); return { count: out.length, controls: out }; }"
 })
 ```
@@ -167,17 +167,17 @@ Compare the result with the Phase 1d inventory. If a control is not in the desig
 ### Input variant audit (every page with form controls)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQueryAll = (sel, root = document) => { const out = []; const walk = (node) => { out.push(...node.querySelectorAll(sel)); node.querySelectorAll('*').forEach(el => el.shadowRoot && walk(el.shadowRoot)); }; walk(root); return out; }; const tags = ['igc-input','igc-textarea','igc-mask-input','igc-date-time-input','igc-file-input','igc-select','igc-combo','igc-date-picker','igc-date-range-picker']; const out = {}; tags.forEach(t => { const els = deepQueryAll(t); if (els.length) out[t] = { count: els.length, outlined: els.filter(e => e.hasAttribute('outlined')).length }; }); return out; }"
 })
 ```
 
-Compare the result with the variant that you detected in Phase 1d. If the design uses border-style inputs everywhere, every control should report `outlined === count`.
+Compare the result with the variant that you detected in Phase 1d. The result has one entry for each tag. If the design uses border-style inputs everywhere, `outlined` must equal `count` in every entry.
 
 ### Property-binding audit (collection-bound charts, grids, combos)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQueryAll = (sel, root = document) => { const out = []; const walk = (node) => { out.push(...node.querySelectorAll(sel)); node.querySelectorAll('*').forEach(el => el.shadowRoot && walk(el.shadowRoot)); }; walk(root); return out; }; const defs = [ ['igc-category-chart', 'dataSource', ['brushes', 'outlines']], ['igc-data-chart', 'dataSource', ['brushes', 'outlines']], ['igc-pie-chart', 'dataSource', ['brushes', 'outlines']], ['igc-financial-chart', 'dataSource', ['brushes', 'outlines']], ['igc-funnel-chart', 'dataSource', ['brushes', 'outlines']], ['igc-sparkline', 'dataSource', ['brush']], ['igc-treemap', 'dataSource', ['fillBrushes']], ['igc-grid', 'data', []], ['igc-grid-lite', 'data', []], ['igc-combo', 'data', []] ]; const out = {}; const assigned = (el, props) => props.filter(p => el[p] != null && el[p] !== ''); defs.forEach(([tag, dataProp, brushProps]) => { deepQueryAll(tag).forEach((el, i) => { const data = el[dataProp]; out[tag + '#' + i] = { dataLength: Array.isArray(data) ? data.length : null, brushes: brushProps.length ? assigned(el, brushProps) : 'n/a', height: Math.round(el.getBoundingClientRect().height) }; }); }); deepQueryAll('igc-doughnut-chart').forEach((el, i) => { const series = [...el.querySelectorAll('igc-ring-series')]; out['igc-doughnut-chart#' + i] = { series: series.map(s => ({ dataLength: Array.isArray(s.dataSource) ? s.dataSource.length : null, brushes: assigned(s, ['brushes', 'outlines']) })), height: Math.round(el.getBoundingClientRect().height) }; }); return out; }"
 })
 ```
@@ -189,7 +189,7 @@ Use this audit for the collection-bound host tags in the selected plan. Gauges a
 ### Measure the gap between two elements
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQuery = (path, root = document) => path.split('>>>').map(s => s.trim()).reduce((n, sel) => n && (n.shadowRoot || n).querySelector(sel), root); const a = deepQuery('<SELECTOR_A>'); const b = deepQuery('<SELECTOR_B>'); if (!a || !b) return { error: 'one or both elements not found' }; const ra = a.getBoundingClientRect(); const rb = b.getBoundingClientRect(); return { gapBetween: Math.round(rb.top - ra.bottom), aHeight: Math.round(ra.height), bTop: Math.round(rb.top) }; }"
 })
 ```
@@ -197,7 +197,7 @@ playwright_browser_evaluate({
 ### Measure typography scale
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQueryAll = (sel, root = document) => { const out = []; const walk = (node) => { out.push(...node.querySelectorAll(sel)); node.querySelectorAll('*').forEach(el => el.shadowRoot && walk(el.shadowRoot)); }; walk(root); return out; }; const sels = ['h1','h2','h3','p','.subtitle','.caption']; const out = {}; sels.forEach(sel => { const el = deepQueryAll(sel)[0]; if (el) { const s = getComputedStyle(el); out[sel] = { fontSize: s.fontSize, fontWeight: s.fontWeight, lineHeight: s.lineHeight, fontFamily: s.fontFamily }; } }); return out; }"
 })
 ```
@@ -205,7 +205,7 @@ playwright_browser_evaluate({
 ### Measure grid layout proportions
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQuery = (path, root = document) => path.split('>>>').map(s => s.trim()).reduce((n, sel) => n && (n.shadowRoot || n).querySelector(sel), root); const el = deepQuery('<LAYOUT_CONTAINER>'); if (!el) return { error: 'layout container not found' }; const s = getComputedStyle(el); return { display: s.display, gridTemplateColumns: s.gridTemplateColumns, gridTemplateRows: s.gridTemplateRows, gap: s.gap, width: Math.round(el.getBoundingClientRect().width) }; }"
 })
 ```
@@ -213,7 +213,7 @@ playwright_browser_evaluate({
 ### Inspect a component's parts (when a token override is not landing)
 
 ```
-playwright_browser_evaluate({
+browser_evaluate({
   function: "() => { const deepQuery = (path, root = document) => path.split('>>>').map(s => s.trim()).reduce((n, sel) => n && (n.shadowRoot || n).querySelector(sel), root); const host = deepQuery('<igc-tag>'); if (!host || !host.shadowRoot) return { error: 'host or shadow root not found' }; return [...host.shadowRoot.querySelectorAll('[part]')].map(el => ({ part: el.getAttribute('part'), bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })); }"
 })
 ```
@@ -299,7 +299,7 @@ FIX:      chart.brushes = ['#9DE772', '#6DB1FF'] assigned as a property after va
 
 ## Accessibility Snapshot Checks
 
-After `playwright_browser_snapshot()`, verify:
+After `browser_snapshot()`, verify:
 
 | Check                 | What to look for                                                        |
 | --------------------- | ------------------------------------------------------------------------ |
@@ -353,7 +353,7 @@ Fix the type style, not an internal class. Every type style is a set of `--ig-<s
 }
 ```
 
-If the text is part of a component, find its type style in the component's doc. Or use the typography-related design tokens of the component from `theming_get_component_design_tokens`. Or style the content that you put in its slots.
+If the text is part of a component, find its type style in the component's doc. Or use the typography-related design tokens of the component from `get_component_design_tokens`. Or style the content that you put in its slots.
 
 Inside a Lit view's shadow root, document CSS such as `.ig-typography h1` does not reach native headings. Apply the variables in the view's `static styles` yourself, for example `h1 { font-size: var(--ig-h1-font-size); font-weight: var(--ig-h1-font-weight); line-height: var(--ig-h1-line-height); }`.
 

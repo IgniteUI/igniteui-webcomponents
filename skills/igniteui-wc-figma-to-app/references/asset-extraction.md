@@ -57,7 +57,7 @@ Do **not** confuse these assets with component instances that Phase 1f mapped to
 
 ## Step 2 — Identify Image Nodes
 
-### Naming patterns to look for in `figma_get_metadata`
+### Naming patterns to look for in `get_metadata`
 
 | Naming pattern                                   | Likely asset type | Action                                    |
 | ------------------------------------------------ | ----------------- | ----------------------------------------- |
@@ -81,7 +81,7 @@ Large rectangles (width or height > 200px) at key layout positions (hero area, s
 
 ### Confirm with design context
 
-`figma_get_design_context` returns the reference code **plus a JSON block of download URLs for the assets it references**. Each entry confirms that the node is a real asset and gives a URL that you can download directly. Record these URLs. Tier 2 uses them, and they expire after a short time.
+`get_design_context` returns the reference code **plus a JSON block of download URLs for the assets it references**. Each entry confirms that the node is a real asset and gives a URL that you can download directly. Record these URLs. Tier 2 uses them, and they expire after a short time.
 
 ---
 
@@ -90,15 +90,15 @@ Large rectangles (width or height > 200px) at key layout positions (hero area, s
 ```
 Do you have BOTH the FILE_KEY and a FIGMA_TOKEN?
 ├─ YES → Tier 1 (REST API). Always the best.
-└─ NO  → Did figma_get_design_context return an asset URL for this node?
+└─ NO  → Did get_design_context return an asset URL for this node?
           (desktop server: http://localhost:3845/assets/…; remote server: short-lived https URLs)
           ├─ YES → Tier 2 (download that URL now).
           └─ NO  → Can you render the node on its own?
-                    ├─ YES → Tier 3 (figma_get_screenshot per node).
+                    ├─ YES → Tier 3 (get_screenshot per node).
                     └─ NO  → Tier 4 (CSS placeholder + TODO — last resort only).
 ```
 
-The remote server also has `figma_download_assets` (a maximum of 20 nodes for each call; it gives exports and original images). If this tool is in the tool list and you do not have a FIGMA_TOKEN, use it for Tier 2.
+The remote server also has `download_assets` (a maximum of 20 nodes for each call; it gives exports and original images). If this tool is in the tool list and you do not have a FIGMA_TOKEN, use it for Tier 2.
 
 **At the end of Phase 1h, if you used Tier 2 or Tier 3 for any asset:**
 
@@ -175,7 +175,7 @@ done
 
 ### Tier 2 — Download the Design Context Asset URLs
 
-**Use when:** Tier 1 is not available, but `figma_get_design_context` returned asset URLs for the node.
+**Use when:** Tier 1 is not available, but `get_design_context` returned asset URLs for the node.
 
 ```bash
 curl -sL "<asset-url-from-design-context>" -o src/assets/images/hero-background.png
@@ -196,16 +196,16 @@ heroBg: '/assets/images/hero-background.png',
 
 ---
 
-### Tier 3 — `figma_get_screenshot` per Node
+### Tier 3 — `get_screenshot` per Node
 
 Specify the node the same way as in Phase 1 (`figma-exploration.md § Before the First Call`):
 
 ```
 // Remote server
-figma_get_screenshot({ fileKey: "<fileKey>", nodeId: "<nodeId>", maxDimension: 2048 })
+get_screenshot({ fileKey: "<fileKey>", nodeId: "<nodeId>", maxDimension: 2048 })
 // Desktop server: the node ID (check the image), or ask the user to select the layer
-figma_get_screenshot({ nodeId: "<nodeId>", maxDimension: 2048 })
-figma_get_screenshot({})
+get_screenshot({ nodeId: "<nodeId>", maxDimension: 2048 })
+get_screenshot({})
 ```
 
 If the response is a URL, download it directly into the assets directory, because the URL expires after a short time. If the image comes back inline, save it from the response. To get more detail, increase `maxDimension`.

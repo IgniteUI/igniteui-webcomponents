@@ -1,6 +1,5 @@
 @use 'sass:map';
 @use 'igniteui-theming' as *;
-@use 'view-transitions';
 
 @mixin theme($palette, $elevations, $typeface, $type-scale, $variant) {
     /* Two counters for integer and fractional parts */
@@ -17,12 +16,10 @@
     }
 
     :root {
-        --ig-theme: #{map.get($palette, '_meta', 'variant')};
-        --ig-theme-variant: #{$variant};
-        --ig-scrollbar-size: #{rem(16px)};
+        @include theme-markers(map.get($palette, '_meta', 'variant'), $variant);
     }
 
-    body[dir='rtl'] {
+    body:dir(rtl) {
         --ig-dir: -1;
     }
 
@@ -30,10 +27,10 @@
     @include elevations($elevations);
     @include typography(
         $font-family: $typeface,
-        $type-scale: $type-scale
+        $type-scale: $type-scale,
+        $allow-exclusion: true
     );
     @include sizing();
     @include spacing();
-    @include view-transitions.tile-manager();
 }
 

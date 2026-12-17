@@ -26,7 +26,7 @@ describe('Calendar day model', () => {
 
       expect(today.greaterThan(firstOfJan)).to.be.true;
       expect(firstOfJan.lessThan(today)).to.be.true;
-      expect(today.equalTo(new Date(Date.now())));
+      expect(today.equalTo(new Date(Date.now()))).to.be.true;
     });
 
     describe('Deltas', () => {
@@ -55,13 +55,13 @@ describe('Calendar day model', () => {
           leapFebruary
             .add('year', 1)
             .equalTo(new CalendarDay({ year: 2025, month: 1, date: 28 }))
-        );
+        ).to.be.true;
 
         expect(
           leapFebruary
             .add('year', -1)
             .equalTo(new CalendarDay({ year: 2023, month: 1, date: 28 }))
-        );
+        ).to.be.true;
       });
 
       it('quarters', () => {
@@ -116,7 +116,7 @@ describe('Calendar day model', () => {
           firstOfJan
             .add('day', -1)
             .equalTo(new CalendarDay({ year: 2023, month: 11, date: 31 }))
-        );
+        ).to.be.true;
       });
     });
 
@@ -156,8 +156,8 @@ describe('Calendar day model', () => {
         .to.be.false;
     });
 
-    it('agrees with the timestamp comparison for any two dates', () => {
-      fc.assert(
+    it('agrees with the timestamp comparison for any two dates', async () => {
+      await fc.assert(
         fc.property(fourDigitYearDate, fourDigitYearDate, (a, b) => {
           const day = CalendarDay.from(a);
 

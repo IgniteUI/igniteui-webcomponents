@@ -1,12 +1,13 @@
-# LLM Agent Skills
+# Contributor Skills
 
-Workflows for contributors to this repository. End-user skills live in [`skills/`](../../skills/).
+Step-by-step workflows for contributors to this repository. The end-user skills that ship with
+the package are in [`skills/`](../../skills/).
 
-- The rules live in the [Coding Guidelines](../../.github/CODING_GUIDELINES.md). A skill says in what
-  order to apply them. When a skill and the guidelines disagree, the guidelines win and the
-  skill needs a fix.
-- The behavior of a component lives in its `src/components/[name]/spec.md`. Read it before
-  you change the component, and update it in the same change.
+- The rules are in the [Coding Guidelines](../../.github/CODING_GUIDELINES.md). A skill gives
+  the order in which to apply them. When a skill and the guidelines disagree, the guidelines
+  win and the skill needs a fix.
+- The behavior of a component is in its `src/components/[name]/spec.md`. Read it before you
+  change the component, and update it in the same change.
 
 ## Available Skills
 
@@ -18,22 +19,21 @@ Workflows for contributors to this repository. End-user skills live in [`skills/
 | [review-component-pr](./review-component-pr/)         | Reviewing a component pull request         |
 | [skill-authoring](./skill-authoring/)                 | Writing or updating a skill                |
 
-Reference a skill by name: "Follow the create-new-component skill to add a progress-bar
-component."
+## How an Agent Finds a Skill
+
+- **Codex** reads `.agents/skills/`.
+- **Copilot** reads `.github/skills/`, which is a symbolic link to this directory.
+- **Claude Code** reads `.claude/skills/`, which is a symbolic link to this directory too. It
+  also shows each skill as a slash command, such as `/create-new-component`.
+- In a clone without symbolic links (Git for Windows with `core.symlinks=false`), both links
+  are plain files. Then Copilot and Claude Code use the Skills table of
+  [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md), which they load
+  through `AGENTS.md`.
+
+You can also name a skill in your prompt: "Follow the create-new-component skill to add a
+progress-bar component."
 
 ## Adding a Skill
 
-Skills use the
-[VS Code agent skills format](https://code.visualstudio.com/docs/copilot/customization/agent-skills):
-
-Follow the [skill-authoring](./skill-authoring/SKILL.md) skill for the frontmatter rules, the
-description format and the size budget. In short:
-
-1. Create `.agents/skills/[skill-name]/SKILL.md`. The directory name is kebab-case and
-   matches `name`.
-2. Add frontmatter with `license`, `name` and `description`. The description has
-   `WHEN TO USE:` and `WHEN NOT TO USE:` markers. Optional keys: `user-invocable`,
-   `argument-hint`, `compatibility`, `disable-model-invocation`, `metadata`.
-3. Link to the guidelines for rules. Do not copy them.
-4. Add the skill to the table above and to the Workflow section of
-   [`.agents/context/project.md`](../context/project.md).
+Follow the [skill-authoring](./skill-authoring/SKILL.md) skill. Its checklist names the tables
+that list a new skill.

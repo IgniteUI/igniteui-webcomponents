@@ -15,7 +15,7 @@ $theme: $material;
         color: var-get($theme, 'label-color-hover');
     }
 
-    [part='control checked']::after {
+    [part~='control']:where([part~='checked'])::after {
         background: var-get($theme, 'fill-color-hover');
         box-shadow: inset 0 0 0 rem(1px) var-get($theme, 'fill-color-hover');
     }
@@ -46,7 +46,7 @@ $theme: $material;
         stroke: var-get($theme, 'disabled-tick-color');
     }
 
-    [part='control checked'] {
+    [part~='control']:where([part~='checked']) {
         &::after {
             background: var-get($theme, 'disabled-fill-color');
         }

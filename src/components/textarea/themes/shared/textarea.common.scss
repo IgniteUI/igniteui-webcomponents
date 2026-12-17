@@ -41,6 +41,11 @@ $theme: $base;
     color: var-get($theme, 'idle-secondary-color');
 }
 
+[part~='filled'] [part~='label'],
+[part~='label']:has(+ [part~='filled']) {
+    color: var-get($theme, 'filled-secondary-color');
+}
+
 textarea {
     background: transparent;
     color: var-get($theme, 'filled-text-color');
@@ -64,8 +69,8 @@ textarea {
 }
 
 :host([readonly]) {
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         color: var-get($theme, 'disabled-text-color');
     }
 }
@@ -118,8 +123,8 @@ textarea {
 :host([disabled]) {
     color: var-get($theme, 'disabled-text-color');
 
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         color: var-get($theme, 'disabled-text-color');
         background: inherit;
     }

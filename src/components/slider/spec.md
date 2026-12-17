@@ -25,6 +25,7 @@
     - [Events](#events)
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
+    - [CSS custom states](#css-custom-states)
   - [Test scenarios](#test-scenarios)
     - [Regular](#regular)
     - [Range](#range)
@@ -32,10 +33,15 @@
     - [Value resolution](#value-resolution)
     - [Range ARIA](#range-aria)
     - [Thumb label](#thumb-label)
+    - [Tick labels](#tick-labels)
     - [Form integration tests](#form-integration-tests)
     - [Default value](#default-value)
     - [External label association](#external-label-association)
     - [Host ARIA](#host-aria)
+    - [Focus](#focus)
+    - [Hidden ancestor](#hidden-ancestor)
+    - [Setting motion](#setting-motion)
+    - [Reduced motion](#reduced-motion)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -54,6 +60,20 @@
 |       5 | 2026-10-05 | Values in any order, nearest step, range defaults and value text, label in top layer |
 |       6 | 2026-10-06 | Tick labels inside the box and on one line, unset bounds                             |
 |       7 | 2026-10-06 | `focus()` and `blur()` move the focus to a thumb, the lower one in a range slider    |
+|       8 | 2026-10-21 | API descriptions aligned with the JSDoc.                                             |
+|       9 | 2026-10-29 | The base of the slider has no transition, so the slider hides at the same time as a hidden ancestor |
+|      10 | 2026-11-02 | A `focus()` call before the first render applies after the render                                   |
+|      11 | 2026-11-18 | A change of the user that fails validation shows the invalid styles at once |
+|      12 | 2026-11-25 | `name` updates its attribute at once |
+|      13 | 2026-11-25 | The `defaultValue` row has the JSDoc wording |
+|      14 | 2026-11-27 | Test scenarios mirror the `Default value` block; TOC lists every scenario heading |
+|      15 | 2026-12-02 | `lower` follows `lowerBound` as `upper` follows `upperBound`; `null` unsets a thumb value; a meeting thumb or a value that is not a number keeps a thumb unset |
+|      16 | 2026-12-08 | Escape hides the label also in the window of an iframe |
+|      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      18 | 2026-12-15 | The first render and a hydrated slider resolve the values against the projected labels |
+|      19 | 2026-12-15 | A change of `disabled` from code shows at once, on the slider and on the range slider; scenario 57 |
+|      20 | 2026-12-15 | With `prefers-reduced-motion: reduce`, the slider has no transitions of its own; scenarios 58-59 |
+|      21 | 2026-12-17 | The `External label association` suite takes the title of its scenario heading |
 
 ## Overview
 
@@ -140,9 +160,11 @@ The wiki page of the component carries no design hand-off link.
 #### Range slider
 
 `igc-range-slider` replaces `value` with `lower` and `upper`, and names its thumbs with `thumbLabelLower` and
-`thumbLabelUpper`. `lower` starts at `0`, clamped into the bounds. `upper` follows `upperBound` until it is set, and
-again after the `upper` attribute is removed, so the default range covers the whole scale. A key press or a drag
-sets only the thumb that moves.
+`thumbLabelUpper`. Until each value is set, `lower` follows `lowerBound` and `upper` follows `upperBound`, so the
+default range covers the whole scale. When a bound is off the steps, the unset value stays on the nearest step
+inside the bounds. The removal of the attribute, or a `null` value, unsets a value again. A value that is not a
+number changes nothing. A key press or a drag sets only the thumb that moves. When it meets an unset thumb, that
+thumb stays unset.
 Dragging the lower thumb past the upper one moves the focus to the upper thumb and continues the drag there. A
 `lower` above `upper` from code or markup swaps the two values, as a drag does.
 
@@ -206,8 +228,10 @@ The labels name only the primary ticks, so the secondary ticks have no label.
 restores it, clamped into the current range. It follows the disabled state of an ancestor fieldset and supports
 `setCustomValidity`, `checkValidity` and `reportValidity`. Its validation behavior follows the
 [form-associated elements specification](../validation-container/spec.md). `focus()` moves the focus to the thumb,
-so a failed submit and `reportValidity()` focus an invalid slider. A disabled slider does not take the focus.
-`igc-range-slider` is not form associated.
+so a failed submit and `reportValidity()` focus an invalid slider. A disabled slider does not take the focus. A
+`focus()` call before the first render applies after the render. A change of the user marks the slider touched before
+it validates, so a change that fails validation shows the invalid styles at once. `igc-range-slider` is not form
+associated.
 
 ### Localization
 
@@ -241,20 +265,20 @@ Shared by `igc-slider` and `igc-range-slider`:
 | --------------------- | ----------------------- | --------- | --------------------------------- | ------- | --------------------------------------------------------------- |
 | `min`                 | `min`                   | no        | `number`                          | `0`     | The start of the scale.                                          |
 | `max`                 | `max`                   | no        | `number`                          | `100`   | The end of the scale.                                            |
-| `lowerBound`          | `lower-bound`           | no        | `number`                          | `min`   | The lowest reachable value.                                      |
-| `upperBound`          | `upper-bound`           | no        | `number`                          | `max`   | The highest reachable value.                                     |
-| `step`                | `step`                  | no        | `number`                          | `1`     | The granularity; `0` makes the slider continuous.                |
-| `disabled`            | `disabled`              | yes       | `boolean`                         | `false` | Disables the interactions of the slider.                         |
-| `discreteTrack`       | `discrete-track`        | no        | `boolean`                         | `false` | Draws the steps on the track.                                    |
-| `hideTooltip`         | `hide-tooltip`          | no        | `boolean`                         | `false` | Hides the thumb tooltip.                                         |
+| `lowerBound`          | `lower-bound`           | no        | `number`                          | `min`   | The lower bound of the slider value. If not set, the `min` value is applied. |
+| `upperBound`          | `upper-bound`           | no        | `number`                          | `max`   | The upper bound of the slider value. If not set, the `max` value is applied. |
+| `step`                | `step`                  | no        | `number`                          | `1`     | The interval between two valid values, counted from `min`. `0` makes the slider continuous. |
+| `disabled`            | `disabled`              | yes       | `boolean`                         | `false` | Whether the slider is disabled. A disabled slider ignores user interaction. |
+| `discreteTrack`       | `discrete-track`        | no        | `boolean`                         | `false` | Whether the track shows the steps. It has no effect when `step` is 0. |
+| `hideTooltip`         | `hide-tooltip`          | no        | `boolean`                         | `false` | Whether the thumb tooltip is hidden.                             |
 | `primaryTicks`        | `primary-ticks`         | no        | `number`                          | `0`     | The number of primary ticks.                                     |
-| `secondaryTicks`      | `secondary-ticks`       | no        | `number`                          | `0`     | The number of secondary ticks between two primary ones.          |
-| `tickOrientation`     | `tick-orientation`      | no        | `"start" \| "end" \| "mirror"`    | `end`   | Where the ticks are drawn.                                       |
-| `hidePrimaryLabels`   | `hide-primary-labels`   | no        | `boolean`                         | `false` | Hides the labels of the primary ticks.                           |
-| `hideSecondaryLabels` | `hide-secondary-labels` | no        | `boolean`                         | `false` | Hides the labels of the secondary ticks.                         |
+| `secondaryTicks`      | `secondary-ticks`       | no        | `number`                          | `0`     | The number of secondary ticks between two primary ticks. Without primary ticks, it is the total number of ticks. |
+| `tickOrientation`     | `tick-orientation`      | no        | `"start" \| "end" \| "mirror"`    | `end`   | Where the ticks are drawn: before the track (`start`), after it (`end`), or on both sides (`mirror`). |
+| `hidePrimaryLabels`   | `hide-primary-labels`   | no        | `boolean`                         | `false` | Whether the labels of the primary ticks are hidden.              |
+| `hideSecondaryLabels` | `hide-secondary-labels` | no        | `boolean`                         | `false` | Whether the labels of the secondary ticks are hidden.            |
 | `tickLabelRotation`   | `tick-label-rotation`   | yes       | `0 \| 90 \| -90`                  | `0`     | The rotation of the tick labels in degrees.                      |
 | `locale`              | `locale`                | no        | `string`                          | `en`    | The locale used to format the values.                            |
-| `valueFormat`         | `value-format`          | no        | `string \| undefined`             | —       | The format string used for the values.                           |
+| `valueFormat`         | `value-format`          | no        | `string \| undefined`             | —       | String format used for the thumb and tick label values in the slider. The `{0}` placeholder holds the formatted number. |
 | `valueFormatOptions`  | —                       | —         | `Intl.NumberFormatOptions`        | —       | The number format options used for the values.                   |
 
 `igc-slider` adds:
@@ -264,7 +288,7 @@ Shared by `igc-slider` and `igc-range-slider`:
 | `value`        | `value`   | no        | `number`  | `0`     | The value of the component.                      |
 | `name`         | `name`    | yes       | `string`  | —       | The name submitted with the form data.           |
 | `invalid`      | `invalid` | no        | `boolean` | `false` | The invalid visual state of the component.       |
-| `defaultValue` | —         | —         | `number`  | —       | The value restored on a form reset.              |
+| `defaultValue` | —         | —         | `number`  | —       | The default value of the control. A form reset restores the value to it. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it. |
 
 It also exposes the `form`, `validity`, `validationMessage` and `willValidate` members of a form-associated
 element.
@@ -273,8 +297,8 @@ element.
 
 | Property          | Attribute           | Reflected | Type     | Default      | Description                             |
 | ----------------- | ------------------- | --------- | -------- | ------------ | --------------------------------------- |
-| `lower`           | `lower`             | no        | `number` | `0`          | The value of the lower thumb.           |
-| `upper`           | `upper`             | no        | `number` | `upperBound` | The value of the upper thumb.           |
+| `lower`           | `lower`             | no        | `number` | `lowerBound` | The current value of the lower thumb. Until it is set, it follows `lowerBound`, or the nearest step inside the bounds when `lowerBound` is off the steps. The removal of the attribute, or a `null` value, unsets it again. |
+| `upper`           | `upper`             | no        | `number` | `upperBound` | The current value of the upper thumb. Until it is set, it follows `upperBound`, or the nearest step inside the bounds when `upperBound` is off the steps. The removal of the attribute, or a `null` value, unsets it again. |
 | `thumbLabelLower` | `thumb-label-lower` | no        | `string` | —            | The accessible name of the lower thumb. |
 | `thumbLabelUpper` | `thumb-label-upper` | no        | `string` | —            | The accessible name of the upper thumb. |
 
@@ -318,8 +342,15 @@ thumb and the tick labels.
 | `tick-label-inner`  | The inner element of a tick label.              |
 | `thumbs`            | The container of the thumbs.                    |
 | `thumb`             | A thumb.                                        |
+| `focused`           | Added to the thumb part when the thumb has keyboard focus. |
 | `thumb-label`       | The tooltip of a thumb.                         |
 | `thumb-label-inner` | The inner element of a thumb tooltip.           |
+
+### CSS custom states
+
+| State        | Description                                                                            |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `ig-invalid` | Set while the control shows its invalid state, that is while `invalid` returns `true`. |
 
 ## Test scenarios
 
@@ -381,13 +412,17 @@ thumb and the tick labels.
 30. No events are emitted when the snapped value stays the same.
 31. A negative step keeps the previous step.
 32. Projected labels override `min`, `max` and `step`, and the values of the author come back when the labels go.
+    The first render and a hydrated slider resolve the value against the labels.
 33. A scale where `min` equals `max` renders, and a click keeps the value.
 34. The removal of the `lower-bound` or `upper-bound` attribute, or an `undefined` bound, makes the bound follow
     `min` or `max` again, and keeps the value.
 35. On the range slider, `lower`, `upper` and `max` apply in any order, a crossed pair swaps, a value as set that
-    changes nothing does not apply again, and `upper` follows `upperBound` until it is set and after the removal of
-    its attribute. A key press on the lower thumb keeps an unset `upper`. The removal of a bound attribute makes the
-    bound follow `min` or `max` again, and keeps the values.
+    changes nothing does not apply again, and a value that is not a number changes nothing. `lower` and `upper`
+    start on `lowerBound` and `upperBound`, and follow them until they are set and after the removal of their
+    attributes, a `null` or an `undefined` value. A key press on one thumb keeps the other one unset, also when the
+    two meet, and a drag sets the thumb that moves. The removal of a bound attribute makes the bound follow `min` or
+    `max` again, and keeps the values. The first render and a hydrated range slider resolve the values against the
+    labels.
 
 ### Range ARIA
 
@@ -403,7 +438,7 @@ thumb and the tick labels.
     the label of a thumb under the pointer (real mouse input). A disabled range slider hides the label of its focused
     thumb, and Escape hides the label without cancelling the key. Escape also hides a hovered label while the focus
     is elsewhere, past a parent that stops the key. The page listens for Escape only while a label shows, and a
-    removed slider hides its label.
+    removed slider hides its label. In the document of an iframe, Escape there hides the label.
 41. The label shows in the top layer, past a parent that clips its overflow and above a modal dialog that holds
     the slider. It stays centered above its thumb after a move, with the native and the fallback position
     strategies, in LTR and RTL. It hides while its thumb is scrolled out of view, with both position strategies.
@@ -425,7 +460,8 @@ thumb and the tick labels.
 46. The single-value slider is form associated and takes part in submission.
 47. A form reset restores the default value, including one set through `setAttribute()`, and clamps an
     out-of-range default.
-48. The control follows the disabled state of an ancestor, and fulfils custom constraints.
+48. The control follows the disabled state of an ancestor, and fulfils custom constraints. A key press that fails
+    validation shows the invalid styles at once.
 
 ### Default value
 
@@ -451,6 +487,31 @@ Generated by `runExternalLabelAssociationTests` for the single-value slider.
     removes the focus from either thumb. A disabled range slider does not take the focus.
 54. An invalid slider takes the focus on a failed submit and on `reportValidity()`.
 
+### Hidden ancestor
+
+55. The slider and the range slider hide at the same time as a hidden ancestor in each theme, at rest and after a focus
+    or a hover: no element transitions `visibility` or sets it to `visible`.
+56. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+    the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
+    that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
+    takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
+    `disabled` set does not cancel an earlier call on another element. The suite runs for the slider and the range
+    slider.
+
+### Setting motion
+
+Generated by `runSettingMotionTests` in the Material theme.
+
+57. A change of `disabled` from code starts no transitions, on the slider and on the range slider.
+
+### Reduced motion
+
+In the Material theme.
+
+58. Without reduced motion, the inactive track, the steps, a tick label, the thumb and the ripple of the thumb have
+    transitions.
+59. With `prefers-reduced-motion: reduce`, none of them has a transition.
+
 ### Not covered by the suite
 
 - `locale` is not covered on its own; the formatting tests run against `valueFormat` and `valueFormatOptions`.
@@ -458,6 +519,9 @@ Generated by `runExternalLabelAssociationTests` for the single-value slider.
 
 ## Assumptions and limitations
 
+- While a change of `disabled` from code shows at once, the slider turns off every transition in its shadow tree and on
+  its slotted elements with `!important`. A transition that the app sets with `::part()` or on slotted content does not
+  run in those frames either. The transitions turn on again in the first frame with no change from code.
 - The slider is horizontal; there is no vertical orientation.
 - `igc-range-slider` is not form associated and does not submit its values.
 - Projected `igc-slider-label` elements take over `min`, `max` and `step`, which cannot be set independently while

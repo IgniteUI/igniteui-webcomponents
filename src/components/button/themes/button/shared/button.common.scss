@@ -35,11 +35,13 @@ $outlined-theme: $material-outlined;
 /* stylelint-enable */
 
 [part~='base'] {
-    transition: all .15s ease-in-out;
+    transition-property: color, background, border-color, border-width, box-shadow;
+    transition-duration: .15s;
+    transition-timing-function: ease-in-out;
 
     ::slotted(igc-icon) {
         color: var-get($flat-theme, 'icon-color');
-        transition: all .15s ease-in-out;
+        transition: color .15s ease-in-out;
     }
 }
 
@@ -73,8 +75,8 @@ $outlined-theme: $material-outlined;
     }
 }
 
-:host(:not([disabled])[variant='flat']) [part='base focused'],
-:host(:not(:disabled)[variant='flat']) [part='base focused'] {
+:host(:not([disabled])[variant='flat']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='flat']) [part~='base']:where([part~='focused']) {
     color: var-get($flat-theme, 'focus-visible-foreground');
     background: var-get($flat-theme, 'focus-visible-background');
     border-color: var-get($flat-theme, 'focus-visible-border-color');
@@ -126,8 +128,8 @@ $outlined-theme: $material-outlined;
     }
 }
 
-:host(:not([disabled])[variant='outlined']) [part='base focused'],
-:host(:not(:disabled)[variant='outlined']) [part='base focused'] {
+:host(:not([disabled])[variant='outlined']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='outlined']) [part~='base']:where([part~='focused']) {
     color: var-get($outlined-theme, 'focus-visible-foreground');
     background: var-get($outlined-theme, 'focus-visible-background');
     border-color: var-get($outlined-theme, 'focus-visible-border-color');
@@ -178,8 +180,8 @@ $outlined-theme: $material-outlined;
     }
 }
 
-:host(:not([disabled])[variant='contained']) [part='base focused'],
-:host(:not(:disabled)[variant='contained']) [part='base focused'] {
+:host(:not([disabled])[variant='contained']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='contained']) [part~='base']:where([part~='focused']) {
     color: var-get($contained-theme, 'focus-visible-foreground');
     background: var-get($contained-theme, 'focus-visible-background');
     border-color: var-get($contained-theme, 'focus-visible-border-color');
@@ -230,8 +232,8 @@ $outlined-theme: $material-outlined;
     }
 }
 
-:host(:not([disabled])[variant='fab']) [part='base focused'],
-:host(:not(:disabled)[variant='fab']) [part='base focused'] {
+:host(:not([disabled])[variant='fab']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='fab']) [part~='base']:where([part~='focused']) {
     color: var-get($fab-theme, 'focus-visible-foreground');
     background: var-get($fab-theme, 'focus-visible-background');
     border-color: var-get($fab-theme, 'focus-visible-border-color');

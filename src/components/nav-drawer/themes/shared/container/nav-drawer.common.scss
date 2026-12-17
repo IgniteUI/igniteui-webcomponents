@@ -5,36 +5,36 @@ $theme: $material;
 $background: var-get($theme, 'background') !default;
 
 :host {
-    [part='base'],
-    [part='mini'] {
+    [part~='base'],
+    [part~='mini']:where(:not([part~='hidden'])) {
         background: $background;
         border-color: var-get($theme, 'border-color');
     }
 
-    [part='base']::backdrop {
+    [part~='base']::backdrop {
         background: var-get($overlay-material, 'background-color');
     }
 }
 
 :host(:is([position='start'], [position='end'])) {
-    [part='base'],
-    [part='mini'] {
+    [part~='base'],
+    [part~='mini']:where(:not([part~='hidden'])) {
         border-inline-color: var-get($theme, 'border-color');
     }
 
-    [part='mini'] {
+    [part~='mini']:where(:not([part~='hidden'])) {
         box-shadow: var-get($theme, 'elevation');
     }
 }
 
 :host(:is([position='top'], [position='bottom'])) {
-    [part='base'] {
+    [part~='base'] {
         border-block-color: var-get($theme, 'border-color');
     }
 }
 
 :host(:not([position='relative'])) {
-    [part='base']:open {
+    [part~='base'] {
         box-shadow: var-get($theme, 'elevation');
     }
 }

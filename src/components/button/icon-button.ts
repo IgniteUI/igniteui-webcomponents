@@ -1,11 +1,13 @@
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { blazorInclude } from '#internals/decorators/blazorInclude.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { all } from '#themes/button/themes/icon-button/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcIconComponent from '../icon/icon.js';
 import {
   registerIcon as registerIcon_impl,
@@ -27,15 +29,14 @@ import { styles as shared } from './themes/icon-button/shared/icon-button.common
  *
  * @element igc-icon-button
  *
- * @slot - Optional label rendered alongside the icon, useful for
- *   accessibility or augmented layouts.
+ * @slot - Renders content after the icon, such as text or a ripple.
  *
- * @csspart base - The wrapping element of the icon button.
+ * @csspart base - The native button or anchor element.
  * @csspart icon - The icon element of the icon button.
  */
 export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
   public static readonly tagName = 'igc-icon-button';
-  protected static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -58,7 +59,8 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
   public collection?: string;
 
   /**
-   * Determines whether the icon should be mirrored in right-to-left contexts.
+   * Whether the icon is flipped horizontally. Use it for a directional icon
+   * in a right-to-left layout.
    * @attr mirrored
    * @default false
    */
@@ -79,6 +81,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
   constructor() {
     super();
     addThemingController(this, all);
+    addChangeMotion(this, { settings: () => [this.disabled, this.variant] });
   }
 
   protected _renderContent() {
@@ -100,7 +103,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
     `;
   }
 
-  /* c8 ignore next 8 */
+  /* c8 ignore next 8 -- Blazor only */
   @blazorInclude()
   protected async registerIcon(
     name: string,
@@ -110,7 +113,7 @@ export default class IgcIconButtonComponent extends IgcButtonBaseComponent {
     await registerIcon_impl(name, url, collection);
   }
 
-  /* c8 ignore next 8 */
+  /* c8 ignore next 8 -- Blazor only */
   @blazorInclude()
   protected registerIconFromText(
     name: string,

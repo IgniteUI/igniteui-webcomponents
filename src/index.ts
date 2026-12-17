@@ -15,12 +15,16 @@ export { default as IgcCarouselComponent } from './components/carousel/carousel.
 export { default as IgcCarouselIndicatorComponent } from './components/carousel/carousel-indicator.js';
 export { default as IgcCarouselSlideComponent } from './components/carousel/carousel-slide.js';
 export { default as IgcChatComponent } from './components/chat/chat.js';
+export { default as IgcColorPanelComponent } from './components/color-panel/color-panel.js';
 export { default as IgcColorPickerComponent } from './components/color-picker/color-picker.js';
+export { default as IgcColorSwatchComponent } from './components/color-panel/color-swatch.js';
+export { default as IgcColorSwatchGroupComponent } from './components/color-panel/color-swatch-group.js';
 export { default as IgcCheckboxComponent } from './components/checkbox/checkbox.js';
 export { default as IgcCircularProgressComponent } from './components/progress/circular-progress.js';
 export { default as IgcCircularGradientComponent } from './components/progress/circular-gradient.js';
 export { default as IgcChipComponent } from './components/chip/chip.js';
 export { default as IgcComboComponent } from './components/combo/combo.js';
+export { default as IgcCopyToClipboardComponent } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export { default as IgcDatePickerComponent } from './components/date-picker/date-picker.js';
 export { default as IgcDateRangePickerComponent } from './components/date-range-picker/date-range-picker.js';
 export { default as IgcDateTimeInputComponent } from './components/date-time-input/date-time-input.js';
@@ -54,6 +58,7 @@ export { default as IgcRatingComponent } from './components/rating/rating.js';
 export { default as IgcRatingSymbolComponent } from './components/rating/rating-symbol.js';
 export { default as IgcRippleComponent } from './components/ripple/ripple.js';
 export { default as IgcRangeSliderComponent } from './components/slider/range-slider.js';
+export { default as IgcSkeletonComponent } from './components/skeleton/skeleton.js';
 export { default as IgcSnackbarComponent } from './components/snackbar/snackbar.js';
 export { default as IgcSliderComponent } from './components/slider/slider.js';
 export { default as IgcSliderLabelComponent } from './components/slider/slider-label.js';
@@ -124,27 +129,37 @@ export {
   type ICarouselResourceStrings,
   type IChatResourceStrings,
   type IChipResourceStrings,
+  type IColorPickerResourceStrings,
   type IComboResourceStrings,
+  type ICopyToClipboardResourceStrings,
   type IDatePickerResourceStrings,
   type IDateRangePickerResourceStrings,
+  type IDialogResourceStrings,
   type IFileInputResourceStrings,
+  type ISpeechToTextResourceStrings,
+  type ISplitterResourceStrings,
+  type ITileResourceStrings,
+  type ITooltipResourceStrings,
   type ITreeResourceStrings,
   CalendarResourceStringsEN,
   CarouselResourceStringsEN,
   ChatResourceStringsEN,
   ChipResourceStringsEN,
+  ColorPickerResourceStringsEN,
   ComboResourceStringsEN,
+  CopyToClipboardResourceStringsEN,
   DatePickerResourceStringsEN,
   DateRangePickerResourceStringsEN,
+  DialogResourceStringsEN,
   FileInputResourceStringsEN,
+  SpeechToTextResourceStringsEN,
+  SplitterResourceStringsEN,
+  TileResourceStringsEN,
+  TooltipResourceStringsEN,
   TreeResourceStringsEN,
   registerI18n,
   setCurrentI18n,
 } from 'igniteui-i18n-core';
-export {
-  type ISpeechToTextResourceStrings,
-  SpeechToTextResourceStringsEN,
-} from './components/speech-to-text/i18n.js';
 
 // Event maps
 export type { IgcBannerComponentEventMap } from './components/banner/banner.js';
@@ -156,7 +171,9 @@ export type { IgcCheckboxComponentEventMap } from './components/checkbox/checkbo
 export type { IgcCheckboxComponentEventMap as IgcSwitchComponentEventMap } from './components/checkbox/checkbox-base.js';
 export type { IgcChipComponentEventMap } from './components/chip/chip.js';
 export type { IgcComboComponentEventMap } from './components/combo/types.js';
+export type { IgcColorPanelComponentEventMap } from './components/color-panel/color-panel.js';
 export type { IgcColorPickerComponentEventMap } from './components/color-picker/color-picker.js';
+export type { IgcCopyToClipboardComponentEventMap } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export type { IgcDatePickerComponentEventMap } from './components/date-picker/date-picker.js';
 export type { IgcDateRangePickerComponentEventMap } from './components/date-range-picker/date-range-picker.js';
 export type { IgcDateTimeInputComponentEventMap } from './components/date-time-input/date-time-input.js';
@@ -176,6 +193,7 @@ export type { IgcRangeSliderComponentEventMap } from './components/slider/range-
 export type { IgcSnackbarComponentEventMap } from './components/snackbar/snackbar.js';
 export type { IgcSplitterComponentEventMap } from './components/splitter/splitter.js';
 export type { IgcStepperComponentEventMap } from './components/stepper/common/types.js';
+export type { IgcTabComponentEventMap } from './components/tabs/tab.js';
 export type { IgcTabsComponentEventMap } from './components/tabs/tabs.js';
 export type { IgcTextareaComponentEventMap } from './components/textarea/textarea.js';
 export type { IgcTileComponentEventMap } from './components/tile-manager/tile.js';
@@ -194,11 +212,14 @@ export type {
 } from './components/calendar/types.js';
 export { DateRangeType } from './components/calendar/types.js';
 export type { IgcCheckboxChangeEventArgs } from './components/checkbox/checkbox-base.js';
+export type { IgcCopyToClipboardEventArgs } from './components/copy-to-clipboard/copy-to-clipboard.js';
 export { DatePart } from './components/date-time-input/date-part.js';
 export type { DatePartDeltas } from './components/date-time-input/date-part.js';
 export type {
   CustomDateRange,
   DateRangeValue,
+  IgcSelectedRangeChangeEventArgs,
+  PredefinedRangeKey,
 } from './components/date-range-picker/date-range-picker.js';
 export type { PopoverPlacement } from './components/popover/popover.js';
 export type { IgcRadioChangeEventArgs } from './components/radio/radio.js';
@@ -214,11 +235,18 @@ export type {
 } from './components/stepper/common/types.js';
 export type { IgcTreeSelectionEventArgs } from './components/tree/tree.common.js';
 export type {
+  ComboCloseTrigger,
+  ComboFilteringMode,
+  ComboGroupHeaderContext,
+  ComboGroupHeaderTemplate,
   ComboItemTemplate,
+  ComboSelectionCommit,
   ComboTemplateProps,
   FilteringOptions,
   GroupingDirection,
   IgcComboChangeEventArgs,
+  IgcComboClosingEventArgs,
+  IgcComboSearchInputEventArgs,
 } from './components/combo/types.js';
 export type {
   IconMeta,
@@ -227,11 +255,16 @@ export type {
 export type * from './components/chat/types.js';
 export type * from './components/speech-to-text/types.js';
 export type {
+  QrCodeCopyFormat,
+  QrCodeCopyOptions,
   QrCodeExportFormat,
   QrCodeExportOptions,
+  QrCornerDotStyle,
   QrCornerSquareStyle,
   QrDotStyle,
   QrErrorCorrectionLevel,
+  QrGradient,
+  QrLogoShape,
 } from './components/qr-code/types.js';
 
 // Internal exports for other packages

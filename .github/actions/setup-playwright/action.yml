@@ -1,28 +1,43 @@
 name: Set up Playwright
-description: Restores or installs the Playwright Chromium browser and its system dependencies. Run it after `npm ci`.
+description: Restores or installs the Playwright browsers and their system dependencies. Run it after `npm ci`.
+
+inputs:
+  browsers:
+    description: The browsers to install, separated by spaces. Chromium gets only its headless shell.
+    default: chromium
 
 runs:
   using: composite
   steps:
-    - name: Resolve the Playwright version
+    - name: Resolve the cache key
       id: playwright
       shell: bash
-      run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        version=$(node -p "require('playwright/package.json').version")
+        # The Chromium cache keeps the key that it had before the input.
+        suffix=$([ "$BROWSERS" = chromium ] || echo "-${BROWSERS// /-}")
+        echo "key=playwright-${RUNNER_OS}-${version}${suffix}" >> "$GITHUB_OUTPUT"
 
     - name: Restore the Playwright browsers
       id: playwright-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+        key: ${{ steps.playwright.outputs.key }}
 
     # The cache holds the browser binaries, but not the system libraries in the
     # image, so `install-deps` runs in both cases.
     - name: Install the Playwright browsers
       if: steps.playwright-cache.outputs.cache-hit != 'true'
       shell: bash
-      run: npx playwright install --with-deps --only-shell chromium
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: npx playwright install --with-deps --only-shell $BROWSERS
     - name: Install the Playwright system dependencies
       if: steps.playwright-cache.outputs.cache-hit == 'true'
       shell: bash
-      run: npx playwright install-deps chromium
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: npx playwright install-deps $BROWSERS

@@ -14,7 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -27,107 +27,14 @@ defineComponents(
 
 registerMaterialIcons('close', 'delete', 'keyboard');
 
-// region default
 const metadata: Meta<IgcDialogComponent> = {
   title: 'Dialog',
   component: 'igc-dialog',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A modal dialog component built on the native `<dialog>` element.\n\nThe dialog traps focus while open and blocks interaction with the rest\nof the page (modal semantics). It supports animated open/close\ntransitions, an optional backdrop overlay, and multiple content areas\nthrough named slots.\n\nThe component integrates with the\n[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API):\nan Ignite button or a native `<button>` with `command="--show"` / `"--hide"` / `"--toggle"`\nand `commandfor` pointing to this element will call the corresponding method\ndeclaratively without any JavaScript.',
-      },
-    },
-    actions: { handles: ['igcClosing', 'igcClosed'] },
-  },
-  argTypes: {
-    keepOpenOnEscape: {
-      type: 'boolean',
-      description:
-        'When set, pressing the `Escape` key will not close the dialog.\n\nBy default the browser closes a modal dialog on `Escape`. Enable this\noption when the dialog guards unsaved work and should require an explicit\nuser action to dismiss.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    closeOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'When set, clicking on the backdrop area outside the dialog surface\nwill close it (emitting close events).\n\nHas no effect when the dialog is not yet open.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideDefaultAction: {
-      type: 'boolean',
-      description:
-        'When set, the built-in "OK" close button in the footer is not rendered.\n\nHas no effect when content is projected into the `footer` slot, since\nthe slot content replaces the default button entirely.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description:
-        'Whether the dialog is open.\n\nSetting this property programmatically will open or close the dialog\nwithout animation and without emitting close events.\nPrefer the `show()`, `hide()`, and `toggle()` methods for animated\ntransitions.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    title: {
-      type: 'string',
-      description:
-        'The title displayed in the dialog header.\n\nOverridden by any content projected into the `title` slot.',
-      control: 'text',
-    },
-  },
-  args: {
-    keepOpenOnEscape: false,
-    closeOnOutsideClick: false,
-    hideDefaultAction: false,
-    open: false,
-  },
 };
 
 export default metadata;
 
-interface IgcDialogArgs {
-  /**
-   * When set, pressing the `Escape` key will not close the dialog.
-   *
-   * By default the browser closes a modal dialog on `Escape`. Enable this
-   * option when the dialog guards unsaved work and should require an explicit
-   * user action to dismiss.
-   */
-  keepOpenOnEscape: boolean;
-  /**
-   * When set, clicking on the backdrop area outside the dialog surface
-   * will close it (emitting close events).
-   *
-   * Has no effect when the dialog is not yet open.
-   */
-  closeOnOutsideClick: boolean;
-  /**
-   * When set, the built-in "OK" close button in the footer is not rendered.
-   *
-   * Has no effect when content is projected into the `footer` slot, since
-   * the slot content replaces the default button entirely.
-   */
-  hideDefaultAction: boolean;
-  /**
-   * Whether the dialog is open.
-   *
-   * Setting this property programmatically will open or close the dialog
-   * without animation and without emitting close events.
-   * Prefer the `show()`, `hide()`, and `toggle()` methods for animated
-   * transitions.
-   */
-  open: boolean;
-  /**
-   * The title displayed in the dialog header.
-   *
-   * Overridden by any content projected into the `title` slot.
-   */
-  title: string;
-}
-type Story = StoryObj<IgcDialogArgs>;
-
-// endregion
+type Story = StoryObj<IgcDialogComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -252,6 +159,17 @@ const styles = html`
 export const Default: Story = {
   args: { title: 'Export started' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'keepOpenOnEscape',
+        'closeOnOutsideClick',
+        'hideDefaultAction',
+        'open',
+        'title',
+        'locale',
+      ] satisfies (keyof IgcDialogComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -275,7 +193,8 @@ export const Default: Story = {
       ?close-on-outside-click=${args.closeOnOutsideClick}
       ?hide-default-action=${args.hideDefaultAction}
       ?open=${args.open}
-      title=${ifDefined(args.title)}
+      title=${args.title}
+      .locale=${orDefault(args.locale)}
     >
       <span slot="message">
         We send the report to ana.martins@example.com when it is ready. A large
@@ -300,7 +219,6 @@ const projects: Project[] = [
 ];
 
 export const DeleteProject: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -439,7 +357,6 @@ const countries = [
 ];
 
 export const ShippingAddress: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -619,7 +536,6 @@ export const ShippingAddress: Story = {
 };
 
 export const Terms: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -744,7 +660,6 @@ const shortcuts = [
 ];
 
 export const KeyboardShortcuts: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

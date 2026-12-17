@@ -10,7 +10,7 @@ $theme: $indigo;
     gap: rem(4px);
 }
 
-[part='base'] {
+[part~='base'] {
     gap: rem(8px);
 }
 

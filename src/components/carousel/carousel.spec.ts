@@ -7,7 +7,10 @@ import {
   waitUntil,
 } from '@open-wc/testing';
 
+import { registerI18n } from 'igniteui-i18n-core';
+import { CarouselResourceStringsBG } from 'igniteui-i18n-resources';
 import { type SinonFakeTimers, spy, stub, useFakeTimers } from 'sinon';
+import { internalsOf } from '#internals/controllers/internals.js';
 import {
   arrowLeft,
   arrowRight,
@@ -15,12 +18,23 @@ import {
   enterKey,
   homeKey,
   spaceBar,
+  tabKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  parseServerRendered,
+  readFirstUpdate,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import {
+  allowMotion,
   finishAnimationsFor,
   getAnimationsFor,
+  isMirrored,
+  isUnderPageLayer,
 } from '#internals/testing/helpers.spec.js';
+import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
@@ -84,6 +98,14 @@ describe('Carousel', () => {
     </igc-carousel>
   `;
 
+  function parseCarousel(children: string): IgcCarouselComponent {
+    return parseServerRendered(
+      IgcCarouselComponent.tagName,
+      children,
+      '<slot name="indicator"></slot><slot></slot>'
+    );
+  }
+
   let carousel: IgcCarouselComponent;
   let slides: IgcCarouselSlideComponent[];
   let carouselSlidesContainer: Element;
@@ -114,6 +136,33 @@ describe('Carousel', () => {
     it('passes the a11y audit', async () => {
       await expect(carousel).to.be.accessible();
       await expect(carousel).shadowDom.to.be.accessible();
+    });
+
+    it('paints the slides, the indicators and the navigation under an earlier page layer', () => {
+      expect(isUnderPageLayer(carousel, slides[0])).to.be.true;
+      expect(isUnderPageLayer(carousel, defaultIndicators[0])).to.be.true;
+      expect(isUnderPageLayer(carousel, nextButton)).to.be.true;
+    });
+
+    it('sets a role description on the carousel and not on the slides', () => {
+      expect(internalsOf(carousel)!.getARIA('ariaRoleDescription')).to.equal(
+        'carousel'
+      );
+
+      for (const slide of slides) {
+        expect(internalsOf(slide)!.getARIA('role')).to.equal('tabpanel');
+        expect(internalsOf(slide)!.getARIA('ariaRoleDescription')).to.be.null;
+      }
+    });
+
+    it('takes the role description from the strings of its locale', async () => {
+      registerI18n(CarouselResourceStringsBG, 'bg');
+      carousel.locale = 'bg';
+      await elementUpdated(carousel);
+
+      expect(internalsOf(carousel)!.getARIA('ariaRoleDescription')).to.equal(
+        CarouselResourceStringsBG.carousel_role_description
+      );
     });
 
     it('is correctly initialized with its default component state', () => {
@@ -207,6 +256,17 @@ describe('Carousel', () => {
           ignoreAttributes: ['type', 'variant', 'part', 'style'],
         }
       );
+    });
+
+    it('lets the native navigation buttons control the slides container', async () => {
+      const container = carousel.renderRoot.querySelector('[aria-live]');
+
+      for (const button of [prevButton, nextButton]) {
+        await elementUpdated(button);
+        expect(
+          button.renderRoot.querySelector('button')!.ariaControlsElements
+        ).to.eql([container]);
+      }
     });
 
     it('slide is correctly rendered both in active/inactive states', async () => {
@@ -360,6 +420,178 @@ describe('Carousel', () => {
 
       expect(carousel.total).to.equal(4);
       expect(carousel.current).to.equal(3);
+    });
+  });
+
+  describe('First render', () => {
+    function createHost({
+      slides = 3,
+      activeIndex = -1,
+      indicators = 0,
+    } = {}): IgcCarouselComponent {
+      const host = document.createElement(IgcCarouselComponent.tagName);
+
+      for (let i = 0; i < indicators; i++) {
+        host.append(
+          document.createElement(IgcCarouselIndicatorComponent.tagName)
+        );
+      }
+
+      for (let i = 0; i < slides; i++) {
+        const slide = document.createElement(IgcCarouselSlideComponent.tagName);
+        slide.active = i === activeIndex;
+        host.append(slide);
+      }
+
+      return host;
+    }
+
+    function getDefaultIndicators(
+      host: IgcCarouselComponent
+    ): IgcCarouselIndicatorComponent[] {
+      return Array.from(
+        host.renderRoot.querySelectorAll(IgcCarouselIndicatorComponent.tagName)
+      );
+    }
+
+    function getDisabledButtons(host: IgcCarouselComponent): boolean[] {
+      return Array.from(
+        host.renderRoot.querySelectorAll(IgcButtonComponent.tagName),
+        (button) => button.disabled
+      );
+    }
+
+    it('shows the authored active slide and its indicator', async () => {
+      const host = createHost({ activeIndex: 1 });
+
+      const state = await readFirstUpdate(host, () => ({
+        current: host.current,
+        slides: host.slides.map((slide) => slide.active),
+        indicators: getDefaultIndicators(host).map((dot) => dot.active),
+      }));
+
+      expect(state.current).to.equal(1);
+      expect(state.slides).to.eql([false, true, false]);
+      expect(state.indicators).to.eql([false, true, false]);
+    });
+
+    it('activates the first slide when none is active', async () => {
+      const host = createHost();
+
+      const slides = await readFirstUpdate(host, () =>
+        host.slides.map((slide) => slide.active)
+      );
+
+      expect(slides).to.eql([true, false, false]);
+    });
+
+    it('shows the label when the slides outnumber `maximumIndicatorsCount`', async () => {
+      const host = createHost();
+      host.maximumIndicatorsCount = 2;
+
+      const state = await readFirstUpdate(host, () => ({
+        label: host.renderRoot
+          .querySelector('[part~="label"]')
+          ?.textContent?.trim(),
+        indicators: getDefaultIndicators(host).length,
+      }));
+
+      expect(state.label).to.equal('1 of 3');
+      expect(state.indicators).to.equal(0);
+    });
+
+    it('disables both navigation buttons of a single slide with `disableLoop`', async () => {
+      const host = createHost({ slides: 1 });
+      host.disableLoop = true;
+
+      const disabled = await readFirstUpdate(host, () =>
+        getDisabledButtons(host)
+      );
+
+      expect(disabled).to.eql([true, true]);
+    });
+
+    it('disables the next button at an authored active last slide with `disableLoop`', async () => {
+      const host = createHost({ activeIndex: 2 });
+      host.disableLoop = true;
+
+      const disabled = await readFirstUpdate(host, () =>
+        getDisabledButtons(host)
+      );
+
+      expect(disabled).to.eql([false, true]);
+    });
+
+    it('renders no default indicators next to projected ones', async () => {
+      const host = createHost({ slides: 2, indicators: 2 });
+
+      const count = await readFirstUpdate(
+        host,
+        () => getDefaultIndicators(host).length
+      );
+
+      expect(count).to.equal(0);
+    });
+
+    it('gives the projected indicators their state before their first render', async () => {
+      const host = createHost({ slides: 2, indicators: 2, activeIndex: 1 });
+      const indicator = host.querySelectorAll(
+        IgcCarouselIndicatorComponent.tagName
+      )[1];
+
+      // The carousel sets the state of an indicator in its own `updated()`,
+      // which runs before the first update of the indicator.
+      let state: Record<string, unknown> | undefined;
+      const reader = {
+        hostUpdated: () => {
+          indicator.removeController(reader);
+          state = {
+            active: indicator.active,
+            index: indicator.index,
+            controls: indicator.getAttribute('aria-controls'),
+          };
+        },
+      };
+
+      indicator.addController(reader);
+      await fixture(host);
+
+      expect(state).to.eql({
+        active: true,
+        index: 1,
+        controls: host.slides[1].id,
+      });
+    });
+
+    it('activates the authored active slide after a hydrating first update', async () => {
+      const host = parseCarousel(
+        '<igc-carousel-slide></igc-carousel-slide><igc-carousel-slide active></igc-carousel-slide>'
+      );
+      await waitForHydration(host);
+
+      expect(host.current).to.equal(1);
+      expect(host.slides.map((slide) => slide.active)).to.eql([false, true]);
+      expect(getDefaultIndicators(host).map((dot) => dot.active)).to.eql([
+        false,
+        true,
+      ]);
+    });
+
+    it('reads the projected indicators after a hydrating first update', async () => {
+      const host = parseCarousel(
+        `${'<igc-carousel-indicator></igc-carousel-indicator>'.repeat(2)}<igc-carousel-slide></igc-carousel-slide><igc-carousel-slide active></igc-carousel-slide>`
+      );
+      await waitForHydration(host);
+
+      const projected = Array.from(
+        host.querySelectorAll(IgcCarouselIndicatorComponent.tagName)
+      );
+
+      expect(getDefaultIndicators(host)).to.be.empty;
+      expect(projected.map((indicator) => indicator.active)).to.eql([
+        false,
+        true,
+      ]);
     });
   });
 
@@ -1496,7 +1728,210 @@ describe('Carousel', () => {
     });
   });
 
+  describe('Layout and theming', () => {
+    const heightOf = (element: Element) =>
+      element.getBoundingClientRect().height;
+
+    const previousOf = (el: IgcCarouselComponent) =>
+      el.renderRoot.querySelector('[part="navigation previous"]')!;
+
+    const indicatorsOffset = (el: IgcCarouselComponent) => {
+      const box = el.getBoundingClientRect();
+      const indicators = el.renderRoot
+        .querySelector('[part~="indicators"]')!
+        .getBoundingClientRect();
+      return Math.round(
+        indicators.left + indicators.width / 2 - (box.left + box.width / 2)
+      );
+    };
+
+    it('mirrors the navigation and centers the indicators with `dir` on an ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="rtl" style="width: 400px">
+          ${createCarouselComponent()}
+        </div>`
+      );
+      const el = container.querySelector(IgcCarouselComponent.tagName)!;
+
+      expect(isMirrored(previousOf(el))).to.be.true;
+      expect(indicatorsOffset(el)).to.equal(0);
+
+      container.dir = 'ltr';
+      expect(isMirrored(previousOf(el))).to.be.false;
+      expect(indicatorsOffset(el)).to.equal(0);
+
+      el.dir = 'rtl';
+      expect(isMirrored(previousOf(el))).to.be.true;
+      expect(indicatorsOffset(el)).to.equal(0);
+    });
+
+    it('follows a nested `dir="ltr"` inside an RTL ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="rtl">
+          <div dir="ltr" style="width: 400px">${createCarouselComponent()}</div>
+        </div>`
+      );
+      const el = container.querySelector(IgcCarouselComponent.tagName)!;
+
+      expect(isMirrored(previousOf(el))).to.be.false;
+      expect(indicatorsOffset(el)).to.equal(0);
+    });
+
+    it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="auto" style="width: 400px">
+          שלום ${createCarouselComponent()}
+        </div>`
+      );
+      const el = container.querySelector(IgcCarouselComponent.tagName)!;
+
+      expect(isMirrored(previousOf(el))).to.be.true;
+      expect(indicatorsOffset(el)).to.equal(0);
+    });
+
+    it('takes the height of its tallest slide', async () => {
+      const el = await fixture<IgcCarouselComponent>(html`
+        <igc-carousel style="width: 400px">
+          <igc-carousel-slide><span>Short</span></igc-carousel-slide>
+          <igc-carousel-slide>
+            <div style="height: 500px"></div>
+          </igc-carousel-slide>
+        </igc-carousel>
+      `);
+
+      expect(heightOf(el)).to.equal(500);
+      expect(el.slides.map(heightOf)).to.eql([500, 500]);
+    });
+
+    it('keeps the height that its styles or its parent give', async () => {
+      const slides = html`
+        <igc-carousel-slide>
+          <div style="height: 500px"></div>
+        </igc-carousel-slide>
+        <igc-carousel-slide><span>Short</span></igc-carousel-slide>
+      `;
+
+      const el = await fixture<HTMLElement>(html`
+        <div style="width: 400px">
+          <igc-carousel style="height: 300px">${slides}</igc-carousel>
+          <igc-carousel style="max-height: 300px">${slides}</igc-carousel>
+          <div style="display: flex; flex-direction: column; height: 400px">
+            <div style="flex: none; height: 100px"></div>
+            <igc-carousel>${slides}</igc-carousel>
+          </div>
+        </div>
+      `);
+
+      for (const item of el.querySelectorAll(IgcCarouselComponent.tagName)) {
+        const box = item.getBoundingClientRect();
+        const indicators = item.renderRoot
+          .querySelector('[part~="indicators"]')!
+          .getBoundingClientRect();
+
+        expect(box.height).to.equal(300);
+        expect(item.slides.map(heightOf)).to.eql([300, 300]);
+        expect(indicators.bottom).to.be.at.most(box.bottom);
+      }
+    });
+
+    it('does not take the height of its images', async () => {
+      const square =
+        'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"/>';
+
+      // `height: auto` is what common CSS resets set. The `width` and
+      // `height` attributes are what image components of frameworks set.
+      const el = await fixture<IgcCarouselComponent>(html`
+        <igc-carousel style="width: 400px">
+          <igc-carousel-slide>
+            <img src=${square} alt="" />
+          </igc-carousel-slide>
+          <igc-carousel-slide>
+            <img src=${square} alt="" style="height: auto" />
+          </igc-carousel-slide>
+          <igc-carousel-slide>
+            <img src=${square} alt="" width="800" height="600" />
+          </igc-carousel-slide>
+          <igc-carousel-slide>
+            <img
+              src=${square}
+              alt=""
+              width="800"
+              height="600"
+              style="height: auto"
+            />
+          </igc-carousel-slide>
+        </igc-carousel>
+      `);
+      const images = Array.from(el.querySelectorAll('img'));
+      await Promise.all(images.map((image) => image.decode()));
+
+      const section = el.renderRoot.querySelector('section')!;
+      const { minHeight } = getComputedStyle(section);
+
+      expect(heightOf(el)).to.equal(Number.parseFloat(minHeight));
+      expect(images.map(heightOf)).to.eql(images.map(() => heightOf(el)));
+      // An inline image would add the descent of its line box.
+      expect(section.scrollHeight).to.equal(section.clientHeight);
+    });
+
+    it('does not take the width of its slides', async () => {
+      const el = await fixture<HTMLElement>(html`
+        <div style="display: inline-block">
+          <igc-carousel>
+            <igc-carousel-slide>
+              <div style="width: 1000px"></div>
+            </igc-carousel-slide>
+          </igc-carousel>
+        </div>
+      `);
+      const item = el.querySelector(IgcCarouselComponent.tagName)!;
+      const { minWidth } = getComputedStyle(
+        item.renderRoot.querySelector('section')!
+      );
+
+      expect(item.getBoundingClientRect().width).to.equal(
+        Number.parseFloat(minWidth)
+      );
+    });
+
+    it('passes the arrow colors of its theme to the navigation buttons', async () => {
+      const baseOf = (button: IgcButtonComponent) =>
+        getComputedStyle(button.renderRoot.querySelector('[part~="base"]')!);
+
+      carousel.style.setProperty(
+        '--ig-carousel-button-arrow-color',
+        'rgb(1, 2, 3)'
+      );
+      carousel.style.setProperty(
+        '--ig-carousel-button-disabled-arrow-color',
+        'rgb(4, 5, 6)'
+      );
+      carousel.style.setProperty(
+        '--ig-carousel-button-focus-arrow-color',
+        'rgb(7, 8, 9)'
+      );
+      carousel.disableLoop = true;
+      await elementUpdated(carousel);
+
+      expect(baseOf(nextButton).getPropertyValue('--icon-color')).to.equal(
+        'rgb(1, 2, 3)'
+      );
+      expect(
+        baseOf(prevButton).getPropertyValue('--disabled-icon-color')
+      ).to.equal('rgb(4, 5, 6)');
+
+      simulateKeyboard(nextButton, tabKey);
+      await elementUpdated(nextButton);
+
+      expect(baseOf(nextButton).getPropertyValue('--icon-color')).to.equal(
+        'rgb(7, 8, 9)'
+      );
+    });
+  });
+
   describe('Animations, labels and projected indicators', () => {
+    allowMotion();
+
     /** The keyframes of the animations the slide plays on its host. */
     function keyframesOf(slide: IgcCarouselSlideComponent) {
       return getAnimationsFor(slide).flatMap((animation) =>
@@ -1658,34 +2093,14 @@ describe('Carousel', () => {
       expect(eventSpy).calledOnce;
     });
 
-    it('should activate the selected slide when no slide is active yet', async () => {
-      const el = document.createElement(IgcCarouselComponent.tagName);
+    it('selects a slide once a hydrated carousel has updated', async () => {
+      const el = parseCarousel(
+        '<igc-carousel-slide></igc-carousel-slide>'.repeat(3)
+      );
 
-      for (const _ of [0, 1, 2]) {
-        el.appendChild(
-          document.createElement(IgcCarouselSlideComponent.tagName)
-        );
-      }
-
-      // `select` runs right after the first render, before the carousel
-      // activates its initial slide.
-      let hadActiveSlide = true;
-      let selected: Promise<boolean> | undefined;
-
-      el.addController({
-        hostUpdated() {
-          if (!selected) {
-            hadActiveSlide = el.slides.some((slide) => slide.active);
-            selected = el.select(1);
-          }
-        },
-      });
-
-      document.body.appendChild(el);
       await el.updateComplete;
 
-      expect(hadActiveSlide).to.be.false;
-      expect(await selected).to.be.true;
+      expect(await el.select(1)).to.be.true;
       expect(el.current).to.equal(1);
       expect(el.slides.map((slide) => slide.active)).to.eql([
         false,
@@ -1695,4 +2110,27 @@ describe('Carousel', () => {
       el.remove();
     });
   });
+
+  runHiddenAncestorTests(html`
+    <igc-carousel>
+      <igc-carousel-slide>One</igc-carousel-slide>
+      <igc-carousel-slide>Two</igc-carousel-slide>
+    </igc-carousel>
+  `);
+
+  runFocusBeforeRenderTests(
+    html`<igc-carousel>
+      <igc-carousel-slide>1</igc-carousel-slide>
+      <igc-carousel-slide>2</igc-carousel-slide>
+    </igc-carousel>`
+  );
+
+  // With `hide-navigation`, the indicators are the only focusable elements, and
+  // each one sets its tab index in its own first update.
+  runFocusBeforeRenderTests(
+    html`<igc-carousel hide-navigation>
+      <igc-carousel-slide>1</igc-carousel-slide>
+      <igc-carousel-slide>2</igc-carousel-slide>
+    </igc-carousel>`
+  );
 });

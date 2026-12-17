@@ -70,6 +70,6 @@ $theme: input-theme.$fluent;
     }
 }
 
-[part='actions'] {
+[part~='actions'] {
     min-height: #{sizable(rem(40px), rem(48px), rem(54px))};
 }

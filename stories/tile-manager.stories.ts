@@ -21,15 +21,16 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   focusAfterUpdate,
   plural,
   prefersReducedMotion,
+  initialsOf,
   readStored,
   renderInto,
   storyStyles,
   wholeDollars,
   writeStored,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -42,79 +43,14 @@ defineComponents(
   IgcTileManagerComponent
 );
 
-// region default
 const metadata: Meta<IgcTileManagerComponent> = {
   title: 'TileManager',
   component: 'igc-tile-manager',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The tile manager component enables the dynamic arrangement, resizing, and interaction of tiles.',
-      },
-    },
-  },
-  argTypes: {
-    resizeMode: {
-      type: { name: 'enum', value: ['none', 'hover', 'always'] },
-      description: 'The resize mode of the tiles. `none` turns resizing off.',
-      options: ['none', 'hover', 'always'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'none' } },
-    },
-    dragMode: {
-      type: { name: 'enum', value: ['none', 'tile-header', 'tile'] },
-      description:
-        'The drag mode of the tiles. `none` turns drag and drop off.',
-      options: ['none', 'tile-header', 'tile'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'none' } },
-    },
-    columnCount: {
-      type: 'number',
-      description:
-        'The number of columns. A value of 0 or less gives a responsive layout.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    minColumnWidth: {
-      type: 'string',
-      description: 'The minimum width of a column.',
-      control: 'text',
-    },
-    minRowHeight: {
-      type: 'string',
-      description: 'The minimum height of a row.',
-      control: 'text',
-    },
-    gap: {
-      type: 'string',
-      description: 'The gap between the tiles.',
-      control: 'text',
-    },
-  },
-  args: { resizeMode: 'none', dragMode: 'none', columnCount: 0 },
 };
 
 export default metadata;
 
-interface IgcTileManagerArgs {
-  /** The resize mode of the tiles. `none` turns resizing off. */
-  resizeMode: 'none' | 'hover' | 'always';
-  /** The drag mode of the tiles. `none` turns drag and drop off. */
-  dragMode: 'none' | 'tile-header' | 'tile';
-  /** The number of columns. A value of 0 or less gives a responsive layout. */
-  columnCount: number;
-  /** The minimum width of a column. */
-  minColumnWidth: string;
-  /** The minimum height of a row. */
-  minRowHeight: string;
-  /** The gap between the tiles. */
-  gap: string;
-}
-type Story = StoryObj<IgcTileManagerArgs>;
-
-// endregion
+type Story = StoryObj<IgcTileManagerComponent>;
 
 registerMaterialIcons(
   'adjust',
@@ -132,17 +68,6 @@ registerMaterialIcons(
 const styles = html`
   ${storyStyles}
   <style>
-    /* The content of a tile fills the space under the header. */
-    igc-tile::part(base) {
-      display: flex;
-      flex-direction: column;
-    }
-
-    igc-tile::part(content-container) {
-      flex: 1;
-      min-height: 0;
-    }
-
     .tm-kpi {
       display: grid;
       align-content: center;
@@ -265,6 +190,18 @@ export const Default: Story = {
     gap: '1rem',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'resizeMode',
+        'dragMode',
+        'columnCount',
+        'minColumnWidth',
+        'minRowHeight',
+        'gap',
+        'locale',
+      ] satisfies (keyof IgcTileManagerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -304,12 +241,13 @@ export const Default: Story = {
       }
     </style>
     <igc-tile-manager
-      .columnCount=${args.columnCount}
+      .columnCount=${orDefault(args.columnCount)}
       .minColumnWidth=${args.minColumnWidth}
       .minRowHeight=${args.minRowHeight}
       .gap=${args.gap}
       .dragMode=${args.dragMode}
       .resizeMode=${args.resizeMode}
+      .locale=${orDefault(args.locale)}
     >
       ${kpiTile('Revenue', '$12,480', 'up', '8% more than last Tuesday')}
       ${kpiTile('Orders', '184', 'up', '12 more than last Tuesday')}
@@ -443,7 +381,6 @@ const widgets: Record<WidgetId, Widget> = {
 const layoutKey = 'igc-story-tile-manager-layout';
 
 export const CustomizeLayout: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -623,7 +560,6 @@ export const CustomizeLayout: Story = {
 };
 
 export const WidgetGallery: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -768,7 +704,6 @@ const quarterTotals = [0, 1, 2, 3].map((quarter) =>
 const yearTotal = quarterTotals.reduce((sum, each) => sum + each);
 
 export const QuarterlyReport: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -1147,25 +1082,31 @@ function itemIcon({ pull, status }: BoardItem) {
       };
 }
 
-/** Runs `update` in a view transition, unless the user prefers less motion. */
+/**
+ * Runs `update` in a view transition of the `board` type, unless the user
+ * prefers less motion or the browser has no transition types. The style sheet
+ * of the story names the cards for this type.
+ */
 function withTransition(update: () => void): Promise<void> {
-  if (!('startViewTransition' in document) || prefersReducedMotion()) {
+  if (
+    !('types' in (globalThis.ViewTransition?.prototype ?? {})) ||
+    prefersReducedMotion()
+  ) {
     update();
     return Promise.resolve();
   }
 
-  const transition = document.startViewTransition(update);
+  const transition = document.startViewTransition({ update, types: ['board'] });
   transition.ready.catch(() => {});
   return transition.updateCallbackDone;
 }
 
 export const ProjectBoard: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'A project board in the style of GitHub Projects. Each status column is a tile with its own tile manager for its cards. Drag a card to change its place in its column, or drop it in another column to change its status. A manager swaps only its own tiles, so the story builds the move to another column from `igcTileDragStart`, `igcTileDragEnd` and the pointer position: a drop preview, which is also a tile, shows where the card goes. Drag the header of a column to move the column. Point at a column to show its resize handles. When a column is two columns wide, its cards go into two columns. Maximize a column to see more of its cards, or show it in full screen for a meeting. Dragging is a pointer action, so the menu of a card also moves it to the top or the bottom of its column, or to another status. Each card has a fixed `id`, so it keeps its view transition name, and a view transition moves it to the other column. The In progress column has a limit of three items. Its count and the drop preview change color when it has more.',
+          'A project board in the style of GitHub Projects. Each status column is a tile with its own tile manager for its cards. Drag a card to change its place in its column, or drop it in another column to change its status. A manager swaps only its own tiles, so the story builds the move to another column from `igcTileDragStart`, `igcTileDragEnd` and the pointer position: a drop preview, which is also a tile, shows where the card goes. Drag the header of a column to move the column. Point at a column to show its resize handles. When a column is two columns wide, its cards go into two columns. Maximize a column to see more of its cards, or show it in full screen for a meeting. Dragging is a pointer action, so the menu of a card also moves it to the top or the bottom of its column, or to another status. A tile manager names its tiles only for its own view transitions, so the story starts its transitions with the `board` type, and a `:active-view-transition-type(board)` rule names the cards from their fixed `id`. A view transition then moves a card to the other column. The In progress column has a limit of three items. Its count and the drop preview change color when it has more.',
       },
     },
   },
@@ -1184,6 +1125,7 @@ export const ProjectBoard: Story = {
       disableFullscreen: true,
     });
     placeholder.setAttribute('aria-hidden', 'true');
+    placeholder.style.setProperty('--card-name', 'card-placeholder');
 
     const itemOf = (tile: IgcTileComponent) =>
       items.find((each) => itemId(each) === tile.dataset.item);
@@ -1391,6 +1333,7 @@ export const ProjectBoard: Story = {
         <igc-tile
           id="tm-item-${itemId(item)}"
           class="tm-card"
+          style=${styleMap({ '--card-name': `card-${itemId(item)}` })}
           data-item=${itemId(item)}
           disable-maximize
           disable-fullscreen
@@ -1457,7 +1400,7 @@ export const ProjectBoard: Story = {
               <span class="tm-avatars">
                 ${item.assignees.map((id) => {
                   const { name, color } = people[id];
-                  const initials = name.replace(/\B\w+|\s/g, '');
+                  const initials = initialsOf(name);
 
                   return html`
                     <igc-avatar
@@ -1549,7 +1492,7 @@ export const ProjectBoard: Story = {
           --tm-column: color-mix(
             in srgb,
             var(--ig-gray-500) 10%,
-            var(--ig-surface-500)
+            var(--ig-surface-base)
           );
           --ig-tile-manager-background: transparent;
           --ig-tile-manager-tile-background: var(--tm-column);
@@ -1609,8 +1552,16 @@ export const ProjectBoard: Story = {
         }
 
         /* The cards have no resize handles, so less space is enough. */
-        .tm-cards::part(base) {
-          padding: 0.5rem;
+        .tm-cards {
+          --grid-padding: 0.5rem;
+        }
+
+        /*
+         * A manager names its tiles only for its own transitions. The board
+         * transitions name the cards by id, so a card moves to another column.
+         */
+        :root:active-view-transition-type(board) .tm-cards > igc-tile {
+          view-transition-name: var(--card-name);
         }
 
         /* The drop preview of a card from another column. */
@@ -1727,6 +1678,161 @@ export const ProjectBoard: Story = {
         }
       </style>
       <div ${story.mount}></div>
+    `;
+  },
+};
+
+// The doctype keeps the page of the other window in standards mode. An
+// `about:blank` page is in quirks mode, where the grid of the manager takes the
+// height of the page instead of growing with its tiles.
+const otherPage =
+  '<!doctype html><html lang="en"><head></head><body><main></main></body></html>';
+
+/**
+ * Gives the page of another window the theme and the styles of this page, as
+ * an application page loads its own theme.
+ */
+function copyPageStyles(doc: Document): void {
+  doc.head.replaceChildren(
+    ...Array.from(
+      document.querySelectorAll('link[rel="stylesheet"], style'),
+      (style) => style.cloneNode(true)
+    )
+  );
+}
+
+export const InAnotherWindow: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A tile manager that moves between this page, the document of an iframe and a popout, as a dashboard that opens a panel in a frame or in its own window. The manager renders in this page first, because only the window that loads the library defines its elements. In the other window, the manager adds its view transition rules to that document, so maximize, resize and drag animate there, and the drag and resize ghosts follow the pointer there. The other page copies the theme and the styles of this page, as an application page loads its own theme. When the popout closes, the manager moves back to this page.',
+      },
+    },
+  },
+  render: () => {
+    const manager = createRef<IgcTileManagerComponent>();
+    const page = createRef<HTMLElement>();
+    const frame = createRef<HTMLIFrameElement>();
+    const status = createRef<HTMLElement>();
+
+    const moveTo = (doc: Document | null, where: string) => {
+      const tiles = manager.value!;
+
+      if (doc) {
+        copyPageStyles(doc);
+        doc.querySelector('main')!.append(tiles);
+      } else {
+        page.value!.append(tiles);
+      }
+
+      page.value!.hidden = doc !== null;
+      status.value!.textContent = `The tile manager is in ${where}.`;
+    };
+
+    const openPopout = () => {
+      const popout = window.open(
+        '',
+        'tile-manager-popout',
+        'popup,width=900,height=600'
+      );
+
+      if (!popout) {
+        status.value!.textContent = 'The browser blocked the popout.';
+        return;
+      }
+
+      popout.document.write(otherPage);
+      popout.document.close();
+      moveTo(popout.document, 'the popout');
+      popout.addEventListener('pagehide', () => moveTo(null, 'this page'), {
+        once: true,
+      });
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .tm-frame-layout {
+          display: grid;
+          gap: 1rem;
+        }
+
+        /* The other page copies these rules, so its own width sets its columns. */
+        .tm-store {
+          --column-count: 1;
+        }
+
+        @media (min-width: 32rem) {
+          .tm-store {
+            --column-count: 2;
+          }
+        }
+
+        @media (min-width: 60rem) {
+          .tm-store {
+            --column-count: 4;
+          }
+        }
+
+        .tm-frame-layout iframe {
+          box-sizing: border-box;
+          width: 100%;
+          height: 28rem;
+          border: 1px dashed var(--ig-gray-500);
+          border-radius: 0.375rem;
+        }
+      </style>
+      <div class="tm-frame-layout">
+        <div class="tm-toolbar">
+          <h3>Store overview</h3>
+          <igc-button
+            variant="outlined"
+            @click=${() => moveTo(null, 'this page')}
+          >
+            This page
+          </igc-button>
+          <igc-button
+            variant="outlined"
+            @click=${() => moveTo(frame.value!.contentDocument, 'the iframe')}
+          >
+            The iframe
+          </igc-button>
+          <igc-button @click=${openPopout}>Open in a popout</igc-button>
+        </div>
+        <p ${ref(status)} role="status">The tile manager is in this page.</p>
+        <div ${ref(page)}>
+          <igc-tile-manager
+            ${ref(manager)}
+            class="tm-store"
+            drag-mode="tile-header"
+            resize-mode="hover"
+            min-row-height="8rem"
+            gap="1rem"
+          >
+            ${kpiTile('Revenue', '$12,480', 'up', '8% more than last Tuesday')}
+            ${kpiTile('Orders', '184', 'up', '12 more than last Tuesday')}
+            ${kpiTile('Conversion', '3.2%', 'down', '0.4 points lower')}
+            <igc-tile>
+              <h3 slot="title">Low stock</h3>
+              <ul class="tm-list">
+                <li>
+                  <span>Rain jacket, M</span><span class="muted">3 left</span>
+                </li>
+                <li>
+                  <span>Wool beanie, grey</span>
+                  <span class="muted">5 left</span>
+                </li>
+              </ul>
+            </igc-tile>
+          </igc-tile-manager>
+        </div>
+        <iframe
+          ${ref(frame)}
+          title="Embedded dashboard"
+          srcdoc=${otherPage}
+        ></iframe>
+      </div>
     `;
   },
 };

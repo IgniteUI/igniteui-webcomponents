@@ -257,7 +257,7 @@ $theme: $material;
     &:focus-within,
     &:active,
     &:hover {
-        [part='header'] {
+        [part~='header'] {
             background: var-get($theme, 'step-background');
         }
 

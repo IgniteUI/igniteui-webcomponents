@@ -26,12 +26,11 @@ $theme: $fluent;
 
     [part~='fill'] {
         stroke-linecap: round;
-        animation: 2s linear 0s infinite normal none running igc-indeterminate-circular-fluent
+        animation: calc(2s * var(--_motion-factor)) linear 0s infinite normal none running igc-indeterminate-circular-fluent;
     }
 }
 
-:host(:dir(rtl)),
-:host([dir='rtl']) {
+:host(:dir(rtl)) {
     [part~='svg'][part~='indeterminate'] [part~='fill'] {
         animation-name: igc-indeterminate-circular-fluent-rtl;
     }

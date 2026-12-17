@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 
 import {
   IgcButtonComponent,
@@ -9,111 +8,23 @@ import {
 } from 'igniteui-webcomponents';
 import {
   delay,
-  disableStoryControls,
   randomIntBetween,
   renderInto,
   storyStyles,
   wholeDollars,
+  orDefault,
 } from './story.js';
 
 defineComponents(IgcButtonComponent, IgcCircularProgressComponent);
 
-// region default
 const metadata: Meta<IgcCircularProgressComponent> = {
   title: 'CircularProgress',
   component: 'igc-circular-progress',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A circular progress indicator used to express unspecified wait time or display\nthe length of a process.',
-      },
-    },
-  },
-  argTypes: {
-    max: {
-      type: 'number',
-      description: 'Maximum value of the control.',
-      control: 'number',
-      table: { defaultValue: { summary: '100' } },
-    },
-    value: {
-      type: 'number',
-      description: 'The value of the control.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    variant: {
-      type: {
-        name: 'enum',
-        value: ['primary', 'info', 'success', 'warning', 'danger'],
-      },
-      description: 'The variant of the control.',
-      options: ['primary', 'info', 'success', 'warning', 'danger'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'primary' } },
-    },
-    animationDuration: {
-      type: 'number',
-      description: 'Animation duration in milliseconds.',
-      control: 'number',
-      table: { defaultValue: { summary: '500' } },
-    },
-    indeterminate: {
-      type: 'boolean',
-      description: 'The indeterminate state of the control.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideLabel: {
-      type: 'boolean',
-      description: 'Shows/hides the label of the control.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    labelFormat: {
-      type: 'string',
-      description:
-        'Format string for the default label of the control.\nPlaceholders:\n {0} - current value of the control.\n {1} - max value of the control.',
-      control: 'text',
-    },
-  },
-  args: {
-    max: 100,
-    value: 0,
-    variant: 'primary',
-    animationDuration: 500,
-    indeterminate: false,
-    hideLabel: false,
-  },
 };
 
 export default metadata;
 
-interface IgcCircularProgressArgs {
-  /** Maximum value of the control. */
-  max: number;
-  /** The value of the control. */
-  value: number;
-  /** The variant of the control. */
-  variant: 'primary' | 'info' | 'success' | 'warning' | 'danger';
-  /** Animation duration in milliseconds. */
-  animationDuration: number;
-  /** The indeterminate state of the control. */
-  indeterminate: boolean;
-  /** Shows/hides the label of the control. */
-  hideLabel: boolean;
-  /**
-   * Format string for the default label of the control.
-   * Placeholders:
-   *  {0} - current value of the control.
-   *  {1} - max value of the control.
-   */
-  labelFormat: string;
-}
-type Story = StoryObj<IgcCircularProgressArgs>;
-
-// endregion
+type Story = StoryObj<IgcCircularProgressComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -148,6 +59,18 @@ const styles = html`
 export const Default: Story = {
   args: { value: 60 },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'max',
+        'value',
+        'variant',
+        'animationDuration',
+        'indeterminate',
+        'hideLabel',
+        'labelFormat',
+      ] satisfies (keyof IgcCircularProgressComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -163,18 +86,18 @@ export const Default: Story = {
     animationDuration,
     indeterminate,
     labelFormat,
-  }: IgcCircularProgressArgs) => html`
+  }: IgcCircularProgressComponent) => html`
     ${styles}
     <div class="cp-row">
       <igc-circular-progress
         aria-labelledby="cp-default-label"
         ?indeterminate=${indeterminate}
         ?hide-label=${hideLabel}
-        value=${ifDefined(value)}
-        max=${ifDefined(max)}
-        animation-duration=${ifDefined(animationDuration)}
-        variant=${ifDefined(variant)}
-        label-format=${ifDefined(labelFormat)}
+        .value=${orDefault(value)}
+        .max=${orDefault(max)}
+        .animationDuration=${orDefault(animationDuration)}
+        .variant=${orDefault(variant)}
+        .labelFormat=${orDefault(labelFormat)}
       ></igc-circular-progress>
       <span id="cp-default-label">Syncing your photos</span>
     </div>
@@ -189,7 +112,6 @@ const courses = [
 ];
 
 export const Courses: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -293,7 +215,6 @@ export const Courses: Story = {
 };
 
 export const Refresh: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -409,7 +330,7 @@ export const Refresh: Story = {
           border-radius: 4px;
           background: color-mix(
             in srgb,
-            var(--ig-surface-500) 75%,
+            var(--ig-surface-base) 75%,
             transparent
           );
         }
@@ -462,7 +383,6 @@ const goals = [
 ];
 
 export const ActivityGoals: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

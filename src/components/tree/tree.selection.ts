@@ -1,3 +1,4 @@
+import { markUserChange } from '#internals/user-change.js';
 import { isEmpty, lastOf } from '#internals/utils/arrays.js';
 import type IgcTreeItemComponent from './tree-item.js';
 import type { TreeSelectionEventInit } from './tree.common.js';
@@ -34,55 +35,15 @@ export class IgcTreeSelectionService {
 
   //#region Public API
 
-  /** Select range from last selected item to the current specified item. */
-  public selectMultipleItems(item: IgcTreeItemComponent): void {
-    this._flush();
-    if (isEmpty(this._itemSelection)) {
-      this.selectItem(item);
-      return;
-    }
-
-    const items = this._tree.items;
-    const selected = Array.from(this._itemSelection);
-    const lastSelectedIndex = items.indexOf(lastOf(selected));
-    const currentIndex = items.indexOf(item);
-
-    const range = items.slice(
-      Math.min(currentIndex, lastSelectedIndex),
-      Math.max(currentIndex, lastSelectedIndex) + 1
-    );
-    const added = range.filter((i) => !this.isItemSelected(i));
-
-    this._emitSelectionEvent(selected.concat(added), added, []);
-  }
-
   /** Toggles the selection of `item` with the event, or extends the range to it. */
   public toggleItem(item: IgcTreeItemComponent, extendRange: boolean): void {
     if (extendRange) {
-      this.selectMultipleItems(item);
+      this._selectMultipleItems(item);
     } else if (item.selected) {
-      this.deselectItem(item);
+      this._deselectItem(item);
     } else {
-      this.selectItem(item);
+      this._selectItem(item);
     }
-  }
-
-  /** Select the specified item and emit event. */
-  public selectItem(item: IgcTreeItemComponent): void {
-    this._flush();
-    if (this._tree.selection === 'none') {
-      return;
-    }
-    this._emitSelectionEvent([...this._itemSelection, item], [item], []);
-  }
-
-  /** Deselect the specified item and emit event. */
-  public deselectItem(item: IgcTreeItemComponent): void {
-    this._flush();
-    const newSelection = Array.from(this._itemSelection).filter(
-      (i) => i !== item
-    );
-    this._emitSelectionEvent(newSelection, [], [item]);
   }
 
   /** Clears item selection */
@@ -179,13 +140,13 @@ export class IgcTreeSelectionService {
       return;
     }
 
-    const oldSelection = Array.from(this._itemSelection);
-
+    // Without a cascade, no other item depends on these.
     for (const item of items) {
-      this._itemSelection.add(item);
+      if (!this._itemSelection.has(item)) {
+        this._itemSelection.add(item);
+        item.selected = true;
+      }
     }
-
-    this._updateItemsState(oldSelection);
   }
 
   /** Deselect specified items. No event is emitted. */
@@ -199,34 +160,73 @@ export class IgcTreeSelectionService {
     const excluded = onDelete ? items : undefined;
 
     if (this._isCascade) {
-      this._applyCascade((state) => {
-        if (items) {
-          this._cascadeInto(state, items, false);
-        } else {
-          state.selected.clear();
-          state.indeterminate.clear();
-        }
-      }, excluded);
+      this._applyCascade(
+        (state) => {
+          if (items) {
+            this._cascadeInto(state, items, false);
+          } else {
+            state.selected.clear();
+            state.indeterminate.clear();
+          }
+        },
+        { excluded }
+      );
       return;
     }
 
-    const oldSelection = this._excluding(this._itemSelection, excluded);
-
-    if (items) {
-      for (const item of items) {
-        this._itemSelection.delete(item);
+    // A `Set` iteration allows the deletion of the current entry.
+    for (const item of items ?? this._itemSelection) {
+      if (this._itemSelection.delete(item) && !excluded) {
+        item.selected = false;
       }
-    } else {
-      this._itemSelection.clear();
     }
-
-    this._updateItemsState(oldSelection);
   }
 
   //#endregion
 
   //#region Selection events
 
+  /** Select range from last selected item to the current specified item. */
+  private _selectMultipleItems(item: IgcTreeItemComponent): void {
+    this._flush();
+    if (isEmpty(this._itemSelection)) {
+      this._selectItem(item);
+      return;
+    }
+
+    const items = this._tree.items;
+    const selected = Array.from(this._itemSelection);
+    const lastSelectedIndex = items.indexOf(lastOf(selected));
+    const currentIndex = items.indexOf(item);
+
+    const range = items.slice(
+      Math.min(currentIndex, lastSelectedIndex),
+      Math.max(currentIndex, lastSelectedIndex) + 1
+    );
+    const added = range.filter((i) => !this.isItemSelected(i));
+
+    this._emitSelectionEvent(selected.concat(added), added, []);
+  }
+
+  /** Select the specified item and emit event. */
+  private _selectItem(item: IgcTreeItemComponent): void {
+    this._flush();
+    if (this._tree.selection === 'none') {
+      return;
+    }
+    this._emitSelectionEvent([...this._itemSelection, item], [item], []);
+  }
+
+  /** Deselect the specified item and emit event. */
+  private _deselectItem(item: IgcTreeItemComponent): void {
+    this._flush();
+    const newSelection = Array.from(this._itemSelection).filter(
+      (i) => i !== item
+    );
+    this._emitSelectionEvent(newSelection, [], [item]);
+  }
+
+  /** Only a user toggle emits the event, so its changes animate. */
   private _emitSelectionEvent(
     newSelection: IgcTreeItemComponent[],
     added: IgcTreeItemComponent[],
@@ -241,16 +241,19 @@ export class IgcTreeSelectionService {
     if (!this._isCascade) {
       if (this._confirmSelection(newSelection)) {
         this._itemSelection = new Set(newSelection);
-        this._updateItemsState(currSelection);
+        this._updateItemsState(currSelection, { byUser: true });
       }
       return;
     }
 
-    this._applyCascade((state) => {
-      this._cascadeInto(state, removed, false);
-      this._cascadeInto(state, added, true);
-      return this._confirmSelection(Array.from(state.selected));
-    });
+    this._applyCascade(
+      (state) => {
+        this._cascadeInto(state, removed, false);
+        this._cascadeInto(state, added, true);
+        return this._confirmSelection(Array.from(state.selected));
+      },
+      { byUser: true }
+    );
   }
 
   /** Emits `igcSelection` and returns whether to apply `newSelection`. */
@@ -338,7 +341,10 @@ export class IgcTreeSelectionService {
    */
   private _applyCascade(
     change: (state: CascadeState) => boolean | void,
-    excluded?: IgcTreeItemComponent[]
+    {
+      excluded,
+      byUser = false,
+    }: { excluded?: IgcTreeItemComponent[]; byUser?: boolean } = {}
   ): void {
     const oldSelection = this._excluding(this._itemSelection, excluded);
     const oldIndeterminate = this._excluding(
@@ -352,7 +358,7 @@ export class IgcTreeSelectionService {
 
     if (change(state) !== false) {
       this._commit(state);
-      this._updateItemsState(oldSelection, oldIndeterminate);
+      this._updateItemsState(oldSelection, { oldIndeterminate, byUser });
     }
   }
 
@@ -417,12 +423,21 @@ export class IgcTreeSelectionService {
 
   //#region Internal helpers
 
-  /** Reflects the computed selection onto the affected items. */
+  /**
+   * Reflects the computed selection onto the affected items, which animate
+   * with `byUser`.
+   */
   private _updateItemsState(
     oldSelection: IgcTreeItemComponent[],
-    oldIndeterminate: IgcTreeItemComponent[] = []
+    {
+      oldIndeterminate = [],
+      byUser = false,
+    }: { oldIndeterminate?: IgcTreeItemComponent[]; byUser?: boolean } = {}
   ): void {
+    const mark = byUser ? markUserChange : () => {};
+
     this._reflect(this._itemSelection, oldSelection, (item, value) => {
+      mark(item);
       item.selected = value;
     });
 
@@ -431,6 +446,7 @@ export class IgcTreeSelectionService {
         this._indeterminateItems,
         oldIndeterminate,
         (item, value) => {
+          mark(item);
           item.indeterminate = value;
         }
       );

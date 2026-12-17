@@ -115,7 +115,8 @@ When some columns need a fixed size, apply `width` only to those columns. Leave 
 <!-- replace igc-grid-lite-column with igc-column for the Premium Grid -->
 <igc-grid-lite-column field="id"     header="#"      width="60px"></igc-grid-lite-column>
 <igc-grid-lite-column field="status" header="Status" width="100px"></igc-grid-lite-column>
-<igc-grid-lite-column field="name"   header="Name">{/* no width — fills remaining space */}</igc-grid-lite-column>
+<!-- no width: this column fills the remaining space -->
+<igc-grid-lite-column field="name"   header="Name"></igc-grid-lite-column>
 ```
 
 When a Grid Lite column has `width` set and `resizable` enabled, use `px`. Do not use `%` or other relative units, because they cause layout shifts during resize.
@@ -126,13 +127,13 @@ When a Grid Lite column has `width` set and `resizable` enabled, use `px`. Do no
 After a palette or theme exists, use `get_color` and palette-backed CSS custom properties, such as `<resolved-palette-token-reference>`. You can also use semantic CSS variables that derive from them. Do not leave raw hex values in component styles, theme overrides, or one-off CSS rules. The only exception is a value that is intentionally outside the theme system.
 
 ### Compound components require child theming
-`igc-select`, `igc-combo`, `igc-date-picker`, and `igc-date-range-picker` are compound components. Follow the related-theme chain that `get_component_design_tokens` returns. Do not style only the parent selector.
+`igc-select`, `igc-combo`, `igc-date-picker`, and `igc-date-range-picker` are compound components. Follow the related-theme chain that `get_component_design_tokens` returns. Do not style only the parent selector. A composed component is the exception. Follow [`igniteui-wc-customize-component-theme`](../../igniteui-wc-customize-component-theme/SKILL.md#component-themes) for it.
 
 ### Component theme functions
 To theme core UI components, prefer `create_component_theme`. Apply the returned theme block as the MCP server generates it.
 
 ### Grid theming is package-specific
-`igniteui-grid-lite` and the premium grid packages do not map to Angular's `igx-grid__*` internal class structure. Use `get_component_design_tokens("grid")` and the docs of the exact grid package. Also use the exposed tokens or parts of the package in the workspace.
+`igniteui-grid-lite` and the premium grid packages do not map to Angular's `igx-grid__*` internal class structure. Use `get_component_design_tokens` with the key of the grid (`grid-lite` for Grid Lite, `grid` for the premium grid) and the docs of the exact grid package. Also use the exposed tokens or parts of the package in the workspace.
 
 ### `igniteui-webcomponents-grids` theme must be injected into the shadow root
 

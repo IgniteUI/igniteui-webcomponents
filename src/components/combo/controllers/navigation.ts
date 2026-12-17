@@ -13,20 +13,31 @@ import {
   spaceBar,
   tabKey,
 } from '#internals/controllers/key-bindings.js';
+import { isEmpty } from '#internals/utils/arrays.js';
+import { getFocusableElements } from '#internals/utils/dom.js';
+import { focusTabStop } from '#internals/utils/events.js';
 import type IgcInputComponent from '../../input/input.js';
 import type IgcVirtualScrollComponent from '../../virtualization/virtualization.js';
-import type { ComboHost } from '../types.js';
-import type { DataState } from './data.js';
+import type IgcComboComponent from '../combo.js';
+import type { ComboCloseTrigger } from '../types.js';
+import type { ComboActiveOption } from './active-option.js';
+
+type ListSlot = 'header' | 'empty' | 'footer';
 
 type ComboNavigationConfig = {
   input: Ref<IgcInputComponent>;
   search: Ref<IgcInputComponent>;
   list: Ref<IgcVirtualScrollComponent>;
+  /** The elements assigned to a slot of the list, or its fallback content. */
+  slotted: (slot: ListSlot) => Element[];
   interactions: {
     show: () => Promise<boolean>;
-    hide: () => Promise<boolean>;
+    hide: (trigger: ComboCloseTrigger) => Promise<boolean>;
     toggleSelection: (index: number) => void;
-    select: (index: number) => void;
+    /** Whether the confirm mode has a pending selection. */
+    hasPending: () => boolean;
+    /** Commits, then closes the list; returns whether it closes. */
+    commit: (trigger: 'enter' | 'tab', index: number) => Promise<boolean>;
     clearSelection: () => void;
   };
 };
@@ -34,48 +45,44 @@ type ComboNavigationConfig = {
 export class ComboNavigationController<T extends object> {
   //#region Internal state
 
-  private readonly _host: ComboHost<T>;
-  private readonly _state: DataState<T>;
+  private readonly _host: IgcComboComponent<T>;
+  private readonly _activeOption: ComboActiveOption<T>;
   private readonly _config: ComboNavigationConfig;
 
   private get _input(): IgcInputComponent | undefined {
     return this._config.input.value;
   }
 
+  /** The search input while it shows. */
   private get _searchInput(): IgcInputComponent | undefined {
-    return this._config.search.value;
+    const search = this._config.search.value;
+    return search?.checkVisibility() ? search : undefined;
   }
 
   private get _list(): IgcVirtualScrollComponent | undefined {
     return this._config.list.value;
   }
 
-  private get _firstItem(): number {
-    return this._state.firstItemIndex;
-  }
-
-  private get _lastItem(): number {
-    return this._state.dataState.length - 1;
-  }
-
   //#endregion
 
-  public active = -1;
-
   constructor(
-    host: ComboHost<T>,
-    state: DataState<T>,
+    host: IgcComboComponent<T>,
+    activeOption: ComboActiveOption<T>,
     config: ComboNavigationConfig
   ) {
     this._host = host;
-    this._state = state;
+    this._activeOption = activeOption;
     this._config = config;
     this._host.addController(this);
 
     const bindingDefaults: KeyBindingOptions = { repeat: true };
     const skip = (): boolean => this._host.disabled;
 
-    addKeybindings(this._host, { skip, bindingDefaults })
+    // A slotted control that handles Tab or Escape keeps the key.
+    addKeybindings(this._host, {
+      skip: (_, event) => skip() || event.defaultPrevented,
+      bindingDefaults,
+    })
       .set(tabKey, this._onTab, { preventDefault: false })
       .set([shiftKey, tabKey], this._onTab, {
         preventDefault: false,
@@ -87,18 +94,20 @@ export class ComboNavigationController<T extends object> {
       ref: this._config.input,
       bindingDefaults,
     })
-      .set(arrowUp, this._config.interactions.hide)
+      .set(arrowUp, () => this._config.interactions.hide('arrow-up'))
       .set([altKey, arrowDown], this._onMainInputArrowDown)
       .set(arrowDown, this._onMainInputArrowDown)
-      .set(enterKey, this._onEnter);
+      // A canceled keydown has no keypress, so a closed list leaves Enter to the form.
+      .set(enterKey, this._onEnter, { when: () => this._host.open });
 
     addKeybindings(this._host, {
       skip,
       ref: this._config.search,
       bindingDefaults,
     })
-      .set(arrowUp, this._onEscape)
-      .set(arrowDown, this._onSearchArrowDown);
+      .set(arrowUp, () => this._closeToInput('arrow-up'))
+      .set(arrowDown, this._onSearchArrowDown)
+      .set(enterKey, this._onSearchEnter);
 
     addKeybindings(this._host, {
       skip,
@@ -113,53 +122,72 @@ export class ComboNavigationController<T extends object> {
       .set(enterKey, this._onEnter);
   }
 
-  public hostDisconnected(): void {
-    this.active = -1;
+  public hostUpdated(): void {
+    if (this._activeOption.moved) {
+      // The list measures with its records, which it gets in its own update.
+      void this._list?.updateComplete.then(() => this._scrollToActive());
+    }
   }
 
   //#region Event handlers
 
   private _onSpace = (): void => {
-    if (this.active > -1) {
-      this._config.interactions.toggleSelection(this.active);
+    const { active } = this._activeOption;
+
+    if (active > -1) {
+      this._config.interactions.toggleSelection(active);
     }
   };
 
   private _onEnter = async (): Promise<void> => {
-    if (this.active > -1) {
-      if (this._host.singleSelect) {
-        this._config.interactions.select(this.active);
-      }
-      if (await this._config.interactions.hide()) {
-        this._input?.select();
-        this._host.focus();
-      }
+    const { active, record } = this._activeOption;
+
+    // A placeholder has no item, so Enter on it does nothing.
+    if (record?.kind === 'placeholder') {
+      return;
+    }
+
+    // In confirm mode, Enter applies the pending selection also without an active option.
+    if (active < 0 && !this._config.interactions.hasPending()) {
+      return;
+    }
+
+    if (await this._config.interactions.commit('enter', active)) {
+      this._input?.select();
+      this._host.focus();
     }
   };
 
-  private _onTab = async ({ shiftKey }: KeyboardEvent): Promise<void> => {
-    if (this._host.open) {
-      if (shiftKey) {
-        // Focus the main input before the default Shift+Tab action.
-        this._host.focus();
-      }
-
-      if (this._host.singleSelect && this.active > -1) {
-        this._config.interactions.select(this.active);
-      }
-
-      await this._config.interactions.hide();
+  private _onSearchEnter = async (): Promise<void> => {
+    if (this._config.interactions.hasPending()) {
+      await this._onEnter();
     }
   };
 
-  private _onEscape = async (): Promise<void> => {
+  private _onTab = async (event: KeyboardEvent): Promise<void> => {
+    if (!this._host.open) {
+      return;
+    }
+
+    if (focusTabStop(event, this._tabStops())) {
+      event.preventDefault();
+      return;
+    }
+
+    if (event.shiftKey) {
+      // Focus the main input before the default Shift+Tab action.
+      this._host.focus();
+    }
+
+    await this._config.interactions.commit('tab', this._activeOption.active);
+  };
+
+  private _onEscape = (): Promise<void> => {
     if (!this._host.open) {
       this._config.interactions.clearSelection();
     }
 
-    if (await this._config.interactions.hide()) {
-      this._input?.focus();
-    }
+    return this._closeToInput('escape');
   };
 
   private _onMainInputArrowDown = async (): Promise<void> => {
@@ -178,30 +206,29 @@ export class ComboNavigationController<T extends object> {
   };
 
   private _onHome = (): void => {
-    this._setActive(this._firstItem);
+    this._activeOption.first();
     this._scrollToActive();
   };
 
   private _onEnd = (): void => {
-    this._setActive(this._lastItem);
+    this._activeOption.last();
     this._scrollToActive();
   };
 
   private _onArrowUp = (): void => {
-    if (this.active === this._firstItem) {
+    // Also without an active option.
+    if (!this._activeOption.step(-1)) {
       // Focus the search input when it shows. Otherwise, close the list.
-      this._searchInput?.checkVisibility()
-        ? this._searchInput?.focus()
-        : this._onEscape();
+      const search = this._searchInput;
+      search ? search.focus() : this._closeToInput('arrow-up');
       return;
     }
 
-    this._getNextItem(-1);
     this._scrollToActive();
   };
 
   private _onArrowDown = (): void => {
-    this._getNextItem(1);
+    this._activeOption.step(1);
     this._scrollToActive();
   };
 
@@ -209,30 +236,39 @@ export class ComboNavigationController<T extends object> {
 
   //#region Internal helper methods
 
+  private async _closeToInput(trigger: ComboCloseTrigger): Promise<void> {
+    if (await this._config.interactions.hide(trigger)) {
+      this._input?.focus();
+    }
+  }
+
   /**
-   * The only write path for the active index. The host mirrors it as
-   * `_activeIndex`, so the update request carries the old value.
+   * The Tab order of the open list: the filtering input, the header content,
+   * the list, and the empty and footer content. Empty without focusable slot
+   * content, so Tab closes the list.
    */
-  private _setActive(index: number): void {
-    const previous = this.active;
-    this.active = index;
-    this._host.requestUpdate('_activeIndex', previous);
+  private _tabStops(): HTMLElement[] {
+    const focusable = (...slots: ListSlot[]) =>
+      slots.flatMap((slot) =>
+        Iterator.from(this._config.slotted(slot))
+          .flatMap(getFocusableElements)
+          .toArray()
+      );
+    const before = focusable('header');
+    const after = focusable('empty', 'footer');
+
+    if (isEmpty(before) && isEmpty(after)) {
+      return [];
+    }
+
+    const input = this._searchInput ?? this._input;
+    const list = this._list?.checkVisibility() ? [this._list] : [];
+
+    return [input!, ...before, ...list, ...after];
   }
 
   private _scrollToActive(): void {
-    this._list?.scrollToIndex(this.active, { block: 'center' });
-    this._list?.requestUpdate();
-  }
-
-  private _getNextItem(delta: -1 | 1): void {
-    const items = this._state.dataState;
-
-    for (let i = this.active + delta; i >= 0 && i < items.length; i += delta) {
-      if (!items[i].header) {
-        this._setActive(i);
-        return;
-      }
-    }
+    this._list?.scrollToIndex(this._activeOption.active, { block: 'center' });
   }
 
   //#endregion

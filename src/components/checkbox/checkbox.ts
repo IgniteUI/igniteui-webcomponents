@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { helperText } from '#internals/controllers/aria-projection.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { partMap } from '#internals/part-map.js';
@@ -8,6 +9,7 @@ import { createIdGenerator } from '#internals/utils/strings.js';
 import { all } from '#themes/checkbox/themes/checkbox-themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
 import { IgcCheckboxBaseComponent } from './checkbox-base.js';
 import { styles } from './themes/checkbox.base.css.js';
@@ -26,16 +28,23 @@ const nextId = createIdGenerator('checkbox');
  * @slot custom-error - Renders content when setCustomValidity(message) is set.
  * @slot invalid - Renders content when the component is in invalid state (validity.valid = false).
  *
- * @fires igcChange - Emitted when the control's checked state changes.
+ * @fires igcChange - Emitted when the checked state of the control changes by user interaction.
  *
  * @csspart base - The base wrapper of the checkbox.
- * @csspart control - The checkbox input element.
+ * @csspart control - The box of the checkbox. It holds the indicator.
  * @csspart label - The checkbox label.
  * @csspart indicator - The checkbox indicator icon.
+ * @csspart checked - Added to the base, control, label and indicator parts when the checkbox is checked.
+ * @csspart indeterminate - Added to the control and indicator parts when the checkbox is indeterminate.
+ * @csspart focused - Added to the base part when the checkbox has keyboard focus.
+ *
+ * @cssproperty --ig-helper-min-lines - The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`.
+ *
+ * @cssstate ig-invalid - Set while the control shows its invalid state, that is while `invalid` returns `true`.
  */
 export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
   public static readonly tagName = 'igc-checkbox';
-  protected static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -48,11 +57,16 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
   private readonly _labelId = `checkbox-label-${this._inputId}`;
 
   /**
-   * Draws the checkbox in indeterminate state.
+   * Whether the checkbox is in the indeterminate state. A user click clears it.
    * @attr
    */
   @property({ type: Boolean, reflect: true })
   public indeterminate = false;
+
+  constructor() {
+    super();
+    addChangeMotion(this, { valueState: () => [this.indeterminate] });
+  }
 
   protected override _handleClick(event: PointerEvent): void {
     this.indeterminate = false;
@@ -79,7 +93,7 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
   }
 
   protected override render() {
-    const checked = this.checked;
+    const { checked, indeterminate } = this;
 
     return html`
       ${renderToggleShell(this, {
@@ -91,11 +105,11 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
           checked,
           focused: this._focusRingManager.focused,
         },
-        controlParts: { control: true, checked },
+        controlParts: { control: true, checked, indeterminate },
         labelParts: { label: true, checked },
         renderControl: () => html`
           <span
-            part=${partMap({ indicator: true, checked })}
+            part=${partMap({ indicator: true, checked, indeterminate })}
             aria-hidden="true"
           >
             ${
@@ -106,10 +120,10 @@ export default class IgcCheckboxComponent extends IgcCheckboxBaseComponent {
           </span>
         `,
         hideLabel: this._hideLabel,
-        indeterminate: this.indeterminate,
+        indeterminate,
         description: helperText(this, this._slots),
         onClick: this._handleClick,
-        onKeyDown: this._handleEnterKeydown,
+        onEnterKey: this._handleEnterKey,
         onBlur: this._handleBlur,
       })}
       ${IgcValidationContainerComponent.create(this)}

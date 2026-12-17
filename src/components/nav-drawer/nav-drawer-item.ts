@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { partMap } from '#internals/part-map.js';
@@ -8,6 +8,8 @@ import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
 import { styles } from './themes/item.base.css.js';
 import { styles as shared } from './themes/shared/item/item.common.css.js';
+
+const Slots = setSlots('content', 'icon');
 
 /**
  * Represents a navigation drawer item.
@@ -20,6 +22,7 @@ import { styles as shared } from './themes/shared/item/item.common.css.js';
  * @csspart base - The base wrapper of the drawer item.
  * @csspart icon - The icon container.
  * @csspart content - The content container.
+ * @csspart mini - Added to the base part when the content slot is empty.
  */
 export default class IgcNavDrawerItemComponent extends LitElement {
   public static readonly tagName = 'igc-nav-drawer-item';
@@ -30,23 +33,17 @@ export default class IgcNavDrawerItemComponent extends LitElement {
     registerComponent(IgcNavDrawerItemComponent);
   }
 
-  private readonly _slots = addSlotController(this, {
-    slots: setSlots('content', 'icon'),
-    onChange: this._handleSlotChange,
-  });
-
-  @state()
-  private _hasContent = true;
+  private readonly _slots = addSlotController(this, { slots: Slots });
 
   /**
-   * Determines whether the drawer item is disabled.
+   * Whether the drawer item is disabled.
    * @attr
    */
   @property({ type: Boolean, reflect: true })
   public disabled = false;
 
   /**
-   * Determines whether the drawer item is active.
+   * Whether the drawer item is active.
    * @attr
    */
   @property({ type: Boolean, reflect: true })
@@ -57,15 +54,12 @@ export default class IgcNavDrawerItemComponent extends LitElement {
     addThemingController(this, all);
   }
 
-  protected _handleSlotChange(): void {
-    this._hasContent = this._slots.hasAssignedElements('content');
-  }
-
   protected override render() {
     const hasNoIcon = !this._slots.hasAssignedNodes('icon', true);
+    const hasContent = this._slots.hasAssignedElements('content');
 
     return html`
-      <div part=${partMap({ base: true, mini: !this._hasContent })}>
+      <div part=${partMap({ base: true, mini: !hasContent })}>
         <span part="icon" ?hidden=${hasNoIcon}>
           <slot name="icon"></slot>
         </span>

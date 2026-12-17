@@ -1,11 +1,17 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { runFirstRenderLabelTests } from '#internals/testing/first-render.spec.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   createFormAssociatedTestBed,
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import { isUnderPageLayer } from '#internals/testing/helpers.spec.js';
+import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { simulateClick } from '#internals/testing/simulate.spec.js';
+import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
+import { configureTheme } from '#theming/config.js';
 import IgcSwitchComponent from './switch.js';
 
 describe('Switch', () => {
@@ -29,124 +35,136 @@ describe('Switch', () => {
     ],
   };
 
-  describe('', () => {
+  describe('With a label', () => {
     beforeEach(async () => {
       element = await fixture(html`<igc-switch>${label}</igc-switch>`);
       input = element.renderRoot.querySelector('input') as HTMLInputElement;
     });
 
-    it('should initialize switch component with default values', async () => {
-      expect(input.id).to.equal('switch-1');
-      expect(element.name).to.be.undefined;
-      expect(input.name).to.be.empty;
-      expect(element.value).to.be.undefined;
-      expect(input.value).to.equal('on');
-      expect(element.checked).to.be.false;
-      expect(input.checked).to.be.false;
-      expect(element.invalid).to.be.false;
-      expect(element.disabled).to.be.false;
-      expect(input.disabled).to.be.false;
-      expect(element.labelPosition).to.equal('after');
+    describe('Rendering and properties', () => {
+      it('should initialize switch component with default values', async () => {
+        expect(input.id).to.equal('switch-1');
+        expect(element.name).to.be.undefined;
+        expect(input.name).to.be.empty;
+        expect(element.value).to.be.undefined;
+        expect(input.value).to.equal('on');
+        expect(element.checked).to.be.false;
+        expect(input.checked).to.be.false;
+        expect(element.invalid).to.be.false;
+        expect(element.disabled).to.be.false;
+        expect(input.disabled).to.be.false;
+        expect(element.labelPosition).to.equal('after');
+      });
+
+      it('should render a switch component successfully', async () => {
+        await expect(element).shadowDom.to.be.accessible();
+        await expect(element).to.be.accessible();
+      });
+
+      it('paints the control under an earlier page layer', async () => {
+        try {
+          configureTheme('material');
+          element.checked = true;
+          await elementUpdated(element);
+
+          const control =
+            element.renderRoot.querySelector('[part~="control"]')!;
+
+          expect(isUnderPageLayer(element, control)).to.be.true;
+        } finally {
+          configureTheme('bootstrap');
+        }
+      });
+
+      it('should set the switch name property correctly', async () => {
+        const name = 'fruit';
+
+        element.name = name;
+        await elementUpdated(element);
+
+        expect(input).dom.to.equal(`<input name="${name}"/>`, DIFF_OPTIONS);
+      });
+
+      it('should set the switch label position correctly', async () => {
+        element.labelPosition = 'before';
+        await elementUpdated(element);
+
+        expect(element).dom.to.equal(
+          `<igc-switch label-position="before">${label}</igc-switch>`
+        );
+
+        element.labelPosition = 'after';
+        await elementUpdated(element);
+
+        expect(element).dom.to.equal(
+          `<igc-switch label-position="after">${label}</igc-switch>`
+        );
+      });
+
+      it('should set the switch value property correctly', async () => {
+        const value = 'apple';
+
+        element.value = value;
+        await elementUpdated(element);
+
+        expect(input).dom.to.equal(`<input value="${value}"/>`, DIFF_OPTIONS);
+      });
+
+      it('should correctly report validity status', () => {
+        element.required = true;
+        expect(element.reportValidity()).to.be.false;
+
+        element.checked = true;
+        expect(element.reportValidity()).to.be.true;
+
+        element.checked = false;
+        element.required = false;
+        expect(element.reportValidity()).to.be.true;
+      });
+
+      it('should set the switch disabled property correctly', async () => {
+        const DIFF_OPTIONS = {
+          ignoreAttributes: [
+            'id',
+            'part',
+            'aria-checked',
+            'aria-labelledby',
+            'tabindex',
+            'type',
+          ],
+        };
+
+        element.disabled = true;
+        await elementUpdated(element);
+
+        expect(input).dom.to.equal('<input disabled />', DIFF_OPTIONS);
+
+        element.disabled = false;
+        await elementUpdated(element);
+
+        expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
+      });
     });
 
-    it('should render a switch component successfully', async () => {
-      await expect(element).shadowDom.to.be.accessible();
-      await expect(element).to.be.accessible();
-    });
+    describe('Interactions and events', () => {
+      it('should emit igcChange event when the switch checked state changes', async () => {
+        const eventSpy = spy(element, 'emitEvent');
+        element.click();
 
-    it('should set the switch name property correctly', async () => {
-      const name = 'fruit';
-
-      element.name = name;
-      await elementUpdated(element);
-
-      expect(input).dom.to.equal(`<input name="${name}"/>`, DIFF_OPTIONS);
-    });
-
-    it('should set the switch label position correctly', async () => {
-      element.labelPosition = 'before';
-      await elementUpdated(element);
-
-      expect(element).dom.to.equal(
-        `<igc-switch label-position="before">${label}</igc-switch>`
-      );
-
-      element.labelPosition = 'after';
-      await elementUpdated(element);
-
-      expect(element).dom.to.equal(
-        `<igc-switch label-position="after">${label}</igc-switch>`
-      );
-    });
-
-    it('should set the switch value property correctly', async () => {
-      const value = 'apple';
-
-      element.value = value;
-      await elementUpdated(element);
-
-      expect(input).dom.to.equal(`<input value="${value}"/>`, DIFF_OPTIONS);
-    });
-
-    it('should correctly report validity status', () => {
-      element.required = true;
-      expect(element.reportValidity()).to.be.false;
-
-      element.checked = true;
-      expect(element.reportValidity()).to.be.true;
-
-      element.checked = false;
-      element.required = false;
-      expect(element.reportValidity()).to.be.true;
-    });
-
-    it('should set the switch disabled property correctly', async () => {
-      const DIFF_OPTIONS = {
-        ignoreAttributes: [
-          'id',
-          'part',
-          'aria-checked',
-          'aria-labelledby',
-          'tabindex',
-          'type',
-        ],
-      };
-
-      element.disabled = true;
-      await elementUpdated(element);
-
-      expect(input).dom.to.equal('<input disabled />', DIFF_OPTIONS);
-
-      element.disabled = false;
-      await elementUpdated(element);
-
-      expect(input).dom.to.equal('<input />', DIFF_OPTIONS);
-    });
-
-    it('should have correct focus states between Light/Shadow DOM', () => {
-      element.focus();
-      expect(isFocused(element)).to.be.true;
-      expect(isFocused(input)).to.be.true;
-
-      element.blur();
-      expect(isFocused(element)).to.be.false;
-      expect(isFocused(input)).to.be.false;
-    });
-
-    it('should emit igcChange event when the switch checked state changes', async () => {
-      const eventSpy = spy(element, 'emitEvent');
-      element.click();
-
-      await elementUpdated(element);
-      expect(eventSpy).calledWithExactly('igcChange', {
-        detail: { checked: true, value: undefined },
+        await elementUpdated(element);
+        expect(eventSpy).calledWithExactly('igcChange', {
+          detail: { checked: true, value: undefined },
+        });
       });
     });
   });
 
+  runFirstRenderLabelTests(IgcSwitchComponent.tagName);
+
   describe('Form integration', () => {
     const spec = createFormAssociatedTestBed<IgcSwitchComponent>(html`
       <igc-switch name="checkbox"> I have reviewed ToC and I agree </igc-switch>
+      <button type="submit">Submit</button>
     `);
 
     beforeEach(async () => {
@@ -189,6 +207,13 @@ describe('Switch', () => {
       expect(
         spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
       ).to.be.true;
+    });
+
+    it('does not submit on Enter without a submit button', () => {
+      spec.form.querySelector('button')!.remove();
+      expect(
+        spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
+      ).to.be.false;
     });
 
     it('should not submit on pressing Enter when value is invalid', () => {
@@ -248,6 +273,24 @@ describe('Switch', () => {
 
         expect(spec.element.checked).to.be.true;
       });
+
+      it('stays pristine after a change of the checked attribute', () => {
+        spec.element.setAttribute('checked', '');
+        spec.assertIsPristine();
+
+        spec.element.defaultChecked = false;
+        expect(spec.element.checked).to.be.false;
+      });
+
+      it('stays pristine after a change of the value', () => {
+        spec.element.value = 'yes';
+
+        spec.assertSubmitHasValue('yes');
+        spec.assertIsPristine();
+
+        spec.element.defaultChecked = false;
+        expect(spec.element.checked).to.be.false;
+      });
     });
 
     describe('Validation', () => {
@@ -278,5 +321,22 @@ describe('Switch', () => {
     getNativeInput: (host) =>
       (host as IgcSwitchComponent).renderRoot.querySelector('input')!,
     checkable: true,
+  });
+
+  runHiddenAncestorTests(html`
+    <igc-switch>Label</igc-switch>
+    <igc-switch checked>Label</igc-switch>
+  `);
+
+  runFocusBeforeRenderTests(html`<igc-switch>Label</igc-switch>`);
+
+  runValueStateMotionTests<IgcSwitchComponent>({
+    template: html`<igc-switch>Label</igc-switch>`,
+    changedTemplate: html`<igc-switch checked>Label</igc-switch>`,
+    changeFromCode: (control) => {
+      control.checked = true;
+    },
+    changeByUser: (control) =>
+      simulateClick(control.renderRoot.querySelector('input')!),
   });
 });

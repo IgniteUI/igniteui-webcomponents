@@ -1,7 +1,9 @@
+@use 'sass:map';
 @use 'styles/utilities' as *;
 @use '../light/themes' as *;
 @use 'components/input/themes/light/themes' as input-theme;
 @use 'components/dropdown/themes/light/themes' as dropdown-theme;
+@use 'components/skeleton/themes/light/themes' as skeleton;
 
 $theme: $material;
 $input-theme: input-theme.$material;
@@ -9,6 +11,7 @@ $dropdown-theme: dropdown-theme.$material;
 
 :host {
     --component-size: var(--ig-size, #{var-get($theme, 'default-size')});
+    --_skeleton-radius: #{map.get(skeleton.$material, 'border-radius')};
     --combo-size: var(--component-size);
 
     ::part(helper-text) {
@@ -31,7 +34,7 @@ $dropdown-theme: dropdown-theme.$material;
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     background: var-get($dropdown-theme, 'background-color');
     border-radius: var-get($dropdown-theme, 'border-radius');
 
@@ -65,14 +68,6 @@ $dropdown-theme: dropdown-theme.$material;
             background: color(primary, 100);
         }
     }
-
-    [part='case-icon'] {
-        color: color(gray, 600);
-    }
-
-    [part='case-icon active'] {
-        color: color(primary, 500);
-    }
 }
 
 :host(:not([outlined]):focus-within) {
@@ -91,7 +86,7 @@ $dropdown-theme: dropdown-theme.$material;
         background: var(--_toggle-focus-background);
     }
 
-    [part='toggle-icon filled'] {
+    [part~='toggle-icon']:where([part~='filled']) {
         color: var-get($theme, 'toggle-button-foreground-filled');
     }
 }
@@ -101,7 +96,7 @@ $dropdown-theme: dropdown-theme.$material;
         background: var-get($theme, 'toggle-button-background-focus--border');
     }
 
-    [part='toggle-icon filled'] {
+    [part~='toggle-icon']:where([part~='filled']) {
         color: var-get($theme, 'toggle-button-foreground-filled');
     }
 }

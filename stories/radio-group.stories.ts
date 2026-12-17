@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 
 import {
   IgcButtonComponent,
@@ -11,64 +10,22 @@ import {
 import { addDays, formatDate, longDate, today } from './story-dates.js';
 import {
   delay,
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(IgcButtonComponent, IgcRadioGroupComponent, IgcRadioComponent);
 
-// region default
 const metadata: Meta<IgcRadioGroupComponent> = {
   title: 'RadioGroup',
   component: 'igc-radio-group',
-  parameters: {
-    docs: {
-      description: {
-        component: 'Unifies one or more radio components into a single group.',
-      },
-    },
-  },
-  argTypes: {
-    alignment: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description: 'Alignment of the radio controls inside this group.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'vertical' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name applied to all radio buttons in the group.',
-      control: 'text',
-    },
-    value: {
-      type: 'string',
-      description:
-        'The value of the group, reflecting the value of the currently checked radio button.\nSetting it checks the radio button in the group with a matching value.',
-      control: 'text',
-    },
-  },
-  args: { alignment: 'vertical' },
 };
 
 export default metadata;
 
-interface IgcRadioGroupArgs {
-  /** Alignment of the radio controls inside this group. */
-  alignment: 'horizontal' | 'vertical';
-  /** The name applied to all radio buttons in the group. */
-  name: string;
-  /**
-   * The value of the group, reflecting the value of the currently checked radio button.
-   * Setting it checks the radio button in the group with a matching value.
-   */
-  value: string;
-}
-type Story = StoryObj<IgcRadioGroupArgs>;
-
-// endregion
+type Story = StoryObj<IgcRadioGroupComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -108,6 +65,14 @@ export const Default: Story = {
     value: 'email',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'alignment',
+        'name',
+        'value',
+      ] satisfies (keyof IgcRadioGroupComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -118,9 +83,9 @@ export const Default: Story = {
   render: (args) => html`
     <igc-radio-group
       aria-labelledby="rg-contact-label"
-      alignment=${ifDefined(args.alignment)}
-      name=${ifDefined(args.name)}
-      value=${ifDefined(args.value)}
+      .alignment=${orDefault(args.alignment)}
+      name=${args.name}
+      value=${args.value}
     >
       <label id="rg-contact-label">Preferred contact method</label>
       <igc-radio value="email">Email</igc-radio>
@@ -161,7 +126,6 @@ const previewMessages = [
 ];
 
 export const DisplaySettings: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -322,7 +286,6 @@ const frequencies = [
 ];
 
 export const Survey: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -424,7 +387,6 @@ const deliveryDays = [1, 2, 3].map((days) => addDays(today, days));
 const fullSlots = [['08-10', '10-12'], ['18-20'], ['12-14', '14-16', '16-18']];
 
 export const DeliverySlots: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

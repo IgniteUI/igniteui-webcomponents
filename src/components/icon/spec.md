@@ -27,12 +27,16 @@
     - [CSS Shadow parts](#css-shadow-parts)
   - [Test scenarios](#test-scenarios)
     - [Icon registry](#icon-registry)
-    - [Referential icons](#referential-icons)
+      - [Referential icons](#referential-icons)
     - [Icon broadcast service](#icon-broadcast-service)
+    - [Icon BFCache (pageshow/pagehide) handling](#icon-bfcache-pageshowpagehide-handling)
+    - [Broadcast payload serialization for cross-browser compatibility](#broadcast-payload-serialization-for-cross-browser-compatibility)
     - [Internal icons library](#internal-icons-library)
     - [Icon component tests](#icon-component-tests)
-    - [ARIA tests](#aria-tests)
-    - [Multi-theme support](#multi-theme-support)
+      - [ARIA tests](#aria-tests)
+      - [Multi-theme support](#multi-theme-support)
+      - [Integration with theme-provider](#integration-with-theme-provider)
+      - [Fill](#fill)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -46,6 +50,9 @@
 | ------: | ---------- | --------------------------------------------------------------------------------------------------------------------- |
 |       1 | 2026-09-21 | Initial specification                                                                                                 |
 |       2 | 2026-10-02 | Hide the SVG from assistive technologies, and follow a change of the author label |
+|       3 | 2026-10-21 | API descriptions aligned with the JSDoc. |
+|       4 | 2026-11-27 | Test scenarios mirror the `Icon BFCache` and `Broadcast payload serialization` blocks; nested groups are subsections |
+|       5 | 2026-12-17 | An outline icon keeps no fill ([#2724](https://github.com/IgniteUI/igniteui-webcomponents/issues/2724)) |
 
 ## Overview
 
@@ -108,6 +115,9 @@ As a developer, I expect to be able to:
 
 The component renders the registered SVG, sized by the styles applied to it. The wiki page of the component
 carries a design hand-off placeholder with no real link.
+
+A shape with no fill of its own fills with the text color, unless the SVG root has `fill="none"`, as in outline
+icons.
 
 ### Developer experience
 
@@ -185,7 +195,7 @@ None applicable. The icon is presentational and is not part of the tab order.
 | ------------ | ------------ | --------- | --------- | --------- | ---------------------------------------------------- |
 | `name`       | `name`       | no        | `string`  | `''`      | The name of the icon to draw.                         |
 | `collection` | `collection` | no        | `string`  | `default` | The registered collection to look the icon up in.     |
-| `mirrored`   | `mirrored`   | yes       | `boolean` | `false`   | Flips the icon horizontally.                          |
+| `mirrored`   | `mirrored`   | yes       | `boolean` | `false`   | Whether the icon is flipped horizontally, for example for RTL layouts. |
 
 ### Registry functions
 
@@ -237,7 +247,7 @@ None applicable.
 6. Stripping works through the options-object form of both registration functions, and the older
    string-collection API still registers without stripping.
 
-### Referential icons
+#### Referential icons
 
 7. Icons render by reference, the SVG is swapped when the reference changes, and a reference renders once its
    target is registered.
@@ -250,14 +260,20 @@ None applicable.
 10. No event is sent for a reference set with `external` set to false.
 11. Several broadcast services do not synchronize with one another.
 12. A peer that requests a synchronization receives the registered icons but not the non-external references.
+
+### Icon BFCache (pageshow/pagehide) handling
+
 13. The channel is disposed on `pagehide` and recreated on `pageshow`, without duplicating an existing one,
     handles messages after the recreation, and sends nothing while it is disposed.
+
+### Broadcast payload serialization for cross-browser compatibility
+
 14. The broadcast collections and references are sent as plain `Map` objects, and nested ones survive structured
     cloning.
 
 ### Internal icons library
 
-15. Every internal icon is well-formed and scales with its box.
+15. Every internal icon is well-formed and scales with its box, and paints a shape in the component.
 
 ### Icon component tests
 
@@ -267,7 +283,7 @@ None applicable.
 19. A failed registration throws a descriptive error.
 20. `mirrored` flips the icon.
 
-### ARIA tests
+#### ARIA tests
 
 21. The title of an icon is exposed as an image label.
 22. An icon with no title has no role. The SVG is `aria-hidden`, also after a change of the icon, and the host is
@@ -275,14 +291,24 @@ None applicable.
 23. The image role is kept when the host is labelled by the author, and follows a later change of `aria-label` and
     `aria-labelledby`.
 
-### Multi-theme support
+#### Multi-theme support
 
 24. References resolve per theme, fall back to the default theme, and are overridden by a reference the
     application set.
 25. An icon with no reference is returned as it is, resolution works without a theme parameter, and theme-based
     aliases apply to the default collection only.
+
+#### Integration with theme-provider
+
 26. Two theme providers resolve different icons for the same name, an icon updates when the application sets a new
     reference, and aliased and non-aliased icons coexist across themes.
+
+#### Fill
+
+27. An outline icon keeps no fill, and its `currentColor` stroke takes the text color.
+28. A solid icon with no fill takes the text color.
+29. A solid icon takes the text color, not the fill color of its root.
+30. An icon with `fill="none"` on its root and no stroke paints nothing.
 
 ### Not covered by the suite
 
@@ -296,6 +322,9 @@ None applicable.
 - `mirrored` is not direction-aware. A mirrored icon is flipped regardless of the writing direction.
 - The icon has no size property; its dimensions come from the styles applied to it.
 - Theme-based aliases apply to the default collection only.
+- A fill color on the SVG root gives way to the text color. Only `fill="none"` on the root keeps its effect.
+- An SVG with `fill="none"` on its root and no fill or stroke on its shapes shows nothing, as it does outside the
+  component.
 
 ## Accessibility
 

@@ -11,12 +11,12 @@ $theme: $base;
     color: var(--input-text-color);
 }
 
-[part='prefix'] {
+[part~='prefix'] {
     color: var-get($theme, 'input-prefix-color');
     background: var-get($theme, 'input-prefix-background');
 }
 
-[part='suffix'] {
+[part~='suffix'] {
     color: var-get($theme, 'input-suffix-color');
     background: var-get($theme, 'input-suffix-background');
 }
@@ -28,12 +28,12 @@ $theme: $base;
         color: var(--input-text-color);
     }
 
-    [part='prefix'] {
+    [part~='prefix'] {
         color: var-get($theme, 'input-prefix-color--filled');
         background: var-get($theme, 'input-prefix-background--filled');
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         color: var-get($theme, 'input-suffix-color--filled');
         background: var-get($theme, 'input-suffix-background--filled');
     }
@@ -86,12 +86,12 @@ input::-webkit-datetime-edit {
         caret-color: var-get($theme, 'focused-text-color');
     }
 
-    [part='prefix'] {
+    [part~='prefix'] {
         color: var-get($theme, 'input-prefix-color--focused');
         background: var-get($theme, 'input-prefix-background--focused');
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         color: var-get($theme, 'input-suffix-color--focused');
         background: var-get($theme, 'input-suffix-background--focused');
     }
@@ -107,8 +107,8 @@ input::-webkit-datetime-edit {
 /* stylelint-enable */
 
 :host(:not([data-role='combobox'])[readonly]) {
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         color: var-get($theme, 'disabled-text-color');
     }
 }
@@ -126,8 +126,8 @@ input::-webkit-datetime-edit {
         color: var-get($theme, 'disabled-placeholder-color');
     }
 
-    [part='prefix'],
-    [part='suffix'] {
+    [part~='prefix'],
+    [part~='suffix'] {
         background: inherit;
     }
 }

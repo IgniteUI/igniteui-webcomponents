@@ -6,6 +6,21 @@ import type {
 import type { Validator } from '../../validators.js';
 
 export type { FormValueType };
+
+/**
+ * Where a write of the value comes from. It sets the pristine and touched
+ * states, and whether `_reportChange` reports the value later:
+ *
+ * - `user`: the user. Sets **touched** first. Dirty, waits for a report.
+ * - `edit`: a change reported later, with no user interaction of its own,
+ *   such as the clear of a picker. Dirty, waits for a report.
+ * - `code`: a set from code, also any write outside of `_writeFrom`. Dirty.
+ * - `normalize`: the control rewrites its own value, such as a clamp or a new
+ *   format. Keeps pristine. A rewrite of a reported value stays reported.
+ * - `default`: the state attribute, a new default or a form reset. Keeps
+ *   pristine.
+ */
+export type WriteOrigin = 'user' | 'edit' | 'code' | 'normalize' | 'default';
 export type IgcFormControl = LitElement &
   (FormAssociatedElementInterface | FormAssociatedCheckboxElementInterface);
 
@@ -17,21 +32,32 @@ export declare class BaseFormAssociatedElement {
   protected readonly _internals: ElementInternalsController;
   protected readonly _formValue: unknown;
 
-  protected _pristine: boolean;
   protected _disabled: boolean;
   protected _invalid: boolean;
 
   protected get __validators(): Validator[];
 
+  /** Whether the value is unchanged since the start or the last form reset. */
+  protected get _isPristine(): boolean;
+
+  /** Whether the control counts as a text field for implicit submission. */
+  protected get _blocksImplicitSubmission(): boolean;
+
+  /** The inner editors that take the invalid state, validity and form reset of this control. */
+  protected get _ownedEditors(): readonly (IgcFormControl | undefined)[];
+
   /**
-   * The disabled state of the component.
+   * Whether the control is disabled. A disabled control is not validated, and
+   * the form does not submit its value.
    * @attr
+   * @reflect
    * @default false
    */
   public disabled: boolean;
 
   /**
-   * Sets the control into invalid state (visual state only).
+   * Whether the control shows the invalid state. It changes only the visual
+   * state, not the validity.
    * @attr
    * @default false
    */
@@ -40,21 +66,23 @@ export declare class BaseFormAssociatedElement {
   /**
    * The name of the control, submitted with the form data.
    * @attr
+   * @reflect
    */
   public name: string;
 
-  /** Returns the HTMLFormElement associated with this element. */
+  /** The form that the control is associated with, or `null`. */
   public get form(): HTMLFormElement | null;
 
-  /** Returns a `ValidityState` object for the element. */
+  /** The validity state of the control. */
   public get validity(): ValidityState;
 
-  /** A string containing the validation message of this element. */
+  /**
+   * The validation message of the control. It is empty when the control is
+   * valid.
+   */
   public get validationMessage(): string;
 
-  /**
-   * Returns `true` when the element is a candidate for constraint validation.
-   */
+  /** Whether the control is a candidate for constraint validation. */
   public get willValidate(): boolean;
 
   //#endregion
@@ -67,8 +95,8 @@ export declare class BaseFormAssociatedElement {
    */
   protected _handleLabelActivation(): void;
 
-  /** Submits the parent form, if any, on `Enter`. */
-  protected _handleEnterKeydown(event: KeyboardEvent): void;
+  /** Submits the form on Enter. Bind to `keydown` and `keypress`. */
+  protected _handleEnterKey(event: KeyboardEvent): void;
 
   /** Sets **touched**, then validates. Call this on blur or focusout. */
   protected _handleBlur(): void;
@@ -82,8 +110,23 @@ export declare class BaseFormAssociatedElement {
     init?: CustomEventInit
   ): boolean;
 
-  /** Runs `callback` and restores the pristine flag. */
-  protected _withPristine(callback: () => void): void;
+  /**
+   * Runs `write` as a write of `origin`. A write outside of this method comes
+   * from code. A user write sets **touched** first, so that its validation
+   * shows the invalid styles at once. A `code` or `default` write takes the
+   * value as reported, also when it keeps the value. See {@link WriteOrigin}.
+   */
+  protected _writeFrom<R>(origin: WriteOrigin, write: () => R): R;
+
+  /** Records a write that keeps the value, as a write of the current origin. */
+  protected _recordSameValueWrite(): void;
+
+  /**
+   * Emits `igcChange` with `detail` when the value differs from the reported
+   * value, or always with `force`. The value becomes the reported value.
+   * Needs the emitter mixin.
+   */
+  protected _reportChange(detail: unknown, force?: boolean): void;
 
   /** Sets the default value from a change of the `value` attribute. */
   protected _setDefaultValue(current: string | null): void;
@@ -91,8 +134,15 @@ export declare class BaseFormAssociatedElement {
   /** Restores the default value on a form reset. */
   protected _restoreDefaultValue(): void;
 
-  /** Resets the interaction and validity state, as a form reset does. */
+  /**
+   * Resets the interaction and validity state, as a form reset does, after the
+   * value restore. An owner also calls it on its owned editors, so an editor
+   * that holds uncommitted text discards it here.
+   */
   protected _resetValidationState(): void;
+
+  /** Formats a value for a validation message. */
+  protected _formatValidationValue(value: unknown, locale: string): string;
 
   /** Runs the validators and updates the internal validity state. */
   protected _validate(message?: string): void;
@@ -114,40 +164,53 @@ export declare class BaseFormAssociatedElement {
 
   /**
    * Resets the value, state and validation to the defaults. Override
-   * `_restoreDefaultValue`, not this callback.
+   * `_restoreDefaultValue` for the value and `_resetValidationState` for the
+   * rest, not this callback.
    */
   protected formResetCallback(): void;
 
-  /** Checks validity and emits `invalid` when the control is invalid. */
+  /**
+   * Checks validity and emits `invalid` when the control is invalid. Returns
+   * `true` when the control is valid.
+   */
   public checkValidity(): boolean;
 
   /**
    * Checks validity. As for a native control, an invalid control emits
    * `invalid` and takes the focus. It shows its own validation messages, not
-   * the message of the browser.
+   * the message of the browser. Returns `true` when the control is valid.
    */
   public reportValidity(): boolean;
 
-  /** Sets a custom message. Invalid while `message` is not empty. */
+  /**
+   * Sets a custom validation message. The control is invalid while the message
+   * is not empty. An empty string removes the custom error.
+   */
   public setCustomValidity(message: string): void;
 
   //#endregion
 }
 
 export declare class FormAssociatedElementInterface extends BaseFormAssociatedElement {
-  /** The initial value of the component. */
+  /**
+   * The default value of the control. A form reset restores the value to it.
+   * While the value is unchanged since the start or the last form reset, a new
+   * default also sets the value. The `value` attribute also sets it.
+   */
   public set defaultValue(value: unknown);
   public get defaultValue(): unknown;
 
-  /**
-   * Commits a user value change, then emits `eventName`. Sets **touched**
-   * *before* the `value` assignment, so the setter styles invalid at once.
-   */
+  /** Writes `value` as a user write, then emits `eventName`. */
   protected _commitValue(value: unknown, eventName: string): boolean;
 }
 
 export declare class FormAssociatedCheckboxElementInterface extends BaseFormAssociatedElement {
-  /** The initial checked state of the component. */
+  /**
+   * Whether the control is checked by default. A form reset restores the
+   * checked state to it. While the checked state is unchanged since the start
+   * or the last form reset, a new default also sets the checked state. The
+   * `checked` attribute also sets it.
+   */
   public set defaultChecked(value: boolean);
   public get defaultChecked(): boolean;
 }
@@ -156,7 +219,8 @@ export declare class FormRequiredInterface {
   protected _required: boolean;
 
   /**
-   * When set, makes the component a required field for validation.
+   * Whether the control is required. A required control that has no value, or
+   * is not checked, fails validation.
    * @attr
    * @default false
    */

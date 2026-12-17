@@ -1,6 +1,10 @@
 import { expect } from '@open-wc/testing';
 import { spy } from 'sinon';
-import { expectRejection } from '#internals/testing/helpers.spec.js';
+import {
+  expectRejection,
+  frameFixture,
+} from '#internals/testing/helpers.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import { SpeechToTextProviderError } from '../provider-error.js';
 import { createListener } from '../testing.spec.js';
 import type { SpeechToTextProviderOptions } from '../types.js';
@@ -349,5 +353,49 @@ describe('WebSpeechProvider', () => {
     expect(listener.onResult).not.called;
     expect(listener.onError).not.called;
     expect(listener.onEnd).calledOnce;
+  });
+
+  it('uses the recognition of the window of the element', async () => {
+    const view = (await frameFixture()).contentWindow as ElementWindow &
+      RecognitionScope;
+    class FrameRecognition extends MockRecognition {}
+    view.SpeechRecognition = FrameRecognition;
+
+    const pending = provider.start(OPTIONS, listener, view.document.body);
+    latest().emit('start');
+    await pending;
+
+    expect(latest()).to.be.instanceOf(FrameRecognition);
+  });
+
+  it('rejects with `not-supported` in a window of the element without the API', async () => {
+    const view = (await frameFixture()).contentWindow as ElementWindow &
+      RecognitionScope;
+    view.SpeechRecognition = undefined;
+    view.webkitSpeechRecognition = undefined;
+
+    const error = await expectRejection(
+      provider.start(OPTIONS, listener, view.document.body),
+      SpeechToTextProviderError
+    );
+    expect(error.code).to.equal('not-supported');
+  });
+
+  it('keeps the message of an error of another window that the native start throws', async () => {
+    const view = (await frameFixture()).contentWindow as ElementWindow &
+      RecognitionScope;
+    class ThrowingRecognition extends MockRecognition {
+      public override start = spy(() => {
+        throw new view.DOMException('busy', 'InvalidStateError');
+      });
+    }
+    view.SpeechRecognition = ThrowingRecognition;
+
+    const error = await expectRejection(
+      provider.start(OPTIONS, listener, view.document.body),
+      SpeechToTextProviderError
+    );
+    expect(error.code).to.equal('unknown');
+    expect(error.message).to.equal('busy');
   });
 });

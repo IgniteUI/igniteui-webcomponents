@@ -9,14 +9,20 @@ import { CalendarDay } from '#internals/date/model.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spec.js';
 import { checkDatesEqual } from '#internals/testing/helpers.spec.js';
-import { simulatePointerDown } from '#internals/testing/simulate.spec.js';
+import {
+  simulateBlur,
+  simulatePointerDown,
+  simulateTypingOver,
+} from '#internals/testing/simulate.spec.js';
 import {
   runValidationContainerTests,
   type ValidationContainerTestsParams,
   ValidityHelpers,
 } from '#internals/testing/validity-helpers.spec.js';
+import IgcCalendarComponent from '../calendar/calendar.js';
 import { type DateRangeDescriptor, DateRangeType } from '../calendar/types.js';
 import IgcDateTimeInputComponent from '../date-time-input/date-time-input.js';
+import IgcInputComponent from '../input/input.js';
 import IgcDatePickerComponent from './date-picker.js';
 
 describe('igc-datepicker form integration', () => {
@@ -40,6 +46,32 @@ describe('igc-datepicker form integration', () => {
 
       expect(picker.invalid).to.be.false;
       expect(dateTimeInput.invalid).to.be.false;
+    });
+  });
+
+  describe('Enter in slotted content', () => {
+    const spec = createFormAssociatedTestBed<IgcDatePickerComponent>(html`
+      <igc-date-picker name="datePicker">
+        <igc-input slot="suffix" name="note" label="Note"></igc-input>
+        <button slot="suffix" type="button">Info</button>
+      </igc-date-picker>
+      <button type="submit">Save</button>
+    `);
+
+    before(() => defineComponents(IgcInputComponent));
+
+    beforeEach(async () => {
+      await spec.setup(IgcDatePickerComponent.tagName);
+    });
+
+    it('submits once from a slotted field', async () => {
+      const field = spec.element.querySelector(IgcInputComponent.tagName)!;
+      expect(await spec.pressEnter(field)).to.equal(1);
+    });
+
+    it('does not submit from a slotted button', async () => {
+      const button = spec.element.querySelector('button')!;
+      expect(await spec.pressEnter(button)).to.equal(0);
     });
   });
 
@@ -82,6 +114,20 @@ describe('igc-datepicker form integration', () => {
       spec.assertSubmitHasValue(today.native.toISOString());
     });
 
+    it('resets a picker before its first render', () => {
+      const picker = document.createElement(IgcDatePickerComponent.tagName);
+      picker.defaultValue = today.native;
+      picker.value = today.add('day', 1).native;
+      spec.form.append(picker);
+
+      // The first render waits for a microtask.
+      expect(picker.hasUpdated).to.be.false;
+      spec.form.reset();
+
+      checkDatesEqual(picker.value!, today);
+      picker.remove();
+    });
+
     it('should clear the invalid styles of the inner editor on form reset', async () => {
       // Regression: a focus + blur before a reset left the inner editor invalid.
       spec.setProperties({ required: true });
@@ -107,6 +153,120 @@ describe('igc-datepicker form integration', () => {
       expect(inner.matches(':state(ig-invalid)')).to.be.false;
     });
 
+    describe('Form reset while focused', () => {
+      let editor: IgcDateTimeInputComponent;
+      let input: HTMLInputElement;
+
+      const reset = async () => {
+        spec.reset();
+        await elementUpdated(spec.element);
+        await elementUpdated(editor);
+      };
+
+      const blur = async () => {
+        editor.blur();
+        await elementUpdated(spec.element);
+      };
+
+      beforeEach(async () => {
+        spec.setProperties({ inputFormat: 'MM/dd/yyyy' });
+        await elementUpdated(spec.element);
+
+        editor = spec.element.renderRoot.querySelector(
+          IgcDateTimeInputComponent.tagName
+        )!;
+        input = editor.renderRoot.querySelector('input')!;
+      });
+
+      it('discards the typed text of the editor', async () => {
+        await simulateTypingOver(editor, '12');
+        expect(input.value).to.equal('12/__/____');
+
+        await reset();
+
+        expect(input.value).to.equal('__/__/____');
+
+        await blur();
+
+        expect(spec.element.value).to.be.null;
+        spec.assertSubmitHasValue(null);
+      });
+
+      it('keeps the restored default when the editor blurs', async () => {
+        const defaultDate = new Date(2024, 0, 15);
+        spec.setAttributes({ value: defaultDate.toISOString() });
+        await elementUpdated(spec.element);
+        await simulateTypingOver(editor, '12');
+        expect(input.value).to.equal('12/__/____');
+
+        await reset();
+
+        expect(input.value).to.equal('01/15/2024');
+
+        await blur();
+
+        checkDatesEqual(spec.element.value!, defaultDate);
+        spec.assertSubmitHasValue(defaultDate.toISOString());
+      });
+
+      it('drops the typed calendar selection when the reset keeps the value', async () => {
+        const defaultDate = new Date(2024, 0, 15);
+        spec.setAttributes({ value: defaultDate.toISOString() });
+        await elementUpdated(spec.element);
+        const calendar = spec.element.renderRoot.querySelector(
+          IgcCalendarComponent.tagName
+        )!;
+
+        await simulateTypingOver(editor, '12122024');
+        await elementUpdated(spec.element);
+        checkDatesEqual(calendar.value!, new Date(2024, 11, 12));
+
+        await reset();
+
+        checkDatesEqual(spec.element.value!, defaultDate);
+        checkDatesEqual(calendar.value!, defaultDate);
+      });
+
+      it('shows the empty mask when the reset empties the value', async () => {
+        spec.setProperties({ value: new Date(2024, 2, 3) });
+        await elementUpdated(spec.element);
+        editor.focus();
+        await elementUpdated(editor);
+
+        expect(input.value).to.equal('03/03/2024');
+
+        await reset();
+
+        expect(input.value).to.equal('__/__/____');
+      });
+    });
+
+    it('shows no invalid state on the inner editor before the picker', async () => {
+      // A blur of the editor alone, as when the focus moves to a slotted button.
+      spec.setProperties({ required: true });
+
+      const inner = spec.element.renderRoot.querySelector(
+        IgcDateTimeInputComponent.tagName
+      )!;
+      simulateBlur(inner.renderRoot.querySelector('input')!);
+      await elementUpdated(inner);
+
+      ValidityHelpers.hasInvalidStyles(spec.element).to.be.false;
+      ValidityHelpers.hasInvalidStyles(inner).to.be.false;
+    });
+
+    it('shows the invalid state of the picker on the inner editor at once', () => {
+      const inner = spec.element.renderRoot.querySelector(
+        IgcDateTimeInputComponent.tagName
+      )!;
+
+      spec.element.invalid = true;
+      ValidityHelpers.hasInvalidStyles(inner).to.be.true;
+
+      spec.element.invalid = false;
+      ValidityHelpers.hasInvalidStyles(inner).to.be.false;
+    });
+
     it('should submit on pressing Enter when value is valid', () => {
       spec.setProperties({ value: today.native });
       expect(
@@ -127,6 +287,10 @@ describe('igc-datepicker form integration', () => {
           )
         )
       ).to.be.false;
+    });
+
+    it('submits once on a real Enter', async () => {
+      expect(await spec.pressEnter()).to.equal(1);
     });
 
     it('should reflect disabled ancestor state (fieldset/form)', () => {
@@ -364,7 +528,7 @@ describe('igc-datepicker form integration', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const now = CalendarDay.today;
       const tomorrow = now.add('day', 1);
       const yesterday = now.add('day', -1);

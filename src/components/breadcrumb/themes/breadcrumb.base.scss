@@ -18,12 +18,12 @@
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     display: inline-flex;
     align-items: center;
 
     igc-icon {
-        --component-size: var(--ig-size, var(--ig-size-medium));
+        --component-size: var(--ig-size, var(--ig-size-medium, 2));
     }
 
     &:dir(rtl) igc-icon,
@@ -32,7 +32,7 @@
     }
 }
 
-[part='label'] {
+[part~='label'] {
     display: inline-flex;
     align-items: center;
     padding-inline: pad-inline(rem(2px), rem(2px), rem(4px));
@@ -44,7 +44,7 @@
 
     ::slotted([slot='prefix']),
     ::slotted([slot='suffix']) {
-        --component-size: var(--ig-size, var(--ig-size-medium));
+        --component-size: var(--ig-size, var(--ig-size-medium, 2));
         
         font-size: sizable(rem(14px), rem(16px), rem(24px));
     }
@@ -58,7 +58,7 @@
     }
 }
 
-:host(:last-of-type) [part='separator'] {
+:host(:last-of-type) [part~='separator'] {
     display: none;
 }
 

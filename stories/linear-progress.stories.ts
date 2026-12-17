@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing, render } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 
@@ -12,12 +11,7 @@ import {
   IgcRadioGroupComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
-import {
-  delay,
-  disableStoryControls,
-  renderInto,
-  storyStyles,
-} from './story.js';
+import { delay, renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -27,144 +21,14 @@ defineComponents(
   IgcRadioGroupComponent
 );
 
-// region default
 const metadata: Meta<IgcLinearProgressComponent> = {
   title: 'LinearProgress',
   component: 'igc-linear-progress',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A linear progress indicator used to express unspecified wait time or display\nthe length of a process.',
-      },
-    },
-  },
-  argTypes: {
-    striped: {
-      type: 'boolean',
-      description: 'Sets the striped look of the control.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    labelAlign: {
-      type: {
-        name: 'enum',
-        value: [
-          'bottom',
-          'top',
-          'top-start',
-          'top-end',
-          'bottom-start',
-          'bottom-end',
-        ],
-      },
-      description: 'The position for the default label of the control.',
-      options: [
-        'bottom',
-        'top',
-        'top-start',
-        'top-end',
-        'bottom-start',
-        'bottom-end',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'top-start' } },
-    },
-    max: {
-      type: 'number',
-      description: 'Maximum value of the control.',
-      control: 'number',
-      table: { defaultValue: { summary: '100' } },
-    },
-    value: {
-      type: 'number',
-      description: 'The value of the control.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    variant: {
-      type: {
-        name: 'enum',
-        value: ['primary', 'info', 'success', 'warning', 'danger'],
-      },
-      description: 'The variant of the control.',
-      options: ['primary', 'info', 'success', 'warning', 'danger'],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'primary' } },
-    },
-    animationDuration: {
-      type: 'number',
-      description: 'Animation duration in milliseconds.',
-      control: 'number',
-      table: { defaultValue: { summary: '500' } },
-    },
-    indeterminate: {
-      type: 'boolean',
-      description: 'The indeterminate state of the control.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideLabel: {
-      type: 'boolean',
-      description: 'Shows/hides the label of the control.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    labelFormat: {
-      type: 'string',
-      description:
-        'Format string for the default label of the control.\nPlaceholders:\n {0} - current value of the control.\n {1} - max value of the control.',
-      control: 'text',
-    },
-  },
-  args: {
-    striped: false,
-    labelAlign: 'top-start',
-    max: 100,
-    value: 0,
-    variant: 'primary',
-    animationDuration: 500,
-    indeterminate: false,
-    hideLabel: false,
-  },
 };
 
 export default metadata;
 
-interface IgcLinearProgressArgs {
-  /** Sets the striped look of the control. */
-  striped: boolean;
-  /** The position for the default label of the control. */
-  labelAlign:
-    | 'bottom'
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom-start'
-    | 'bottom-end';
-  /** Maximum value of the control. */
-  max: number;
-  /** The value of the control. */
-  value: number;
-  /** The variant of the control. */
-  variant: 'primary' | 'info' | 'success' | 'warning' | 'danger';
-  /** Animation duration in milliseconds. */
-  animationDuration: number;
-  /** The indeterminate state of the control. */
-  indeterminate: boolean;
-  /** Shows/hides the label of the control. */
-  hideLabel: boolean;
-  /**
-   * Format string for the default label of the control.
-   * Placeholders:
-   *  {0} - current value of the control.
-   *  {1} - max value of the control.
-   */
-  labelFormat: string;
-}
-type Story = StoryObj<IgcLinearProgressArgs>;
-
-// endregion
+type Story = StoryObj<IgcLinearProgressComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -199,6 +63,20 @@ const styles = html`
 export const Default: Story = {
   args: { value: 60 },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'striped',
+        'labelAlign',
+        'max',
+        'value',
+        'variant',
+        'animationDuration',
+        'indeterminate',
+        'hideLabel',
+        'labelFormat',
+      ] satisfies (keyof IgcLinearProgressComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -225,12 +103,12 @@ export const Default: Story = {
         ?striped=${striped}
         ?indeterminate=${indeterminate}
         ?hide-label=${hideLabel}
-        value=${ifDefined(value)}
-        max=${ifDefined(max)}
-        animation-duration=${ifDefined(animationDuration)}
-        variant=${ifDefined(variant)}
-        label-align=${labelAlign}
-        label-format=${ifDefined(labelFormat)}
+        .value=${orDefault(value)}
+        .max=${orDefault(max)}
+        .animationDuration=${orDefault(animationDuration)}
+        .variant=${orDefault(variant)}
+        .labelAlign=${orDefault(labelAlign)}
+        .labelFormat=${orDefault(labelFormat)}
       ></igc-linear-progress>
     </div>
   `,
@@ -257,7 +135,6 @@ const uploads = [
 ];
 
 export const FileUpload: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -478,7 +355,6 @@ const questions = [
 ];
 
 export const Survey: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -615,7 +491,6 @@ const orders = [
 ];
 
 export const Search: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

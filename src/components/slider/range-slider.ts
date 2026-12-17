@@ -7,7 +7,6 @@ import {
   resolveNaming,
 } from '#internals/controllers/aria-projection.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
@@ -32,10 +31,21 @@ export interface IgcRangeSliderComponentEventMap {
   igcChange: CustomEvent<IgcRangeSliderValueEventArgs>;
 }
 
+/** The value of a thumb, as resolved and as set. */
+interface ThumbValue {
+  /** `undefined` while unset, so the thumb follows its bound. */
+  value?: number;
+  /** The value as set, until the update resolves it. */
+  requested?: number;
+}
+
 /**
  * A range slider component used to select two numeric values within a range.
  *
  * @element igc-range-slider
+ *
+ * @slot - Renders slider labels. Their text replaces the numbers in the thumb
+ * and tick labels.
  *
  * @fires igcInput - Emitted when a value is changed via thumb drag or keyboard interaction.
  * @fires igcChange - Emitted when a value change is committed on a thumb drag end or keyboard interaction.
@@ -48,6 +58,7 @@ export interface IgcRangeSliderComponentEventMap {
  * @csspart tick-label-inner - The inner element of the tick label.
  * @csspart thumbs - The thumbs container.
  * @csspart thumb - The thumb element.
+ * @csspart focused - Added to the thumb part when the thumb has keyboard focus.
  * @csspart thumb-label - The thumb tooltip label container.
  * @csspart thumb-label-inner - The thumb tooltip label inner element.
  * @csspart track - The track container.
@@ -57,12 +68,12 @@ export interface IgcRangeSliderComponentEventMap {
  */
 export default class IgcRangeSliderComponent extends EventEmitterMixin<
   IgcRangeSliderComponentEventMap,
-  Constructor<IgcSliderBaseComponent>
+  typeof IgcSliderBaseComponent
 >(HostAriaMixin(IgcSliderBaseComponent)) {
   public static readonly tagName = 'igc-range-slider';
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(IgcRangeSliderComponent, ...sliderDependencies);
   }
 
@@ -72,63 +83,50 @@ export default class IgcRangeSliderComponent extends EventEmitterMixin<
   @query('#thumbTo')
   private _thumbTo!: HTMLElement;
 
-  private _lower = 0;
-  /** `undefined` until a value is set, so `upper` follows `upperBound`. */
-  private _upper?: number;
-
-  /** The values as set, until the update resolves them. */
-  private _requestedLower?: number;
-  private _requestedUpper?: number;
+  private readonly _lower: ThumbValue = {};
+  private readonly _upper: ThumbValue = {};
 
   /**
-   * The current value of the lower thumb.
+   * The current value of the lower thumb. Until it is set, it follows
+   * `lowerBound`, or the nearest step inside the bounds when `lowerBound` is
+   * off the steps. The removal of the attribute, or a `null` value, unsets it
+   * again.
    * @attr
    */
   @property({ type: Number })
-  public set lower(val: number) {
-    const requested = asNumber(val, this._lower);
-
-    this._lower = this._validateValue(requested);
-    this._requestedLower = this._keepRequest(requested, this._lower);
+  public set lower(val: number | null | undefined) {
+    this._setThumbValue(this._lower, val);
   }
 
   public get lower(): number {
-    return this._lower;
+    return this._lower.value ?? this._validateValue(this.lowerBound);
   }
 
   /**
-   * The current value of the upper thumb. Until it is set, and after the
-   * attribute is removed, it follows `upperBound`.
+   * The current value of the upper thumb. Until it is set, it follows
+   * `upperBound`, or the nearest step inside the bounds when `upperBound` is
+   * off the steps. The removal of the attribute, or a `null` value, unsets it
+   * again.
    * @attr
    */
   @property({ type: Number })
-  public set upper(val: number) {
-    // The removal of the attribute sets `null`.
-    if (val == null) {
-      this._upper = undefined;
-      this._requestedUpper = undefined;
-      return;
-    }
-
-    const requested = asNumber(val, this.upper);
-
-    this._upper = this._validateValue(requested);
-    this._requestedUpper = this._keepRequest(requested, this._upper);
+  public set upper(val: number | null | undefined) {
+    this._setThumbValue(this._upper, val);
   }
 
   public get upper(): number {
-    return this._upper ?? this._validateValue(this.upperBound);
+    return this._upper.value ?? this._validateValue(this.upperBound);
   }
 
   /**
-   * The aria label for the lower thumb.
+   * The accessible name of the lower thumb.
    * @attr thumb-label-lower
    */
   @property({ attribute: 'thumb-label-lower' })
   public thumbLabelLower!: string;
 
   /**
-   * The aria label for the upper thumb.
+   * The accessible name of the upper thumb.
    * @attr thumb-label-upper
    */
   @property({ attribute: 'thumb-label-upper' })
@@ -139,19 +137,19 @@ export default class IgcRangeSliderComponent extends EventEmitterMixin<
   }
 
   protected override _normalizeValue(constraintsChanged: boolean): void {
-    if (constraintsChanged) {
-      const upper = this._requestedUpper ?? this._upper;
+    for (const thumb of [this._lower, this._upper]) {
+      const value = thumb.requested ?? thumb.value;
 
-      this._lower = this._validateValue(this._requestedLower ?? this._lower);
-      this._upper = isDefined(upper) ? this._validateValue(upper) : undefined;
+      if (constraintsChanged && isDefined(value)) {
+        thumb.value = this._validateValue(value);
+      }
+
+      thumb.requested = undefined;
     }
 
-    this._requestedLower = undefined;
-    this._requestedUpper = undefined;
-
-    // A crossed pair from code swaps, as on a drag.
-    if (this._lower > this.upper) {
-      [this._lower, this._upper] = [this.upper, this._lower];
+    // A crossed pair from code swaps, as on a drag. Only set values can cross.
+    if (this.lower > this.upper) {
+      [this._lower.value, this._upper.value] = [this.upper, this.lower];
     }
   }
 
@@ -176,17 +174,23 @@ export default class IgcRangeSliderComponent extends EventEmitterMixin<
   }
 
   protected override _setActiveValue(value: number): void {
-    // Only the moved thumb gets a value, so an unset `upper` still follows
-    // `upperBound`.
+    // Set only the moved thumb, so an unset one keeps following its bound.
     if (this._activeThumb === this._thumbFrom) {
       this.lower = value;
     } else {
       this.upper = value;
     }
 
-    // A thumb that reaches the other one swaps with it, and the focus follows.
-    if (this.lower >= this.upper) {
-      [this.lower, this.upper] = [this.upper, this.lower];
+    const { lower, upper } = this;
+
+    // A thumb that passes the other one swaps with it. Only set values can
+    // cross, so a thumb that only meets an unset one leaves it unset. The
+    // focus moves to the other thumb in both cases.
+    if (lower > upper) {
+      [this.lower, this.upper] = [upper, lower];
+    }
+
+    if (lower >= upper) {
       this._toggleActiveThumb();
     }
   }
@@ -201,6 +205,25 @@ export default class IgcRangeSliderComponent extends EventEmitterMixin<
     this.emitEvent('igcChange', {
       detail: { lower: this.lower, upper: this.upper },
     });
+  }
+
+  /** `null` unsets the thumb, and a value that is not a number changes nothing. */
+  private _setThumbValue(
+    thumb: ThumbValue,
+    val: number | null | undefined
+  ): void {
+    if (val == null) {
+      thumb.value = undefined;
+      thumb.requested = undefined;
+      return;
+    }
+
+    const requested = asNumber(val, Number.NaN);
+
+    if (!Number.isNaN(requested)) {
+      thumb.value = this._validateValue(requested);
+      thumb.requested = this._keepRequest(requested, thumb.value);
+    }
   }
 
   private _toggleActiveThumb() {

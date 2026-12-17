@@ -1,7 +1,7 @@
 ---
 license: MIT
 name: igniteui-wc-figma-to-app
-description: "Builds Ignite UI Web Components views from Figma designs. Supports Indigo.Design kits, third-party kits (Material 3, Fluent 2, shadcn/ui, Untitled UI, in-house), and plain frames. Uses the Figma, Ignite UI CLI, Ignite UI Theming, and Playwright MCP servers. WHEN TO USE: implementing a Figma design, artboard, or Figma URL with Ignite UI Web Components, including inside React, Angular, or Vue apps. WHEN NOT TO USE: screenshots or mockups without a Figma file (use igniteui-wc-generate-from-image-design), component selection or theme-only changes (use igniteui-wc-choose-components or igniteui-wc-customize-component-theme), or the native Ignite UI for Angular or Blazor packages."
+description: "Builds Ignite UI Web Components views from a Figma design made with an Indigo.Design kit, another UI kit (Material 3, Fluent 2, shadcn/ui, Untitled UI, in-house) or plain frames, with the Figma, Ignite UI CLI, Ignite UI Theming and Playwright MCP servers. WHEN TO USE: implementing a Figma file, frame, artboard or URL with Ignite UI Web Components, also in a React, Angular or Vue app. WHEN NOT TO USE: a screenshot or mockup with no Figma file (use igniteui-wc-generate-from-image-design), or the native Ignite UI for Angular or Blazor packages."
 user-invocable: true
 ---
 
@@ -40,18 +40,25 @@ Read each reference file before the phase that uses it:
 
 ## Phase 0 — Prerequisites
 
-> **Tool naming:** this skill writes MCP tool names as `<server>_<tool>` (for example, `figma_get_metadata`, `theming_create_theme`). The exact name depends on the client. Claude Code shows them as `mcp__<server>__<tool>` (for example, `mcp__figma__get_metadata`). Find each tool by its base name on the connected server.
+> **Tool names:** this skill writes each MCP tool by its base name. Your client can add a prefix, such as `mcp__figma__get_metadata` in Claude Code. The tools that this skill uses, by server:
+>
+> | Server            | Tools                                                                                                                                                                                                                                                                                |
+> | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+> | Figma             | `get_metadata`, `get_design_context`, `get_variable_defs`, `get_screenshot`, `get_code_connect_map`, `get_libraries`, `search_design_system`, `download_assets`                                                                                                                      |
+> | Ignite UI CLI     | `list_components`, `get_doc`, `get_api_reference`, `search_docs`, `search_api`, `get_project_setup_guide`                                                                                                                                                                            |
+> | Ignite UI Theming | `detect_platform`, `create_palette`, `create_custom_palette`, `create_typography`, `create_elevations`, `create_theme`, `get_component_design_tokens`, `create_component_theme`, `get_color`, `get_chart_series_colors`, `set_size`, `set_spacing`, `set_roundness`, `read_resource` |
+> | Playwright        | `browser_navigate`, `browser_snapshot`, `browser_take_screenshot`, `browser_evaluate`, `browser_resize`, `browser_console_messages`                                                                                                                                                  |
 
 ### 0a: Verify All Four MCP Servers
 
 Run these checks **silently** in parallel. If a server is not connected, its verification call does nothing. Do not show raw errors to the user at this step.
 
-| Server                | Verification call                                   | Success signal                   |
-| --------------------- | --------------------------------------------------- | -------------------------------- |
+| Server                | Verification call                                    | Success signal                                                                                                             |
+| --------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **Figma**             | Inspect the Figma tools (no call — quotas are small) | The tools are listed. The configured server URL (or `fileKey` in the tool schema) shows if the server is remote or desktop |
-| **Ignite UI CLI**     | `list_components` with `framework: "webcomponents"` | Returns component list           |
-| **Ignite UI Theming** | `theming_detect_platform`                           | Returns `webcomponents` platform |
-| **Playwright**        | `playwright_browser_navigate` to `about:blank`      | Navigates without error          |
+| **Ignite UI CLI**     | `list_components` with `framework: "webcomponents"`  | Returns component list                                                                                                     |
+| **Ignite UI Theming** | `detect_platform`                                    | Returns `webcomponents` platform                                                                                           |
+| **Playwright**        | `browser_navigate` to `about:blank`                  | Navigates without error                                                                                                    |
 
 If **any server fails**, fix the setup **for that server only** before you continue. Configure `igniteui-cli` and `igniteui-theming` yourself: run `npx -y igniteui-cli ai-config` (or `ig ai-config`) from the project root. This command configures both servers. Also add a missing Playwright entry yourself.
 
@@ -76,21 +83,21 @@ Read [references/figma-exploration.md](references/figma-exploration.md) in full 
 
 | Step | What to do |
 | ---- | ---------- |
-| **1a** | Find the pages and artboards with `figma_get_metadata`. Record the width and height of each target artboard. Phase 5 resizes the browser to these dimensions |
+| **1a** | Find the pages and artboards with `get_metadata`. Record the width and height of each target artboard. Phase 5 resizes the browser to these dimensions |
 | **1b** | List the artboards. Wait for the user to choose the artboards to implement |
-| **1c** | Capture one reference screenshot for each artboard. The screenshots are the ground truth for Phase 5 |
-| **1d** | Extract the design context for each artboard: layers and variant props, layout, typography, surfaces, input variants, chart colors, color census, control heights, action controls, provenance signals |
-| **1e** | Extract design tokens with `figma_get_variable_defs`, once per target page |
+| **1c** | Capture one reference screenshot for each artboard. The screenshots are the ground truth for Phase 5. Save them, and never overwrite them |
+| **1d** | Extract the design context for each artboard with one targeted `get_design_context` call: layers and variant props, layout, typography, surfaces, input variants, chart colors, color census, control heights, action controls, provenance signals |
+| **1e** | Extract design tokens with `get_variable_defs`, once per target page |
 | **1f** | Classify the provenance of every component (Tier A Indigo.Design kit / B other library / C plain frames). Normalize it to a canonical role. Check the Code Connect mappings |
 | **1g** | Build Table A (Ignite UI components, with tier, confidence, token work, and suspected anatomy deltas) and Table B (layout surfaces). Show both tables to the user for review, with low-confidence mappings first |
 | **1h** | Extract every image asset to the assets directory of the project (zero-placeholder policy) |
 
 Key constraints:
 
-- **Rate limits:** the limits depend on the Figma **seat**. A View/Collab seat allows 6 calls a month (20 on Starter). This quota possibly does not cover one artboard. Before you start, compare the call estimate with the user's quota. Use `figma_get_metadata` first to find the structure.
+- **Rate limits:** the limits depend on the Figma **seat**. A View/Collab seat allows 6 calls a month (20 on Starter). This quota possibly does not cover one artboard. Before you start, compare the call estimate with the user's quota. Use `get_metadata` first to find the structure.
 - **Two Figma MCP servers:** the **remote** server (`mcp.figma.com`) takes `fileKey` and `nodeId`, so you can move between artboards yourself. The **desktop** server (`127.0.0.1:3845`) works only on the file that is open in the Figma desktop app. With the desktop server, pass the node ID from a frame link and check the response. Alternatively, ask the user to select each artboard, and do not batch those calls.
 - **Any UI kit:** do not assume the Indigo.Design kits. Classify each component in 1f. A third-party kit's names, variables, and Code Connect mappings are evidence of the component's role. Never copy them into the code.
-- **React + Tailwind output:** `figma_get_design_context` returns React + Tailwind code. Read it for information only. Never copy it into the project, and never use its asset URLs as final assets.
+- **React + Tailwind output:** `get_design_context` returns React + Tailwind code. Read it for information only. Never copy it into the project, and never use its asset URLs as final assets.
 
 ---
 
@@ -109,7 +116,7 @@ That row gives the tag, the component class, the package, and a `get_doc` starti
 
 ### 2b: Fetch Component Docs
 
-> **Doc names are not tag names** (`navigation-drawer`, `text-area`, `data-grid`, `overview` for combo). Never guess a doc name. See `figma-component-map.md § Doc-name rules you will hit immediately`.
+> **Doc names are not tag names** (`navigation-drawer`, `text-area`, `data-grid`, `combo-overview` for combo). Never guess a doc name. See `figma-component-map.md § Doc-name rules you will hit immediately`.
 
 Call `list_components({ framework: "webcomponents" })` **once** to get the live catalog, then:
 
@@ -150,7 +157,7 @@ After you read all docs, confirm or revise the Phase 1g table with:
 
 Do not add ledger entries for differences that tokens *can* close. Color, radius, border, casing, height, and spacing are implementation work, not deltas. For every interactive control, the Ignite UI component with a recorded delta is better than hand-built markup. The keyboard, focus, ARIA, and form behavior of the component are more important than a pixel-exact but inert copy. Phase 5 classifies approved entries as **Accepted**.
 
-If you need new packages (including an icon package for a third-party kit), identify the exact packages and versions. Then **ask for approval before installing**. Show this updated plan, with the ledger, to the user. Wait for confirmation before Phase 3.
+If you need new packages (including an icon package for a third-party kit), identify the exact packages and versions. Then **ask for approval before installing** or before you change a dependency manifest or lock file. Show this updated plan, with the ledger, to the user. Wait for confirmation before Phase 3.
 
 ---
 
@@ -164,17 +171,17 @@ Read [references/theme-generation.md](references/theme-generation.md) and [refer
 | ---- | ---------- |
 | **3a** | Inspect the entry point and the global stylesheet. The starter theme of the CLI scaffold counts as no theme. Reuse the app's own theme only if its variant, design system, and primary color all match the design. Otherwise, ask before you change it |
 | **3b** | Use the dominant Phase 1f tier to choose the path. **Path A** (Indigo.Design kits): use the strict precedence order to resolve the design system. **Path B** (other kits or none): choose the closest baseline. Use the user's request, then the kit's direct counterpart, then input label placement, then control heights. In a mixed file, count only the rows that map to a component |
-| **3c** | CSS path: import the pre-built theme for the design system and variant. Then add `theming_create_palette` overrides. Sass path: make one `theming_create_theme` call (plus `theming_create_palette` for `gray` or status colors). **Path B:** seed the palette from the color census. Then use `--ig-<style>-<property>` CSS variables to override the type styles that differ (including button casing). Do not use `customScale`: `theming_create_typography` accepts it, but its generators ignore it |
+| **3c** | CSS path: import the pre-built theme for the design system and variant. Then add `create_palette` overrides. Sass path: make one `create_theme` call (plus `create_palette` for `gray` or status colors). **Path B:** seed the palette from the color census. Then use `--ig-<style>-<property>` CSS variables to override the type styles that differ (including button casing). Do not use `customScale`: `create_typography` accepts it, but its generators ignore it |
 | **3d** | Map the per-component tokens for every Ignite UI component in the plan. Always pass `designSystem` and `variant`. Path B also sets radius, border, shadow, and state tokens. It also uses the measured heights to choose `--ig-size` for each component family |
-| **3e** | Validate the chart series colors with `theming_get_chart_series_colors`. Assign them to the brush properties of the chart (`brushes`/`outlines`; `brush` on sparkline, `fillBrushes` on treemap, the ring series on doughnut) |
+| **3e** | Validate the chart series colors with `get_chart_series_colors`. Assign them to the brush properties of the chart (`brushes`/`outlines`; `brush` on sparkline, `fillBrushes` on treemap, the ring series on doughnut) |
 
 Key constraints:
 
 - **Output format:** CSS is the default. Use Sass only when the project is configured for it. Never use the Angular-only `core()` / `theme()` mixins.
-- `theming_create_palette` takes `primary`/`secondary`/`surface`/`gray`/`success`/`warn`/`error`/`info` and `variant`. `theming_create_theme` takes `primaryColor`/`secondaryColor`/`surfaceColor` (no `gray`).
-- `theming_create_elevations` takes `designSystem` (`material` or `indigo`). It has no `preset` parameter.
+- `create_palette` takes `primary`/`secondary`/`surface`/`gray`/`success`/`warn`/`error`/`info` and `variant`. `create_theme` takes `primaryColor`/`secondaryColor`/`surfaceColor` (no `gray`).
+- `create_elevations` takes `designSystem` (`material` or `indigo`). It has no `preset` parameter.
 - Never use the font name as the primary design-system signal.
-- Never convert Figma pixel values into `theming_set_spacing` or `theming_set_roundness` multipliers. `--ig-size` is different: it is a size step (`small` / `medium` / `large`), not a multiplier. Path A keeps the default. Path B chooses the nearest step for each component family (3d).
+- Never convert Figma pixel values into `set_spacing` or `set_roundness` multipliers. `--ig-size` is different: it is a size step (`small` / `medium` / `large`), not a multiplier. Path A keeps the default. Path B chooses the nearest step for each component family (3d).
 - **Path B:** seed the palette with the color painted on the component, not the variable named `…/500`. On a `material` baseline, buttons, checkboxes, and switches use `secondary`. Thus, seed the secondary color with the button color.
 
 ---
@@ -225,8 +232,8 @@ Read [references/validation-patterns.md](references/validation-patterns.md) in f
 If you do not know the local dev URL, ask the user for it (Vite default: `http://localhost:5173`).
 
 ```
-playwright_browser_navigate({ url: "http://localhost:5173" })
-playwright_browser_console_messages()   // check for startup errors
+browser_navigate({ url: "http://localhost:5173" })
+browser_console_messages()   // check for startup errors
 ```
 
 An unregistered custom element fails silently. It renders as an empty inline box, and the console shows no error. If a section is missing, check `defineComponents` first.
@@ -234,8 +241,8 @@ An unregistered custom element fails silently. It renders as an empty inline box
 ### 5b: Match Viewport to Artboard Dimensions
 
 ```
-playwright_browser_resize({ width: <artboard.width>, height: <artboard.height> })
-playwright_browser_navigate({ url: "<target route>" })  // re-navigate after resize
+browser_resize({ width: <artboard.width>, height: <artboard.height> })
+browser_navigate({ url: "<target route>" })  // re-navigate after resize
 ```
 
 > **Always re-navigate after resize.** The browser can reset to `about:blank` when the viewport changes. This is a known Playwright MCP problem.
@@ -247,14 +254,14 @@ For **each target artboard** (run the full 5c–5f loop once per page):
 1. Navigate the browser to the corresponding route.
 2. Take a browser screenshot:
    ```
-   playwright_browser_take_screenshot({ type: "png" })
+   browser_take_screenshot({ type: "png" })
    ```
 3. Do a **section-by-section** comparison with the Phase 1c reference file: top bar → sidebar → **every section in the Phase 1g Table B** → footer.
 4. Do **not** go to the next artboard until only Cosmetic and Accepted items remain on the current artboard.
 
 ### 5d: Measure Computed Styles
 
-Use `playwright_browser_evaluate` to get exact values for each section with visible differences. **You must also do this for every entry in the Phase 1g Table B.** Pass the code as a **plain JavaScript function string** in the `function` parameter.
+Use `browser_evaluate` to get exact values for each section with visible differences. **You must also do this for every entry in the Phase 1g Table B.** Pass the code as a **plain JavaScript function string** in the `function` parameter.
 
 > **Shadow DOM changes every measurement.** `document.querySelector('igc-card .title')` returns `null`, because the inner nodes are in a shadow root. Measure the host element for box metrics. For internals, pierce the shadow root with `el.shadowRoot.querySelector(...)` (or `::part` targets). `references/validation-patterns.md` has a reusable deep-query helper. Use it, not ad-hoc selectors.
 
@@ -293,16 +300,16 @@ FIX: <specific code change>
 Fix Critical, Major, and Minor issues. After you apply the fixes, re-navigate and take a new screenshot to confirm them:
 
 ```
-playwright_browser_navigate({ url: "<target route>" })
-playwright_browser_take_screenshot({ type: "png" })
+browser_navigate({ url: "<target route>" })
+browser_take_screenshot({ type: "png" })
 ```
 
-Repeat the measure → fix → re-verify loop until only Cosmetic and Accepted items remain.
+Repeat the measure → fix → re-verify loop until only Cosmetic and Accepted items remain. If the same correction fails three times, stop. Report the issue to the user, and ask for guidance.
 
 ### 5g: Accessibility Snapshot
 
 ```
-playwright_browser_snapshot()
+browser_snapshot()
 ```
 
 Check that:
@@ -310,32 +317,3 @@ Check that:
 - Interactive elements have accessible labels (slotted icon-only buttons need `aria-label`)
 - Headings follow a logical hierarchy
 - Navigation landmarks are present
-
----
-
-## Critical Rules
-
-- **Phase 0 is not optional.** Never skip MCP verification. Before Phase 1, identify which Figma MCP server is connected.
-- **Classify provenance per instance (Phase 1f).** Do not assume the Indigo.Design kits. A third-party kit's names and variables are evidence to normalize, not to copy.
-- **Never import from Code Connect of another library.** Code Connect snippets that point to shadcn, MUI, or an in-house package confirm the role only. The code is always Ignite UI.
-- **Seed the palette from usage on Path B.** Use the color painted on the component, not the variable named `…/500`. On a `material` baseline, controls use `secondary`.
-- **Record in the ledger what tokens cannot fix. Fix what tokens can fix.** Send structural anatomy deltas to the user in Phase 2d. Fix color, radius, casing, and height mismatches.
-- **Phase 2b before code.** Never write a tag, attribute, or slot that you did not read in a doc or API entry. When no doc exists, use the skill reference file. Doc names are not tag names.
-- **Register what you use.** An unregistered element fails silently.
-- **Phase 1c screenshots are immutable ground truth.** Save them. Never overwrite them.
-- **Re-navigate after resize** in Phase 5 to prevent the Playwright browser reset bug.
-- **Respect the shadow boundary.** Use tokens and parts, never internal class names.
-- **Match the theming output format to the project.** Use CSS by default. Use Sass only when the project is configured for it.
-- **Rate-limit Figma MCP calls.** Use `figma_get_metadata` for discovery. Then make one targeted `figma_get_design_context` call for each artboard, and one `figma_get_variable_defs` call for each target page. On the desktop server, make sure that each response describes the requested artboard. When you use the selection, first ask the user to select each artboard. Do not batch those calls.
-- **Fail fast on 3 retries.** If the same correction fails three times, stop. Report the issue to the user, and ask for guidance.
-- **Do not change dependency manifests or lock files without asking.** Identify the exact packages and versions that are necessary. Then get approval before you install them.
-
----
-
-## Related Skills
-
-- [`igniteui-wc-choose-components`](../igniteui-wc-choose-components/SKILL.md) — component catalogue, package routing, doc lookup patterns
-- [`igniteui-wc-customize-component-theme`](../igniteui-wc-customize-component-theme/SKILL.md) — source of truth for palette behavior, global theme rules, and the theming system
-- [`igniteui-wc-integrate-with-framework`](../igniteui-wc-integrate-with-framework/SKILL.md) — registration and binding in React, Angular, Vue, or vanilla JS hosts
-- [`igniteui-wc-generate-from-image-design`](../igniteui-wc-generate-from-image-design/SKILL.md) — fallback when no Figma file is available (static image input)
-- [`igniteui-wc-optimize-bundle-size`](../igniteui-wc-optimize-bundle-size/SKILL.md) — keep registrations and package imports small

@@ -25,7 +25,6 @@ export abstract class IgcGroupBaseComponent extends LitElement {
 
   private readonly _slots = addSlotController(this, {
     slots: Slots,
-    initial: true,
     onChange: this._labelChange,
   });
 

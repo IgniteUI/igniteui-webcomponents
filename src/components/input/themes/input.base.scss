@@ -11,6 +11,9 @@
     font-family: var(--ig-font-family);
     outline-style: none;
 
+    // Keeps the z-index of the parts inside the component.
+    isolation: isolate;
+
     ::part(helper-text) {
         @include type-style('caption');
         @include line-clamp(2, true, true);
@@ -24,10 +27,10 @@
 }
 
 ::slotted(igc-icon) {
-    --component-size: var(--input-size) !important;
+    --ig-size: var(--input-size);
 }
 
-[part='label'] {
+[part~='label'] {
     display: block;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -53,26 +56,26 @@
     display: grid;
 }
 
-[part='prefix'],
-[part='suffix'] {
+[part~='prefix'],
+[part~='suffix'] {
     display: none;
     overflow: hidden;
 }
 
 [part~='prefixed'] {
-    [part='prefix'] {
+    [part~='prefix'] {
         @extend %starfix;
     }
 }
 
 [part~='suffixed'] {
-    [part='suffix'] {
+    [part~='suffix'] {
         @extend %starfix;
     }
 }
 
 :host([required]) {
-    [part='label']::after {
+    [part~='label']::after {
         @include required-asterisk();
     }
 }

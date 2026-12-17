@@ -8,7 +8,7 @@ import {
 import { html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, storyStyles } from './story.js';
+import { storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -27,56 +27,14 @@ registerMaterialIcons(
   'table'
 );
 
-// region default
 const metadata: Meta<IgcDividerComponent> = {
   title: 'Divider',
   component: 'igc-divider',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The divider allows the content author to easily create a horizontal/vertical\nrule as a break between content, to better organize information on a page.',
-      },
-    },
-  },
-  argTypes: {
-    vertical: {
-      type: 'boolean',
-      description: 'Whether to render a vertical divider line.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    middle: {
-      type: 'boolean',
-      description:
-        'When set and inset is provided, it will shrink the divider line from both sides.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    type: {
-      type: { name: 'enum', value: ['solid', 'dashed'] },
-      description: 'Whether to render a solid or a dashed divider line.',
-      options: ['solid', 'dashed'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'solid' } },
-    },
-  },
-  args: { vertical: false, middle: false, type: 'solid' },
 };
 
 export default metadata;
 
-interface IgcDividerArgs {
-  /** Whether to render a vertical divider line. */
-  vertical: boolean;
-  /** When set and inset is provided, it will shrink the divider line from both sides. */
-  middle: boolean;
-  /** Whether to render a solid or a dashed divider line. */
-  type: 'solid' | 'dashed';
-}
-type Story = StoryObj<IgcDividerArgs>;
-
-// endregion
+type Story = StoryObj<IgcDividerComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -221,6 +179,14 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'vertical',
+        'middle',
+        'type',
+      ] satisfies (keyof IgcDividerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -240,7 +206,7 @@ export const Default: Story = {
       <igc-divider
         ?vertical=${vertical}
         ?middle=${middle}
-        type=${type}
+        .type=${orDefault(type)}
       ></igc-divider>
       <section>
         <h3>Notifications</h3>
@@ -289,7 +255,6 @@ const messages = [
 ];
 
 export const Inbox: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -374,7 +339,6 @@ const toolGroups = [
 ];
 
 export const Toolbar: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -476,7 +440,6 @@ const totals = [
 ];
 
 export const Receipt: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

@@ -1,19 +1,42 @@
-@use 'sass:map';
 @use 'igniteui-theming/sass/animations/easings' as *;
 @use 'styles/utilities' as *;
 @use '../light/themes' as *;
 
 $theme: $material;
 $splitter-color: var-get($theme, 'bar-color');
-$bar-size: var-get($theme, 'size');
-$expander-border: $bar-size solid var-get($theme, 'expander-color');
-$expander-border-active: $bar-size solid var-get($theme, 'expander-color-active');
+$size: var-get($theme, 'size');
+$expander-size: var(--_expander-size);
+$expander-space: var(--_expander-space);
+$expander-box: var(--_expander-box);
+$expander-border: $expander-size solid var-get($theme, 'expander-color');
+$expander-border-active: $expander-size solid var-get($theme, 'expander-color-active');
 
-[part='splitter-bar'] {
+// The design gap between the drag handle and each icon box.
+$gap: rem(48px);
+
+:host {
+    --component-size: var(--ig-size, #{var-get($theme, 'default-size')});
+
+    // Not theme tokens, so the handle can't get thicker than the bar.
+    // Mirrored by igx-splitter in igniteui-angular.
+    --_bar-size: #{sizable(calc(#{$size} + #{rem(2px)}), calc(#{$size} + #{rem(8px)}), calc(#{$size} + #{rem(14px)}))};
+    --_handle-size: #{sizable($size, calc(#{$size} + #{rem(2px)}), calc(#{$size} + #{rem(4px)}))};
+    --_expander-size: #{sizable($size, calc(#{$size} + #{rem(1px)}), calc(#{$size} + #{rem(2px)}))};
+
+    // From the triangle to the edge of the 18px, 20px and 24px icon box.
+    --_expander-space: #{sizable(rem(5px), rem(5px), rem(6px))};
+
+    // The icon box: the triangle base and the space on both sides.
+    --_expander-box: calc(2 * (#{$expander-size} + #{$expander-space}));
+}
+
+[part~='splitter-bar'] {
     background: hsla(from $splitter-color h s l / 68%);
-    transition: all .15s $out-quad;
+    transition-property: background, box-shadow;
+    transition-duration: .15s;
+    transition-timing-function: $out-quad;
 
-    [part='drag-handle'] {
+    [part~='drag-handle'] {
         background: var-get($theme, 'handle-color');
         border-radius: var-get($theme, 'border-radius');
         opacity: 0.68;
@@ -28,37 +51,36 @@ $expander-border-active: $bar-size solid var-get($theme, 'expander-color-active'
     &:focus-visible {
         outline: none;
         box-shadow: 0 0 0 rem(2px) var-get($theme, 'focus-color');
-        transition: box-shadow 0.15s $out-quad;
-        z-index: 99;
     }
 }
 
 :host(:not([disable-resize])) {
-    [part='splitter-bar']:hover,
-    [part='splitter-bar']:focus-visible:hover {
+    [part~='splitter-bar']:hover,
+    [part~='splitter-bar']:focus-visible:hover {
         background: $splitter-color;
-        transition: all 0.15s ease-out;
+        transition-duration: .15s;
+        transition-timing-function: ease-out;
 
-        [part='drag-handle'],
+        [part~='drag-handle'],
         [part*='collapse-btn'],
         [part*='expand-btn'] {
             opacity: 1;
         }
     }
 
-    [part='splitter-bar']:focus-visible:active,
-    [part='splitter-bar']:active {
+    [part~='splitter-bar']:focus-visible:active,
+    [part~='splitter-bar']:active {
         background: var-get($theme, 'bar-color-active');
 
-        [part='drag-handle'] {
+        [part~='drag-handle'] {
             background: var-get($theme, 'handle-color-active');
         }
     }
 }
 
 :host([disable-resize]) {
-    [part='splitter-bar']:hover,
-    [part='splitter-bar']:focus-visible:hover {
+    [part~='splitter-bar']:hover,
+    [part~='splitter-bar']:focus-visible:hover {
         [part*='collapse-btn'],
         [part*='expand-btn'] {
             opacity: 1;
@@ -66,80 +88,71 @@ $expander-border-active: $bar-size solid var-get($theme, 'expander-color-active'
     }
 }
 
-:host([orientation='horizontal']) {
-    [part='splitter-bar'] {
-        width: $bar-size;
-        padding-inline: rem(1px);
+// `$main` is the axis of the bar thickness, `$cross` the axis of its length.
+// `$bar-length` is the bar length in cq units. The bar is the size container.
+@each $orientation, $extent, $main, $cross, $bar-length in (horizontal, width, inline, block, 100cqb), (vertical, height, block, inline, 100cqi) {
+    // One handle margin on a short bar: half of the 75% the handle leaves, less one icon box.
+    $room: calc(#{0.375 * $bar-length} - #{$expander-box});
 
-        &:active {
-            [part='start-expand-btn'],
-            [part='end-collapse-btn'] {
-                border-inline-start: $expander-border-active;
-            }
-
-            [part='start-collapse-btn'],
-            [part='end-expand-btn'] {
-                border-inline-end: $expander-border-active;
-            }
+    // Without a drag handle: what the two icon boxes leave of the bar, up to the gap.
+    :host([orientation='#{$orientation}']:is([disable-resize], [hide-drag-handle])) {
+        [part~='start-collapse-btn'] {
+            margin-#{$cross}-end: calc(
+                #{$expander-space} + clamp(0px, calc(#{$bar-length} - 2 * #{$expander-box}), #{$gap})
+            );
         }
     }
 
-    [part='drag-handle'] {
-        width: $bar-size;
-    }
+    :host([orientation='#{$orientation}']) {
+        [part~='splitter-bar'] {
+            #{$extent}: var(--_bar-size);
 
-    [part*='collapse-btn'],
-    [part*='expand-btn'] {
-        border-block-start: $bar-size solid transparent;
-        border-block-end: $bar-size solid transparent;
-    }
+            &:active {
+                [part~='start-expand-btn'],
+                [part~='end-collapse-btn'] {
+                    border-#{$main}-start: $expander-border-active;
+                }
 
-    [part='start-expand-btn'],
-    [part='end-collapse-btn'] {
-        border-inline-start: $expander-border;
-    }
-
-    [part='start-collapse-btn'],
-    [part='end-expand-btn'] {
-        border-inline-end: $expander-border;
-    }
-}
-
-:host([orientation='vertical']) {
-    [part='splitter-bar'] {
-        height: $bar-size;
-        padding-block: rem(1px);
-
-        &:active {
-            [part='start-expand-btn'],
-            [part='end-collapse-btn'] {
-                border-block-start: $expander-border-active;
-            }
-
-            [part='start-collapse-btn'],
-            [part='end-expand-btn'] {
-                border-block-end: $expander-border-active;
+                [part~='start-collapse-btn'],
+                [part~='end-expand-btn'] {
+                    border-#{$main}-end: $expander-border-active;
+                }
             }
         }
-    }
 
-    [part='drag-handle'] {
-        height: $bar-size;
-    }
+        [part~='drag-handle'] {
+            #{$extent}: var(--_handle-size);
+            margin-#{$cross}: clamp(0px, #{$room}, #{$gap});
+        }
 
-    [part*='collapse-btn'],
-    [part*='expand-btn'] {
-        border-inline-start: $bar-size solid transparent;
-        border-inline-end: $bar-size solid transparent;
-    }
+        [part*='collapse-btn'],
+        [part*='expand-btn'] {
+            border-#{$cross}-start: $expander-size solid transparent;
+            border-#{$cross}-end: $expander-size solid transparent;
+            margin-#{$cross}: $expander-space;
 
-    [part='start-expand-btn'],
-    [part='end-collapse-btn'] {
-        border-block-start: $expander-border;
-    }
+            // The hitbox is the icon box, centered on the triangle.
+            // Mirrored by igx-splitter in igniteui-angular.
+            &::before {
+                width: $expander-box;
+                height: $expander-box;
+                inset-#{$cross}-start: calc(#{$expander-box} / -2);
+                inset-#{$main}-start: calc((#{$expander-size} - #{$expander-box}) / 2);
+            }
+        }
 
-    [part='start-collapse-btn'],
-    [part='end-expand-btn'] {
-        border-block-end: $expander-border;
+        [part~='start-expand-btn'],
+        [part~='end-collapse-btn'] {
+            border-#{$main}-start: $expander-border;
+
+            &::before {
+                inset-#{$main}-start: calc((#{$expander-size} + #{$expander-box}) / -2);
+            }
+        }
+
+        [part~='start-collapse-btn'],
+        [part~='end-expand-btn'] {
+            border-#{$main}-end: $expander-border;
+        }
     }
 }

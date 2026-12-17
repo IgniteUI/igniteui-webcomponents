@@ -11,7 +11,7 @@ $theme: $indigo;
     }
 }
 
-[part='tab-header'] {
+[part~='tab-header'] {
     padding: pad-block(rem(12px)) pad-inline(rem(16px));
     border-top: rem(1px) solid transparent;
     border-inline: none;
@@ -24,10 +24,25 @@ $theme: $indigo;
     }
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('subtitle-2');
 
     text-transform: uppercase;
+}
+
+// A column has the line on the side of the panels. These rules outrank the hover
+// rules of a row, so a hover changes only the color of the line.
+@each $side, $content in (start: end, end: start) {
+    :host(:state(header-#{$side})) [part~='tab-header'] {
+        border-block: none;
+        border-inline-#{$side}: rem(1px) solid transparent;
+        border-inline-#{$content}: rem(1px) solid var-get($theme, 'border-color');
+
+        &:hover,
+        &:focus-within {
+            border-inline-#{$content}: rem(1px) solid var-get($theme, 'border-color--hover');
+        }
+    }
 }
 
 @media (forced-colors: active) {
@@ -43,5 +58,12 @@ $theme: $indigo;
     :host([selected]) [part~='tab-header']:focus {
         outline: rem(1px) solid Highlight;
         outline-offset: rem(-1px);
+    }
+
+    // A forced color shows a transparent border.
+    @each $side in (start, end) {
+        :host(:state(header-#{$side})) [part~='tab-header'] {
+            border-inline-#{$side}: 0;
+        }
     }
 }

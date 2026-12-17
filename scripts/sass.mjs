@@ -1,6 +1,7 @@
 // @ts-check
 import { createHash } from 'node:crypto';
 import { glob, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import autoprefixer from 'autoprefixer';
@@ -9,6 +10,7 @@ import * as sass from 'sass-embedded';
 import report from './report.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const requireModule = createRequire(import.meta.url);
 
 /** @param {string} p */
 const toPosix = (p) => p.split(path.sep).join('/');
@@ -20,6 +22,14 @@ const toPosix = (p) => p.split(path.sep).join('/');
  * @param {string} absolute
  */
 const toRelative = (absolute) => toPosix(path.relative(ROOT, absolute));
+
+/**
+ * The repo-relative path of a `file:` URL, or `undefined` for any other URL.
+ *
+ * @param {URL | undefined} url
+ */
+const fileUrlToRelative = (url) =>
+  url?.protocol === 'file:' ? toRelative(fileURLToPath(url)) : undefined;
 
 /** @param {string} relative */
 const toAbsolute = (relative) => path.join(ROOT, relative);
@@ -37,8 +47,10 @@ const THEME_ENTRY_GLOB = 'src/styles/themes/{light,dark}/*.scss';
 /**
  * The base styles shared by most components, compiled once and prepended to
  * their `static styles` instead of being emitted into every component entry.
+ * `hidden` is the `hidden` rule alone, for a component without the base styles.
+ * `instant` is the `ig-instant` rule for the hosts with change motion.
  */
-const COMMON_ENTRY_GLOB = 'src/styles/common/component.scss';
+const COMMON_ENTRY_GLOB = 'src/styles/common/{component,hidden,instant}.scss';
 
 /** The global light theme entries. Their stems are the theme names. */
 const THEME_NAMES_GLOB = 'src/styles/themes/light/*.scss';
@@ -96,16 +108,25 @@ async function resolveEntryGlobs() {
   };
 }
 
+/** CI restores this file. See `.github/actions/restore-styles`. */
 const CACHE_FILE = 'node_modules/.cache/igniteui-webcomponents/styles.json';
 
 /** Bump to invalidate every cached entry after a change to the build itself. */
 const CACHE_VERSION = 3;
 
 /**
- * The resolved autoprefixer targets. They shape every output without being a
- * file Sass loads, so a change to them invalidates the whole cache.
+ * What shapes every output without being a file Sass loads, so a change
+ * invalidates the whole cache: the Sass compiler, the autoprefixer and postcss
+ * versions, and the autoprefixer targets with the prefixes they need (a
+ * caniuse-lite update can change the prefixes alone).
  */
-const TARGETS = autoprefixer().info().split('\n\n', 1)[0];
+const TOOLCHAIN = [
+  sass.info,
+  ...['autoprefixer', 'postcss'].map(
+    (name) => `${name} ${requireModule(`${name}/package.json`).version}`
+  ),
+  autoprefixer().info(),
+].join('\n');
 
 /** @type {import('postcss').Plugin} */
 const stripComments = {
@@ -128,7 +149,7 @@ const postProcessor = postcss([autoprefixer, stripComments]);
  *
  * @typedef {{
  *   version: number,
- *   targets: string,
+ *   toolchain: string,
  *   files: string[],
  *   entries: Record<string, { output: string, deps: number[], digest: string }>,
  * }} SerializedCache
@@ -186,6 +207,56 @@ function createHasher() {
 }
 
 /** @typedef {ReturnType<typeof createHasher>} Hasher */
+
+/**
+ * Collects the Sass warnings of one build pass.
+ *
+ * Sass repeats a warning for every entry that loads the file it comes from, and
+ * the shared partials reach nearly every entry. Each warning prints once for
+ * each site, with the number of times it occurred.
+ */
+function createWarningLog() {
+  /** @type {Map<string, { text: string, count: number }>} */
+  const records = new Map();
+
+  /** @type {sass.Logger} */
+  const logger = {
+    warn(message, options) {
+      const { span, stack } = options;
+      const file = fileUrlToRelative(span?.url);
+      const kind = options.deprecation
+        ? `Deprecation [${options.deprecationType.id}]`
+        : 'Warning';
+      const site =
+        file && span
+          ? `${file}:${span.start.line + 1}:${span.start.column + 1}`
+          : (stack?.trim().split('\n', 1)[0] ?? 'unknown location');
+      const head = `${kind} at ${site}\n${message}`;
+      const record = records.get(head);
+
+      if (record) {
+        record.count++;
+      } else {
+        records.set(head, {
+          text: stack ? `${head}\n${stack.trimEnd()}` : head,
+          count: 1,
+        });
+      }
+    },
+  };
+
+  return {
+    logger,
+
+    report() {
+      for (const { text, count } of records.values()) {
+        report.warn(
+          count > 1 ? `${text}\n(${count.toLocaleString('en-US')} times)` : text
+        );
+      }
+    },
+  };
+}
 
 /**
  * Compiles the SCSS entries, skipping the ones whose inputs are unchanged since
@@ -308,13 +379,18 @@ class StyleBuilder {
   /**
    * @param {Entry} entry
    * @param {Hasher} hasher
+   * @param {sass.Logger} logger
    */
-  async compile(entry, hasher) {
+  async compile(entry, hasher, logger) {
     const { css, loadedUrls } = await this.compiler.compileAsync(
       toAbsolute(entry.path),
       {
         style: 'compressed',
         loadPaths: [toAbsolute('node_modules'), toAbsolute('src')],
+        logger,
+        // Without it Sass prints only five of each deprecation in a
+        // compilation, so sites are lost and the counts are too low.
+        verbose: true,
       }
     );
 
@@ -333,9 +409,7 @@ class StyleBuilder {
       encoding: 'utf-8',
     });
 
-    const deps = loadedUrls
-      .filter((url) => url.protocol === 'file:')
-      .map((url) => toRelative(fileURLToPath(url)));
+    const deps = loadedUrls.flatMap((url) => fileUrlToRelative(url) ?? []);
 
     this.records.set(entry.path, {
       output: file,
@@ -350,9 +424,12 @@ class StyleBuilder {
    * @returns {Promise<number>} The number of entries that failed.
    */
   async compileAll(entries, hasher) {
+    const warnings = createWarningLog();
     const results = await Promise.allSettled(
-      entries.map((entry) => this.compile(entry, hasher))
+      entries.map((entry) => this.compile(entry, hasher, warnings.logger))
     );
+
+    warnings.report();
 
     let failed = 0;
 
@@ -379,7 +456,7 @@ class StyleBuilder {
       /** @type {SerializedCache} */
       const cache = JSON.parse(await readFile(toAbsolute(CACHE_FILE), 'utf8'));
 
-      if (cache.version !== CACHE_VERSION || cache.targets !== TARGETS) {
+      if (cache.version !== CACHE_VERSION || cache.toolchain !== TOOLCHAIN) {
         return;
       }
 
@@ -430,7 +507,7 @@ class StyleBuilder {
       target,
       JSON.stringify({
         version: CACHE_VERSION,
-        targets: TARGETS,
+        toolchain: TOOLCHAIN,
         files: Array.from(ids.keys()),
         entries,
       }),

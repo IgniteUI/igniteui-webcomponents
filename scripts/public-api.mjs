@@ -11,6 +11,8 @@ import report from './report.mjs';
  * Reads the freshly built `custom-elements.json` and the exports of
  * `src/index.ts`, and compares them with the committed `public-api.json`
  * snapshot. A removal or a type change fails; an addition is printed.
+ * A public property, attribute, method parameter or method return without a
+ * type fails too: the API docs and the Storybook controls need it.
  *
  * - `node scripts/public-api.mjs` checks against the snapshot.
  * - `node scripts/public-api.mjs --update` rewrites the snapshot.
@@ -52,13 +54,13 @@ const isPublic = (member) => !member.privacy || member.privacy === 'public';
  */
 function typeOf(entry) {
   const text = entry?.type?.text ?? 'unknown';
-  const expanded = entry?.expandedType?.text;
+  const parsed = entry?.parsedType?.text;
 
-  if (!expanded || expanded === text) {
+  if (!parsed || parsed === text) {
     return text;
   }
 
-  const members = expanded
+  const members = parsed
     .split('|')
     .map((/** @type {string} */ member) => member.trim());
   return `${text} (${members.sort().join(' | ')})`;
@@ -134,7 +136,39 @@ function describeElement(declaration) {
   };
 }
 
-/** @returns {Promise<Record<string, ElementApi>>} */
+/**
+ * The public members and attributes of an element that have no type.
+ *
+ * @param {any} declaration
+ * @returns {string[]}
+ */
+function untypedEntries(declaration) {
+  const tag = declaration.tagName;
+  /** @type {any[]} */
+  const members = (declaration.members ?? []).filter(isPublic);
+  /** @type {any[]} */
+  const attributes = declaration.attributes ?? [];
+  const methods = members.filter((m) => m.kind === 'method');
+
+  return [
+    ...members
+      .filter((m) => m.kind !== 'method' && !m.type?.text)
+      .map((m) => `${tag} property: ${m.name}`),
+    ...methods.flatMap((m) =>
+      /** @type {any[]} */ (m.parameters ?? [])
+        .filter((p) => !p.type?.text)
+        .map((p) => `${tag} method parameter: ${m.name}(${p.name})`)
+    ),
+    ...methods
+      .filter((m) => !m.return?.type?.text)
+      .map((m) => `${tag} method return: ${m.name}`),
+    ...attributes
+      .filter((a) => !a.type?.text)
+      .map((a) => `${tag} attribute: ${a.name}`),
+  ];
+}
+
+/** @returns {Promise<{ elements: Record<string, ElementApi>, untyped: string[] }>} */
 async function readElements() {
   const manifest = JSON.parse(
     await readFile(path.join(ROOT, MANIFEST), 'utf8')
@@ -142,16 +176,19 @@ async function readElements() {
 
   /** @type {[string, ElementApi][]} */
   const elements = [];
+  /** @type {string[]} */
+  const untyped = [];
 
   for (const module of manifest.modules) {
     for (const declaration of module.declarations ?? []) {
       if (declaration.customElement && declaration.tagName) {
         elements.push([declaration.tagName, describeElement(declaration)]);
+        untyped.push(...untypedEntries(declaration));
       }
     }
   }
 
-  return sorted(elements);
+  return { elements: sorted(elements), untyped };
 }
 
 /**
@@ -257,8 +294,17 @@ function compare(before, after) {
   return { breaking, added };
 }
 
+const { elements, untyped } = await readElements();
+
+if (untyped.length) {
+  report.error(
+    `\n[Public API] ✖ ${untyped.length} public API entries without a type in ${MANIFEST}:\n${untyped.map((line) => `  - ${line}`).join('\n')}\n\nGive the member an explicit type.\n`
+  );
+  process.exit(1);
+}
+
 /** @type {PublicApi} */
-const current = { exports: readExports(), elements: await readElements() };
+const current = { exports: readExports(), elements };
 const snapshotPath = path.join(ROOT, SNAPSHOT);
 
 if (process.argv.includes('--update')) {

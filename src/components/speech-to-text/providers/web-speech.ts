@@ -1,4 +1,5 @@
 import { createAbortHandle } from '#internals/abort-handler.js';
+import { windowOf } from '#internals/utils/element-window.js';
 import {
   isSpeechToTextErrorCode,
   SpeechToTextProviderError,
@@ -54,9 +55,12 @@ type RecognitionGlobal = {
 
 //#endregion
 
-function getRecognitionConstructor(): RecognitionConstructor | undefined {
-  const scope = globalThis as RecognitionGlobal;
-  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
+/** The recognition constructor of `view`. */
+function getRecognitionConstructor(
+  view: Window | undefined
+): RecognitionConstructor | undefined {
+  const scope = view as RecognitionGlobal | undefined;
+  return scope?.SpeechRecognition ?? scope?.webkitSpeechRecognition;
 }
 
 /**
@@ -86,12 +90,14 @@ function toRegionalLanguageTag(lang: string): string {
  * The speech-to-text component uses this provider when it has no other provider. The speech
  * service of the browser does the recognition. Most browsers send the audio to a remote service,
  * so a network connection is necessary. In a browser without the API, for example Firefox with
- * its default settings, `isSupported` is `false`.
+ * its default settings, `isSupported` is `false`. A session uses the API of the window of the
+ * component.
  */
 export class WebSpeechProvider implements SpeechToTextProvider {
   /** Whether the Web Speech API is available in the current environment. */
   public static get isSupported(): boolean {
-    return getRecognitionConstructor() !== undefined;
+    // A feature test: the same in every window of the browser.
+    return getRecognitionConstructor(windowOf()) !== undefined;
   }
 
   private readonly _abort = createAbortHandle();
@@ -104,7 +110,8 @@ export class WebSpeechProvider implements SpeechToTextProvider {
 
   public async start(
     options: SpeechToTextProviderOptions,
-    listener: SpeechToTextProviderListener
+    listener: SpeechToTextProviderListener,
+    element?: Node
   ): Promise<void> {
     if (this._recognition) {
       throw new SpeechToTextProviderError(
@@ -113,7 +120,8 @@ export class WebSpeechProvider implements SpeechToTextProvider {
       );
     }
 
-    const RecognitionImpl = getRecognitionConstructor();
+    // The microphone prompt opens in the window of the component.
+    const RecognitionImpl = getRecognitionConstructor(windowOf(element));
 
     if (!RecognitionImpl) {
       throw new SpeechToTextProviderError(

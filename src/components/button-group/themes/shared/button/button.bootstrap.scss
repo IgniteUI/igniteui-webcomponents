@@ -1,5 +1,6 @@
 @use 'styles/utilities' as *;
 @use '../../light/themes' as *;
+@use '../../parts' as *;
 
 $theme: $bootstrap;
 $group-item-border-thickness: rem(1px);
@@ -7,20 +8,20 @@ $group-item-border-thickness: rem(1px);
 :host {
     min-width: var(--button-min-width);
 
-    [part~='toggle'] {
+    #{$item-part} {
         min-height: $bootstrap-flat-btn-size;
         border-width: $group-item-border-thickness;
         padding-block: pad-block(rem(2px), rem(4px), rem(7px));
     }
 
-    [part='toggle focused'] {
+    #{$item-focused-part} {
         box-shadow: 0 0 0 rem(4px) var-get($theme, 'idle-shadow-color');
     }
 }
 
 
 :host([selected]) {
-    [part='toggle focused'] {
+    #{$item-focused-part} {
         box-shadow: 0 0 0 rem(4px) var-get($theme, 'selected-shadow-color');
     }
 }

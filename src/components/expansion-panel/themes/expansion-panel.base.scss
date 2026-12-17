@@ -9,7 +9,7 @@
     flex-direction: column;
 }
 
-[part='header'] {
+[part~='header'] {
     display: flex;
     align-items: center;
     cursor: pointer;
@@ -31,7 +31,7 @@
     }
 }
 
-[part='title']::slotted(*) {
+[part~='title']::slotted(*) {
     @include type-style('h5');
     @include line-clamp(var(--lines-clamped), true, true);
 
@@ -39,7 +39,7 @@
     line-height: normal;
 }
 
-[part='subtitle'] {
+[part~='subtitle'] {
     &::slotted(*) {
         @include type-style('subtitle-2');
         @include ellipsis();
@@ -48,7 +48,7 @@
     }
 }
 
-[part='content'] ::slotted(*) {
+[part~='content'] ::slotted(*) {
     @include type-style('body-2');
 
     display: block;

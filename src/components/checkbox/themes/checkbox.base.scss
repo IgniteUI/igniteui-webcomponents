@@ -4,6 +4,9 @@
     display: inline-flex;
     flex-direction: column;
     font-family: var(--ig-font-family);
+
+    // Keeps the z-index of the parts inside the component.
+    isolation: isolate;
 }
 
 input[type='checkbox'] {
@@ -30,7 +33,12 @@ $mark-length: 24;
         transform: translate(-50%, -50%);
         width: var(--size);
         height: var(--size);
-        transition: all .15s ease-in;
+
+        @include with-motion() {
+            transition-property: background, border-color, box-shadow;
+            transition-duration: .15s;
+            transition-timing-function: ease-in;
+        }
     }
 }
 
@@ -39,7 +47,10 @@ $mark-length: 24;
     cursor: pointer;
     user-select: none;
     overflow-wrap: break-all;
-    transition: color .2s ease-in-out;
+
+    @include with-motion() {
+        transition: color .2s ease-in-out;
+    }
 }
 
 [part~='base'] {
@@ -76,8 +87,13 @@ label {
     flex-flow: row nowrap;
 }
 
-[part='indicator checked'] {
-    transition: all .2s ease-out;
+[part~='indicator']:where([part~='checked']) {
+    @include with-motion() {
+        transition-property: opacity, stroke, stroke-dashoffset, transform;
+        transition-duration: .2s;
+        transition-timing-function: ease-out;
+    }
+
     stroke-dashoffset: 0;
     opacity: 1;
 }

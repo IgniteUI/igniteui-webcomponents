@@ -21,6 +21,8 @@
 /out-tsc/
 
 storybook-static
+# Written by every Storybook dev or build run, also with telemetry off
+.storybook/storybook.lock
 
 *.css.ts
 
@@ -37,3 +39,7 @@ i18nRepo
 .direnv
 
 .vs
+
+# Claude Code: only the skills link is shared.
+.claude/*
+!.claude/skills

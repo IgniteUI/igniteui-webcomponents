@@ -5,30 +5,38 @@ import {
   html,
   nextFrame,
 } from '@open-wc/testing';
+import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { spy, useFakeTimers } from 'sinon';
 import { internalsOf } from '#internals/controllers/internals.js';
 import {
   altKey,
   arrowDown,
+  arrowLeft,
   arrowUp,
   endKey,
   enterKey,
   escapeKey,
   homeKey,
+  shiftKey,
   spaceBar,
   tabKey,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { runDisabledPopupTests } from '#internals/testing/disabled-popup.spec.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import {
   createFormAssociatedTestBed,
   runAriaProjectionTests,
   runExternalLabelAssociationTests,
 } from '#internals/testing/form-testbed.spec.js';
 import {
-  axeReflectedRelationsOptions,
+  clickWithMouse,
   isFocused,
+  withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
+import { runListboxPopupTests } from '#internals/testing/listbox-popup.spec.js';
 import {
+  simulateCancelableKeydown,
   simulateClick,
   simulateKeyboard,
   simulateScroll,
@@ -38,6 +46,9 @@ import {
   type ValidationContainerTestsParams,
   ValidityHelpers,
 } from '#internals/testing/validity-helpers.spec.js';
+import { isUserChange } from '#internals/user-change.js';
+import { configureTheme } from '#theming/config.js';
+import { styles as indigo } from '../../styles/themes/light/indigo.css.js';
 import IgcInputComponent from '../input/input.js';
 import IgcSelectHeaderComponent from './select-header.js';
 import type IgcSelectItemComponent from './select-item.js';
@@ -58,6 +69,13 @@ type SelectSlots =
   | 'helper-text'
   | 'toggle-icon'
   | 'toggle-icon-expanded';
+
+/** The native input that the select projects its ARIA onto. */
+function getNativeInput(host: IgcSelectComponent): HTMLInputElement {
+  return host.renderRoot
+    .querySelector(IgcInputComponent.tagName)!
+    .renderRoot.querySelector('input')!;
+}
 
 describe('Select', () => {
   before(() => defineComponents(IgcSelectComponent));
@@ -231,24 +249,20 @@ describe('Select', () => {
       });
 
       it('is accessible', async () => {
-        // See "projects the combobox semantics onto the native input", which
-        // asserts the real `aria-controls` relation by identity readback.
-        const axeOptions = axeReflectedRelationsOptions;
-
-        await expect(select).dom.to.be.accessible(axeOptions);
-        await expect(select).shadowDom.to.be.accessible(axeOptions);
+        await expect(select).dom.to.be.accessible();
+        await expect(select).shadowDom.to.be.accessible();
 
         select.open = true;
         await elementUpdated(select);
 
-        await expect(select).dom.to.be.accessible(axeOptions);
-        await expect(select).shadowDom.to.be.accessible(axeOptions);
+        await expect(select).dom.to.be.accessible();
+        await expect(select).shadowDom.to.be.accessible();
 
         select.open = false;
         await elementUpdated(select);
 
-        await expect(select).dom.to.be.accessible(axeOptions);
-        await expect(select).shadowDom.to.be.accessible(axeOptions);
+        await expect(select).dom.to.be.accessible();
+        await expect(select).shadowDom.to.be.accessible();
       });
 
       it('relevant props are passed to the underlying input', async () => {
@@ -308,6 +322,27 @@ describe('Select', () => {
         expect(getSlot('toggle-icon')).to.have.attribute('hidden');
         expect(getSlot('toggle-icon-expanded')).to.not.have.attribute('hidden');
       });
+
+      it('draws one frame around the list in forced colors', async () => {
+        // The theme sheet resolves the outline of the indigo list.
+        await withDocumentSheets([indigo.styleSheet!], async () => {
+          try {
+            configureTheme('indigo');
+            await emulateMedia({ forcedColors: 'active' });
+
+            select = await fixture<IgcSelectComponent>(createBasicSelect());
+            const base = getComputedStyle(
+              select.renderRoot.querySelector('[part~="base"]')!
+            );
+
+            expect(base.borderTopStyle).to.equal('solid');
+            expect(base.outlineStyle).to.equal('none');
+          } finally {
+            await emulateMedia({ forcedColors: 'none' });
+            configureTheme('bootstrap');
+          }
+        });
+      });
     });
   });
 
@@ -320,6 +355,20 @@ describe('Select', () => {
 
     it('correctly applies autofocus on init', async () => {
       expect(document.activeElement).to.equal(select);
+    });
+
+    // Native `autofocus` reads only an attribute that is present at insertion.
+    it('applies `autofocus` set as a property before the connection', async () => {
+      const container = await fixture<HTMLElement>(html`<div></div>`);
+      const element = document.createElement(IgcSelectComponent.tagName);
+      element.autofocus = true;
+      container.append(element);
+
+      await elementUpdated(element);
+      await nextFrame();
+
+      expect(element.hasAttribute('autofocus')).to.be.false;
+      expect(document.activeElement).to.equal(element);
     });
   });
 
@@ -370,6 +419,18 @@ describe('Select', () => {
 
       expect(select.selectedItem?.value).to.equal('3');
       expect(select.value).to.equal('3');
+    });
+
+    it('makes only the selected item active', async () => {
+      select = await fixture<IgcSelectComponent>(html`
+        <igc-select>
+          <igc-select-item value="1" active>1</igc-select-item>
+          <igc-select-item value="2" selected>2</igc-select-item>
+        </igc-select>
+      `);
+
+      expect(select.items.map((item) => item.active)).to.eql([false, true]);
+      expect(select.items.map((item) => item.tabIndex)).to.eql([-1, 0]);
     });
   });
 
@@ -533,6 +594,25 @@ describe('Select', () => {
       await elementUpdated(select);
     });
 
+    it('ignores an item click while disabled', async () => {
+      const eventSpy = spy(select, 'emitEvent');
+      await openSelect();
+
+      select.disabled = true;
+      await elementUpdated(select);
+      simulateClick(select.items[0]);
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('implementation');
+      expect(eventSpy).not.calledWith('igcChange');
+
+      select.disabled = false;
+      await elementUpdated(select);
+      await openSelect();
+      await clickWithMouse(select.items[0]);
+      expect(select.value).to.equal(select.items[0].value);
+    });
+
     it('closes the list when the current selection is clicked again', async () => {
       await openSelect();
 
@@ -626,6 +706,84 @@ describe('Select', () => {
       await nextFrame();
 
       expect(getActiveItem()?.value).to.equal('implementation');
+    });
+
+    it('keeps the active item when the selected value is set again', async () => {
+      await openSelect();
+      simulateKeyboard(select, arrowDown, 2);
+      await elementUpdated(select);
+
+      // A framework that sets each property on each render does this.
+      select.value = 'implementation';
+      await elementUpdated(select);
+
+      expect(getActiveItem()?.value).to.equal('documentation');
+      expect(select.selectedItem?.value).to.equal('implementation');
+
+      // A method call is a commit.
+      select.select('implementation');
+      await elementUpdated(select);
+
+      expect(getActiveItem()?.value).to.equal('implementation');
+    });
+
+    it('keeps the active item when the items get their selected state again', async () => {
+      await openSelect();
+      simulateKeyboard(select, arrowDown, 2);
+      await elementUpdated(select);
+
+      // A framework that sets each property on each render does this.
+      for (const item of select.items) {
+        item.selected = item.value === select.value;
+      }
+      await elementUpdated(select);
+
+      const active = select.items.filter((item) => item.active);
+
+      expect(active.map((item) => item.value)).to.eql(['documentation']);
+      expect(active[0].tabIndex).to.equal(0);
+      expect(select.selectedItem?.tabIndex).to.equal(-1);
+    });
+
+    it('keeps the active item when no value is set again', async () => {
+      select.clearSelection();
+      await openSelect();
+      simulateKeyboard(select, arrowDown, 2);
+      await elementUpdated(select);
+
+      select.value = undefined;
+      await elementUpdated(select);
+
+      expect(getActiveItem()?.value).to.equal('implementation');
+    });
+
+    it('drops a removed active item while the value still matches', async () => {
+      await openSelect();
+      simulateKeyboard(select, arrowDown);
+      await elementUpdated(select);
+
+      getActiveItem()!.remove();
+      await elementUpdated(select);
+
+      expect(getActiveItem()?.value).to.equal('implementation');
+
+      simulateKeyboard(select, enterKey);
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('implementation');
+    });
+
+    it('moves the active item to a selected item that the user commits', async () => {
+      await openSelect();
+      simulateKeyboard(select, arrowUp);
+      simulateKeyboard(select, escapeKey);
+      await elementUpdated(select);
+
+      // Closed, ArrowDown commits the selected item again, then moves on.
+      simulateKeyboard(select, arrowDown, 2);
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('samples');
     });
   });
 
@@ -771,6 +929,48 @@ describe('Select', () => {
       expect(event.defaultPrevented).to.be.false;
       expect(select.value).to.be.undefined;
     });
+
+    it('cycles through the options that start with a letter typed again (closed state)', async () => {
+      for (const value of ['spec', 'samples', 'spec']) {
+        simulateKeyboard(select, 's');
+        await elementUpdated(select);
+
+        expect(select.value).to.equal(value);
+      }
+    });
+
+    it('moves to the next option that starts with a letter from the selected one', async () => {
+      select.value = 'spec';
+      await elementUpdated(select);
+
+      simulateKeyboard(select, 's');
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('samples');
+    });
+
+    it('goes forward from a disabled active option', async () => {
+      select.select('testing');
+      await elementUpdated(select);
+
+      simulateKeyboard(select, 's');
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('samples');
+    });
+
+    it('cycles through the options that start with a letter typed again (open state)', async () => {
+      await openSelect();
+
+      for (const value of ['spec', 'samples', 'spec']) {
+        simulateKeyboard(select, 's');
+        await elementUpdated(select);
+
+        expect(getActiveItem()?.value).to.equal(value);
+      }
+
+      expect(select.value).to.be.undefined;
+    });
   });
 
   describe('Display value', () => {
@@ -782,6 +982,16 @@ describe('Select', () => {
             Alpha
             <span slot="suffix">SUFFIX</span>
           </igc-select-item>
+        </igc-select>`
+      );
+
+      expect(getInput().value).to.equal('Alpha');
+    });
+
+    it('includes an element with an empty slot attribute, as the default slot shows it', async () => {
+      select = await fixture<IgcSelectComponent>(
+        html`<igc-select value="a">
+          <igc-select-item value="a"><b slot="">Alpha</b></igc-select-item>
         </igc-select>`
       );
 
@@ -1140,20 +1350,6 @@ describe('Select', () => {
       expect(eventSpy).not.calledWith('igcOpening');
     });
 
-    it('toggles open state on Enter keys', async () => {
-      simulateKeyboard(select, enterKey);
-      await elementUpdated(select);
-
-      expect(select.open).to.be.true;
-      expect(select.selectedItem).to.be.null;
-
-      simulateKeyboard(select, enterKey);
-      await elementUpdated(select);
-
-      expect(select.open).to.be.false;
-      expect(select.selectedItem).to.be.null;
-    });
-
     it('does not toggle open state on Spacebar key', async () => {
       simulateKeyboard(select, spaceBar);
       await elementUpdated(select);
@@ -1166,54 +1362,6 @@ describe('Select', () => {
 
       expect(select.open).to.be.true;
       expect(select.selectedItem).to.be.null;
-    });
-
-    it('selects an item and closes the dropdown', async () => {
-      const targetItem = select.items[4];
-
-      await openSelect();
-
-      simulateClick(targetItem);
-      await elementUpdated(select);
-
-      checkItemState(targetItem, { active: true, selected: true });
-      expect(select.selectedItem).to.equal(targetItem);
-      expect(select.value).to.equal(targetItem.value);
-      expect(select.open).to.be.false;
-    });
-
-    it('selects an item on click and does not close when keep-open-on-select is set', async () => {
-      const targetItem = select.items[4];
-
-      select.keepOpenOnSelect = true;
-      await openSelect();
-
-      simulateClick(targetItem);
-      await elementUpdated(select);
-      checkItemState(targetItem, { active: true, selected: true });
-      expect(select.selectedItem).to.equal(targetItem);
-      expect(select.value).to.equal(targetItem.value);
-      expect(select.open).to.be.true;
-    });
-
-    it('clicking on a disabled item is a no-op', async () => {
-      const targetItem = select.items[4];
-      const initialValue = select.value;
-
-      targetItem.disabled = true;
-      await openSelect();
-
-      simulateClick(targetItem);
-      await elementUpdated(select);
-
-      checkItemState(targetItem, {
-        active: false,
-        selected: false,
-        disabled: true,
-      });
-      expect(select.selectedItem).to.be.null;
-      expect(select.value).to.equal(initialValue);
-      expect(select.open).to.be.true;
     });
 
     it('clicking outside of the igc-select DOM tree closes the dropdown', async () => {
@@ -1235,96 +1383,6 @@ describe('Select', () => {
       expect(select.open).to.be.true;
     });
 
-    it('pressing Escape closes the dropdown without selection', async () => {
-      await openSelect();
-
-      simulateKeyboard(select, arrowDown, 4);
-      simulateKeyboard(select, escapeKey);
-      await elementUpdated(select);
-
-      checkItemState(select.items[4], { active: true, selected: false });
-      expect(select.selectedItem).to.be.null;
-      expect(select.value).to.be.undefined;
-      expect(select.open).to.be.false;
-    });
-
-    it('pressing Enter selects the active item and closes the dropdown', async () => {
-      await openSelect();
-
-      simulateKeyboard(select, arrowDown, 4);
-      simulateKeyboard(select, enterKey);
-      await elementUpdated(select);
-
-      const item = select.items[4];
-
-      checkItemState(item, { active: true, selected: true });
-      expect(select.selectedItem).to.equal(item);
-      expect(select.value).to.equal(item.value);
-      expect(select.open).to.be.false;
-    });
-
-    it('pressing Enter selects the active item and does not close the dropdown with keep-open-on-select', async () => {
-      select.keepOpenOnSelect = true;
-      await openSelect();
-
-      simulateKeyboard(select, arrowDown, 4);
-      simulateKeyboard(select, enterKey);
-      await elementUpdated(select);
-
-      const item = select.items[4];
-
-      checkItemState(item, { active: true, selected: true });
-      expect(select.selectedItem).to.equal(item);
-      expect(select.value).to.equal(item.value);
-      expect(select.open).to.be.true;
-    });
-
-    it('pressing Tab selects the active item and closes the dropdown', async () => {
-      await openSelect();
-
-      simulateKeyboard(select, arrowDown, 4);
-      simulateKeyboard(select, tabKey);
-      await elementUpdated(select);
-
-      const item = select.items[4];
-
-      checkItemState(item, { active: true, selected: true });
-      expect(select.selectedItem).to.equal(item);
-      expect(select.value).to.equal(item.value);
-      expect(select.open).to.be.false;
-    });
-
-    it('pressing Tab selects the active item and closes the dropdown regardless of keep-open-on-select', async () => {
-      select.keepOpenOnSelect = true;
-      await openSelect();
-
-      simulateKeyboard(select, arrowDown, 4);
-      simulateKeyboard(select, tabKey);
-      await elementUpdated(select);
-
-      const item = select.items[4];
-
-      checkItemState(item, { active: true, selected: true });
-      expect(select.selectedItem).to.equal(item);
-      expect(select.value).to.equal(item.value);
-      expect(select.open).to.be.false;
-    });
-
-    it('pressing Tab without an active or a selected item closes the dropdown and selects nothing', async () => {
-      const eventSpy = spy(select, 'emitEvent');
-      await openSelect();
-
-      expect(getActiveItem()).to.be.undefined;
-
-      simulateKeyboard(select, tabKey);
-      await elementUpdated(select);
-
-      expect(select.open).to.be.false;
-      expect(select.selectedItem).to.be.null;
-      expect(select.value).to.be.undefined;
-      expect(eventSpy).not.calledWith('igcChange');
-    });
-
     it('pressing Tab while the active item is the current selected item moves focus back to the component', async () => {
       select.value = 'spec';
       await openSelect();
@@ -1339,6 +1397,59 @@ describe('Select', () => {
       expect(select.value).to.equal(item.value);
       expect(select.open).to.be.false;
       expect(isFocused(select)).to.be.true;
+    });
+
+    it('pressing Tab without an active or a selected item keeps an unmatched value', async () => {
+      const eventSpy = spy(select, 'emitEvent');
+      select.value = 'not-an-item';
+      await openSelect();
+
+      expect(getActiveItem()).to.be.undefined;
+
+      simulateKeyboard(select, tabKey);
+      await elementUpdated(select);
+
+      expect(select.open).to.be.false;
+      expect(select.selectedItem).to.be.null;
+      expect(select.value).to.equal('not-an-item');
+      expect(eventSpy).not.calledWith('igcChange');
+    });
+
+    describe('when another handler prevented the default of the key', () => {
+      const preventDefault = (event: Event) => event.preventDefault();
+
+      /** Presses a key that a capture listener on the document cancels first. */
+      const pressPrevented = (key: string) => {
+        document.addEventListener('keydown', preventDefault, { capture: true });
+
+        try {
+          simulateCancelableKeydown(select, key);
+        } finally {
+          document.removeEventListener('keydown', preventDefault, {
+            capture: true,
+          });
+        }
+      };
+
+      it('pressing Tab selects the active item and closes the list', async () => {
+        await openSelect();
+
+        simulateKeyboard(select, arrowDown, 4);
+        pressPrevented(tabKey);
+        await elementUpdated(select);
+
+        expect(select.selectedItem).to.equal(select.items[4]);
+        expect(select.open).to.be.false;
+      });
+
+      it('pressing Escape closes the list', async () => {
+        await openSelect();
+
+        pressPrevented(escapeKey);
+        await elementUpdated(select);
+
+        expect(select.open).to.be.false;
+      });
     });
 
     it('does not select disabled items when searching (closed state)', async () => {
@@ -1433,6 +1544,22 @@ describe('Select', () => {
 
       expect(select.open).to.be.false;
     });
+
+    for (const slot of ['prefix', 'suffix']) {
+      it(`pressing Escape on a focusable ${slot} element closes the list and focuses the input`, async () => {
+        const button = document.createElement('button');
+        button.slot = slot;
+        select.append(button);
+        await openSelect();
+
+        button.focus();
+        await sendKeys({ press: escapeKey });
+        await elementUpdated(select);
+
+        expect(select.open).to.be.false;
+        expect(isFocused(getInput())).to.be.true;
+      });
+    }
 
     it('Home key (closed state)', async () => {
       const eventSpy = spy(select, 'emitEvent');
@@ -1601,6 +1728,271 @@ describe('Select', () => {
     });
   });
 
+  describe('Header and footer content', () => {
+    let search: HTMLInputElement;
+    let radios: HTMLInputElement[];
+    let fill: HTMLButtonElement;
+    let after: HTMLButtonElement;
+
+    const tab = () => sendKeys({ press: tabKey });
+    const shiftTab = () => sendKeys({ press: `${shiftKey}+${tabKey}` });
+
+    function expectFocus(element: Element, open = true): void {
+      expect(isFocused(element)).to.be.true;
+      expect(select.open).to.equal(open);
+    }
+
+    beforeEach(async () => {
+      const container = await fixture<HTMLDivElement>(html`
+        <div>
+          <igc-select label="Country">
+            <div slot="header">
+              <input id="search" aria-label="Search" />
+            </div>
+            <igc-select-item value="at">Austria</igc-select-item>
+            <igc-select-item value="be">Belgium</igc-select-item>
+            <div slot="footer">
+              <input
+                type="radio"
+                name="scope"
+                value="all"
+                aria-label="All"
+                checked
+              />
+              <input type="radio" name="scope" value="eu" aria-label="EU" />
+              <button id="fill" type="button">Fill</button>
+            </div>
+          </igc-select>
+          <button id="after">After</button>
+        </div>
+      `);
+
+      select = container.querySelector(IgcSelectComponent.tagName)!;
+      search = container.querySelector('#search')!;
+      radios = Array.from(container.querySelectorAll('[type="radio"]'));
+      fill = container.querySelector('#fill')!;
+      after = container.querySelector('#after')!;
+
+      await openSelect();
+    });
+
+    it('renders the header and footer outside the listbox', () => {
+      for (const name of ['header', 'footer'] as const) {
+        const slot = getSlot(name);
+        expect(slot.closest('[role="listbox"]')).to.be.null;
+        expect(slot.closest('[part="base"]')).to.exist;
+      }
+    });
+
+    it('is accessible with focusable header and footer content', async () => {
+      await expect(select).dom.to.be.accessible();
+      await expect(select).shadowDom.to.be.accessible();
+    });
+
+    it('keeps the typed text of a text field in the header', async () => {
+      search.focus();
+      await sendKeys({ type: 'ab c' });
+      await elementUpdated(select);
+
+      expect(search.value).to.equal('ab c');
+      expect(getActiveItem()).to.be.undefined;
+      expectFocus(search);
+    });
+
+    it('keeps the arrow keys, Home and End of the header and footer content', async () => {
+      search.focus();
+      await sendKeys({ type: 'abc' });
+      await sendKeys({ press: arrowLeft });
+      expect(search.selectionStart).to.equal(2);
+
+      await sendKeys({ press: homeKey });
+      expect(search.selectionStart).to.equal(0);
+
+      radios[0].focus();
+      await sendKeys({ press: arrowDown });
+      await elementUpdated(select);
+
+      expect(radios[1].checked).to.be.true;
+      expect(getActiveItem()).to.be.undefined;
+      expectFocus(radios[1]);
+    });
+
+    it('keeps Space and Enter of a footer button', async () => {
+      const onClick = spy();
+      fill.addEventListener('click', onClick);
+      fill.focus();
+
+      await sendKeys({ press: 'Space' });
+      await sendKeys({ press: enterKey });
+      await elementUpdated(select);
+
+      expect(onClick).calledTwice;
+      expect(select.value).to.be.undefined;
+      expectFocus(fill);
+    });
+
+    it('moves with Tab from the input through the header, the active item and the footer', async () => {
+      select.navigateTo('be');
+      getInput().focus();
+
+      await tab();
+      expectFocus(search);
+
+      await tab();
+      expectFocus(select.items[1]);
+
+      await tab();
+      expectFocus(radios[0]);
+
+      await tab();
+      expectFocus(fill);
+    });
+
+    it('moves back with Shift+Tab from the footer to the input', async () => {
+      select.navigateTo('be');
+      fill.focus();
+
+      await shiftTab();
+      expectFocus(radios[0]);
+
+      await shiftTab();
+      expectFocus(select.items[1]);
+
+      await shiftTab();
+      expectFocus(search);
+
+      await shiftTab();
+      expectFocus(getInput());
+    });
+
+    it('selects the active item, closes the list and focuses the input with Tab from the last footer control', async () => {
+      select.navigateTo('be');
+      fill.focus();
+
+      await tab();
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('be');
+      expectFocus(getInput(), false);
+    });
+
+    it('closes the list and keeps the focus on the input with Shift+Tab from the input', async () => {
+      getInput().focus();
+
+      await shiftTab();
+      await elementUpdated(select);
+
+      expectFocus(getInput(), false);
+    });
+
+    it('closes the list and focuses the input with Escape from the header content', async () => {
+      search.focus();
+
+      await sendKeys({ press: escapeKey });
+      await elementUpdated(select);
+
+      expectFocus(getInput(), false);
+    });
+
+    it('stays closed when the content closes the list on Enter', async () => {
+      search.addEventListener('keydown', (event) => {
+        if (event.key === enterKey) select.hide();
+      });
+      search.focus();
+
+      await sendKeys({ press: enterKey });
+      await elementUpdated(select);
+
+      expectFocus(getInput(), false);
+    });
+
+    it('ignores an Escape that the content handled', async () => {
+      search.addEventListener('keydown', (event) => {
+        if (event.key === escapeKey) event.preventDefault();
+      });
+      search.focus();
+
+      await sendKeys({ press: escapeKey });
+      await elementUpdated(select);
+
+      expectFocus(search);
+    });
+
+    it('moves the focus to the input when the app closes the list from a footer control', async () => {
+      fill.focus();
+      await select.hide();
+
+      expectFocus(getInput(), false);
+    });
+
+    it('keeps the focus outside the list when the list closes', async () => {
+      after.focus();
+      await select.hide();
+
+      expectFocus(after, false);
+    });
+  });
+
+  describe('Header and footer content edge cases', () => {
+    it('does not stop on a control inside an item', async () => {
+      select = await fixture<IgcSelectComponent>(html`
+        <igc-select label="Select">
+          <igc-select-item value="a"
+            >A<button slot="suffix" type="button">i</button></igc-select-item
+          >
+          <igc-select-item value="b"
+            >B<button slot="suffix" type="button">i</button></igc-select-item
+          >
+        </igc-select>
+      `);
+
+      await openSelect();
+      select.navigateTo('b');
+
+      await sendKeys({ press: tabKey });
+      await elementUpdated(select);
+
+      expect(select.value).to.equal('b');
+      expect(isFocused(getInput())).to.be.true;
+      expect(select.open).to.be.false;
+    });
+
+    it('does not cancel Escape while the list is closed', async () => {
+      select = await fixture<IgcSelectComponent>(createBasicSelect());
+      const event = new KeyboardEvent('keydown', {
+        key: escapeKey,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+
+      select.dispatchEvent(event);
+
+      expect(event.defaultPrevented).to.be.false;
+    });
+  });
+
+  describe('Shift+Tab without header or footer content', () => {
+    it('is not bound', async () => {
+      select = await fixture<IgcSelectComponent>(createBasicSelect());
+      await openSelect();
+      select.navigateTo('implementation');
+      const event = new KeyboardEvent('keydown', {
+        key: tabKey,
+        shiftKey: true,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+
+      select.items[1].dispatchEvent(event);
+      await elementUpdated(select);
+
+      expect(event.defaultPrevented).to.be.false;
+      expect(select.open).to.be.true;
+    });
+  });
+
   describe('Events', () => {
     beforeEach(async () => {
       select = await fixture<IgcSelectComponent>(createBasicSelect());
@@ -1704,28 +2096,30 @@ describe('Select', () => {
     });
   });
 
-  describe('issue-1123', () => {
-    beforeEach(async () => {
-      select = await fixture<IgcSelectComponent>(html`
-        <igc-select>
-          <igc-select-item value="Orange"
-            ><span id="click-target">Orange</span></igc-select-item
-          >
-          <igc-select-item value="Apple"><span>Apple</span></igc-select-item>
-          <igc-select-item value="Banana">Banana</igc-select-item>
-          <igc-select-item value="Mango">Mango</igc-select-item>
-        </igc-select>
-      `);
-    });
+  describe('Regressions', () => {
+    describe('issue-1123', () => {
+      beforeEach(async () => {
+        select = await fixture<IgcSelectComponent>(html`
+          <igc-select>
+            <igc-select-item value="Orange"
+              ><span id="click-target">Orange</span></igc-select-item
+            >
+            <igc-select-item value="Apple"><span>Apple</span></igc-select-item>
+            <igc-select-item value="Banana">Banana</igc-select-item>
+            <igc-select-item value="Mango">Mango</igc-select-item>
+          </igc-select>
+        `);
+      });
 
-    it('', async () => {
-      await openSelect();
+      it('selects an item when a click lands on its content', async () => {
+        await openSelect();
 
-      const inner = document.getElementById('click-target')!;
-      simulateClick(inner);
-      await elementUpdated(select);
+        const inner = document.getElementById('click-target')!;
+        simulateClick(inner);
+        await elementUpdated(select);
 
-      expect(select.value).to.equal('Orange');
+        expect(select.value).to.equal('Orange');
+      });
     });
   });
 
@@ -1764,6 +2158,18 @@ describe('Select', () => {
 
       expect(spec.element.value).to.equal('implementation');
       spec.assertSubmitHasValue(spec.element.value);
+    });
+
+    it('shows the invalid state of the select on the inner input at once', () => {
+      const inner = spec.element.renderRoot.querySelector(
+        IgcInputComponent.tagName
+      )!;
+
+      spec.element.invalid = true;
+      ValidityHelpers.hasInvalidStyles(inner).to.be.true;
+
+      spec.element.invalid = false;
+      ValidityHelpers.hasInvalidStyles(inner).to.be.false;
     });
 
     it('is correctly reset of form reset with selection through attribute on item', async () => {
@@ -1807,6 +2213,21 @@ describe('Select', () => {
 
       spec.element.setCustomValidity('');
       spec.assertSubmitPasses();
+    });
+
+    it('styles a user selection that fails validation at once', () => {
+      spec.element.setCustomValidity('invalid');
+      ValidityHelpers.hasInvalidStyles(spec.element).to.be.false;
+
+      // A click that comes before any focus, as from assistive technology.
+      simulateClick(
+        spec.element.querySelector<IgcSelectItemComponent>(
+          'igc-select-item:not([disabled])'
+        )!
+      );
+
+      expect(spec.element.invalid).to.be.true;
+      ValidityHelpers.hasInvalidStyles(spec.element).to.be.true;
     });
   });
 
@@ -1869,7 +2290,7 @@ describe('Select', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const testParameters: ValidationContainerTestsParams<IgcSelectComponent>[] =
         [
           { slots: ['valueMissing'], props: { required: true } },
@@ -1883,18 +2304,12 @@ describe('Select', () => {
 
   runExternalLabelAssociationTests({
     tagName: IgcSelectComponent.tagName,
-    getNativeInput: (host) =>
-      (host as IgcSelectComponent).renderRoot
-        .querySelector<IgcInputComponent>(IgcInputComponent.tagName)!
-        .renderRoot.querySelector('input')!,
+    getNativeInput: (host) => getNativeInput(host as IgcSelectComponent),
   });
 
   runAriaProjectionTests({
     tagName: IgcSelectComponent.tagName,
-    getNativeInput: (host) =>
-      (host as IgcSelectComponent).renderRoot
-        .querySelector<IgcInputComponent>(IgcInputComponent.tagName)!
-        .renderRoot.querySelector('input')!,
+    getNativeInput: (host) => getNativeInput(host as IgcSelectComponent),
     expected: { role: 'combobox', hasPopup: 'listbox' },
     getControls: (host) => [
       (host as IgcSelectComponent).renderRoot.querySelector('#dropdown')!,
@@ -1905,5 +2320,43 @@ describe('Select', () => {
       )!,
     ],
     openProperty: 'open',
+  });
+
+  runFocusBeforeRenderTests(createBasicSelect());
+  runListboxPopupTests(createBasicSelect(), {
+    closedKeys: true,
+    hasValue: true,
+    disabled: true,
+  });
+
+  runDisabledPopupTests(IgcSelectComponent, { getAriaTarget: getNativeInput });
+
+  describe('Value state motion', () => {
+    beforeEach(async () => {
+      select = await fixture<IgcSelectComponent>(html`
+        <igc-select label="Phase" value="spec">
+          <igc-select-item value="spec">Specification</igc-select-item>
+          <igc-select-item value="impl">Implementation</igc-select-item>
+        </igc-select>
+      `);
+    });
+
+    it('marks the input as a user change for a selection by the user', () => {
+      simulateClick(select.items[1]);
+
+      expect(select.value).to.equal('impl');
+      expect(isUserChange(getInput())).to.be.true;
+    });
+
+    it('shows a value that an igcChange handler sets at once', () => {
+      select.addEventListener('igcChange', () => {
+        select.value = 'spec';
+      });
+
+      simulateClick(select.items[1]);
+
+      expect(select.value).to.equal('spec');
+      expect(isUserChange(getInput())).to.be.false;
+    });
   });
 });

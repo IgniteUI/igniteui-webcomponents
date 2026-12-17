@@ -25,16 +25,25 @@
     - [Events](#events)
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
+    - [CSS custom states](#css-custom-states)
+    - [CSS custom properties](#css-custom-properties)
   - [Test scenarios](#test-scenarios)
-    - [Rendering and properties](#rendering-and-properties)
-    - [Interactions and events](#interactions-and-events)
+    - [With a label](#with-a-label)
+      - [Rendering and properties](#rendering-and-properties)
+      - [Interactions and events](#interactions-and-events)
     - [Form integration](#form-integration-1)
     - [defaultChecked](#defaultchecked)
+    - [Regressions](#regressions)
     - [Group membership](#group-membership)
+    - [Group form state](#group-form-state)
     - [Validation message slots](#validation-message-slots)
     - [External label association](#external-label-association)
     - [Host ARIA](#host-aria)
+    - [Hidden ancestor](#hidden-ancestor)
+    - [Value state motion](#value-state-motion)
+    - [First render](#first-render)
     - [Not covered by the suite](#not-covered-by-the-suite)
+  - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
     - [Keyboard support](#keyboard-support)
@@ -48,6 +57,20 @@
 |       2 | 2026-09-24 | Label external `label` elements and host ARIA, activate from a label click |
 |       3 | 2026-10-02 | Focus after form checks; `invalid` only on checks                          |
 |       4 | 2026-10-02 | Forward the host `aria-describedby`                                        |
+|       5 | 2026-10-21 | API descriptions aligned with the JSDoc.                                   |
+|       6 | 2026-10-23 | The control makes a stacking context, also in a horizontal group, so its z-index does not compete with the layers of the page |
+|       7 | 2026-10-29 | Transition only the properties that change, so the radio hides at the same time as a hidden ancestor |
+|       8 | 2026-11-02 | `focus()` and `blur()` before the first render do not throw, and a `focus()` call applies after it   |
+|       9 | 2026-11-06 | A canceled <kbd>Enter</kbd> `keydown` does not submit the form |
+|      10 | 2026-11-11 | <kbd>Enter</kbd> submits only through the first submit button of the form, as for a native radio, and not after a canceled `keypress` |
+|      11 | 2026-11-18 | A change of `value` keeps the radio pristine, as for a native radio |
+|      12 | 2026-11-19 | The group owns its form state: the validity follows a join, a leave and a reset at once, a checked radio that joins clears the group, a removed radio is a group of its own, each radio keeps its default, and `invalid` comes in DOM order |
+|      13 | 2026-11-20 | Only a change by the user animates the radio, also the radio that a user check unchecks; a change from code and the first render show at once; no transitions with reduced motion; while a change shows at once, the transitions that the app sets on parts and slotted elements stop too |
+|      14 | 2026-11-25 | `name` updates its attribute at once |
+|      15 | 2026-11-25 | The first render shows the slotted label |
+|      16 | 2026-11-27 | Test scenarios mirror the `With a label` and `Regressions` blocks |
+|      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
+|      18 | 2026-12-15 | Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser; <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not |
 
 ## Overview
 
@@ -130,6 +153,13 @@ at the ends of the group. Disabled radios are skipped.
 The focus ring is rendered only for keyboard interaction. Invalid styling applies after interaction or after a form
 submission attempt, and is applied to the whole group.
 
+**Motion.** Only a change that the user makes animates the radio: a click on the radio or its label, or an arrow key.
+The radio that the group unchecks for it animates too. A change from code shows at once. This applies to `checked` and
+`disabled`, and to the first render, and to a value that an `igcChange` handler sets. The invalid state still fades. The
+transitions turn back on in the first frame with no change from code, and a change from code while the transitions of a
+user change run joins them. With `prefers-reduced-motion: reduce`, the radio has no transitions of its own. The
+Bootstrap radio has no transitions.
+
 ### Developer experience
 
 #### Basic initialization
@@ -143,7 +173,9 @@ submission attempt, and is applied to the whole group.
 #### Grouping
 
 A group is every radio that shares the same `name` and the same form owner. Changing `name` at run time moves the
-radio to the matching group, and its selection and tab stop are recalculated. Wrapping the radios in an
+radio to the matching group at once, and its selection and tab stop are recalculated. As for native radios, a checked
+radio that joins a group, by connect, `name` or form owner, unchecks the other radios of the group. A radio that its
+group unchecks stays pristine. A removed radio is a group of its own. Wrapping the radios in an
 [`igc-radio-group`](../radio-group/spec.md) additionally applies a shared name, an alignment and the `radiogroup`
 ARIA semantics:
 
@@ -194,8 +226,11 @@ A click on an external `label` focuses the native input and checks the radio, as
 ```
 
 Validation is a property of the group: when at least one member is `required`, the group is invalid until one of its
-radios is checked. `checkValidity`, `reportValidity` and `setCustomValidity` apply to every member of the group, so
-the invalid state and the custom message stay consistent across it. See the
+radios is checked. The validity of each member changes at once when a radio joins or leaves the group, when
+`required` changes and on a form reset. `checkValidity` and `reportValidity` check every member of the group, and
+each invalid member emits `invalid`, in DOM order. `setCustomValidity` sets the message on every member of the group.
+For the radios that join or leave the group later, see
+[Assumptions and limitations](#assumptions-and-limitations). See the
 [validation container specification](../validation-container/spec.md) for the message slot mechanism.
 
 #### Form integration
@@ -209,8 +244,14 @@ the invalid state and the custom message stay consistent across it. See the
 ```
 
 - The checked radio submits its `value` under the shared `name`. A group with no selection submits nothing.
-- A form reset restores the selection described by the `checked` attributes.
+- A form reset restores the selection described by the `checked` attributes. Each radio keeps its own default, as a
+  native radio does.
 - A disabled radio does not submit a value.
+- <kbd>Enter</kbd> on the control submits the form, as for a native radio: the first submit button of the form
+  gets a click, and the click submits the form. A form with no submit button, or with a disabled first submit button,
+  does not submit. A `keydown` or `keypress` listener that calls `preventDefault()`, or a listener that disables the
+  control, stops the submission. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with
+  <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not.
 
 As for a native control, a failed submit or `form.reportValidity()` moves the focus to the first invalid control of
 the form, and `reportValidity()` moves it to the control when it is invalid. `form.checkValidity()` and
@@ -230,6 +271,7 @@ application and localized by it.
 | <kbd>Arrow Down</kbd> / <kbd>Arrow Right</kbd> | Moves focus to the next enabled radio of the group and selects it, wrapping at the end. |
 | <kbd>Arrow Up</kbd> / <kbd>Arrow Left</kbd>    | Moves focus to the previous enabled radio of the group and selects it, wrapping at the start. |
 | <kbd>Space</kbd>                               | Selects the focused radio.                                                          |
+| <kbd>Enter</kbd> | Clicks the first submit button of the form, if any. <kbd>Shift</kbd> + <kbd>Enter</kbd> also submits, and <kbd>Enter</kbd> with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Meta</kbd> does not. |
 
 The horizontal arrow keys follow the writing direction, so they are mirrored in an RTL context.
 
@@ -239,18 +281,18 @@ The horizontal arrow keys follow the writing direction, so they are mirrored in 
 
 | Property          | Attribute      | Reflected | Type                      | Default | Description                                                              |
 | ----------------- | -------------- | --------- | ------------------------- | ------- | ------------------------------------------------------------------------ |
-| checked           | checked        | No        | `boolean`                 | false   | The checked state of the control.                                        |
+| checked           | checked        | No        | `boolean`                 | false   | Whether the control is checked. A checked radio clears the other radios of its group. |
 | value             | value          | No        | `string`                  | -       | The value of the control, submitted when the control is checked.         |
 | labelPosition     | label-position | Yes       | `ToggleLabelPosition`     | `after` | The label position of the radio control.                                 |
-| required          | required       | Yes       | `boolean`                 | false   | Makes the group of the control a required field for validation.          |
-| disabled          | disabled       | Yes       | `boolean`                 | false   | The disabled state of the component.                                     |
-| invalid           | invalid        | No        | `boolean`                 | false   | Sets the control into invalid state (visual state only).                 |
+| required          | required       | Yes       | `boolean`                 | false   | Whether the group of the radio is required. A required group fails validation while none of its radios is checked. |
+| disabled          | disabled       | Yes       | `boolean`                 | false   | Whether the control is disabled. A disabled control is not validated, and the form does not submit its value.                                     |
+| invalid           | invalid        | No        | `boolean`                 | false   | Whether the control shows the invalid state. It changes only the visual state, not the validity.                 |
 | name              | name           | Yes       | `string`                  | -       | The name of the control, submitted with the form data, and the identity of its group. |
-| defaultChecked    | -              | No        | `boolean`                 | false   | The initial checked state, restored on a form reset.                     |
-| form              | -              | No        | `HTMLFormElement \| null` | -       | Read-only. The form associated with this element.                        |
-| validity          | -              | No        | `ValidityState`           | -       | Read-only. The validity state of the element.                            |
-| validationMessage | -              | No        | `string`                  | -       | Read-only. The validation message of the element.                        |
-| willValidate      | -              | No        | `boolean`                 | -       | Read-only. Whether the element is a candidate for constraint validation. |
+| defaultChecked    | -              | No        | `boolean`                 | false   | Whether the control is checked by default. A form reset restores the checked state to it. While the checked state is unchanged since the start or the last form reset, a new default also sets the checked state. The `checked` attribute also sets it.                     |
+| form              | -              | No        | `HTMLFormElement \| null` | -       | Read-only. The form that the control is associated with, or `null`.                        |
+| validity          | -              | No        | `ValidityState`           | -       | Read-only. The validity state of the control.                            |
+| validationMessage | -              | No        | `string`                  | -       | Read-only. The validation message of the control. It is empty when the control is valid.                        |
+| willValidate      | -              | No        | `boolean`                 | -       | Read-only. Whether the control is a candidate for constraint validation. |
 
 ### Methods
 
@@ -259,9 +301,9 @@ The horizontal arrow keys follow the writing direction, so they are mirrored in 
 | click             | `(): void`                       | Simulates a click on the radio control.                                                      |
 | focus             | `(options?: FocusOptions): void` | Sets focus on the radio control.                                                             |
 | blur              | `(): void`                       | Removes focus from the radio control.                                                        |
-| checkValidity     | `(): boolean`                    | Checks the validity of the whole group and emits `invalid` when the control is invalid.      |
-| reportValidity    | `(): boolean`                    | Checks the validity of the whole group; when invalid, emits `invalid` and focuses the radio. |
-| setCustomValidity | `(message: string): void`        | Sets a custom message on every radio of the group. Invalid while `message` is not empty.     |
+| checkValidity     | `(): boolean`                    | Checks the validity of the whole group. Each invalid radio of the group emits `invalid`, in DOM order. |
+| reportValidity    | `(): boolean`                    | Checks the validity of the whole group. Each invalid radio of the group emits `invalid`, in DOM order. When this radio is invalid, it takes the focus. It shows its own validation messages, not the message of the browser. |
+| setCustomValidity | `(message: string): void`        | Sets a custom validation message on every radio that is in the group at the time of the call. The radios are invalid while `message` is not empty. |
 
 ### Events
 
@@ -296,8 +338,23 @@ re-dispatches the native `focus`, `blur` and `invalid` events from the host elem
 | Part      | Description                     |
 | --------- | ------------------------------- |
 | `base`    | The radio control base wrapper. |
-| `control` | The radio input control.        |
+| `control` | The circle of the radio.        |
 | `label`   | The radio control label.        |
+| `ripple`  | The highlight around the circle on hover and focus. A disabled radio hides it. |
+| `checked` | Added to the base, control, label and ripple parts when the radio is checked. |
+| `focused` | Added to the base part when the radio has keyboard focus. |
+
+### CSS custom states
+
+| State        | Description                                                                            |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `ig-invalid` | Set while the control shows its invalid state, that is while `invalid` returns `true`. |
+
+### CSS custom properties
+
+| Property                | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ig-helper-min-lines` | The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. In a radio group, only the last radio keeps the space. Default is `0`. |
 
 ## Test scenarios
 
@@ -312,82 +369,128 @@ The suite lives in [`radio.spec.ts`](./radio.spec.ts). It runs in a real browser
 | `simulateInput / simulateClick / simulateKeyboard` | User interaction driven without real device events. |
 | `ValidityHelpers` | Assertions for validity, invalid styling and validation slot presence and content. |
 | `isFocused` | Focus assertions that see through shadow roots. |
+| `runFirstRenderLabelTests` | A case asserting that the first render shows the slotted label. |
 
 The groups below mirror the `describe` blocks of the suite.
 
-### Rendering and properties
+### With a label
+
+The groups follow the nested `describe` blocks of `With a label`.
+
+#### Rendering and properties
 
 1. Is initialized with the proper default values.
-2. Renders a radio element successfully, compared against a DOM snapshot.
+2. Renders a radio element successfully, compared against a DOM snapshot. The control is painted under an earlier page
+   layer with `z-index: 1`, also in a horizontal radio group.
 3. Sets the `labelPosition` property properly.
 4. Sets the `name`, `value`, `disabled` and `required` properties successfully.
-5. Keeps correct focus states between light and shadow DOM.
-6. Can use external elements as a label.
 
-### Interactions and events
+#### Interactions and events
 
-7. Emits `igcChange` when the radio is checked.
-8. Does not emit `igcChange` for an already checked radio.
-9. Emits the click event only once - the shadow root must not duplicate it.
-10. Validating a single radio updates the validity state of the whole group.
+5. Emits `igcChange` when the radio is checked.
+6. Does not emit `igcChange` for an already checked radio.
+7. Can use external elements as a label: the host `aria-labelledby` reaches the native input through
+   `ariaLabelledByElements`.
+8. Emits the click event only once - the shadow root must not duplicate it.
+9. Validating a single radio updates the validity state of the whole group.
 
 ### Form integration
 
 Driven by `createFormAssociatedTestBed`.
 
-11. Is form associated, and is not associated on submit when it is not checked.
-12. Is associated on submit with the default value `on` - including when `checked` is set first - and with a passed
+10. Is form associated, and is not associated on submit when it is not checked.
+11. Is associated on submit with the default value `on` - including when `checked` is set first - and with a passed
     value.
-13. Is correctly reset on form reset, resets to a new default after a `setAttribute` call, and does not restore a
+12. Is correctly reset on form reset, resets to a new default after a `setAttribute` call, and does not restore a
     checked state whose attribute was removed before the reset.
-14. Is correctly submitted on <kbd>Enter</kbd>, and does not submit while the value is invalid.
-15. Reflects the disabled state of an ancestor `fieldset`.
-16. Fulfils the required and custom constraints.
-17. Issue #1122 - the component validates synchronously.
+13. Is correctly submitted on <kbd>Enter</kbd> in a form with a submit button, and does not submit without a submit
+    button, while the value is invalid or when a listener on the host cancels the `keydown`.
+14. Reflects the disabled state of an ancestor `fieldset`.
+15. Fulfils the required and custom constraints.
 
 ### defaultChecked
 
-18. Form integration - correct initial state, correct submission, correct reset, and preserving the pristine state of
-    the siblings on a form reset.
+16. Form integration - correct initial state, correct submission, correct reset, and preserving the pristine state of
+    the siblings on a form reset. A change of `value` keeps the radio pristine.
+
+### Regressions
+
+17. Issue #1122: the radio validates synchronously. A required radio fails the form validation and the submission,
+    and passes both right after a click checks it.
 
 ### Group membership
 
-19. Restores the tab stop when the checked radio is removed, and keeps the checked radio as the sole tab stop when
+18. Restores the tab stop when the checked radio is removed, and keeps the checked radio as the sole tab stop when
     another one is removed.
-20. Restores the tab stop when the checked radio moves to another group, by `name` and by form owner.
-21. Drops a radio that has left the group from a synchronous read, and joins the new group of a radio on a
+19. Restores the tab stop when the checked radio moves to another group, by `name` and by form owner.
+20. Drops a radio that has left the group from a synchronous read, and joins the new group of a radio on a
     synchronous read.
-22. Keeps the group reachable when the checked radio is disabled.
-23. Derives the tab stop from the default state on a form reset.
-24. Keeps same-name radios of two different forms in separate groups.
-25. Moves a radio to the group of its new form owner.
+21. Keeps the group reachable when the checked radio is disabled.
+22. Derives the tab stop from the default state on a form reset.
+23. Keeps same-name radios of two different forms in separate groups.
+24. Moves a radio to the group of its new form owner.
+
+### Group form state
+
+25. A radio that leaves the group by `name` or by removal takes its `required` constraint with it, and a required radio
+    that joins applies it to the group, at once. A checked radio that leaves a required group makes the group invalid.
+    A removed radio has the state of a group of its own.
+26. A form reset validates the whole group at once.
+27. A disabled checked radio fulfils the required constraint of its group.
+28. A checked radio that joins a group by connect, `name` or form owner unchecks the other radios, at once.
+29. A radio that its group unchecks stays pristine and takes a new default. Each radio keeps the default of its
+    `checked` attribute.
+30. `checkValidity` and `reportValidity` emit `invalid` in DOM order from any radio of the group.
 
 ### Validation message slots
 
 Generated by `runValidationContainerTests`.
 
-26. `value-missing` with `required`.
-27. `custom-error` after `setCustomValidity`.
-28. `invalid` with `required`.
+31. `value-missing` with `required`.
+32. `custom-error` after `setCustomValidity`.
+33. `invalid` with `required`.
 
 ### External label association
 
 Generated by `runExternalLabelAssociationTests`.
 
-29. An external `label` bound through `for`, and a `label` wrapping the host, name the native input through
+34. An external `label` bound through `for`, and a `label` wrapping the host, name the native input through
     `ariaLabelledByElements`. A click on it focuses the input, checks the control and emits `igcChange` once.
-30. A `label` added after the first render names the input once the control gets focus.
-31. An axe audit passes with only an external `label`.
-32. A disabled control ignores a label click, and a click on the control inside a wrapping `label` changes the state
+35. A `label` added after the first render names the input once the control gets focus.
+36. An axe audit passes with only an external `label`.
+37. A disabled control ignores a label click, and a click on the control inside a wrapping `label` changes the state
     once.
-33. The host `aria-labelledby` wins over an external `label`, the host `aria-label` names the input while no label does,
+38. The host `aria-labelledby` wins over an external `label`, the host `aria-label` names the input while no label does,
     and a change of the host `aria-label` reaches the input. A change of the host `aria-labelledby` also reaches the
     input, and its removal gives the name back to the external `label`.
 
 ### Host ARIA
 
-34. The shared host description suite: the host `aria-describedby` describes the native control after the helper
+39. The shared host description suite: the host `aria-describedby` describes the native control after the helper
     text, and follows a change and a removal.
+
+### Hidden ancestor
+
+40. An unchecked and a checked radio in a group hide at the same time as a hidden ancestor in each theme, at rest and
+    after a focus or a hover: no element transitions `visibility` or sets it to `visible`.
+41. The shared focus suite (`runFocusBeforeRenderTests`): a `focus()` call right after the element connects focuses
+    the same element as a call after the first render. `blur()`, a later `focus()` on another element and a removal
+    that lasts until the render cancel the call, but a move in the same task keeps it. After the render, `focus()`
+    takes the focus at once and `blur()` removes it. A `focus()` call before the render on a component with
+    `disabled` set does not cancel an earlier call on another element. The calls do not throw before the render.
+
+### Value state motion
+
+Generated by `runValueStateMotionTests` in the Material theme.
+
+42. A click starts transitions, also the `transform` of the dot.
+43. A change from code starts none.
+44. A first render in the changed state starts none.
+45. With reduced motion, a click starts none.
+
+### First render
+
+46. The first render shows the slotted label.
 
 ### Not covered by the suite
 
@@ -396,7 +499,17 @@ The focus after the form checks and the `invalid` event rules come from the form
 
 The arrow key navigation between radios is covered from the group side, in
 [`radio-group.spec.ts`](../radio-group/radio-group.spec.ts), not in this suite. The suite runs the axe audit only in
-the external label configuration.
+the external label configuration. No case checks the focus states between the light and the shadow DOM.
+## Assumptions and limitations
+
+- While a change from code shows at once, the control turns off every transition in its shadow tree and on its
+  slotted elements with `!important`. A transition that the app sets with `::part()` or on slotted content does not
+  run in those frames either. The transitions turn on again in the first frame with no change from code.
+- When more than one radio of a group has the `checked` attribute, the last one in DOM order is checked. This applies
+  at the start and after a form reset, as for native radios.
+- `setCustomValidity` sets the message on the radios that are in the group at the time of the call. A radio that joins
+  the group later does not get the message, and a radio that leaves the group keeps it.
+
 ## Accessibility
 
 ### ARIA roles and properties

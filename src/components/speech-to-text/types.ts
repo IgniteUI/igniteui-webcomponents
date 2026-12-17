@@ -112,9 +112,9 @@ export interface SpeechToTextProviderListener {
 /**
  * A speech recognition backend for the speech-to-text component.
  *
- * The component has a provider that uses the Web Speech API. The `extras` entry point has a
- * provider that sends the microphone audio to a WebSocket endpoint. Implement this interface
- * to use a different service.
+ * The component has a provider that uses the Web Speech API. The
+ * `extras/speech-to-text-websocket-provider` entry point has a provider that sends the microphone
+ * audio to a WebSocket endpoint. Implement this interface to use a different service.
  */
 export interface SpeechToTextProvider {
   /** Whether the provider can run in the current environment. */
@@ -124,10 +124,15 @@ export interface SpeechToTextProvider {
    * a `SpeechToTextProviderError`, when the provider cannot start. An `abort()` before the
    * provider listens should make it reject. The component starts a new session only after the
    * returned promise settles.
+   *
+   * `element` is the speech-to-text component. Use the browser APIs of its window
+   * (`element.ownerDocument.defaultView`), so that a component in another window, such as a
+   * popout, asks for the microphone in that window.
    */
   start(
     options: SpeechToTextProviderOptions,
-    listener: SpeechToTextProviderListener
+    listener: SpeechToTextProviderListener,
+    element: HTMLElement
   ): Promise<void>;
   /** Stops the audio capture. The provider then sends its remaining final results. */
   stop(): void;

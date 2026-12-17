@@ -1,7 +1,9 @@
+@use 'sass:map';
 @use 'styles/utilities' as *;
 @use '../light/themes' as *;
 @use 'components/input/themes/light/themes' as input-theme;
 @use 'components/dropdown/themes/light/themes' as dropdown-theme;
+@use 'components/skeleton/themes/light/themes' as skeleton;
 
 $theme: $indigo;
 $input-theme: input-theme.$indigo;
@@ -9,6 +11,7 @@ $dropdown-theme: dropdown-theme.$indigo;
 
 :host {
     --component-size: var(--ig-size, #{var-get($theme, 'default-size')});
+    --_skeleton-radius: #{map.get(skeleton.$indigo, 'border-radius')};
     --input-icon: #{sizable(rem(14px), rem(16px), rem(18px))};
     --combo-size: var(--component-size);
 
@@ -23,16 +26,8 @@ $dropdown-theme: dropdown-theme.$indigo;
 
     igc-icon,
     ::slotted(igc-icon) {
-        --size: var(--input-icon) !important;
+        --ig-icon-size: var(--input-icon);
     }
-}
-
-[part='case-icon'] {
-    color: color(gray, 600);
-}
-
-[part='case-icon active'] {
-    color: color(gray, 900);
 }
 
 :host(:not([single-select])) {
@@ -43,7 +38,7 @@ $dropdown-theme: dropdown-theme.$indigo;
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     background: var-get($dropdown-theme, 'background-color');
     border-radius: var-get($dropdown-theme, 'border-radius');
     outline: var-get($dropdown-theme, 'border-width') solid var-get($dropdown-theme, 'border-color');
@@ -51,7 +46,7 @@ $dropdown-theme: dropdown-theme.$indigo;
 
     igc-input {
         --ig-theme: indigo;
-        --ig-size: var(--ig-size-medium);
+        --ig-size: var(--ig-size-medium, 2);
     }
 
     igc-input::part(input) {
@@ -59,17 +54,14 @@ $dropdown-theme: dropdown-theme.$indigo;
             background: color(primary, 100);
         }
     }
-
-    [part='case-icon active'] {
-        color: color(primary, 500);
-    }
 }
 
-[part='list'] {
+[part~='list'] {
     min-height: calc(var(--size) * var(--item-count) + rem(16px)) !important;
 }
 
-[part='filter-input'] {
+[part~='filter-input'],
+[part~='actions'] {
     padding-inline: pad-inline(rem(8px), rem(12px), rem(12px));
     padding-block: pad-block(rem(12px));
 }
@@ -115,4 +107,9 @@ $dropdown-theme: dropdown-theme.$indigo;
     igc-input::part(input)::selection {
         background: transparent;
     }
+}
+
+// The indent of the Indigo tree.
+[data-selectable-groups] [part~='item']:not([part~='select-all']) {
+    --_combo-item-indent: var(--ig-combo-item-indent, #{rem(24px)});
 }

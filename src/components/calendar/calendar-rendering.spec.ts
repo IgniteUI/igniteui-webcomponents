@@ -8,6 +8,7 @@ import {
   getDayViewDOM,
   getDOMDate,
 } from '#internals/testing/calendar.spec.js';
+import { isMirrored } from '#internals/testing/helpers.spec.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import IgcCalendarComponent from './calendar.js';
 import { type DateRangeDescriptor, DateRangeType } from './types.js';
@@ -128,7 +129,7 @@ describe('Calendar Rendering', () => {
     });
   });
 
-  describe('API', () => {
+  describe('Properties and active date', () => {
     beforeEach(async () => {
       calendar = await createCalendarElement();
     });
@@ -257,6 +258,17 @@ describe('Calendar Rendering', () => {
       expect(views.days).to.be.null;
       expect(views.months).to.be.null;
       expect(views.years).not.to.be.null;
+    });
+
+    it('renders no view for an unknown active view', async () => {
+      const { views } = getCalendarDOM(calendar);
+
+      calendar.setAttribute('active-view', 'decades');
+      await elementUpdated(calendar);
+
+      expect(views.days).to.be.null;
+      expect(views.months).to.be.null;
+      expect(views.years).to.be.null;
     });
 
     it('should render header container based on selection', async () => {
@@ -674,6 +686,32 @@ describe('Calendar Rendering', () => {
 
       expect(lastWeekNumber.innerText).to.equal('1');
     });
+
+    it('issue #2722 - numbers each row with the ISO week that holds most of its days', async () => {
+      const cases = [
+        [new CalendarDay({ year: 2025, month: 0, date: 2 }), ['1', '2']],
+        [new CalendarDay({ year: 2023, month: 4, date: 1 }), ['18', '19']],
+      ] as const;
+      const weekStarts = ['friday', 'saturday', 'sunday', 'monday'] as const;
+
+      calendar.showWeekNumbers = true;
+      const daysView = getDayViewDOM(getCalendarDOM(calendar).views.days);
+
+      for (const [date, expected] of cases) {
+        for (const weekStart of weekStarts) {
+          calendar.weekStart = weekStart;
+          calendar.activeDate = date.native;
+          await elementUpdated(calendar);
+
+          // [0] is the header cell.
+          const rows = daysView.weekNumbers.slice(1, 3);
+          expect(
+            rows.map((c) => c.innerText),
+            weekStart
+          ).to.eql(expected);
+        }
+      }
+    });
   });
 
   describe('Change detection', () => {
@@ -797,27 +835,6 @@ describe('Calendar Rendering', () => {
       expect(firstDateValue()).to.equal(`${monday.timestamp}`);
     });
 
-    it('falls back to sunday in engines without `Intl.Locale.prototype.getWeekInfo()`', async () => {
-      const prototype = Intl.Locale.prototype;
-      const descriptor = Object.getOwnPropertyDescriptor(
-        prototype,
-        'getWeekInfo'
-      );
-
-      expect(Reflect.deleteProperty(prototype, 'getWeekInfo')).to.be.true;
-
-      try {
-        calendar = await createCalendarElement(
-          html`<igc-calendar locale="bg"></igc-calendar>`
-        );
-        expect(calendar.weekStart).to.equal('sunday');
-      } finally {
-        if (descriptor) {
-          Object.defineProperty(prototype, 'getWeekInfo', descriptor);
-        }
-      }
-    });
-
     it('renders the header date in the field order of the locale', async () => {
       calendar = await createCalendarElement(
         html`<igc-calendar locale="ja" .value=${july.native}></igc-calendar>`
@@ -867,6 +884,45 @@ describe('Calendar Rendering', () => {
       expect(pickers()).to.eql(['months-navigation', 'years-navigation']);
       expect(dom.navigation.months.textContent!.trim()).to.equal('July');
       expect(dom.navigation.years.textContent!.trim()).to.equal('2025');
+    });
+  });
+
+  describe('RTL', () => {
+    const previous = () => getCalendarDOM(calendar).navigation.previous;
+
+    it('mirrors the navigation buttons with `dir` on an ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="rtl"><igc-calendar></igc-calendar></div>`
+      );
+      calendar = container.querySelector(IgcCalendarComponent.tagName)!;
+
+      expect(isMirrored(previous())).to.be.true;
+
+      container.dir = 'ltr';
+      expect(isMirrored(previous())).to.be.false;
+
+      calendar.dir = 'rtl';
+      expect(isMirrored(previous())).to.be.true;
+    });
+
+    it('follows a nested `dir="ltr"` inside an RTL ancestor', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="rtl">
+          <div dir="ltr"><igc-calendar></igc-calendar></div>
+        </div>`
+      );
+      calendar = container.querySelector(IgcCalendarComponent.tagName)!;
+
+      expect(isMirrored(previous())).to.be.false;
+    });
+
+    it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+      const container = await fixture<HTMLElement>(
+        html`<div dir="auto">שלום <igc-calendar></igc-calendar></div>`
+      );
+      calendar = container.querySelector(IgcCalendarComponent.tagName)!;
+
+      expect(isMirrored(previous())).to.be.true;
     });
   });
 });

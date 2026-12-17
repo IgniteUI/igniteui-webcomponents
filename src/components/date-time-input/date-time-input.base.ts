@@ -1,11 +1,12 @@
 import { LitElement, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query } from 'lit/decorators.js';
+import { addFieldChangeMotion } from '#animations/change-motion.js';
 import {
   addAriaTarget,
+  HOST_COMBOBOX_ATTRIBUTES,
   helperText,
 } from '#internals/controllers/aria-projection.js';
 import {
-  addKeybindings,
   arrowDown,
   arrowLeft,
   arrowRight,
@@ -16,8 +17,14 @@ import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { convertToDate } from '#internals/date/converters.js';
 import { blazorDeepImport } from '#internals/decorators/blazorDeepImport.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
-import { addI18nController } from '#internals/i18n/i18n-controller.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
+import {
+  formatDisplayDate,
+  getLocaleDateTimeFormats,
+} from '#internals/i18n/date-formats.js';
+import { addLocaleController } from '#internals/i18n/i18n-controller.js';
 import { FormAssociatedRequiredMixin } from '#internals/mixins/forms/associated-required.js';
+import { requestOwnerUpdate } from '#internals/mixins/forms/associated.js';
 import type { FormValue } from '#internals/mixins/forms/form-value.js';
 import { MaskBehaviorMixin } from '#internals/mixins/mask-behavior.js';
 import {
@@ -26,21 +33,16 @@ import {
   resolveInputPartFlags,
 } from '#internals/templates/input-shell.js';
 import { renderMaskedNativeInput } from '#internals/templates/masked-input.js';
-import { equal } from '#internals/utils/objects.js';
 import type { ThemingController } from '#theming/theming-controller.js';
 import type { RangeTextSelectMode } from '../types.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
-import {
-  type DatePartDeltas,
-  DatePartType,
-  DEFAULT_DATE_PARTS_SPIN_DELTAS,
-  type IDatePart,
-} from './date-part.js';
-import type { DateFormatMaskParser } from './datetime-mask-parser.js';
+import type { DatePartDeltas, IDatePart } from './date-part.js';
+import type {
+  DateFormatMaskParser,
+  PartDirection,
+  SpinRequest,
+} from './datetime-mask-parser.js';
 import { dateTimeInputValidators } from './validators.js';
-
-/** The direction of a part navigation: `Ctrl + ArrowLeft` or `Ctrl + ArrowRight`. */
-export type PartDirection = 'back' | 'forward';
 
 const Slots = setSlots(
   'prefix',
@@ -53,6 +55,21 @@ const Slots = setSlots(
   'invalid'
 );
 
+/** The key of the member that gives the edit of an editor to the picker that owns it. */
+export const editorEdit = Symbol();
+
+/** The edit of an editor, for the picker that owns it. */
+export interface EditorEdit<T> {
+  /** The edit selection: the last value that the edit spells out in full, `null` for a blank edit; else `value`. */
+  selection(value: T | null): T | null;
+  /** The value that the edit spells out in full, `null` while it is incomplete. Without an edit, the value. */
+  typed(): T | null;
+  /** The date of `typed()` at the caret: the date, or the end of a range. */
+  typedDate(): Date | null;
+  /** Ends the edit: the editor drops the typed text and shows its value. */
+  end(): void;
+}
+
 /* blazorIndirectRender */
 /* blazorSupportsVisualChildren */
 /* omitModule */
@@ -61,12 +78,18 @@ const Slots = setSlots(
 export abstract class IgcDateTimeInputBaseComponent<
   T,
   P,
-> extends MaskBehaviorMixin(FormAssociatedRequiredMixin(LitElement)) {
+> extends MaskBehaviorMixin(
+  FormAssociatedRequiredMixin(LitElement, HOST_COMBOBOX_ATTRIBUTES)
+) {
   // #region Internal state and properties
 
   protected abstract readonly _themes: ThemingController;
 
-  protected abstract override readonly _parser: DateFormatMaskParser<IDatePart>;
+  protected abstract override readonly _parser: DateFormatMaskParser<
+    IDatePart,
+    T,
+    P
+  >;
 
   protected readonly _slots = addSlotController(this, { slots: Slots });
 
@@ -79,8 +102,8 @@ export abstract class IgcDateTimeInputBaseComponent<
   protected override readonly _input?: HTMLInputElement;
 
   /**
-   * Names and describes the native input, and applies the ARIA a composite host
-   * projects. See {@link addAriaTarget}.
+   * Names and describes the native input, and applies the projected and the
+   * host ARIA. See {@link addAriaTarget}.
    */
   protected readonly _ariaTarget = addAriaTarget(this, () =>
     helperText(this, this._slots)
@@ -90,10 +113,7 @@ export abstract class IgcDateTimeInputBaseComponent<
     return dateTimeInputValidators;
   }
 
-  private readonly _i18nController = addI18nController(this, {
-    defaultEN: {},
-    onResourceChange: this._handleResourceChange,
-  });
+  private readonly _localeController = addLocaleController(this);
 
   protected _min: Date | null = null;
   protected _max: Date | null = null;
@@ -101,9 +121,11 @@ export abstract class IgcDateTimeInputBaseComponent<
   protected _displayFormat?: string;
   protected _inputFormat?: string;
 
-  /** The locale-default display format, resolved by the i18n controller. */
+  /** Whether `inputFormat` was set. Before the first render, `mask` does not replace it. */
+  private _inputFormatWasSet = false;
+
   protected get _defaultDisplayFormat(): string {
-    return this._i18nController.localeDisplayFormat;
+    return getLocaleDateTimeFormats(this.locale).display;
   }
 
   /**
@@ -112,35 +134,39 @@ export abstract class IgcDateTimeInputBaseComponent<
    */
   protected _isEditing = false;
 
-  /** The value the input was focused with, used to detect a committed change. */
-  protected _oldValue: T | null = null;
+  /** Whether the edit began while the editor was editable. Its commit reports, also after `readOnly` is set. */
+  private _editBeganEditable = false;
+
+  /** See `EditorEdit.selection`. Each change of the edit folds into it. */
+  private _editSelection: T | null = null;
+
+  /** The strict parse of the edit, else the committed value. */
+  protected get _uncommittedValue(): T | null {
+    return this._isEditing
+      ? this._parser.parseValue(this._maskedValue, true)
+      : this.value;
+  }
 
   /**
-   * The parsed draft during an edit, else the committed value.
+   * The edit, for the picker that owns the editor.
    *
    * @hidden @internal
    */
-  public get _uncommittedValue(): T | null {
-    return this._isEditing ? this._parseMask(true) : this.value;
-  }
-
-  /** The spin amount for each date part - the defaults overlaid with `spinDelta`. */
-  protected get _datePartDeltas(): DatePartDeltas {
-    return { ...DEFAULT_DATE_PARTS_SPIN_DELTAS, ...this.spinDelta };
-  }
-
-  protected get _targetDatePart(): P | undefined {
-    return this._focused
-      ? this._getDatePartAtCursor()
-      : this._getDefaultDatePart();
-  }
+  public readonly [editorEdit]: EditorEdit<T> = {
+    selection: (value) => (this._isEditing ? this._editSelection : value),
+    typed: () => this._uncommittedValue,
+    typedDate: () => this._typedDate(),
+    end: () => {
+      if (this._isEditing) this._discardEdit();
+    },
+  };
 
   // #endregion
 
   // #region Public attributes and properties
 
   /**
-   * Whether the control will have outlined appearance.
+   * Whether the control has an outlined appearance.
    *
    * @attr
    * @default false
@@ -163,7 +189,8 @@ export abstract class IgcDateTimeInputBaseComponent<
   public label!: string;
 
   /**
-   * The date format to apply on the input.
+   * The date format of the input while the user edits the value.
+   * Without it, the input uses the input format of the locale.
    * @attr input-format
    */
   @property({ attribute: 'input-format' })
@@ -173,10 +200,25 @@ export abstract class IgcDateTimeInputBaseComponent<
 
   public set inputFormat(val: string) {
     if (val) {
-      this._applyMask(val);
-      this._inputFormat = val;
-      this._updateMaskDisplay();
+      this._inputFormatWasSet = true;
+      this._setInputFormat(val);
     }
+  }
+
+  /**
+   * An alias of `inputFormat`. When both are set before the first render, `inputFormat` takes priority.
+   * @attr
+   * @deprecated since 7.6.0. Use the `inputFormat` property instead.
+   */
+  @property()
+  public override set mask(value: string) {
+    if (value && (this.hasUpdated || !this._inputFormatWasSet)) {
+      this._setInputFormat(value);
+    }
+  }
+
+  public override get mask(): string {
+    return this.inputFormat;
   }
 
   /**
@@ -186,7 +228,6 @@ export abstract class IgcDateTimeInputBaseComponent<
   @property({ converter: convertToDate })
   public set min(value: Date | string | null | undefined) {
     this._min = convertToDate(value);
-    this._validate();
   }
 
   public get min(): Date | null {
@@ -200,7 +241,6 @@ export abstract class IgcDateTimeInputBaseComponent<
   @property({ converter: convertToDate })
   public set max(value: Date | string | null | undefined) {
     this._max = convertToDate(value);
-    this._validate();
   }
 
   public get max(): Date | null {
@@ -208,8 +248,8 @@ export abstract class IgcDateTimeInputBaseComponent<
   }
 
   /**
-   * Format to display the value in when not editing.
-   * Defaults to the locale format if not set.
+   * The format of the value while the input does not have focus.
+   * Without it, the input uses `inputFormat` when set, else the display format of the locale.
    * @attr display-format
    */
   @property({ attribute: 'display-format' })
@@ -224,31 +264,33 @@ export abstract class IgcDateTimeInputBaseComponent<
   }
 
   /**
-   * Delta values used to increment or decrement each date part on step actions.
+   * The amount by which a step action increments or decrements each date part.
    * All values default to `1`.
    */
   @property({ attribute: false })
   public spinDelta?: DatePartDeltas;
 
   /**
-   * Sets whether to loop over the currently spun segment.
+   * Whether a spun date part wraps around at its limits.
+   * When false, the part stops at its minimum or maximum.
    * @attr spin-loop
    */
   @property({ type: Boolean, attribute: 'spin-loop' })
   public spinLoop = true;
 
   /**
-   * The locale used to format the display value and to resolve the
-   * component's resource strings. Falls back to the global locale when not set.
+   * The locale used to format the display value. Without it, the input takes
+   * its own `lang`, else the locale of the nearest ancestor that has a
+   * `locale` (a component) or a `lang`, and then the global locale.
    * @attr locale
    */
   @property()
   public set locale(value: string) {
-    this._i18nController.locale = value;
+    this._localeController.locale = value;
   }
 
   public get locale(): string {
-    return this._i18nController.locale;
+    return this._localeController.locale;
   }
 
   // #endregion
@@ -258,10 +300,11 @@ export abstract class IgcDateTimeInputBaseComponent<
   constructor() {
     super();
 
-    addKeybindings(this, {
-      skip: () => this.readOnly,
-      bindingDefaults: { repeat: true },
-    })
+    // Watches the value, not the filled state: the mask also fills the field
+    // on focus, and that change animates.
+    addFieldChangeMotion(this, () => this.value);
+
+    this._keyBindings
       .set([ctrlKey, ';'], this._setCurrentDateTime)
       .set(arrowUp, this._keyboardSpin.bind(this, 1))
       .set(arrowDown, this._keyboardSpin.bind(this, -1))
@@ -285,29 +328,15 @@ export abstract class IgcDateTimeInputBaseComponent<
 
   // #region Event handlers
 
-  private _handleResourceChange(): void {
-    this._initializeDefaultMask();
-    this._updateMaskDisplay();
-  }
-
   protected _handleDragEnter(): void {
     if (!this._focused) {
       this._maskedValue = this._buildMaskedValue();
     }
   }
 
-  protected override _handleFocus(): Promise<void> {
-    if (!this.readOnly) {
-      this._oldValue = this.value;
-    }
-
-    return super._handleFocus();
-  }
-
+  /** Also when both formats match: the parser fits its year width to the value. */
   protected override _showEditMask(): void {
-    if (this.displayFormat !== this.inputFormat) {
-      this._updateMaskDisplay();
-    }
+    this._updateMaskDisplay();
   }
 
   protected override _handleBlur(): void {
@@ -323,13 +352,9 @@ export abstract class IgcDateTimeInputBaseComponent<
     event.preventDefault();
     event.stopPropagation();
 
-    const { start, end } = this._inputSelection;
     if (this._performStep(undefined, undefined, event.deltaY > 0 ? -1 : 1)) {
       this._emitInputEvent();
     }
-
-    await this.updateComplete;
-    this.setSelectionRange(start, end);
   }
 
   // #endregion
@@ -337,11 +362,16 @@ export abstract class IgcDateTimeInputBaseComponent<
   //#region Keybindings
 
   protected _navigateParts(direction: PartDirection): void {
-    const position = this._calculatePartNavigationPosition(
-      this._input?.value ?? '',
+    const position = this._parser.partEdge(
+      this._maskSelection.start,
       direction
     );
     this.setSelectionRange(position, position);
+  }
+
+  protected _setCurrentDateTime(): void {
+    this._applyStep(this._parser.seeded(this._seedDate()), false);
+    this._emitInputEvent();
   }
 
   protected async _keyboardSpin(sign: 1 | -1): Promise<void> {
@@ -356,20 +386,84 @@ export abstract class IgcDateTimeInputBaseComponent<
 
   //#region Internal API
 
-  /** @internal */
   /** Spins the given or targeted date part. Returns false when no part is targeted, for example in a literal. */
   protected _performStep(
     datePart: P | undefined,
     delta: number | undefined,
-    sign: 1 | -1
+    sign: 1 | -1,
+    commit = false
   ): boolean {
-    const part = datePart || this._targetDatePart;
+    const part =
+      datePart ||
+      (this._focused
+        ? this._parser.partAt(this._inputSelection.start)
+        : this._parser.defaultPart());
     if (!part) return false;
 
-    const { start, end } = this._inputSelection;
-    this._setDraftValue(this._calculateSpunValue(part, delta, sign));
-    this.updateComplete.then(() => this._input?.setSelectionRange(start, end));
+    const request: SpinRequest = {
+      delta,
+      sign,
+      spinDelta: this.spinDelta,
+      spinLoop: this.spinLoop,
+      seed: this._seedDate(),
+    };
+
+    // An edit, or text that an empty value does not show, spins from the text, so a
+    // range end keeps the text of the other end.
+    const { value, masked } =
+      this._focused && (this._isEditing || this._isValueEmpty())
+        ? this._parser.spinText(this._maskedValue, part, request)
+        : { value: this._parser.spin(this.value, part, request) };
+
+    this._applyStep(value, commit, masked);
     return true;
+  }
+
+  /**
+   * Keeps the selection on its parts, also when a year part changes its width. With
+   * `commit`, a focused editor also updates `value`, not only the edit.
+   */
+  protected _applyStep(value: T, commit: boolean, masked?: string): void {
+    const parts = this._parser.parts;
+    const { start, end } = this._inputSelection;
+    this._editTo(value, masked);
+
+    // A focused editor holds the step as an edit. Commit the exact value: the mask can lack the stepped part.
+    if (commit && this._focused) {
+      this._applyEdit(value);
+
+      // The value cannot hold a partial range end, so its typed text stays as an edit.
+      if (masked !== undefined && masked !== this._maskedValue) {
+        this._setEdit(masked);
+      }
+    }
+
+    const follow = (position: number) => this._followParts(position, parts);
+    this.updateComplete.then(() =>
+      this.setSelectionRange(follow(start), follow(end))
+    );
+  }
+
+  /** Moves `position` from `before` to the same offset in its part of the current parts. */
+  private _followParts(
+    position: number,
+    before: ReadonlyArray<IDatePart>
+  ): number {
+    const after = this._parser.parts;
+
+    if (after === before) {
+      return position;
+    }
+
+    const index = before.findIndex((part) => position < part.end);
+
+    if (index < 0) {
+      return this._parser.emptyMask.length;
+    }
+
+    const offset = position - before[index].start;
+    const part = after[index];
+    return part.start + Math.min(offset, part.end - part.start);
   }
 
   /** Shows the editable mask when focused, else the display format. */
@@ -384,98 +478,119 @@ export abstract class IgcDateTimeInputBaseComponent<
 
   /** Builds the editable mask shown while the input is focused. */
   protected _buildMaskedValue(): string {
-    const masked = this._formatValue(this.value);
+    const masked = this._parser.formatValue(this.value);
 
     // Keep the editor text for an empty value, so a partial mask survives a re-render.
-    return masked === this._parser.emptyMask
-      ? this._maskedValue || masked
-      : masked;
+    if (masked === this._parser.emptyMask && this._maskedValue) {
+      this._parser.fitToText(this._maskedValue);
+      return this._maskedValue;
+    }
+
+    return masked;
   }
 
   /**
-   * Applies a value from a spin or `Ctrl + ;`. A focused editor moves only the draft.
+   * Applies a value from a spin or `Ctrl + ;`. A focused editor moves only the edit.
    * An unfocused one commits at once, because no blur follows.
    */
-  protected _setDraftValue(value: T): void {
+  protected _editTo(value: T, masked?: string): void {
     if (!this._focused) {
       this.value = value;
       return;
     }
 
-    const next = this._formatValue(value);
+    const next = masked ?? this._parser.formatValue(value);
 
     this._recordHistory('atomic', next, this._inputSelection.start);
-
-    this._isEditing = true;
-    this._maskedValue = next;
+    this._setEdit(next);
   }
 
-  /**
-   * Whether the committed value is empty. Focus then starts the edit from the
-   * empty mask, not from the formatted value.
-   */
+  /** Shows `masked` as the edit, which starts from the value, and folds it into the edit selection. */
+  private _setEdit(masked: string): void {
+    if (!this._isEditing) {
+      this._isEditing = true;
+      this._editBeganEditable = !this.readOnly;
+      this._editSelection = this.value;
+    }
+
+    this._maskedValue = masked;
+    this._editSelection = this._parser.parseEdit(masked, this._editSelection);
+    requestOwnerUpdate(this);
+  }
+
+  /** Ends the edit. The owner picker renders the value again. */
+  private _endEdit(): void {
+    if (this._isEditing) {
+      this._isEditing = false;
+      requestOwnerUpdate(this);
+    }
+  }
+
+  /** The date that `Ctrl + ;` sets and that an empty value spins to: now. */
+  protected _seedDate(): Date {
+    return new Date();
+  }
+
   protected override _isValueEmpty(): boolean {
     return !this.value;
   }
 
   /**
-   * Applies a value assignment from code. Stops if the value is unchanged,
-   * cancels an edit, and renders the mask again from the new value.
+   * Sets the value, cancels an edit and renders the mask. An equal value is skipped and keeps
+   * the reported value, so a picker that renders its cleared value back still gets the clear.
+   * Only a value parsed `fromText` keeps the text, such as a partial mask for an empty value.
    */
-  protected _applyValue(value: T | null): void {
-    if (equal(this._formValue.value, value)) {
+  protected _applyValue(value: T | null, fromText = false): void {
+    const previous = this._formValue.value;
+
+    if (this._formValue.isSameValue(previous, value)) {
       return;
     }
 
-    this._isEditing = false;
+    this._endEdit();
+    if (!fromText) {
+      this._maskedValue = '';
+    }
     this._formValue.setValueAndFormState(value);
+    this.requestUpdate('value', previous);
+    this._updateMaskDisplay();
+  }
+
+  /** Applies the masked text, or `value`, to the public value without emitting anything. */
+  protected _applyEdit(
+    value: T | null = this._parser.parseValue(this._maskedValue, true)
+  ): void {
+    this._endEdit();
+    // Also inside a user edit, such as a drop on an unfocused editor, that no blur commits.
+    this._writeFrom('code', () => this._applyValue(value, true));
     this._updateMaskDisplay();
   }
 
   /**
-   * Reads the AM/PM designator as typed in the mask for the given format part,
-   * so that a spin changes what the user sees, not the date below it.
-   */
-  protected _readAmPmFromMask(part?: IDatePart): string | undefined {
-    return part?.type === DatePartType.AmPm
-      ? this._maskedValue.substring(part.start, part.end)
-      : undefined;
-  }
-
-  /** Applies the masked text to the public value without emitting anything. */
-  protected _applyDraft(): void {
-    this._isEditing = false;
-    this.value = this._parseMask(true);
-    this._updateMaskDisplay();
-  }
-
-  /**
-   * Commits the draft to the public value. Emits `igcChange` if the committed
-   * value differs from the value at focus.
+   * Commits the edit to the public value. Emits `igcChange` if the value differs from the reported value. A read-only
+   * editor reports only an edit that began before `readOnly` was set.
    */
   protected _commitEdit(): void {
+    const reports =
+      !this.readOnly || (this._isEditing && this._editBeganEditable);
+
     // Only a real edit is parsed again. A display-formatted mask parses wrong
     // under the input format.
     if (this._isEditing) {
-      this._isEditing = false;
-
-      // A partial mask parses leniently. Only an empty result clears the value.
-      const parsed = this._parseMask(false);
-
-      if (parsed === null) {
-        this.clear();
-      } else {
-        this.value = parsed;
-      }
+      this._endEdit();
+      this._writeFrom('user', () =>
+        this._applyValue(
+          this._parser.parseValue(this._maskedValue, false),
+          true
+        )
+      );
     }
 
     // The assignments skip an unchanged value, so restore the display format here.
     this._updateMaskDisplay();
 
-    // `clear()` or a set while focused also moves the value. That is a commit too.
-    if (!this.readOnly && !equal(this._oldValue, this.value)) {
-      this._oldValue = this.value;
-      this.emitEvent('igcChange', { detail: this.value });
+    if (reports) {
+      this._reportChange(this.value);
     }
   }
 
@@ -484,30 +599,40 @@ export abstract class IgcDateTimeInputBaseComponent<
    * at commit. See {@link _isEditing}.
    */
   protected override _commitMaskedValue(value: string): void {
-    this._maskedValue = value;
+    // A restored edit can have another year width than the last formatted value.
+    this._parser.fitToText(value);
 
     if (this._focused) {
-      this._isEditing = true;
+      this._setEdit(value);
       return;
     }
 
     // A change outside an edit, such as a drop on an unfocused input, gets no blur.
-    this._applyDraft();
+    this._maskedValue = value;
+    this._applyEdit();
   }
 
-  protected override _restoreDefaultValue(): void {
-    this._isEditing = false;
-    super._restoreDefaultValue();
+  /** Drops the typed text, which `_buildMaskedValue` keeps for an empty value. */
+  private _discardEdit(): void {
+    this._endEdit();
+    this._maskedValue = '';
     this._updateMaskDisplay();
   }
 
-  protected _isMaskComplete(): boolean {
-    return !this._maskedValue.includes(this.prompt);
+  // Runs after the value restore, on a form reset of this editor or of its owner.
+  protected override _resetValidationState(): void {
+    this._discardEdit();
+    super._resetValidationState();
   }
 
-  /**
-   * Applies a mask pattern to the input, parsing the format string into date parts.
-   */
+  /** Sets an explicit input format and shows it. */
+  private _setInputFormat(value: string): void {
+    this._applyMask(value);
+    this._inputFormat = value;
+    this._updateMaskDisplay();
+  }
+
+  /** Sets the input format. A placeholder that showed the old format follows it. */
   protected _applyMask(formatString: string): void {
     const previous = this._parser.mask;
     this._parser.mask = formatString;
@@ -517,10 +642,17 @@ export abstract class IgcDateTimeInputBaseComponent<
     }
   }
 
+  protected override _formatValidationValue(
+    value: unknown,
+    locale: string
+  ): string {
+    return formatDisplayDate(value as Date, locale, this.displayFormat);
+  }
+
   /** Applies the locale-default mask, unless an explicit input format is set. */
   protected _initializeDefaultMask(): void {
     if (!this._inputFormat) {
-      this._applyMask(this._i18nController.localeInputFormat);
+      this._applyMask(getLocaleDateTimeFormats(this.locale).input);
     }
   }
 
@@ -541,28 +673,41 @@ export abstract class IgcDateTimeInputBaseComponent<
   /** Sets focus on the control. */
   public override focus(options?: FocusOptions): void {
     this._input?.focus(options);
+    deferFocus(this, options);
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the control. */
   public override blur(): void {
+    cancelDeferredFocus(this);
     this._input?.blur();
   }
 
   /* blazorSuppress */
-  /** Increments a date/time portion. */
+  /**
+   * Increments a date or time part by `delta`, or by its `spinDelta` value.
+   * Without `datePart`, it changes the part at the cursor or a default part.
+   * The `value` updates at once.
+   */
   public stepUp(datePart?: P, delta?: number): void {
-    this._performStep(datePart, delta, 1);
+    this._performStep(datePart, delta, 1, true);
   }
 
   /* blazorSuppress */
-  /** Decrements a date/time portion. */
+  /**
+   * Decrements a date or time part by `delta`, or by its `spinDelta` value.
+   * Without `datePart`, it changes the part at the cursor or a default part.
+   * The `value` updates at once.
+   */
   public stepDown(datePart?: P, delta?: number): void {
-    this._performStep(datePart, delta, -1);
+    this._performStep(datePart, delta, -1, true);
   }
 
   /* blazorSuppress */
-  /** Replaces the selected text in the control and re-applies the mask. */
+  /**
+   * Replaces the text from `start` to `end` in the input and re-applies the mask.
+   * Without `start` and `end`, replaces the selected text. The `value` updates at once.
+   */
   public override setRangeText(
     replacement: string,
     start?: number,
@@ -570,15 +715,15 @@ export abstract class IgcDateTimeInputBaseComponent<
     selectMode?: RangeTextSelectMode
   ): void {
     super.setRangeText(replacement, start, end, selectMode);
-    this._applyDraft();
+    this._applyEdit();
   }
 
-  /** Clears the input element of user input. */
+  /** Clears the value and the text of the input. */
   public clear(): void {
-    this._isEditing = false;
-    this._maskedValue = '';
-    this.value = null;
-    this._updateMaskDisplay();
+    this._writeFrom('code', () => {
+      this._applyValue(null);
+      this._discardEdit();
+    });
   }
 
   //#endregion
@@ -617,45 +762,29 @@ export abstract class IgcDateTimeInputBaseComponent<
 
   protected abstract override readonly _formValue: FormValue<T | null>;
 
-  /** Provided by `EventEmitterMixin` in the concrete components. */
+  /**
+   * Provided by `EventEmitterMixin` in the concrete components.
+   * @hidden @internal
+   */
   public abstract emitEvent(name: string, init?: CustomEventInit): boolean;
 
   /** The committed value of the input. */
   public abstract get value(): T | null;
   public abstract set value(value: T | null);
 
-  /**
-   * Parses the masked text into the value type of the leaf. A `strict` parse gives `null`
-   * for an incomplete mask; a lenient one fills the missing parts from their defaults.
-   * An empty mask gives `null` in both modes.
-   */
-  protected abstract _parseMask(strict: boolean): T | null;
-
-  /** Formats a value into the editable mask. */
-  protected abstract _formatValue(value: T | null): string;
-
   protected abstract _buildDisplayValue(): string;
-  protected abstract _calculatePartNavigationPosition(
-    value: string,
-    direction: PartDirection
-  ): number;
-  protected abstract _calculateSpunValue(
-    part: P,
-    delta: number | undefined,
-    sign: 1 | -1
-  ): T;
-  protected abstract _setCurrentDateTime(): void;
-  protected abstract _getDatePartAtCursor(): P | undefined;
-  protected abstract _getDefaultDatePart(): P | undefined;
+
+  /** See `EditorEdit.typedDate`. */
+  protected abstract _typedDate(): Date | null;
 
   /* blazorSuppress */
-  /** Whether the current format holds a date part: day, month or year. */
+  /** Returns whether the input format has a date part: day, month or year. */
   public hasDateParts(): boolean {
     return this._parser.hasDateParts();
   }
 
   /* blazorSuppress */
-  /** Whether the current format holds a time part: hours, minutes or seconds. */
+  /** Returns whether the input format has a time part: hours, minutes or seconds. */
   public hasTimeParts(): boolean {
     return this._parser.hasTimeParts();
   }

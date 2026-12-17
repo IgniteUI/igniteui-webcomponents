@@ -95,8 +95,8 @@ const filledMask = tokens.chain((parts) =>
 );
 
 describe('Mask parser properties', () => {
-  it('builds the escaped mask and the literal positions from the format', () => {
-    fc.assert(
+  it('builds the escaped mask and the literal positions from the format', async () => {
+    await fc.assert(
       fc.property(tokens, (parts) => {
         const { parser, escaped, literals } = setup(parts);
 
@@ -106,8 +106,8 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('never throws for any format, prompt and input', () => {
-    fc.assert(
+  it('never throws for any format, prompt and input', async () => {
+    await fc.assert(
       fc.property(anyInput, anyPrompt, anyInput, (format, prompt, input) => {
         const parser = new MaskParser({ format, promptCharacter: prompt });
         const masked = parser.apply(input);
@@ -119,8 +119,8 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('keeps the mask length, the literals and the flag rules when it applies input', () => {
-    fc.assert(
+  it('keeps the mask length, the literals and the flag rules when it applies input', async () => {
+    await fc.assert(
       fc.property(tokens, anyPrompt, anyInput, (parts, prompt, input) => {
         const { parser, escaped, literals } = setup(parts, prompt);
         const masked = parser.apply(input);
@@ -139,8 +139,8 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('parses the empty mask to an empty string', () => {
-    fc.assert(
+  it('parses the empty mask to an empty string', async () => {
+    await fc.assert(
       fc.property(tokens, anyPrompt, (parts, prompt) => {
         const { parser } = setup(parts, prompt);
 
@@ -149,8 +149,8 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('round-trips valid input through apply and parse', () => {
-    fc.assert(
+  it('round-trips valid input through apply and parse', async () => {
+    await fc.assert(
       fc.property(filledMask, ({ parts, prompt, input }) => {
         const { parser } = setup(parts, prompt);
         const masked = parser.apply(input);
@@ -162,8 +162,19 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('places each valid character of a replace at the next input position', () => {
-    fc.assert(
+  it('keeps a masked text when it applies it again', async () => {
+    await fc.assert(
+      fc.property(tokens, anyPrompt, anyInput, (parts, prompt, input) => {
+        const { parser } = setup(parts, prompt);
+        const masked = parser.apply(input);
+
+        expect(parser.apply(masked)).to.equal(masked);
+      })
+    );
+  });
+
+  it('places each valid character of a replace at the next input position', async () => {
+    await fc.assert(
       fc.property(filledMask, ({ parts, prompt, input }) => {
         const { parser } = setup(parts, prompt);
 
@@ -174,7 +185,7 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('keeps the mask length and the literals when it replaces a range', () => {
+  it('keeps the mask length and the literals when it replaces a range', async () => {
     const replaceCase = fc
       .tuple(tokens, anyPrompt, anyInput, anyInput)
       .chain(([parts, prompt, initial, value]) =>
@@ -187,7 +198,7 @@ describe('Mask parser properties', () => {
         }))
       );
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         replaceCase,
         ({ parts, prompt, initial, value, range: [start, end] }) => {
@@ -211,13 +222,13 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('normalizes Unicode digits to ASCII', () => {
+  it('normalizes Unicode digits to ASCII', async () => {
     const digits = fc.array(fc.integer({ min: 0, max: 9 }), {
       minLength: 1,
       maxLength: 12,
     });
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         digits,
         fc.constantFrom(...UNICODE_ZEROS),
@@ -236,8 +247,8 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('finds the nearest non-literal positions', () => {
-    fc.assert(
+  it('finds the nearest non-literal positions', async () => {
+    await fc.assert(
       fc.property(tokens, fc.integer({ min: -5, max: 45 }), (parts, start) => {
         const { parser, escaped, literals } = setup(parts);
         const length = escaped.length;
@@ -264,8 +275,8 @@ describe('Mask parser properties', () => {
     );
   });
 
-  it('keeps a single non-flag prompt character', () => {
-    fc.assert(
+  it('keeps a single non-flag prompt character', async () => {
+    await fc.assert(
       fc.property(fc.array(anyPrompt, { maxLength: 5 }), (prompts) => {
         const parser = new MaskParser();
 

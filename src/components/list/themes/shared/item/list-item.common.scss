@@ -1,5 +1,6 @@
 @use 'styles/utilities' as *;
 @use '../../light/themes' as *;
+@use '../focus-ring' as *;
 
 $theme: $material;
 
@@ -15,23 +16,23 @@ $theme: $material;
     border-bottom: none;
 }
 
-[part='title'] {
+[part~='title'] {
     color: var-get($theme, 'item-title-color');
 }
 
-[part='subtitle'] {
+[part~='subtitle'] {
     color: var-get($theme, 'item-subtitle-color');
 }
 
-[part='start'] {
+[part~='start'] {
     color: var-get($theme, 'item-thumbnail-color');
 
     ::slotted(igc-avatar) {
-        --icon-color: #{var-get($theme, 'item-thumbnail-color')};
+        --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color')});
     }
 }
 
-[part='end'] {
+[part~='end'] {
     color: var-get($theme, 'item-action-color');
 }
 
@@ -40,23 +41,23 @@ $theme: $material;
     background: var-get($theme, 'item-background-hover');
     color: var-get($theme, 'item-text-color-hover');
 
-    [part='title'] {
+    [part~='title'] {
         color: var-get($theme, 'item-title-color-hover');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'item-subtitle-color-hover');
     }
 
-    [part='start'] {
+    [part~='start'] {
         color: var-get($theme, 'item-thumbnail-color-hover');
 
         ::slotted(igc-avatar) {
-            --icon-color: #{var-get($theme, 'item-thumbnail-color-hover')};
+            --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color-hover')});
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         color: var-get($theme, 'item-action-color-hover');
     }
 }
@@ -65,23 +66,23 @@ $theme: $material;
     color: var-get($theme, 'item-text-color-active');
     background: var-get($theme, 'item-background-active');
 
-    [part='title'] {
+    [part~='title'] {
         color: var-get($theme, 'item-title-color-active');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'item-subtitle-color-active');
     }
 
-    [part='start'] {
+    [part~='start'] {
         color: var-get($theme, 'item-thumbnail-color-active');
 
         ::slotted(igc-avatar) {
-            --icon-color: #{var-get($theme, 'item-thumbnail-color-active')};
+            --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color-active')});
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         color: var-get($theme, 'item-action-color-active');
     }
 }
@@ -90,23 +91,25 @@ $theme: $material;
     color: var-get($theme, 'item-text-color-selected');
     background: var-get($theme, 'item-background-selected');
 
-    [part='title'] {
+    [part~='title'] {
         color: var-get($theme, 'item-title-color-selected');
     }
 
-    [part='subtitle'] {
+    [part~='subtitle'] {
         color: var-get($theme, 'item-subtitle-color-selected');
     }
 
-    [part='start'] {
+    [part~='start'] {
         color: var-get($theme, 'item-thumbnail-color-selected');
 
         ::slotted(igc-avatar) {
-            --icon-color: #{var-get($theme, 'item-thumbnail-color-selected')};
+            --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color-selected')});
         }
     }
 
-    [part='end'] {
+    [part~='end'] {
         color: var-get($theme, 'item-action-color-selected');
     }
 }
+
+@include focus-ring(1px, var-get($theme, 'item-focus-outline-color'));

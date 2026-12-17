@@ -8,18 +8,17 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { today } from './story-dates.js';
 import { registerMaterialIcons } from './story-icons.js';
 import {
   delay,
-  disableStoryControls,
   dollars,
   formControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -31,148 +30,14 @@ defineComponents(
 
 registerMaterialIcons('call');
 
-// region default
 const metadata: Meta<IgcMaskInputComponent> = {
   title: 'MaskInput',
   component: 'igc-mask-input',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A masked input is an input field where a developer can control user input and format the visible value,\nbased on configurable rules',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    valueMode: {
-      type: { name: 'enum', value: ['raw', 'withFormatting'] },
-      description:
-        'Dictates the behavior when retrieving the value of the control:\n\n- `raw`: Returns clean input (e.g. "5551234567")\n- `withFormatting`: Returns with mask formatting (e.g. "(555) 123-4567")\n\nEmpty values always return an empty string, regardless of the value mode.',
-      options: ['raw', 'withFormatting'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'raw' } },
-    },
-    value: {
-      type: 'string',
-      description:
-        'The value of the input.\n\nRegardless of the currently set `value-mode`, an empty value returns an empty string.',
-      control: 'text',
-    },
-    mask: {
-      type: 'string',
-      description: 'The masked pattern of the component.',
-      control: 'text',
-      table: { defaultValue: { summary: 'CCCCCCCCCC' } },
-    },
-    prompt: {
-      type: 'string',
-      description:
-        'The prompt symbol to use for unfilled parts of the mask pattern.',
-      control: 'text',
-      table: { defaultValue: { summary: '_' } },
-    },
-    readOnly: {
-      type: 'boolean',
-      description: 'Makes the control a readonly field.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'When set, makes the component a required field for validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description: 'The disabled state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description: 'Sets the control into invalid state (visual state only).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control will have outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label for the control.',
-      control: 'text',
-    },
-  },
-  args: {
-    valueMode: 'raw',
-    mask: 'CCCCCCCCCC',
-    prompt: '_',
-    readOnly: false,
-    required: false,
-    disabled: false,
-    invalid: false,
-    outlined: false,
-  },
 };
 
 export default metadata;
 
-interface IgcMaskInputArgs {
-  /**
-   * Dictates the behavior when retrieving the value of the control:
-   *
-   * - `raw`: Returns clean input (e.g. "5551234567")
-   * - `withFormatting`: Returns with mask formatting (e.g. "(555) 123-4567")
-   *
-   * Empty values always return an empty string, regardless of the value mode.
-   */
-  valueMode: 'raw' | 'withFormatting';
-  /**
-   * The value of the input.
-   *
-   * Regardless of the currently set `value-mode`, an empty value returns an empty string.
-   */
-  value: string;
-  /** The masked pattern of the component. */
-  mask: string;
-  /** The prompt symbol to use for unfilled parts of the mask pattern. */
-  prompt: string;
-  /** Makes the control a readonly field. */
-  readOnly: boolean;
-  /** When set, makes the component a required field for validation. */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /** The disabled state of the component. */
-  disabled: boolean;
-  /** Sets the control into invalid state (visual state only). */
-  invalid: boolean;
-  /** Whether the control will have outlined appearance. */
-  outlined: boolean;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The label for the control. */
-  label: string;
-}
-type Story = StoryObj<IgcMaskInputArgs>;
-
-// endregion
+type Story = StoryObj<IgcMaskInputComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -213,6 +78,23 @@ export const Default: Story = {
     mask: '(000) 000-0000',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'valueMode',
+        'value',
+        'mask',
+        'prompt',
+        'readOnly',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'outlined',
+        'placeholder',
+        'label',
+      ] satisfies (keyof IgcMaskInputComponent)[],
+    },
     docs: {
       description: {
         story: `The phone field of a contact form. The mask adds the parentheses, the space and the hyphen, and it accepts only digits in the other positions. While the field is empty, the placeholder shows the mask. When the field has the focus, it shows the prompt character in each empty position. With \`value-mode\` set to \`raw\`, \`value\` and the details of \`igcInput\` and \`igcChange\` hold only the typed digits. With \`withFormatting\`, they also hold the literals and the prompts. When the field has a value but a required position is empty, the \`bad-input\` slot shows. Use the controls panel to try other masks. These flags make a mask:
@@ -236,13 +118,13 @@ All other characters are literals. A backslash turns a flag into a literal, for 
   render: (args) => html`
     <div style="width: min(100%, 24rem)">
       <igc-mask-input
-        name=${ifDefined(args.name)}
-        label=${ifDefined(args.label)}
-        mask=${ifDefined(args.mask)}
-        prompt=${ifDefined(args.prompt)}
-        placeholder=${ifDefined(args.placeholder)}
-        value=${ifDefined(args.value)}
-        value-mode=${ifDefined(args.valueMode)}
+        .name=${orDefault(args.name)}
+        label=${args.label}
+        mask=${args.mask}
+        .prompt=${orDefault(args.prompt)}
+        .placeholder=${orDefault(args.placeholder)}
+        .value=${orDefault(args.value)}
+        .valueMode=${orDefault(args.valueMode)}
         inputmode="tel"
         ?disabled=${args.disabled}
         ?invalid=${args.invalid}
@@ -334,7 +216,6 @@ function expiryError(digits: string): string {
 const orderTotal = dollars.format(149);
 
 export const Checkout: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -514,7 +395,6 @@ const countries: Country[] = [
 ];
 
 export const ShippingAddress: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -597,7 +477,6 @@ export const ShippingAddress: Story = {
 const sentCode = '482913';
 
 export const VerificationCode: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

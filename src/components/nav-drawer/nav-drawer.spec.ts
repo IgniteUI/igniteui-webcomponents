@@ -3,18 +3,35 @@ import {
   expect,
   fixture,
   html,
+  nextFrame,
   oneEvent,
   waitUntil,
 } from '@open-wc/testing';
+import { emulateMedia, resetMouse } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
 import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import { readFirstUpdate } from '#internals/testing/first-render.spec.js';
+import {
+  allowMotion,
+  finishAnimationsFor,
+  finishBackdrop,
+  getAnimationsFor,
+  getBackdropAnimations,
+  hoverWithMouse,
+  isFocused,
+  isUnderPageLayer,
+  painted,
+  withDocumentSheets,
+} from '#internals/testing/helpers.spec.js';
 import { runInvokerCommandsTests } from '#internals/testing/invoker-commands.spec.js';
+import { transitionsIn, withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
+import { configureTheme } from '#theming/config.js';
 import IgcButtonComponent from '../button/button.js';
 import IgcIconComponent from '../icon/icon.js';
+import IgcNavDrawerItemComponent from './nav-drawer-item.js';
 import IgcNavDrawerComponent from './nav-drawer.js';
 
 describe('Navigation Drawer', () => {
@@ -108,12 +125,139 @@ describe('Navigation Drawer', () => {
       `);
     });
 
+    it('paints the mini variant of a relative drawer under an earlier page layer', async () => {
+      navDrawer = await createNavDrawer(html`
+        <igc-nav-drawer position="relative">
+          <div slot="mini">
+            <igc-nav-drawer-item></igc-nav-drawer-item>
+          </div>
+        </igc-nav-drawer>
+      `);
+
+      const mini = navDrawer.renderRoot.querySelector('[part="mini"]')!;
+
+      expect(isUnderPageLayer(navDrawer, mini)).to.be.true;
+    });
+
+    it('places fixed content of an open edge drawer against the viewport', async () => {
+      navDrawer = await createNavDrawer(html`
+        <igc-nav-drawer open>
+          <div
+            style="position: fixed; right: 0; bottom: 0; width: 1px; height: 1px"
+          ></div>
+        </igc-nav-drawer>
+      `);
+      const fixed = navDrawer.querySelector('div')!;
+      const { clientWidth, clientHeight } = document.documentElement;
+
+      for (const position of ['start', 'end', 'top', 'bottom'] as const) {
+        navDrawer.position = position;
+        await elementUpdated(navDrawer);
+        finishAnimationsFor(navDrawer.shadowRoot!);
+
+        const { right, bottom } = fixed.getBoundingClientRect();
+        expect([right, bottom], position).to.eql([clientWidth, clientHeight]);
+      }
+    });
+
+    describe('RTL', () => {
+      const closedSide = (drawer: IgcNavDrawerComponent) => {
+        const base = drawer.renderRoot.querySelector('[part="base"]')!;
+        const [x] = getComputedStyle(base).translate.split(' ');
+        return x.startsWith('-') ? 'left' : 'right';
+      };
+
+      it('slides a closed drawer out past its own edge with `dir` on an ancestor', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="rtl">
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+            <igc-nav-drawer position="end"></igc-nav-drawer>
+          </div>
+        `);
+        const [start, end] = container.querySelectorAll(
+          IgcNavDrawerComponent.tagName
+        );
+
+        expect([closedSide(start), closedSide(end)]).to.eql(['right', 'left']);
+
+        container.dir = 'ltr';
+        expect([closedSide(start), closedSide(end)]).to.eql(['left', 'right']);
+
+        start.dir = 'rtl';
+        expect(closedSide(start)).to.equal('right');
+      });
+
+      it('follows a nested `dir="ltr"` inside an RTL ancestor', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="rtl">
+            <div dir="ltr">
+              <igc-nav-drawer position="start"></igc-nav-drawer>
+            </div>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('left');
+      });
+
+      it('follows `dir="auto"` on an ancestor with RTL text', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div dir="auto">
+            שלום
+            <igc-nav-drawer position="start"></igc-nav-drawer>
+          </div>
+        `);
+        const drawer = container.querySelector(IgcNavDrawerComponent.tagName)!;
+
+        expect(closedSide(drawer)).to.equal('right');
+      });
+    });
+
+    it('places fixed content of the mini variant against the viewport', async () => {
+      navDrawer = await createNavDrawer(html`
+        <igc-nav-drawer>
+          <div
+            slot="mini"
+            style="position: fixed; right: 0; bottom: 0; width: 1px; height: 1px"
+          ></div>
+        </igc-nav-drawer>
+      `);
+      finishAnimationsFor(navDrawer.shadowRoot!);
+
+      const { right, bottom } = navDrawer
+        .querySelector('div')!
+        .getBoundingClientRect();
+      const { clientWidth, clientHeight } = document.documentElement;
+      expect([right, bottom]).to.eql([clientWidth, clientHeight]);
+    });
+
+    it('keeps the highlight of an item in front of the background of the drawer', async () => {
+      try {
+        configureTheme('material');
+        navDrawer = await createNavDrawer(html`
+          <igc-nav-drawer position="relative" open>
+            <igc-nav-drawer-item active></igc-nav-drawer-item>
+          </igc-nav-drawer>
+        `);
+
+        const item = navDrawer.querySelector('igc-nav-drawer-item')!;
+        const base = item.renderRoot.querySelector('[part~="base"]')!;
+
+        // A negative z-index paints the highlight behind the drawer, unless
+        // the item makes a stacking context.
+        expect(getComputedStyle(base, '::after').zIndex).to.equal('-1');
+        expect(getComputedStyle(base).isolation).to.equal('isolate');
+      } finally {
+        configureTheme('bootstrap');
+      }
+    });
+
     it('render navigation drawer item slots', async () => {
       navDrawer = await createNavDrawer();
 
       expect(navDrawer.children.item(0)).shadowDom.equal(
         `
-        <div part="base">
+        <div part="base mini">
           <span hidden part="icon">
             <slot name="icon"></slot>
           </span>
@@ -123,6 +267,25 @@ describe('Navigation Drawer', () => {
         </div>
       `
       );
+    });
+
+    it('sets the mini part of an item from its content in the first render', async () => {
+      const firstRenderBaseParts = (content: string) => {
+        const item = document.createElement(IgcNavDrawerItemComponent.tagName);
+        item.innerHTML = content;
+
+        return readFirstUpdate(
+          item,
+          () => item.renderRoot.querySelector('[part~="base"]')!.part.value
+        );
+      };
+
+      expect(
+        await firstRenderBaseParts('<igc-icon slot="icon"></igc-icon>')
+      ).to.equal('base mini');
+      expect(
+        await firstRenderBaseParts('<span slot="content"></span>')
+      ).to.equal('base');
     });
 
     it('initial render of a navbar with mini slot', async () => {
@@ -327,8 +490,9 @@ describe('Navigation Drawer', () => {
 
       nativeDialog.dispatchEvent(new Event('cancel'));
       await elementUpdated(navDrawer);
-      await waitUntil(() => !navDrawer.open);
+      await waitUntil(() => eventSpy.calledWith('igcClosed'));
 
+      expect(navDrawer.open).to.be.false;
       expect(eventSpy.getCalls()).lengthOf(2);
       expect(eventSpy.firstCall).calledWith('igcClosing');
       expect(eventSpy.secondCall).calledWith('igcClosed');
@@ -461,6 +625,178 @@ describe('Navigation Drawer', () => {
       await navDrawer.hide();
 
       expect(eventSpy.getCalls()).is.empty;
+    });
+  });
+
+  describe('Exit and backdrop', () => {
+    allowMotion();
+
+    let nativeDialog: HTMLDialogElement;
+
+    function settle(): void {
+      finishAnimationsFor(navDrawer.shadowRoot!);
+    }
+
+    async function showSettled(): Promise<void> {
+      await navDrawer.show();
+      settle();
+    }
+
+    beforeEach(async () => {
+      navDrawer = await createNavDrawer(html`
+        <igc-nav-drawer style="--background-color: rgb(1, 2, 3)">
+          <igc-nav-drawer-item></igc-nav-drawer-item>
+        </igc-nav-drawer>
+      `);
+      nativeDialog = navDrawer.renderRoot.querySelector('dialog')!;
+    });
+
+    it('paints the backdrop with the overlay color', async () => {
+      await navDrawer.show();
+
+      const { backgroundColor, opacity } = finishBackdrop(nativeDialog);
+      expect(backgroundColor).to.equal('rgb(1, 2, 3)');
+      expect(opacity).to.equal('1');
+    });
+
+    it('keeps the dialog modal and fades the backdrop out until the exit ends', async () => {
+      await showSettled();
+
+      const hiding = navDrawer.hide();
+      await elementUpdated(navDrawer);
+
+      expect(navDrawer.open).to.be.false;
+      expect(nativeDialog.matches(':modal')).to.be.true;
+      expect(finishBackdrop(nativeDialog).opacity).to.equal('0');
+
+      settle();
+      expect(await hiding).to.be.true;
+      expect(nativeDialog.open).to.be.false;
+    });
+
+    it('runs the exit when `open` is set to false', async () => {
+      await showSettled();
+
+      navDrawer.open = false;
+      await elementUpdated(navDrawer);
+      expect(nativeDialog.matches(':modal')).to.be.true;
+
+      settle();
+      await waitUntil(() => !nativeDialog.open);
+    });
+
+    it('emits `igcClosed` after the exit ends', async () => {
+      await showSettled();
+      const eventSpy = spy(navDrawer, 'emitEvent');
+
+      nativeDialog.dispatchEvent(new Event('cancel'));
+      await elementUpdated(navDrawer);
+      await nextFrame();
+      expect(eventSpy).calledOnceWith('igcClosing');
+
+      settle();
+      await waitUntil(() => eventSpy.calledWith('igcClosed'));
+      expect(nativeDialog.open).to.be.false;
+    });
+
+    it('keeps the dialog when the drawer opens again during the exit', async () => {
+      await showSettled();
+
+      const hiding = navDrawer.hide();
+      await elementUpdated(navDrawer);
+
+      expect(await navDrawer.show()).to.be.true;
+      expect(await hiding).to.be.false;
+
+      settle();
+      expect(nativeDialog.matches(':modal')).to.be.true;
+      expect(finishBackdrop(nativeDialog).opacity).to.equal('1');
+    });
+
+    it('runs the exit of a close that follows a reopen during the exit', async () => {
+      await showSettled();
+
+      const hiding = navDrawer.hide();
+      await elementUpdated(navDrawer);
+      await navDrawer.show();
+
+      // A style read replaces the exit transitions before the next close.
+      nativeDialog.getBoundingClientRect();
+      const closing = navDrawer.hide();
+      await elementUpdated(navDrawer);
+      expect(nativeDialog.matches(':modal')).to.be.true;
+
+      settle();
+      expect(await hiding).to.be.false;
+      expect(await closing).to.be.true;
+      expect(nativeDialog.open).to.be.false;
+    });
+
+    it('ends a running `hide()` when `open` is set to true', async () => {
+      await showSettled();
+
+      const hiding = navDrawer.hide();
+      await elementUpdated(navDrawer);
+
+      navDrawer.open = true;
+      expect(await hiding).to.be.false;
+
+      settle();
+      expect(nativeDialog.matches(':modal')).to.be.true;
+    });
+
+    it('takes `--transition-duration` from `::part(base)`', async () => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        'igc-nav-drawer::part(base) { --transition-duration: 1s }'
+      );
+
+      await withDocumentSheets([sheet], () => {
+        expect(getComputedStyle(nativeDialog).transitionDuration).to.equal(
+          '1s'
+        );
+      });
+    });
+
+    describe('with reduced motion', () => {
+      beforeEach(() => emulateMedia({ reducedMotion: 'reduce' }));
+
+      it('does not animate the backdrop', async () => {
+        await navDrawer.show();
+
+        expect(getBackdropAnimations(nativeDialog)).to.be.empty;
+        expect(finishBackdrop(nativeDialog).opacity).to.equal('1');
+      });
+
+      it('opens and closes at once', async () => {
+        navDrawer = await createNavDrawerWithMini();
+        nativeDialog = navDrawer.renderRoot.querySelector('dialog')!;
+
+        await navDrawer.show();
+        expect(getAnimationsFor(navDrawer.shadowRoot!)).to.be.empty;
+
+        const hiding = navDrawer.hide();
+        await elementUpdated(navDrawer);
+        expect(getAnimationsFor(navDrawer.shadowRoot!)).to.be.empty;
+
+        expect(await hiding).to.be.true;
+        expect(nativeDialog.open).to.be.false;
+      });
+
+      it('opens and closes a relative drawer at once', async () => {
+        navDrawer = await createNavDrawer(html`
+          <igc-nav-drawer position="relative">
+            <igc-nav-drawer-item></igc-nav-drawer-item>
+            <igc-nav-drawer-item slot="mini"></igc-nav-drawer-item>
+          </igc-nav-drawer>
+        `);
+
+        await navDrawer.show();
+        expect(getAnimationsFor(navDrawer.shadowRoot!)).to.be.empty;
+
+        await navDrawer.hide();
+        expect(getAnimationsFor(navDrawer.shadowRoot!)).to.be.empty;
+      });
     });
   });
 
@@ -663,6 +999,50 @@ describe('Navigation Drawer', () => {
     });
   });
 
+  describe('First render motion', () => {
+    allowMotion();
+
+    it('shows a drawer that is open on the first render at once', async () => {
+      navDrawer = await createNavDrawer(html`
+        <igc-nav-drawer open>
+          <igc-nav-drawer-item></igc-nav-drawer-item>
+        </igc-nav-drawer>
+      `);
+      await painted();
+
+      expect(transitionsIn(navDrawer)).to.eql([]);
+      expect(navDrawer.renderRoot.querySelector('dialog')!.matches(':modal')).to
+        .be.true;
+    });
+
+    it('slides in on a `show()` in the task that renders the drawer', async () => {
+      const parent = await fixture<HTMLElement>(html`<div></div>`);
+      navDrawer = document.createElement(IgcNavDrawerComponent.tagName);
+      parent.append(navDrawer);
+
+      navDrawer.show();
+      await elementUpdated(navDrawer);
+
+      expect(transitionsIn(navDrawer)).to.include.members([
+        'dialog[part="base"] translate',
+        'dialog[part="base"]::backdrop opacity',
+      ]);
+    });
+
+    it('animates an open from code after the first render', async () => {
+      navDrawer = await createNavDrawer();
+      await painted();
+
+      navDrawer.open = true;
+      await elementUpdated(navDrawer);
+
+      expect(transitionsIn(navDrawer)).to.include.members([
+        'dialog[part="base"] translate',
+        'dialog[part="base"]::backdrop opacity',
+      ]);
+    });
+  });
+
   runInvokerCommandsTests({
     tagName: IgcNavDrawerComponent.tagName,
     commandFor: 'invoker-nav-drawer',
@@ -691,4 +1071,52 @@ describe('Navigation Drawer', () => {
       </igc-nav-drawer>
     `);
   }
+
+  // `active` is view state, as the `selected` of a tab: a change from code
+  // fades too. The Material item does not fade its active background, and the
+  // drawer gives the item its theme colors.
+  describe('Item motion', () => {
+    allowMotion();
+    afterEach(() => resetMouse());
+
+    async function itemTransitionsAfter(
+      change: (item: IgcNavDrawerItemComponent) => unknown
+    ): Promise<string[]> {
+      return withTheme('indigo', async () => {
+        const drawer = await fixture<IgcNavDrawerComponent>(html`
+          <igc-nav-drawer position="relative" open>
+            <igc-nav-drawer-item>
+              <span slot="content">Item</span>
+            </igc-nav-drawer-item>
+          </igc-nav-drawer>
+        `);
+        const item = drawer.querySelector<IgcNavDrawerItemComponent>(
+          'igc-nav-drawer-item'
+        )!;
+        await painted();
+
+        await change(item);
+        await painted();
+        return transitionsIn(item);
+      });
+    }
+
+    it('fades an `active` change from code', async () => {
+      const transitions = await itemTransitionsAfter((item) => {
+        item.active = true;
+      });
+
+      expect(transitions).to.not.be.empty;
+    });
+
+    it('turns the item transitions off with reduced motion', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+
+      const transitions = await itemTransitionsAfter((item) =>
+        hoverWithMouse(item.renderRoot.querySelector('[part~="base"]')!)
+      );
+
+      expect(transitions).to.eql([]);
+    });
+  });
 });

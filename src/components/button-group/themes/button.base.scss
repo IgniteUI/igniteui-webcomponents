@@ -1,6 +1,6 @@
+@use 'igniteui-theming/sass/animations/easings' as *;
 @use 'styles/utilities' as *;
-
-$transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
+@use 'parts' as *;
 
 :host {
     --_toggle-button-border-size: #{rem(1px)};
@@ -15,7 +15,7 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
     text-decoration: none;
     user-select: none;
 
-    [part~='toggle'] {
+    #{$item-part} {
         @include type-style(button);
         @include ellipsis();
 
@@ -30,7 +30,13 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
         background: transparent;
         color: inherit;
         max-width: 100%;
-        transition: $transition;
+
+        @include with-motion() {
+            transition-property: color, background, border-color, box-shadow;
+            transition-duration: 140ms;
+            transition-timing-function: $in-out-quad;
+        }
+
         position: relative;
         z-index: 0;
         gap: sizable(rem(4px), rem(8px), rem(12px));
@@ -51,8 +57,7 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
     pointer-events: none;
 }
 
-:host-context(:disabled),
-:host-context([disabled]) {
+:host(:state(ig-group-disabled)) {
     cursor: default;
     pointer-events: none;
 }
@@ -61,12 +66,12 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
     outline: none;
 }
 
-[part~='toggle']:focus-visible {
+#{$item-part}:focus-visible {
     outline: none;
 }
 
 :host([selected]) {
-    [part~='toggle'] {
+    #{$item-part} {
         z-index: 1;
     }
 }
@@ -77,14 +82,14 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
 }
 
 :host(:not(:first-child) :not(:last-child)) {
-    [part~='toggle'] {
+    #{$item-part} {
         border-radius: 0;
     }
 }
 
 // The group themes set the radius variables, because they depend on the group alignment.
 :host(:first-child) {
-    [part~='toggle'] {
+    #{$item-part} {
         border-start-start-radius: var(--vertical-radius, var(--horizontal-radius, 0));
 
         // Horizontal mode only.
@@ -96,7 +101,7 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
 }
 
 :host(:last-child) {
-    [part~='toggle'] {
+    #{$item-part} {
         // Horizontal mode only.
         border-start-end-radius: var(--horizontal-radius, 0);
         border-end-end-radius: var(--vertical-radius, var(--horizontal-radius, 0));
@@ -105,3 +110,6 @@ $transition: all 140ms cubic-bezier(0.455, 0.03, 0.515, 0.955);
         border-end-start-radius: var(--vertical-radius, 0);
     }
 }
+
+// Equal in specificity to the `:focus-visible` reset above, so it comes after it.
+@include forced-colors-focus-outline("#{$item-part}[part~='focused']");

@@ -4,7 +4,7 @@
 $theme: $bootstrap;
 $border-size: rem(1px);
 
-:host([part='days-view']) {
+:host([part~='days-view']) {
     overflow: hidden;
     position: relative;
     padding: 0 0 pad-block(rem(16px));
@@ -14,7 +14,7 @@ $border-size: rem(1px);
     padding: 0 pad-inline(rem(12px));
 
     &:nth-child(2) {
-        [part='week-number-inner'] {
+        [part~='week-number-inner']:where(:not([part~='first'], [part~='last'])) {
             border-top-left-radius: var-get($theme, 'week-number-border-radius');
             border-top-right-radius: var-get($theme, 'week-number-border-radius');
         }
@@ -27,7 +27,7 @@ $border-size: rem(1px);
     border-block-end: rem(1px) solid var-get($theme, 'border-color');
 }
 
-:host([part='days-view']) + :host([part='days-view']) {
+:host([part~='days-view']) + :host([part~='days-view']) {
     margin-inline-start: pad-inline(rem(8px));
 }
 

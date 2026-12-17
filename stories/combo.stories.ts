@@ -12,14 +12,21 @@ import {
   IgcInputComponent,
   defineComponents,
 } from 'igniteui-webcomponents';
+import {
+  bindComboDataSource,
+  type ComboDataBinding,
+  type ComboDataRequest,
+  type ComboDataSource,
+} from 'igniteui-webcomponents/extras/combo-data-source';
 import { registerMaterialIcons } from './story-icons.js';
 import {
   delay,
-  disableStoryControls,
   formSubmitHandler,
+  initialsOf,
   renderInto,
   scrollingPanel,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -38,235 +45,14 @@ interface City {
   country: string;
 }
 
-// region default
 const metadata: Meta<IgcComboComponent> = {
   title: 'Combo',
   component: 'igc-combo',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The Combo component is similar to the Select component in that it provides a list of options from which the user can make a selection.\nIn contrast to the Select component, the Combo component displays all options in a virtualized list of items,\nmeaning the combo box can simultaneously show thousands of options, where one or more options can be selected.\nAdditionally, users can create custom item templates, allowing for robust data visualization.\nThe Combo component features case-sensitive filtering, grouping, complex data binding, dynamic addition of values and more.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcChange',
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-      ],
-    },
-  },
-  argTypes: {
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    singleSelect: {
-      type: 'boolean',
-      description:
-        'Enables single selection mode and moves item filtering to the main input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autofocus: {
-      type: 'boolean',
-      description: 'Whether the control should receive focus automatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autofocusList: {
-      type: 'boolean',
-      description: 'Focuses the list of options when the menu opens.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        "The locale used to resolve the component's resource strings.\nFalls back to the global locale when not set.",
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label of the control.',
-      control: 'text',
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    placeholderSearch: {
-      type: 'string',
-      description: 'The placeholder text of the search input.',
-      control: 'text',
-    },
-    valueKey: {
-      type: 'string',
-      description: 'The key in the data source used when selecting items.',
-      control: 'text',
-    },
-    displayKey: {
-      type: 'string',
-      description:
-        'The key in the data source used to display items in the list.',
-      control: 'text',
-    },
-    groupKey: {
-      type: 'string',
-      description:
-        'The key in the data source used to group items in the list.',
-      control: 'text',
-    },
-    groupSorting: {
-      type: { name: 'enum', value: ['none', 'asc', 'desc'] },
-      description:
-        'Sorts the items in each group by ascending or descending order.',
-      options: ['none', 'asc', 'desc'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'asc' } },
-    },
-    caseSensitiveIcon: {
-      type: 'boolean',
-      description:
-        'Enables the case sensitive search icon in the filtering input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disableFiltering: {
-      type: 'boolean',
-      description: 'Disables the filtering of the list of options.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disableClear: {
-      type: 'boolean',
-      description: 'Hides the clear button.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'When set, makes the component a required field for validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description: 'The disabled state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description: 'Sets the control into invalid state (visual state only).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Sets the open state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'Sets the behavior of the component when the parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    outlined: false,
-    singleSelect: false,
-    autofocus: false,
-    autofocusList: false,
-    groupSorting: 'asc',
-    caseSensitiveIcon: false,
-    disableFiltering: false,
-    disableClear: false,
-    required: false,
-    disabled: false,
-    invalid: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
 };
 
 export default metadata;
 
-interface IgcComboArgs {
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** Enables single selection mode and moves item filtering to the main input. */
-  singleSelect: boolean;
-  /** Whether the control should receive focus automatically. */
-  autofocus: boolean;
-  /** Focuses the list of options when the menu opens. */
-  autofocusList: boolean;
-  /**
-   * The locale used to resolve the component's resource strings.
-   * Falls back to the global locale when not set.
-   */
-  locale: string;
-  /** The label of the control. */
-  label: string;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The placeholder text of the search input. */
-  placeholderSearch: string;
-  /** The key in the data source used when selecting items. */
-  valueKey: string;
-  /** The key in the data source used to display items in the list. */
-  displayKey: string;
-  /** The key in the data source used to group items in the list. */
-  groupKey: string;
-  /** Sorts the items in each group by ascending or descending order. */
-  groupSorting: 'none' | 'asc' | 'desc';
-  /** Enables the case sensitive search icon in the filtering input. */
-  caseSensitiveIcon: boolean;
-  /** Disables the filtering of the list of options. */
-  disableFiltering: boolean;
-  /** Hides the clear button. */
-  disableClear: boolean;
-  /** When set, makes the component a required field for validation. */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /** The disabled state of the component. */
-  disabled: boolean;
-  /** Sets the control into invalid state (visual state only). */
-  invalid: boolean;
-  /** Sets the open state of the component. */
-  open: boolean;
-  /**
-   * Sets the behavior of the component when the parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcComboArgs>;
-
-// endregion
+type Story = StoryObj<IgcComboComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -277,7 +63,7 @@ const styles = html`
       max-width: 36rem;
     }
 
-    .cmb-stack :is(h3, p, table) {
+    .cmb-stack :is(h3, h4, p, table) {
       margin: 0;
     }
 
@@ -292,6 +78,39 @@ const styles = html`
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+    }
+
+    .cmb-list {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .cmb-list > li {
+      display: flex;
+      border-block-end: 1px solid var(--ig-gray-300);
+    }
+
+    .cmb-table {
+      overflow-x: auto;
+    }
+
+    .cmb-table table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    .cmb-table caption {
+      text-align: start;
+      padding-block-end: 0.5rem;
+    }
+
+    .cmb-table :is(th, td) {
+      padding: 0.5rem;
+      border-block-end: 1px solid var(--ig-gray-300);
+      text-align: start;
+      white-space: nowrap;
     }
   </style>
 `;
@@ -313,6 +132,35 @@ const cities: City[] = [
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'outlined',
+        'singleSelect',
+        'autofocus',
+        'autofocusList',
+        'label',
+        'placeholder',
+        'placeholderSearch',
+        'valueKey',
+        'displayKey',
+        'groupKey',
+        'groupSorting',
+        'caseSensitiveIcon',
+        'disableFiltering',
+        'disableClear',
+        'loading',
+        'showSelectAll',
+        'groupSelection',
+        'selectionCommit',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcComboComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -336,12 +184,13 @@ export const Default: Story = {
       group-key=${args.groupKey}
       value='["de-ber", "pl-krk"]'
       .label=${args.label}
-      .name=${args.name}
+      .name=${orDefault(args.name)}
       .placeholder=${args.placeholder}
       .placeholderSearch=${args.placeholderSearch}
       .data=${cities}
-      .groupSorting=${args.groupSorting}
-      .scrollStrategy=${args.scrollStrategy}
+      .groupSorting=${orDefault(args.groupSorting)}
+      .selectionCommit=${orDefault(args.selectionCommit)}
+      .scrollStrategy=${orDefault(args.scrollStrategy)}
       ?case-sensitive-icon=${args.caseSensitiveIcon}
       ?disable-filtering=${args.disableFiltering}
       ?disable-clear=${args.disableClear}
@@ -353,6 +202,9 @@ export const Default: Story = {
       ?disabled=${args.disabled}
       ?invalid=${args.invalid}
       ?single-select=${args.singleSelect}
+      ?show-select-all=${args.showSelectAll}
+      ?group-selection=${args.groupSelection}
+      ?loading=${args.loading}
     >
       <igc-icon slot="prefix" name="location"></igc-icon>
       <span slot="helper-text">
@@ -379,12 +231,6 @@ const people: Person[] = [
   { id: 'omar', name: 'Omar Haddad', team: 'Operations' },
 ];
 
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map((part) => part[0])
-    .join('');
-
 // The combo renders the templates in its shadow root, where the styles of the
 // page do not apply, so the templates use inline styles.
 const muted = 'color: var(--ig-gray-700)';
@@ -392,7 +238,7 @@ const muted = 'color: var(--ig-gray-700)';
 const personTemplate: ComboItemTemplate<Person> = ({ item }) => html`
   <span style="display: flex; align-items: center; gap: 0.5rem">
     <igc-avatar
-      initials=${initials(item.name)}
+      initials=${initialsOf(item.name)}
       shape="circle"
       aria-hidden="true"
       style="--ig-avatar-size: 1.25rem"
@@ -402,7 +248,6 @@ const personTemplate: ComboItemTemplate<Person> = ({ item }) => html`
 `;
 
 export const Reviewers: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -522,7 +367,6 @@ const zoneTemplate: ComboItemTemplate<Zone> = ({ item }) => {
 };
 
 export const TimeZone: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -634,12 +478,11 @@ const orders: Array<Record<'id' | ColumnKey, string>> = [
 ];
 
 export const ColumnChooser: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'A column chooser for a table of orders. The list is short, so `disable-filtering` removes the search input. The Order column always shows, and it is not in the list. `igcChange` gives `newValue`, and the story renders the table from it. The buttons use the methods: "Show all" calls `select()` with no argument, which selects all the options, and "Reset" sets `value` to the default columns. A method or a new `value` does not send `igcChange`, so the buttons render the table themselves.',
+          'A column chooser for a table of orders. The list is short, so `disable-filtering` removes the search input. The Order column always shows, and it is not in the list. `show-select-all` puts "Select all" first in the list: it shows all the columns, or hides them when all of them show, and its checkbox is indeterminate while only some of them show. `igcChange` gives `newValue`, and the story renders the table from it. "Reset" sets `value` to the default columns. A new `value` does not send `igcChange`, so the button renders the table itself.',
       },
     },
   },
@@ -680,12 +523,6 @@ export const ColumnChooser: Story = {
       update();
     };
 
-    const showAll = () => {
-      combo.value!.select();
-      visible = combo.value!.value as string[];
-      update();
-    };
-
     const reset = () => {
       combo.value!.value = [...defaultColumns];
       visible = [...defaultColumns];
@@ -706,27 +543,6 @@ export const ColumnChooser: Story = {
         .cmb-columns igc-combo {
           flex: 1 1 18rem;
         }
-
-        .cmb-table {
-          overflow-x: auto;
-        }
-
-        .cmb-table table {
-          border-collapse: collapse;
-          width: 100%;
-        }
-
-        .cmb-table caption {
-          text-align: start;
-          padding-block-end: 0.5rem;
-        }
-
-        .cmb-table :is(th, td) {
-          padding: 0.5rem;
-          border-block-end: 1px solid var(--ig-gray-300);
-          text-align: start;
-          white-space: nowrap;
-        }
       </style>
       <section
         class="cmb-stack cmb-panel cmb-columns"
@@ -738,16 +554,438 @@ export const ColumnChooser: Story = {
             ${ref(combo)}
             label="Columns"
             disable-filtering
+            show-select-all
             value-key="key"
             display-key="label"
             .data=${columns}
             .value=${visible}
             @igcChange=${change}
           ></igc-combo>
-          <igc-button variant="outlined" @click=${showAll}>Show all</igc-button>
-          <igc-button variant="flat" @click=${reset}>Reset</igc-button>
+          <igc-button variant="outlined" @click=${reset}>Reset</igc-button>
         </div>
         <div class="cmb-table" ${mount}></div>
+      </section>
+    `;
+  },
+};
+
+const issueLabels = [
+  'accessibility',
+  'bug',
+  'design',
+  'documentation',
+  'feature',
+  'good first issue',
+  'help wanted',
+  'performance',
+  'question',
+  'security',
+  'testing',
+];
+
+const issues = [
+  {
+    id: 512,
+    title: 'Hidden focus ring in high contrast',
+    labels: ['accessibility', 'bug'],
+  },
+  {
+    id: 509,
+    title: 'A dark theme for the date picker',
+    labels: ['design', 'feature'],
+  },
+  {
+    id: 507,
+    title: 'Document the grid shortcuts',
+    labels: ['documentation', 'good first issue'],
+  },
+  {
+    id: 503,
+    title: 'Slow scroll of long lists on phones',
+    labels: ['bug', 'performance'],
+  },
+  {
+    id: 498,
+    title: 'Sanitize the HTML of chat messages',
+    labels: ['security'],
+  },
+  {
+    id: 495,
+    title: 'Screen readers read the price twice',
+    labels: ['accessibility', 'help wanted'],
+  },
+  {
+    id: 490,
+    title: 'How to load the options from a server?',
+    labels: ['question'],
+  },
+  {
+    id: 486,
+    title: 'End-to-end tests for the checkout',
+    labels: ['help wanted', 'testing'],
+  },
+  { id: 482, title: 'Fix the date format in exports', labels: ['bug'] },
+  { id: 478, title: 'Export the report as PDF', labels: ['feature'] },
+];
+
+export const StagedFilter: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'An issue list with a label filter that applies only on demand. With `selection-commit="confirm"`, the selected labels wait until you press Apply, or Enter in the list. Then one `igcChange` gives all of them in `newValue`, and the list shows the issues with one of them. Cancel, Escape, Tab out of the list, or a click outside or on the input drops the changes. While the list is open, the input keeps the applied labels. The clear button clears the filter at once, also while the list is open, and so does Escape with the list closed. `show-select-all` selects the labels that the search shows: type "e", then select all.',
+      },
+    },
+  },
+  render: () => {
+    let applied: string[] = [];
+
+    const { mount, update } = renderInto(() => {
+      const shown = applied.length
+        ? issues.filter(({ labels }) => labels.some((l) => applied.includes(l)))
+        : issues;
+
+      return html`
+        <p class="muted" role="status">
+          ${
+            applied.length
+              ? `${shown.length} of ${issues.length} issues with ${applied.join(', ')}`
+              : `All ${issues.length} issues`
+          }
+        </p>
+        <ul class="cmb-list cmb-issues" role="list">
+          ${shown.map(
+            ({ id, title, labels }) => html`
+              <li>
+                <span>#${id} ${title}</span>
+                ${labels.map((label) => html`<span class="cmb-label">${label}</span>`)}
+              </li>
+            `
+          )}
+        </ul>
+      `;
+    });
+
+    // Apply, Enter, the clear button, and Escape with the list closed.
+    const changed = ({ detail }: CustomEvent<IgcComboChangeEventArgs>) => {
+      applied = detail.newValue as string[];
+      update();
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-filter {
+          max-width: 40rem;
+        }
+
+        .cmb-issues {
+          gap: 0.5rem;
+        }
+
+        .cmb-issues li {
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.375rem;
+          padding-block-end: 0.5rem;
+        }
+
+        .cmb-issues li > span:first-child {
+          margin-inline-end: auto;
+        }
+
+        .cmb-label {
+          padding: 0 0.5rem;
+          border: 1px solid var(--ig-gray-400);
+          border-radius: 1rem;
+          font-size: 0.75rem;
+        }
+      </style>
+      <section
+        class="cmb-stack cmb-panel cmb-filter"
+        aria-labelledby="cmb-filter-title"
+      >
+        <h3 id="cmb-filter-title">Issues</h3>
+        <igc-combo
+          label="Labels"
+          placeholder="Filter by label"
+          placeholder-search="Search labels"
+          selection-commit="confirm"
+          show-select-all
+          .data=${issueLabels}
+          @igcChange=${changed}
+        >
+          <span slot="helper-text">
+            Apply the labels with Apply, or with Enter in the list.
+          </span>
+        </igc-combo>
+        <div ${mount}></div>
+      </section>
+    `;
+  },
+};
+
+interface Order {
+  id: number;
+  customer: string;
+  status: string;
+}
+
+const orderStatuses = [
+  'Pending',
+  'Paid',
+  'Shipped',
+  'Delivered',
+  'Returned',
+  'Canceled',
+];
+
+const statusOrders: Order[] = [
+  { id: 1041, customer: 'Ana Silva', status: 'Paid' },
+  { id: 1042, customer: 'Ben Okafor', status: 'Shipped' },
+  { id: 1043, customer: 'Chen Wei', status: 'Pending' },
+  { id: 1044, customer: 'Dana Novak', status: 'Delivered' },
+  { id: 1045, customer: 'Eli Cohen', status: 'Returned' },
+  { id: 1046, customer: 'Fatima Zahra', status: 'Paid' },
+  { id: 1047, customer: 'Goran Petrov', status: 'Canceled' },
+  { id: 1048, customer: 'Hana Sato', status: 'Shipped' },
+  { id: 1049, customer: 'Ivan Horvat', status: 'Delivered' },
+  { id: 1050, customer: 'Julia Rossi', status: 'Pending' },
+];
+
+export const StatusFilter: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'An order table with a status filter in confirm mode, whose `footer` slot content replaces the built-in Cancel and Apply. Clear calls `deselect()`, which changes the pending selection, not `value`. Apply calls `commitSelection()` and `hide()`. These methods send no events, so the story applies `value` itself; Enter in the list still applies with `igcChange`. The footer reads `pendingValue` when the list opens and after each `igcPendingChange`, and Apply is off while the pending statuses are the applied ones.',
+      },
+    },
+  },
+  render: () => {
+    const combo = createRef<IgcComboComponent>();
+    let applied: string[] = [];
+
+    const footer = renderInto(() => {
+      const pending = (combo.value?.pendingValue ?? []) as string[];
+      const dirty =
+        pending.length !== applied.length ||
+        pending.some((status) => !applied.includes(status));
+
+      return html`
+        <span class="muted">
+          ${
+            pending.length
+              ? `${pending.length} of ${orderStatuses.length} statuses`
+              : 'All statuses'
+          }
+        </span>
+        <igc-button variant="flat" ?disabled=${!pending.length} @click=${clear}>
+          Clear
+        </igc-button>
+        <igc-button ?disabled=${!dirty} @click=${apply}>Apply</igc-button>
+      `;
+    });
+
+    const table = renderInto(() => {
+      const shown = applied.length
+        ? statusOrders.filter(({ status }) => applied.includes(status))
+        : statusOrders;
+
+      return html`
+        <p class="muted" role="status">
+          ${
+            applied.length
+              ? `${shown.length} of ${statusOrders.length} orders: ${applied.join(', ')}`
+              : `All ${statusOrders.length} orders`
+          }
+        </p>
+        <table aria-labelledby="cmb-status-title">
+          <thead>
+            <tr>
+              <th scope="col">Order</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${shown.map(
+              ({ id, customer, status }) => html`
+                <tr>
+                  <th scope="row">#${id}</th>
+                  <td>${customer}</td>
+                  <td>${status}</td>
+                </tr>
+              `
+            )}
+          </tbody>
+        </table>
+      `;
+    });
+
+    // The combo changes the pending selection after the event, so read it
+    // after the update.
+    const refresh = async () => {
+      await combo.value!.updateComplete;
+      footer.update();
+    };
+
+    const changed = ({ detail }: CustomEvent<IgcComboChangeEventArgs>) => {
+      applied = detail.newValue as string[];
+      table.update();
+      void refresh();
+    };
+
+    // The methods change the pending selection at once, without events.
+    const clear = () => {
+      combo.value!.deselect();
+      footer.update();
+    };
+
+    const apply = () => {
+      combo.value!.commitSelection();
+      applied = [...(combo.value!.value as string[])];
+      table.update();
+      combo.value!.hide();
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-status-footer {
+          padding: 0.5rem;
+        }
+
+        .cmb-status-footer > span {
+          margin-inline-end: auto;
+        }
+      </style>
+      <section class="cmb-stack cmb-panel" aria-labelledby="cmb-status-title">
+        <h3 id="cmb-status-title">Orders</h3>
+        <igc-combo
+          ${ref(combo)}
+          label="Status"
+          placeholder="All statuses"
+          selection-commit="confirm"
+          disable-filtering
+          .data=${orderStatuses}
+          @igcOpening=${refresh}
+          @igcPendingChange=${refresh}
+          @igcChange=${changed}
+        >
+          <div
+            slot="footer"
+            class="cmb-row cmb-status-footer"
+            ${footer.mount}
+          ></div>
+        </igc-combo>
+        <div class="cmb-table" ${table.mount}></div>
+      </section>
+    `;
+  },
+};
+
+interface Permission {
+  id: string;
+  name: string;
+  area: string;
+}
+
+const permissions: Permission[] = [
+  { id: 'billing-view', name: 'View invoices', area: 'Billing' },
+  { id: 'billing-export', name: 'Export invoices', area: 'Billing' },
+  { id: 'billing-pay', name: 'Change the payment method', area: 'Billing' },
+  { id: 'members-view', name: 'View members', area: 'Members' },
+  { id: 'members-invite', name: 'Invite members', area: 'Members' },
+  { id: 'members-roles', name: 'Change member roles', area: 'Members' },
+  { id: 'projects-create', name: 'Create projects', area: 'Projects' },
+  { id: 'projects-archive', name: 'Archive projects', area: 'Projects' },
+  { id: 'projects-delete', name: 'Delete projects', area: 'Projects' },
+  { id: 'reports-view', name: 'View reports', area: 'Reports' },
+  { id: 'reports-export', name: 'Export reports', area: 'Reports' },
+];
+
+const areas = Map.groupBy(permissions, ({ area }) => area);
+
+/** The access of a role to an area with `total` permissions. */
+function accessTo(count: number, total: number): string {
+  if (count === total) {
+    return 'Full access';
+  }
+
+  return count ? `${count} of ${total} permissions` : 'No access';
+}
+
+export const RolePermissions: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The permissions of a role, grouped by area. `group-selection` makes each area header an option: a click or Space on it grants all the permissions of the area, or takes them away when the role has all of them, with one `igcChange`. The checkbox of the header is indeterminate while the role has only some of them. The arrow keys stop on the headers. A header acts on the permissions that the list shows: search "export", then click Billing, and only "Export invoices" changes. `show-select-all` adds "Select all" for all the shown permissions. The summary renders from `newValue` of `igcChange`.',
+      },
+    },
+  },
+  render: () => {
+    let granted = [
+      'billing-view',
+      'members-view',
+      'members-invite',
+      'members-roles',
+      'reports-view',
+    ];
+
+    const { mount, update } = renderInto(() =>
+      [...areas].map(([area, list]) => {
+        const count = list.filter(({ id }) => granted.includes(id)).length;
+
+        return html`
+          <li>
+            <span>${area}</span>
+            <span class="muted">${accessTo(count, list.length)}</span>
+          </li>
+        `;
+      })
+    );
+
+    const change = ({ detail }: CustomEvent<IgcComboChangeEventArgs>) => {
+      granted = detail.newValue as string[];
+      update();
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-areas li {
+          justify-content: space-between;
+          padding-block: 0.375rem;
+        }
+      </style>
+      <section class="cmb-stack cmb-panel" aria-labelledby="cmb-role-title">
+        <h3 id="cmb-role-title">Role: Project manager</h3>
+        <igc-combo
+          label="Permissions"
+          placeholder="Choose permissions"
+          placeholder-search="Search permissions"
+          value-key="id"
+          display-key="name"
+          group-key="area"
+          group-selection
+          show-select-all
+          .data=${permissions}
+          .value=${granted}
+          @igcChange=${change}
+        >
+          <span slot="helper-text">
+            Select an area to grant its shown permissions, or to take them away.
+          </span>
+        </igc-combo>
+        <h4 id="cmb-access-title">Access by area</h4>
+        <ul
+          class="cmb-list cmb-areas"
+          role="list"
+          aria-labelledby="cmb-access-title"
+          ${mount}
+        ></ul>
       </section>
     `;
   },
@@ -796,12 +1034,11 @@ const airportTemplate: ComboItemTemplate<Airport> = ({ item }) => html`
 `;
 
 export const LazyLoading: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
         story:
-          'A flight search that loads the airports from the server when the list opens for the first time. `igcOpening` starts the request, and until the data comes, the `empty` slot shows a spinner and a loading message. After the load, the same slot tells that the search found nothing. `filteringOptions` sets `filterKey` to a key that joins the code, the city and the airport name, so "lhr", "london" and "heathrow" all find Heathrow. The status message tells a screen reader user when the airports load.',
+          'A flight search that loads the airports from the server when the list opens for the first time. `igcOpening` starts the request and sets `loading`, so the empty list shows "Loading", and a spinner takes the place of the toggle icon. The `loading` slot replaces the default spinner, which has the color of the text, with a larger circular progress in the primary color. After the load, the `empty` slot tells that the search found nothing. `filteringOptions` sets `filterKey` to a key that joins the code, the city and the airport name, so "lhr", "london" and "heathrow" all find Heathrow. The status message tells a screen reader user when the airports load.',
       },
     },
   },
@@ -816,32 +1053,29 @@ export const LazyLoading: Story = {
 
       const combo = event.target as IgcComboComponent<Airport>;
       const output = status.value!;
-      const empty = combo.querySelector('[slot="empty"]')!;
 
       requested = true;
+      combo.loading = true;
       output.textContent = 'Loading the airports…';
 
       await delay(1200);
 
       combo.data = airports;
-      empty.textContent = 'No airport matches your search.';
+      combo.loading = false;
       output.textContent = `${airports.length} airports loaded.`;
     };
 
     return html`
       ${styles}
       <style>
-        .cmb-loading {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .cmb-loading igc-circular-progress {
-          --ig-circular-bar-diameter: 1.5rem;
+        .cmb-flight igc-circular-progress {
+          --ig-circular-bar-diameter: 1.25rem;
         }
       </style>
-      <section class="cmb-stack cmb-panel" aria-labelledby="cmb-flight-title">
+      <section
+        class="cmb-stack cmb-panel cmb-flight"
+        aria-labelledby="cmb-flight-title"
+      >
         <h3 id="cmb-flight-title">Find a flight</h3>
         <igc-combo
           label="From"
@@ -854,17 +1088,491 @@ export const LazyLoading: Story = {
           .itemTemplate=${airportTemplate}
           @igcOpening=${load}
         >
-          <div slot="empty">
-            <span class="cmb-loading">
-              <igc-circular-progress
-                indeterminate
-                aria-label="Loading the airports"
-              ></igc-circular-progress>
-              Loading the airports…
-            </span>
-          </div>
+          <igc-circular-progress
+            slot="loading"
+            indeterminate
+            aria-label="Loading the airports"
+          ></igc-circular-progress>
+          <span slot="empty">No airport matches your search.</span>
         </igc-combo>
         <p class="muted" role="status" ${ref(status)}></p>
+      </section>
+    `;
+  },
+};
+
+const europeanCities: City[] = (
+  [
+    ['AMS', 'Amsterdam', 'Netherlands'],
+    ['ATH', 'Athens', 'Greece'],
+    ['BAR', 'Barcelona', 'Spain'],
+    ['BEL', 'Belgrade', 'Serbia'],
+    ['BER', 'Berlin', 'Germany'],
+    ['BGO', 'Bergen', 'Norway'],
+    ['BRN', 'Bern', 'Switzerland'],
+    ['BOR', 'Bordeaux', 'France'],
+    ['BRA', 'Bratislava', 'Slovakia'],
+    ['BRU', 'Brussels', 'Belgium'],
+    ['BUC', 'Bucharest', 'Romania'],
+    ['BUD', 'Budapest', 'Hungary'],
+    ['CPH', 'Copenhagen', 'Denmark'],
+    ['DUB', 'Dublin', 'Ireland'],
+    ['EDI', 'Edinburgh', 'United Kingdom'],
+    ['FLO', 'Florence', 'Italy'],
+    ['FRA', 'Frankfurt', 'Germany'],
+    ['GDN', 'Gdańsk', 'Poland'],
+    ['GVA', 'Geneva', 'Switzerland'],
+    ['HAM', 'Hamburg', 'Germany'],
+    ['HEL', 'Helsinki', 'Finland'],
+    ['KRK', 'Kraków', 'Poland'],
+    ['LIS', 'Lisbon', 'Portugal'],
+    ['LJU', 'Ljubljana', 'Slovenia'],
+    ['LON', 'London', 'United Kingdom'],
+    ['LYS', 'Lyon', 'France'],
+    ['MAD', 'Madrid', 'Spain'],
+    ['MIL', 'Milan', 'Italy'],
+    ['MUC', 'Munich', 'Germany'],
+    ['NAP', 'Naples', 'Italy'],
+    ['OSL', 'Oslo', 'Norway'],
+    ['PAR', 'Paris', 'France'],
+    ['PLV', 'Plovdiv', 'Bulgaria'],
+    ['POR', 'Porto', 'Portugal'],
+    ['PRG', 'Prague', 'Czechia'],
+    ['RIG', 'Riga', 'Latvia'],
+    ['ROM', 'Rome', 'Italy'],
+    ['ROT', 'Rotterdam', 'Netherlands'],
+    ['SEV', 'Seville', 'Spain'],
+    ['SOF', 'Sofia', 'Bulgaria'],
+    ['STO', 'Stockholm', 'Sweden'],
+    ['TAL', 'Tallinn', 'Estonia'],
+    ['VAR', 'Varna', 'Bulgaria'],
+    ['VCE', 'Venice', 'Italy'],
+    ['VIE', 'Vienna', 'Austria'],
+    ['VNO', 'Vilnius', 'Lithuania'],
+    ['WAW', 'Warsaw', 'Poland'],
+    ['ZAG', 'Zagreb', 'Croatia'],
+    ['ZRH', 'Zürich', 'Switzerland'],
+  ] as const
+).map(([id, name, country]) => ({ id, name, country }));
+
+/** A fake server. It searches the names and returns new objects, as parsed JSON does. */
+async function fetchCities(
+  { searchText, caseSensitive, startIndex, count }: ComboDataRequest,
+  latency: number
+): Promise<{ items: City[]; total: number }> {
+  await delay(latency);
+
+  const fold = (text: string) =>
+    caseSensitive ? text : text.toLocaleLowerCase();
+  const text = fold(searchText);
+  const results = europeanCities.filter(({ name }) =>
+    fold(name).includes(text)
+  );
+
+  return {
+    items: results
+      .slice(startIndex, startIndex + count)
+      .map((city) => ({ ...city })),
+    total: results.length,
+  };
+}
+
+export const RemoteData: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A city picker that searches and pages on a server through `bindComboDataSource()` from `igniteui-webcomponents/extras/combo-data-source`, twenty cities at a time. Open the list, scroll to its end to load more, then type to search. The list has a skeleton row for each city to load, so the scrollbar shows all the results, and a spinner takes the place of the toggle icon while a search waits or a page loads. Press End to jump to the last city: one request loads all the cities up to it. Select a few cities and search for others: the selection stays, also for the cities that the new results do not hold. The case icon of the first combo makes the server search match the case, and loads the results again. The second combo has a slower server and styles its loading parts: `::part(loading)` sets the color and the width of the spinner, and `::part(placeholder)` sets the color of the skeleton rows. The server log shows each request and answer of both combos.',
+      },
+    },
+  },
+  render: () => {
+    const log = createRef<HTMLOListElement>();
+
+    const write = (line: string) => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      log.value?.prepend(item);
+    };
+
+    /** A ref callback that binds the combo, and disposes the binding when the combo goes. */
+    const binder = (name: string, latency: number) => {
+      let binding: ComboDataBinding | undefined;
+
+      const source: ComboDataSource<City> = {
+        load: async (request, signal) => {
+          const { searchText, caseSensitive, startIndex, count } = request;
+          const query = searchText
+            ? `"${searchText}"${caseSensitive ? ' (match case)' : ''}`
+            : 'all cities';
+          write(
+            `${name}: request ${startIndex + 1}–${startIndex + count} of ${query}`
+          );
+
+          const { items, total } = await fetchCities(request, latency);
+
+          write(
+            signal.aborted
+              ? `${name}: aborted the request of ${query}`
+              : `${name}: ${items.length} of ${total} cities`
+          );
+          return { items, totalCount: total };
+        },
+      };
+
+      return (element?: Element) => {
+        binding?.dispose();
+        binding = element
+          ? bindComboDataSource(element as IgcComboComponent<City>, source, {
+              pageSize: 20,
+            })
+          : undefined;
+      };
+    };
+
+    const onChange =
+      (name: string) => (event: CustomEvent<IgcComboChangeEventArgs>) => {
+        write(`${name}: value ${event.detail.newValue.join(', ') || 'none'}`);
+      };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-remote {
+          max-width: 52rem;
+        }
+
+        .cmb-remote-body {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+          align-items: start;
+          gap: 1rem;
+        }
+
+        .cmb-log-panel {
+          display: grid;
+          gap: 0.5rem;
+        }
+
+        .cmb-styled::part(loading),
+        .cmb-styled::part(placeholder) {
+          color: var(--ig-success-500);
+        }
+
+        .cmb-styled::part(loading) {
+          border-width: 3px;
+        }
+
+        .cmb-log-panel h4 {
+          margin: 0;
+          font-size: 0.875rem;
+        }
+
+        .cmb-log {
+          block-size: 12rem;
+          overflow: auto;
+          margin: 0;
+          padding-inline-start: 2.5rem;
+          font-size: 0.8125rem;
+          font-variant-numeric: tabular-nums;
+        }
+      </style>
+      <section
+        class="cmb-stack cmb-panel cmb-remote"
+        aria-labelledby="cmb-remote-title"
+      >
+        <h3 id="cmb-remote-title">Cities from the server</h3>
+        <div class="cmb-remote-body">
+          <div class="cmb-stack">
+            <igc-combo
+              ${ref(binder('Cities', 400))}
+              label="Cities"
+              placeholder="Pick cities"
+              placeholder-search="Search cities"
+              case-sensitive-icon
+              value-key="id"
+              display-key="name"
+              @igcChange=${onChange('Cities')}
+            >
+              <span slot="empty">No city matches your search.</span>
+            </igc-combo>
+            <igc-combo
+              class="cmb-styled"
+              ${ref(binder('Styled', 1500))}
+              label="Cities with styled loading parts"
+              placeholder="Pick cities"
+              placeholder-search="Search cities"
+              value-key="id"
+              display-key="name"
+              @igcChange=${onChange('Styled')}
+            >
+              <span slot="empty">No city matches your search.</span>
+              <span slot="helper-text">
+                A slower server, so the loading state shows longer.
+              </span>
+            </igc-combo>
+          </div>
+          <div class="cmb-log-panel">
+            <h4 id="cmb-log-title">Server log</h4>
+            <ol
+              class="cmb-log"
+              reversed
+              tabindex="0"
+              aria-labelledby="cmb-log-title"
+              ${ref(log)}
+            ></ol>
+          </div>
+        </div>
+      </section>
+    `;
+  },
+};
+
+/** A fake server lookup by key. It returns new objects, as parsed JSON does. */
+async function fetchCitiesById(
+  ids: unknown[],
+  latency: number
+): Promise<City[]> {
+  await delay(latency);
+  return europeanCities
+    .filter(({ id }) => ids.includes(id))
+    .map((city) => ({ ...city }));
+}
+
+export const RemoteSavedFilter: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A trip planner that restores a saved filter before its server code loads. The `value` attribute of each combo holds city keys that no loaded page has, so the combo shows the clear icon but no text, and `selection` is empty. Press "Connect to the server": `bindComboDataSource()` binds late, with a `resolve` function that looks up the cities of the saved keys, and their names show. With a `valueKey`, `select()` also takes a key that no loaded page holds. "Add Vienna" calls `select(\'VIE\')`: the key goes into `value`, and a connected binder looks up its city at once. In single selection, "Move home to Oslo" calls `select(\'OSL\')`, which replaces the home city. Disconnect, then add Vienna: the key waits in `value` until you connect again. "Restore the saved filter" sets `value` back. The panel shows `value` and `selection` of both combos, and the server log shows each request.',
+      },
+    },
+  },
+  render: () => {
+    const savedDestinations = ['SOF', 'VAR', 'ZRH'];
+    const savedHome = ['PLV'];
+    const destinations = createRef<IgcComboComponent<City>>();
+    const home = createRef<IgcComboComponent<City>>();
+    const log = createRef<HTMLOListElement>();
+    let bindings: ComboDataBinding[] = [];
+
+    const combos = () =>
+      [destinations.value, home.value].filter((combo) => combo !== undefined);
+
+    const write = (line: string) => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      log.value?.prepend(item);
+    };
+
+    const source = (label: string): ComboDataSource<City> => ({
+      load: async (request, signal) => {
+        const { searchText, startIndex, count } = request;
+        const query = searchText ? `"${searchText}"` : 'all cities';
+        write(
+          `${label}: request ${startIndex + 1}–${startIndex + count} of ${query}`
+        );
+
+        const { items, total } = await fetchCities(request, 600);
+
+        write(
+          signal.aborted
+            ? `${label}: aborted the request of ${query}`
+            : `${label}: ${items.length} of ${total} cities`
+        );
+        return { items, totalCount: total };
+      },
+      resolve: async (ids, signal) => {
+        write(`${label}: look up ${ids.join(', ')}`);
+
+        const found = await fetchCitiesById(ids, 600);
+
+        write(
+          signal.aborted
+            ? `${label}: aborted the lookup`
+            : `${label}: found ${found.map(({ name }) => name).join(', ') || 'nothing'}`
+        );
+        // The binder selects the found cities after this answer.
+        setTimeout(refresh);
+        return found;
+      },
+    });
+
+    const disconnect = () => {
+      for (const binding of bindings) {
+        binding.dispose();
+      }
+      bindings = [];
+    };
+
+    const toggleConnection = () => {
+      if (bindings.length) {
+        disconnect();
+        write('Disconnected from the server');
+      } else {
+        write('Connected to the server');
+        bindings = [
+          bindComboDataSource(destinations.value!, source('Destinations'), {
+            pageSize: 20,
+          }),
+          bindComboDataSource(home.value!, source('Home city'), {
+            pageSize: 20,
+          }),
+        ];
+      }
+      void refresh();
+    };
+
+    const addVienna = () => {
+      destinations.value?.select('VIE');
+      void refresh();
+    };
+
+    const moveHome = () => {
+      home.value?.select('OSL');
+      void refresh();
+    };
+
+    const restore = () => {
+      destinations.value!.value = [...savedDestinations];
+      home.value!.value = [...savedHome];
+      void refresh();
+    };
+
+    const panel = renderInto(
+      () => html`
+        <div class="cmb-row">
+          <igc-button @click=${toggleConnection}>
+            ${bindings.length ? 'Disconnect' : 'Connect to the server'}
+          </igc-button>
+          <igc-button variant="outlined" @click=${addVienna}>
+            Add Vienna
+          </igc-button>
+          <igc-button variant="outlined" @click=${moveHome}>
+            Move home to Oslo
+          </igc-button>
+          <igc-button variant="flat" @click=${restore}>
+            Restore the saved filter
+          </igc-button>
+        </div>
+        <dl class="cmb-state">
+          ${combos().map(
+            (combo) => html`
+              <dt>${combo.label}</dt>
+              <dd><code>value</code> ${JSON.stringify(combo.value)}</dd>
+              <dd>
+                <code>selection</code>
+                ${combo.selection.map(({ name }) => name).join(', ') || 'none'}
+              </dd>
+            `
+          )}
+        </dl>
+      `
+    );
+
+    // Programmatic changes send no events, so each action reads the state again.
+    async function refresh(): Promise<void> {
+      await Promise.all(combos().map((combo) => combo.updateComplete));
+      panel.update();
+    }
+
+    // Storybook can remove the story while a binding is active.
+    const lifecycle = (element?: Element) => {
+      if (element) {
+        void refresh();
+      } else {
+        disconnect();
+      }
+    };
+
+    return html`
+      ${styles}
+      <style>
+        .cmb-saved {
+          max-width: 52rem;
+        }
+
+        .cmb-saved-body {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+          align-items: start;
+          gap: 1rem;
+        }
+
+        .cmb-state {
+          display: grid;
+          gap: 0.25rem;
+          margin: 0;
+          font-size: 0.875rem;
+        }
+
+        .cmb-state dt {
+          font-weight: 600;
+        }
+
+        .cmb-state dt:not(:first-child) {
+          margin-block-start: 0.5rem;
+        }
+
+        .cmb-state dd {
+          margin: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .cmb-saved .cmb-log {
+          block-size: 12rem;
+          overflow: auto;
+          margin: 0;
+          padding-inline-start: 2.5rem;
+          font-size: 0.8125rem;
+          font-variant-numeric: tabular-nums;
+        }
+      </style>
+      <section
+        class="cmb-stack cmb-panel cmb-saved"
+        aria-labelledby="cmb-saved-title"
+        ${ref(lifecycle)}
+      >
+        <h3 id="cmb-saved-title">Trip planner with a saved filter</h3>
+        <div class="cmb-saved-body">
+          <div class="cmb-stack">
+            <igc-combo
+              ${ref(destinations)}
+              label="Destinations"
+              placeholder="Pick cities"
+              placeholder-search="Search cities"
+              value-key="id"
+              display-key="name"
+              value='["SOF", "VAR", "ZRH"]'
+              @igcChange=${refresh}
+            >
+              <span slot="empty">No city to show.</span>
+            </igc-combo>
+            <igc-combo
+              ${ref(home)}
+              label="Home city"
+              placeholder="Pick a city"
+              single-select
+              value-key="id"
+              display-key="name"
+              value='["PLV"]'
+              @igcChange=${refresh}
+            >
+              <span slot="empty">No city to show.</span>
+            </igc-combo>
+            <div ${panel.mount}></div>
+          </div>
+          <div class="cmb-stack">
+            <h4 id="cmb-saved-log-title">Server log</h4>
+            <ol
+              class="cmb-log"
+              reversed
+              tabindex="0"
+              aria-labelledby="cmb-saved-log-title"
+              ${ref(log)}
+            ></ol>
+          </div>
+        </div>
       </section>
     `;
   },
@@ -873,7 +1581,6 @@ export const LazyLoading: Story = {
 const labels = ['bug', 'feature', 'documentation', 'performance', 'security'];
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -925,6 +1632,15 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'singleSelect',
+        'label',
+        'placeholder',
+        'scrollStrategy',
+      ] satisfies (keyof IgcComboComponent)[],
+    },
     docs: {
       description: {
         story:

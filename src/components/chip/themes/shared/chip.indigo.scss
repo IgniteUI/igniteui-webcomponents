@@ -8,18 +8,18 @@ $theme: $indigo;
     --chip-padding-inline: #{pad-inline(3px, 5px, 7px)};
 }
 
-:host [part='base'] {
+:host [part~='base'] {
     &:focus-within {
         box-shadow: 0 0 0 rem(3px) var-get($theme, 'focus-shadow-color');
     }
 
     igc-icon,
     ::slotted(igc-icon) {
-        --size: #{sizable(rem(14px), rem(14px), rem(16px))};
+        --ig-icon-size: #{sizable(rem(14px), rem(14px), rem(16px))};
     }
 }
 
-:host([selected]:not([disabled])) [part='base'] {
+:host([selected]:not([disabled])) [part~='base'] {
     color: var-get($theme, 'selected-text-color');
     background: var-get($theme, 'selected-background');
 
@@ -28,12 +28,12 @@ $theme: $indigo;
     }
 }
 
-:host([selected][disabled]) [part='base'] {
+:host([selected][disabled]) [part~='base'] {
     opacity: .4;
 }
 
-:host([variant='primary']) [part='base'],
-:host([selected][variant='primary']:not([disabled])) [part='base'] {
+:host([variant='primary']) [part~='base'],
+:host([selected][variant='primary']:not([disabled])) [part~='base'] {
     &:focus-within {
         color: contrast-color(primary, 900);
         background: color(primary, 500);
@@ -46,14 +46,14 @@ $theme: $indigo;
     }
 }
 
-:host([variant='primary'][disabled]) [part='base'],
-:host([selected][variant='primary'][disabled]) [part='base'] {
+:host([variant='primary'][disabled]) [part~='base'],
+:host([selected][variant='primary'][disabled]) [part~='base'] {
     background: color(primary, 400, .5);
 }
 
 @mixin chip-variants($variant, $variant-color) {
-    :host([variant='#{$variant}']) [part='base'],
-    :host([selected][variant='#{$variant}']:not([disabled])) [part='base'] {
+    :host([variant='#{$variant}']) [part~='base'],
+    :host([selected][variant='#{$variant}']:not([disabled])) [part~='base'] {
         @if $variant != 'warning' {
             color: contrast-color($variant-color, 900);
         }
@@ -91,8 +91,8 @@ $theme: $indigo;
         }
     }
 
-    :host([variant='#{$variant}'][disabled]) [part='base'],
-    :host([selected][variant='#{$variant}'][disabled]) [part='base'] {
+    :host([variant='#{$variant}'][disabled]) [part~='base'],
+    :host([selected][variant='#{$variant}'][disabled]) [part~='base'] {
         @if $variant != 'primary' {
             opacity: .4;
         }
@@ -118,6 +118,6 @@ $theme: $indigo;
 @include chip-variants('warning', warn);
 @include chip-variants('danger', error);
 
-:host([outlined][variant='primary'][disabled]) [part='base'] {
+:host([outlined][variant='primary'][disabled]) [part~='base'] {
     opacity: .4;
 }

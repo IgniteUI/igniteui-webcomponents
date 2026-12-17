@@ -65,14 +65,14 @@ const template = html`
 const withTileManager = (run: (el: IgcTileManagerComponent) => Promise<void>) =>
   withFixture(template, run);
 
-describe('Tile manager serialization properties', () => {
+describe('Serialization properties', () => {
   before(() => {
     defineComponents(IgcTileManagerComponent);
   });
 
   it('restores the layout it saved', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(tileEntry, { maxLength: 6 }), (tiles) =>
+      fc.property(fc.array(tileEntry, { maxLength: 6 }), (tiles) =>
         withTileManager(async (tileManager) => {
           tileManager.loadLayout(JSON.stringify(tiles));
           await elementUpdated(tileManager);
@@ -90,7 +90,7 @@ describe('Tile manager serialization properties', () => {
 
   it('applies only the serialized properties of any layout', async () => {
     await fc.assert(
-      fc.asyncProperty(layout, (json) =>
+      fc.property(layout, (json) =>
         withTileManager(async (tileManager) => {
           tileManager.loadLayout(json);
           await elementUpdated(tileManager);
@@ -119,7 +119,7 @@ describe('Tile manager serialization properties', () => {
     const before = tileManager.saveLayout();
 
     await fc.assert(
-      fc.asyncProperty(value, async (v) => {
+      fc.property(value, async (v) => {
         expect(() => tileManager.loadLayout(JSON.stringify(v))).not.to.throw();
         await elementUpdated(tileManager);
         expect(tileManager.saveLayout()).to.equal(before);

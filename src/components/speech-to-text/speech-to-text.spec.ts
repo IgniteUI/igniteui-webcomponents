@@ -5,18 +5,23 @@ import {
   html,
   nextFrame,
 } from '@open-wc/testing';
-import { getCurrentI18n } from 'igniteui-i18n-core';
+import {
+  getCurrentI18n,
+  SpeechToTextResourceStringsEN,
+} from 'igniteui-i18n-core';
 import type { LitElement } from 'lit';
 import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
 import { escapeKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import { openPopout } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
-import { SpeechToTextResourceStringsEN } from './i18n.js';
 import { SpeechToTextProviderError } from './provider-error.js';
 import IgcSpeechToTextComponent from './speech-to-text.js';
 import type {
@@ -31,6 +36,7 @@ class FakeProvider implements SpeechToTextProvider {
   public isSupported = true;
   public listener?: SpeechToTextProviderListener;
   public options?: SpeechToTextProviderOptions;
+  public element?: HTMLElement;
   public startError?: unknown;
   /** Whether start() listens immediately. If not, start() waits for `resolveStart()`. */
   public autoStart = true;
@@ -48,11 +54,13 @@ class FakeProvider implements SpeechToTextProvider {
 
   public async start(
     options: SpeechToTextProviderOptions,
-    listener: SpeechToTextProviderListener
+    listener: SpeechToTextProviderListener,
+    element: HTMLElement
   ): Promise<void> {
     this.startCalls++;
     this.options = options;
     this.listener = listener;
+    this.element = element;
 
     if (this.startError) {
       throw this.startError;
@@ -996,6 +1004,75 @@ describe('Speech to text', () => {
 
       expect(provider.abortCalls).to.equal(1);
       expect(el.state).to.equal('idle');
+    });
+  });
+
+  describe('Focus', () => {
+    beforeEach(async () => {
+      await createFixture();
+    });
+
+    it('moves the focus to the button on focus() and out on blur()', () => {
+      el.focus();
+      expect(el.shadowRoot!.activeElement).to.equal(getButton());
+
+      el.blur();
+      expect(el.matches(':focus-within')).to.be.false;
+    });
+
+    it('does not take the focus while disabled', async () => {
+      el.disabled = true;
+      await elementUpdated(el);
+
+      el.focus();
+      expect(el.matches(':focus-within')).to.be.false;
+    });
+
+    it('focuses the button when the host has autofocus', async () => {
+      el = await fixture<IgcSpeechToTextComponent>(
+        html`<igc-speech-to-text
+          .autofocus=${true}
+          .provider=${new FakeProvider()}
+        ></igc-speech-to-text>`
+      );
+      await elementUpdated(getButton());
+
+      expect(el.shadowRoot!.activeElement).to.equal(getButton());
+    });
+  });
+
+  runFocusBeforeRenderTests(
+    html`<igc-speech-to-text
+      .provider=${new FakeProvider()}
+    ></igc-speech-to-text>`
+  );
+
+  describe('In a popout', () => {
+    let popout: ElementWindow;
+
+    beforeEach(async () => {
+      await createFixture();
+      popout = openPopout();
+      popout.document.body.append(el);
+      await elementUpdated(el);
+    });
+
+    afterEach(() => {
+      popout.close();
+    });
+
+    it('passes the component to the provider', async () => {
+      await startListening();
+
+      expect(provider.element).to.equal(el);
+    });
+
+    it('runs the silence timeout on the timers of the popout', async () => {
+      const popoutTimeout = spy(popout, 'setTimeout');
+      el.silenceTimeout = 1000;
+      await startListening();
+
+      expect(popoutTimeout.args.map(([, delay]) => delay)).to.include(1000);
     });
   });
 

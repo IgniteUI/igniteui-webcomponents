@@ -3,7 +3,7 @@
 
 $theme: $bootstrap;
 
-[part='header'] {
+[part~='header'] {
     box-shadow: none;
     border-block-end: rem(1px) solid var-get($theme, 'header-border');
 }

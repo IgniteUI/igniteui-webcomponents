@@ -1,9 +1,24 @@
 import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
+import { spy } from 'sinon';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { createFormAssociatedTestBed } from '#internals/testing/form-testbed.spec.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
+import {
+  captureSubmit,
+  createFormAssociatedTestBed,
+} from '#internals/testing/form-testbed.spec.js';
+import {
+  expectForcedColorsFocusOutline,
+  hoverWithMouse,
+  isFocused,
+  resetLocation,
+} from '#internals/testing/helpers.spec.js';
+import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { simulateClick } from '#internals/testing/simulate.spec.js';
+import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { isPopoverOpen } from '#internals/utils/dom.js';
+import { preventDefault } from '#internals/utils/events.js';
+import IgcDialogComponent from '../dialog/dialog.js';
 import IgcInputComponent from '../input/input.js';
 import IgcTooltipComponent from '../tooltip/tooltip.js';
 import IgcButtonComponent from './button.js';
@@ -91,6 +106,32 @@ describe('Button tests', () => {
           <slot name="suffix"></slot>
         </button>`
       );
+    });
+
+    it('reflects selected property', async () => {
+      expect(button.selected).to.be.false;
+
+      button.selected = true;
+      await elementUpdated(button);
+
+      expect(button).to.have.attribute('selected');
+    });
+
+    it('changes neither the ARIA nor the look for selected outside a group', async () => {
+      const native = button.renderRoot.querySelector('[part~="base"]')!;
+      const look = () => {
+        const { color, backgroundColor, borderColor } =
+          getComputedStyle(native);
+        return { color, backgroundColor, borderColor };
+      };
+      const before = look();
+
+      button.selected = true;
+      await elementUpdated(button);
+
+      expect(native.hasAttribute('aria-pressed')).to.be.false;
+      expect(native.hasAttribute('aria-checked')).to.be.false;
+      expect(look()).to.eql(before);
     });
   });
 
@@ -338,6 +379,16 @@ describe('Button tests', () => {
       expect(isFocused(button)).to.be.false;
       expect(isFocused(nativeButton)).to.be.false;
     });
+
+    it('should focus the button right after it is enabled', async () => {
+      button.disabled = true;
+      await elementUpdated(button);
+
+      button.disabled = false;
+      button.focus();
+
+      expect(isFocused(nativeButton)).to.be.true;
+    });
   });
 
   describe('Invoker Commands API', () => {
@@ -437,6 +488,43 @@ describe('Button tests', () => {
         await elementUpdated(button);
 
         expect(button.commandForElement).to.be.null;
+      });
+
+      it('resolves commandfor set before the button is inserted', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div><div id="detached-target" popover></div></div>
+        `);
+        const target = container.querySelector('#detached-target');
+
+        // set attributes on element before inserting it as some frameworks do:
+        button = document.createElement(IgcButtonComponent.tagName);
+        button.setAttribute('commandfor', 'detached-target');
+        expect(button.commandForElement).to.be.null;
+
+        container.appendChild(button);
+        await elementUpdated(button);
+
+        expect(button.commandForElement).to.equal(target);
+      });
+
+      it('resolves a commandfor changed while the button was detached', async () => {
+        const container = await fixture<HTMLElement>(html`
+          <div>
+            <igc-button commandfor="first-target">Click</igc-button>
+            <div id="first-target" popover></div>
+            <div id="second-target" popover></div>
+          </div>
+        `);
+
+        button = container.querySelector<IgcButtonComponent>('igc-button')!;
+        const second = container.querySelector('#second-target');
+
+        button.remove();
+        button.commandfor = 'second-target';
+        container.appendChild(button);
+        await elementUpdated(button);
+
+        expect(button.commandForElement).to.equal(second);
       });
     });
 
@@ -550,13 +638,10 @@ describe('Button tests', () => {
     });
 
     it('submits the associated form', async () => {
-      const handler = (event: SubmitEvent) => {
-        event.preventDefault();
-        expect(new FormData(spec.form).get('username')).to.equal('John Doe');
-      };
-
-      spec.form.addEventListener('submit', handler, { once: true });
-      button.click();
+      const submit = captureSubmit(spec.form, () =>
+        simulateClick(button.renderRoot.querySelector('[part~="base"]')!)
+      );
+      expect(submit?.data.get('username')).to.equal('John Doe');
     });
 
     it('resets the associated form', async () => {
@@ -565,6 +650,76 @@ describe('Button tests', () => {
 
       button.click();
       expect(spec.element.value).to.equal('John Doe');
+    });
+
+    it('submits after the click listeners on the host', () => {
+      const events: string[] = [];
+      spec.form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        events.push('submit');
+      });
+      button.addEventListener('click', () => events.push('click'));
+
+      button.click();
+      expect(events).to.eql(['click', 'submit']);
+    });
+
+    it('does not submit or reset when a listener cancels the click', () => {
+      const submit = spy(preventDefault);
+      spec.form.addEventListener('submit', submit);
+      button.addEventListener('click', preventDefault);
+
+      button.click();
+      expect(submit.called).to.be.false;
+
+      spec.setProperties({ value: 'Jane Doe' });
+      button.type = 'reset';
+
+      button.click();
+      expect(spec.element.value).to.equal('Jane Doe');
+    });
+
+    it('does not submit when a click listener disables the button', () => {
+      const submit = spy(preventDefault);
+      spec.form.addEventListener('submit', submit);
+      button.addEventListener('click', () => {
+        button.disabled = true;
+      });
+
+      button.click();
+      expect(submit.called).to.be.false;
+    });
+
+    it('is the default button for Enter in a field', () => {
+      const click = spy();
+      button.addEventListener('click', click);
+      // With two text fields, only a default button submits on Enter.
+      spec.form.append(document.createElement('input'));
+
+      expect(
+        spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
+      ).to.be.true;
+      expect(click.calledOnce).to.be.true;
+    });
+
+    it('blocks Enter submission while it is the disabled default button', () => {
+      button.disabled = true;
+
+      expect(
+        spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
+      ).to.be.false;
+    });
+
+    it('is not the default button as a link', () => {
+      const click = spy();
+      button.addEventListener('click', click);
+      button.href = '#';
+
+      // One text field and no submit button, so Enter submits the form.
+      expect(
+        spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
+      ).to.be.true;
+      expect(click.called).to.be.false;
     });
 
     it('reflects disabled ancestor state', () => {
@@ -576,12 +731,180 @@ describe('Button tests', () => {
       expect(spec.element.disabled).to.be.false;
       expect(button.disabled).to.be.false;
     });
+
+    it('is enabled with a fieldset that was disabled on its first render', async () => {
+      const fieldset = await fixture<HTMLFieldSetElement>(html`
+        <fieldset disabled>
+          <igc-button>Save</igc-button>
+        </fieldset>
+      `);
+      const inFieldset = fieldset.querySelector(IgcButtonComponent.tagName)!;
+      await elementUpdated(inFieldset);
+
+      expect(inFieldset.disabled).to.be.true;
+      expect(inFieldset.hasAttribute('disabled')).to.be.false;
+
+      fieldset.disabled = false;
+      await elementUpdated(inFieldset);
+
+      expect(inFieldset.disabled).to.be.false;
+      expect(inFieldset.renderRoot.querySelector('button')!.disabled).to.be
+        .false;
+    });
+
+    /** Clicks the native button of `target`, as a user does. */
+    const clickBase = (target: IgcButtonComponent): void =>
+      simulateClick(target.renderRoot.querySelector('[part~="base"]')!);
+
+    it('sets name and value without reflecting them', async () => {
+      expect([button.name, button.value]).to.eql([undefined, undefined]);
+
+      button.name = 'action';
+      button.value = 'save';
+      await elementUpdated(button);
+
+      expect(button.hasAttribute('name')).to.be.false;
+      expect(button.hasAttribute('value')).to.be.false;
+
+      button.setAttribute('name', 'intent');
+      button.setAttribute('value', 'publish');
+      expect([button.name, button.value]).to.eql(['intent', 'publish']);
+    });
+
+    it('is not the submitter without a name and a value', () => {
+      const submit = captureSubmit(spec.form, () => clickBase(button));
+
+      expect(submit).to.exist;
+      expect(submit?.submitter).to.be.null;
+    });
+
+    describe('In a dialog', () => {
+      before(() => defineComponents(IgcDialogComponent));
+
+      it('sets the return value of a dialog with its value', async () => {
+        const dialog = await fixture<IgcDialogComponent>(html`
+          <igc-dialog>
+            <form method="dialog">
+              <igc-button type="submit" value="Done">Submit</igc-button>
+            </form>
+          </igc-dialog>
+        `);
+        await dialog.show();
+
+        clickBase(dialog.querySelector(IgcButtonComponent.tagName)!);
+        expect(dialog.returnValue).to.equal('Done');
+      });
+    });
+
+    describe('Name and value', () => {
+      beforeEach(async () => {
+        button.name = 'action';
+        button.value = 'save';
+        await elementUpdated(button);
+      });
+
+      it('sends them when it submits the form', () => {
+        const submit = captureSubmit(spec.form, () => clickBase(button));
+
+        expect(submit?.submitter?.name).to.equal('action');
+        expect(submit?.submitter?.value).to.equal('save');
+        expect(submit?.data.getAll('action')).to.eql(['save']);
+        expect(submit?.data.get('username')).to.equal('John Doe');
+      });
+
+      it('sends an empty value', async () => {
+        button.value = '';
+        await elementUpdated(button);
+
+        const submit = captureSubmit(spec.form, () => clickBase(button));
+        expect(submit?.data.getAll('action')).to.eql(['']);
+      });
+
+      it('does not send them when it does not submit the form', async () => {
+        const other = document.createElement(IgcButtonComponent.tagName);
+        other.type = 'submit';
+        spec.form.append(other);
+        await elementUpdated(other);
+
+        const byOther = captureSubmit(spec.form, () => clickBase(other));
+        expect(byOther?.submitter).to.be.null;
+        expect(byOther?.data.has('action')).to.be.false;
+
+        const byCode = captureSubmit(spec.form, () =>
+          spec.form.requestSubmit()
+        );
+        expect(byCode?.data.has('action')).to.be.false;
+      });
+
+      it('sends them when Enter submits the form', () => {
+        // With two text fields, only a default button submits on Enter.
+        spec.form.append(document.createElement('input'));
+
+        const submit = captureSubmit(spec.form, () =>
+          spec.submitWithEnter(spec.element.renderRoot.querySelector('input'))
+        );
+        expect(submit?.data.get('action')).to.equal('save');
+      });
+
+      it('leaves the form as it was after the submit', async () => {
+        const count = spec.form.childElementCount;
+
+        expect(captureSubmit(spec.form, () => clickBase(button))).to.exist;
+        expect(spec.form.childElementCount).to.equal(count);
+
+        // Validation blocks the submit.
+        await spec.setProperties({ required: true, value: '' }, true);
+
+        expect(captureSubmit(spec.form, () => clickBase(button))).to.be
+          .undefined;
+        expect(spec.form.childElementCount).to.equal(count);
+      });
+
+      it('sends them to the form of its form attribute', () => {
+        const remote = document.createElement('form');
+        remote.id = 'remote-form';
+        spec.form.after(remote);
+
+        // Not a declared attribute, so set it outside the template.
+        button.setAttribute('form', remote.id);
+        expect(button.form).to.equal(remote);
+
+        const submit = captureSubmit(remote, () => clickBase(button));
+        expect(submit?.data.get('action')).to.equal('save');
+        expect(remote.childElementCount).to.equal(0);
+      });
+
+      it('sends nothing while disabled, as a reset button or as a link', async () => {
+        const submitBy = () =>
+          captureSubmit(spec.form, () => clickBase(button));
+
+        button.disabled = true;
+        await elementUpdated(button);
+        expect(submitBy()).to.be.undefined;
+
+        button.disabled = false;
+        button.type = 'reset';
+        await elementUpdated(button);
+        expect(submitBy()).to.be.undefined;
+
+        button.type = 'submit';
+        button.href = '#';
+        await elementUpdated(button);
+        try {
+          expect(submitBy()).to.be.undefined;
+        } finally {
+          // The click follows the link to the empty fragment.
+          await resetLocation();
+        }
+      });
+    });
   });
 
   runHostAriaTests({
     tagName: 'igc-button',
     template: html`<igc-button>Click</igc-button>`,
     getTarget: (host) => host.renderRoot.querySelector('[part~="base"]')!,
+    visibleText: 'Click',
   });
 
   describe('Naming', () => {
@@ -595,7 +918,7 @@ describe('Button tests', () => {
           <span id="name">Save</span>
           <span id="hint">Saves the draft</span>
           <label for="button">Save the file</label>
-          <igc-button id="button">Click</igc-button>
+          <igc-button id="button">Save</igc-button>
         </div>
       `);
       button = container.querySelector('igc-button')!;
@@ -683,5 +1006,166 @@ describe('Button tests', () => {
 
       expect(native().hasAttribute('aria-label')).to.be.false;
     });
+
+    it('forwards the host `aria-pressed` to the native button', async () => {
+      button.setAttribute('aria-pressed', 'false');
+      await elementUpdated(button);
+      expect(native().getAttribute('aria-pressed')).to.equal('false');
+      await expect(button).to.be.accessible();
+
+      button.ariaPressed = 'true';
+      await elementUpdated(button);
+      expect(native().getAttribute('aria-pressed')).to.equal('true');
+
+      button.removeAttribute('aria-pressed');
+      await elementUpdated(button);
+      expect(native().hasAttribute('aria-pressed')).to.be.false;
+    });
+
+    it('does not forward `aria-pressed` to a link or a disabled link', async () => {
+      button.setAttribute('aria-pressed', 'true');
+      button.href = '/';
+      await elementUpdated(button);
+      expect(native().localName).to.equal('a');
+      expect(native().hasAttribute('aria-pressed')).to.be.false;
+
+      button.disabled = true;
+      await elementUpdated(button);
+      expect(native().getAttribute('role')).to.equal('link');
+      expect(native().hasAttribute('aria-pressed')).to.be.false;
+    });
+
+    it('forwards the host disclosure state to the native button', async () => {
+      const hint = container.querySelector('#hint');
+
+      button.setAttribute('aria-expanded', 'true');
+      button.setAttribute('aria-haspopup', 'menu');
+      button.setAttribute('aria-controls', 'hint');
+      await elementUpdated(button);
+      expect(native().getAttribute('aria-expanded')).to.equal('true');
+      expect(native().getAttribute('aria-haspopup')).to.equal('menu');
+      expect(native().ariaControlsElements).to.eql([hint]);
+      await expect(button).to.be.accessible();
+
+      button.ariaExpanded = 'false';
+      await elementUpdated(button);
+      expect(native().getAttribute('aria-expanded')).to.equal('false');
+
+      button.removeAttribute('aria-expanded');
+      button.removeAttribute('aria-haspopup');
+      button.removeAttribute('aria-controls');
+      await elementUpdated(button);
+      expect(native().hasAttribute('aria-expanded')).to.be.false;
+      expect(native().hasAttribute('aria-haspopup')).to.be.false;
+      expect(native().hasAttribute('aria-controls')).to.be.false;
+    });
+
+    it('follows each set of the host `ariaControlsElements`', async () => {
+      const [name, hint] = [...container.querySelectorAll('span')];
+
+      button.ariaControlsElements = [name];
+      await elementUpdated(button);
+      expect(native().ariaControlsElements).to.eql([name]);
+
+      button.ariaControlsElements = [hint];
+      await elementUpdated(button);
+      expect(native().ariaControlsElements).to.eql([hint]);
+    });
+
+    it('does not forward an `aria-controls` that references no element', async () => {
+      button.setAttribute('aria-controls', 'missing');
+      await elementUpdated(button);
+
+      expect(native().hasAttribute('aria-controls')).to.be.false;
+    });
+
+    it('does not forward an empty disclosure state', async () => {
+      button.setAttribute('aria-expanded', '');
+      button.setAttribute('aria-haspopup', '');
+      await elementUpdated(button);
+
+      expect(native().hasAttribute('aria-expanded')).to.be.false;
+      expect(native().hasAttribute('aria-haspopup')).to.be.false;
+    });
+
+    it('keeps the disclosure state as a link and as a disabled link', async () => {
+      const hint = container.querySelector('#hint');
+
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', 'hint');
+      button.href = '/';
+      await elementUpdated(button);
+
+      expect(native().localName).to.equal('a');
+      expect(native().getAttribute('aria-expanded')).to.equal('false');
+      expect(native().getAttribute('aria-haspopup')).to.equal('dialog');
+      expect(native().ariaControlsElements).to.eql([hint]);
+
+      button.disabled = true;
+      await elementUpdated(button);
+
+      expect(native().getAttribute('role')).to.equal('link');
+      expect(native().getAttribute('aria-expanded')).to.equal('false');
+      expect(native().getAttribute('aria-haspopup')).to.equal('dialog');
+      expect(native().ariaControlsElements).to.eql([hint]);
+    });
+  });
+
+  describe('Forced colors', () => {
+    it('outlines the keyboard focused button and link in the system highlight color', async () => {
+      for (const template of [
+        html`<igc-button>Click</igc-button>`,
+        html`<igc-button href="/">Click</igc-button>`,
+      ]) {
+        button = await fixture<IgcButtonComponent>(template);
+        await expectForcedColorsFocusOutline(button, 'base');
+      }
+    });
+  });
+
+  runHiddenAncestorTests(html`
+    <igc-button><igc-icon slot="prefix"></igc-icon>Click</igc-button>
+  `);
+
+  runFocusBeforeRenderTests(html`<igc-button>Label</igc-button>`);
+
+  describe('Button group', () => {
+    it('is a standalone button until the group module loads, then joins the group', async () => {
+      // This file does not load the group module before this spec.
+      const container = await fixture<HTMLElement>(html`
+        <div>
+          <igc-button-group>
+            <igc-button value="a">A</igc-button>
+          </igc-button-group>
+        </div>
+      `);
+      const inGroup = container.querySelector(IgcButtonComponent.tagName)!;
+      const role = () =>
+        inGroup.renderRoot
+          .querySelector('[part~="base"]')!
+          .getAttribute('role');
+      await elementUpdated(inGroup);
+
+      expect(role()).to.be.null;
+
+      const { default: IgcButtonGroupComponent } =
+        await import('../button-group/button-group.js');
+      defineComponents(IgcButtonGroupComponent);
+      const group = container.querySelector(IgcButtonGroupComponent.tagName)!;
+      await elementUpdated(group);
+      await elementUpdated(inGroup);
+
+      expect(role()).to.equal('radio');
+    });
+  });
+
+  runSettingMotionTests<IgcButtonComponent>({
+    template: html`<igc-button>Label</igc-button>`,
+    settings: {
+      '`disabled`': (button) => (button.disabled = true),
+      '`variant`': (button) => (button.variant = 'outlined'),
+    },
+    changeByUser: (button) => hoverWithMouse(button),
   });
 });

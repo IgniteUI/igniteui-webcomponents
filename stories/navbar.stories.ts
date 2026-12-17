@@ -11,7 +11,13 @@ import {
 } from 'igniteui-webcomponents';
 import { html } from 'lit';
 import { registerMaterialIcons } from './story-icons.js';
-import { focusAfterUpdate, plural, renderInto, storyStyles } from './story.js';
+import {
+  focusAfterUpdate,
+  initialsOf,
+  plural,
+  renderInto,
+  storyStyles,
+} from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -34,25 +40,14 @@ registerMaterialIcons(
   'settings'
 );
 
-// region default
 const metadata: Meta<IgcNavbarComponent> = {
   title: 'Navbar',
   component: 'igc-navbar',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A navigation bar component is used to facilitate navigation through\na series of hierarchical screens within an app.',
-      },
-    },
-  },
 };
 
 export default metadata;
 
-type Story = StoryObj;
-
-// endregion
+type Story = StoryObj<IgcNavbarComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -106,7 +101,7 @@ const styles = html`
     }
 
     .nb-searching igc-navbar {
-      --ig-navbar-background: var(--ig-surface-500);
+      --ig-navbar-background: var(--ig-surface-base);
       --ig-navbar-text-color: var(--ig-gray-900);
     }
 
@@ -368,12 +363,6 @@ const contacts = [
   { name: 'Omar Haddad', role: 'Support' },
   { name: 'Sofía Díaz', role: 'Legal' },
 ];
-
-const initialsOf = (name: string) =>
-  name
-    .split(' ')
-    .map((word) => word[0])
-    .join('');
 
 export const SearchMode: Story = {
   parameters: {

@@ -24,7 +24,7 @@
     - [Slots](#slots)
     - [CSS Shadow parts](#css-shadow-parts)
   - [Test scenarios](#test-scenarios)
-    - [Default](#default)
+    - [Defaults and appearance](#defaults-and-appearance)
     - [Icon part](#icon-part)
     - [ARIA tests](#aria-tests)
     - [Not covered by the suite](#not-covered-by-the-suite)
@@ -40,6 +40,11 @@
 | ------: | ---------- | -------------------------------------------------------- |
 |       1 | 2026-09-21 | Initial specification                                    |
 |       2 | 2026-10-01 | Position the badge in a wrapper; hidden text through CSS |
+|       3 | 2026-10-14 | No role description on the badge                         |
+|       4 | 2026-10-21 | API descriptions aligned with the JSDoc.                 |
+|       5 | 2026-11-25 | The first render sets the `icon` part                    |
+|       6 | 2026-11-27 | The `Default` test scenarios are `Defaults and appearance`, as their `describe` block |
+|       7 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the badge |
 
 ## Overview
 
@@ -172,8 +177,8 @@ None applicable. The badge is not interactive and is not part of the tab order.
 | ---------- | ---------- | --------- | ----------------------------------------------------------- | --------- | ------------------------------------------------- |
 | `variant`  | `variant`  | yes       | `"primary" \| "info" \| "success" \| "warning" \| "danger"` | `primary` | The style variant of the badge.                    |
 | `shape`    | `shape`    | yes       | `"rounded" \| "square"`                                     | `rounded` | The shape of the badge.                            |
-| `outlined` | `outlined` | yes       | `boolean`                                                   | `false`   | Draws an outline around the badge.                 |
-| `dot`      | `dot`      | yes       | `boolean`                                                   | `false`   | Renders the badge as a dot, without content.       |
+| `outlined` | `outlined` | yes       | `boolean`                                                   | `false`   | Whether the badge has an outline.                  |
+| `dot`      | `dot`      | yes       | `boolean`                                                   | `false`   | Whether the badge renders as a small dot without content. |
 
 ### Methods
 
@@ -194,7 +199,7 @@ None applicable.
 | Part   | Description                                                              |
 | ------ | ------------------------------------------------------------------------ |
 | `base` | The wrapper of the badge.                                                 |
-| `icon` | Present on the wrapper when an `igc-icon` is the only projected element.   |
+| `icon` | Added to the base part when an icon is the only slotted element.          |
 
 ## Test scenarios
 
@@ -202,7 +207,7 @@ None applicable.
 | ------- | --------------- |
 | `Badge` | `badge.spec.ts` |
 
-### Default
+### Defaults and appearance
 
 1. The component passes the accessibility audit and is initialized with its default values.
 2. Projected content is rendered.
@@ -215,10 +220,11 @@ None applicable.
 6. It is not applied when the icon is accompanied by text, nor for text-only content.
 7. It is cleared when the icon is removed.
 8. A badge that is not icon-only keeps its inline padding.
+9. The first render applies the `icon` part.
 
 ### ARIA tests
 
-9. The role description is static and does not change with the variant.
+10. The badge exposes a status role and no role description.
 
 ### Not covered by the suite
 
@@ -233,15 +239,19 @@ None applicable.
 - The badge does not position itself; the application positions it, usually against a wrapper that also holds
   the element it marks.
 - The badge is not interactive and emits no events.
+- An `igc-icon` in the badge takes its size from the badge, through `--ig-icon-size` and `--ig-size`. These tokens
+  on the icon have priority over the values of the badge. On an ancestor, they do not.
 
 ## Accessibility
 
 ### ARIA roles and properties
 
-- The badge has `role="status"` with `aria-roledescription="badge"`, so that a change of its content is announced
-  politely.
-- The role description is fixed and does not encode the variant, since a color is not a meaning an assistive
-  technology can convey. A badge whose variant carries meaning should state it in its content. A count should
+- The badge has `role="status"`, so that a change of its content is announced politely.
+- The badge has no role description. Assistive technologies announce the status role in the language of the user,
+  and the ARIA specification recommends role descriptions only for non-interactive container roles and widgets. An
+  application can set `aria-roledescription` on the host.
+- The variant is not exposed, since a color is not a meaning an assistive technology can convey. A badge whose
+  variant carries meaning should state it in its content. A count should
   also state what it counts, for example in text that a visually hidden CSS utility of the application hides from
   the screen. The library does not export a component for this.
 

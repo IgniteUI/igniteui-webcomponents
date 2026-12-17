@@ -23,18 +23,18 @@ $outlined-theme: $material-outlined;
 }
 
 [part~='base'] {
-    transition: all .1s ease-in-out;
+    transition-duration: .1s;
 }
 
-:host(:not([disabled])[variant='flat']) [part='base focused'],
-:host(:not(:disabled)[variant='flat']) [part='base focused'] {
+:host(:not([disabled])[variant='flat']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='flat']) [part~='base']:where([part~='focused']) {
     ::slotted(igc-icon) {
         color: var-get($flat-theme, 'icon-color-hover');
     }
 }
 
-:host(:not([disabled])[variant='outlined']) [part='base focused'],
-:host(:not(:disabled)[variant='outlined']) [part='base focused'] {
+:host(:not([disabled])[variant='outlined']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='outlined']) [part~='base']:where([part~='focused']) {
     ::slotted(igc-icon) {
         color: var-get($outlined-theme, 'icon-color-hover');
     }
@@ -53,8 +53,8 @@ $outlined-theme: $material-outlined;
     }
 }
 
-:host(:not([disabled])[variant='contained']) [part='base focused'],
-:host(:not(:disabled)[variant='contained']) [part='base focused'] {
+:host(:not([disabled])[variant='contained']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='contained']) [part~='base']:where([part~='focused']) {
     &,
     &:hover,
     &:active {
@@ -75,8 +75,8 @@ $outlined-theme: $material-outlined;
     }
 }
 
-:host(:not([disabled])[variant='fab']) [part='base focused'],
-:host(:not(:disabled)[variant='fab']) [part='base focused'] {
+:host(:not([disabled])[variant='fab']) [part~='base']:where([part~='focused']),
+:host(:not(:disabled)[variant='fab']) [part~='base']:where([part~='focused']) {
     &,
     &:hover,
     &:active {

@@ -1,5 +1,5 @@
 @use 'styles/utilities' as *;
 
-[part='file-names'] {
+[part~='file-names'] {
     font-size: rem(14px);
 }

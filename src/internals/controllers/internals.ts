@@ -1,10 +1,28 @@
-import type {
-  LitElement,
-  ReactiveController,
-  ReactiveControllerHost,
+import {
+  isServer,
+  type LitElement,
+  type ReactiveController,
+  type ReactiveControllerHost,
 } from 'lit';
 import { sameItems } from '../utils/arrays.js';
-import { setOrRemoveAttribute } from '../utils/dom.js';
+import {
+  isDocument,
+  isFormAssociatedCustomElement,
+  setOrRemoveAttribute,
+} from '../utils/dom.js';
+
+/**
+ * Whether a `<label>` can name the host. A label names only elements of its
+ * own root, so a host in a shadow root without labels has none.
+ */
+function mayHaveLabels(host: HTMLElement): boolean {
+  if (!host.id) {
+    return !!host.closest('label');
+  }
+
+  const root = host.getRootNode();
+  return isDocument(root) || !!(root as ParentNode).querySelector('label');
+}
 
 /** The value types that `ElementInternals.setFormValue` accepts. */
 export type FormValueType = string | File | FormData | null;
@@ -24,8 +42,8 @@ type ElementInternalsConfig = {
    * content attribute of the host element.
    *
    * @remarks
-   * Workaround: axe reads content attributes only and does not see
-   * `ElementInternals` ARIA. A `role` attribute from the author always wins.
+   * For an axe run without the hook of `axe-internals.spec.ts`, such as one in
+   * an app. A `role` attribute from the author always wins.
    */
   reflectRole?: boolean;
   /**
@@ -65,9 +83,16 @@ const registry = new WeakMap<Element, ElementInternalsController>();
 class ElementInternalsController implements ReactiveController {
   private readonly _host: ReactiveControllerHost & LitElement;
   private readonly _internals: ElementInternals;
-  private readonly _aria?: () => ARIAState;
+
+  /**
+   * One kept object: in WebKit, a change through a new `states` object can
+   * leave `:state()` with the old match.
+   * See https://bugs.webkit.org/show_bug.cgi?id=303467.
+   */
+  private readonly _states: CustomStateSet;
+  private _aria?: () => ARIAState;
   /** Mirrored ARIA properties and the last written value; only with a `reflect*` option. */
-  private readonly _reflected?: Map<ReflectableARIA, string | null>;
+  private _reflected?: Map<ReflectableARIA, string | null>;
 
   /**
    * The ARIA values this controller last wrote. Each write reaches the
@@ -106,9 +131,15 @@ class ElementInternalsController implements ReactiveController {
       return this._labels;
     }
 
-    const host = this._host.constructor as { formAssociated?: boolean };
-    // The getter throws for an element that is not form associated.
-    const list = host.formAssociated ? this._internals.labels : null;
+    // The getter throws unless the host is form associated. Skip the read when
+    // no label can name the host: Chromium updates each live list on every DOM
+    // change until GC. The SSR DOM shim has no `closest()`.
+    const list =
+      !isServer &&
+      isFormAssociatedCustomElement(this._host) &&
+      mayHaveLabels(this._host)
+        ? this._internals.labels
+        : null;
     const labels = list?.length
       ? Array.from(list as NodeListOf<Element>)
       : null;
@@ -125,25 +156,32 @@ class ElementInternalsController implements ReactiveController {
   ) {
     this._host = host;
     this._internals = this._host.attachInternals();
-    this._aria = config?.aria;
+    this._states = this._internals.states;
+    this.configure(config);
 
-    if (config?.reflectRole || config?.reflectLabel) {
-      this._reflected = new Map();
+    registry.set(host, this);
+    host.addController(this);
+  }
 
-      if (config.reflectRole) {
-        this._reflected.set('role', null);
-      }
-      if (config.reflectLabel) {
-        this._reflected.set('ariaLabel', null);
-      }
+  /**
+   * Applies the options of a later {@link addInternalsController} call on the
+   * host. A new `aria` callback replaces the old one.
+   */
+  public configure(config?: ElementInternalsConfig): void {
+    if (config?.aria) {
+      this._aria = config.aria;
+    }
+
+    if (config?.reflectRole) {
+      (this._reflected ??= new Map()).set('role', null);
+    }
+    if (config?.reflectLabel) {
+      (this._reflected ??= new Map()).set('ariaLabel', null);
     }
 
     if (config?.initialARIA) {
       this.setARIA(config.initialARIA);
     }
-
-    registry.set(host, this);
-    host.addController(this);
   }
 
   /** @internal */
@@ -239,9 +277,12 @@ class ElementInternalsController implements ReactiveController {
 
   /** Adds or removes a custom state, which CSS matches with `:state()`. */
   public setState(state: string, value: boolean): void {
-    value
-      ? this._internals.states.add(state)
-      : this._internals.states.delete(state);
+    const states = this._states;
+
+    // Chromium restyles the host on each `add()`, also of a state that is set.
+    if (states.has(state) !== value) {
+      value ? states.add(state) : states.delete(state);
+    }
   }
 
   /**
@@ -282,11 +323,22 @@ class ElementInternalsController implements ReactiveController {
   }
 }
 
-/** Creates an {@link ElementInternalsController} and adds it to a Lit host. */
+/**
+ * Creates an {@link ElementInternalsController} and adds it to a Lit host.
+ * `attachInternals()` runs once, so a host that has a controller gets that
+ * controller back with `config` applied.
+ */
 export function addInternalsController(
   host: ReactiveControllerHost & LitElement,
   config?: ElementInternalsConfig
 ): ElementInternalsController {
+  const controller = registry.get(host);
+
+  if (controller) {
+    controller.configure(config);
+    return controller;
+  }
+
   return new ElementInternalsController(host, config);
 }
 
@@ -301,6 +353,23 @@ export function internalsOf(
   element: Element
 ): ElementInternalsController | undefined {
   return registry.get(element);
+}
+
+/**
+ * The `ElementInternals` of `element`, or `undefined`, for the axe hook in
+ * `axe-internals.spec.ts`. The package entry point must not export it.
+ */
+export function elementInternalsOf(
+  element: Element
+): ElementInternals | undefined {
+  return registry.get(element)?.['_internals'];
+}
+
+/** The role of `element`, from its attribute, else from the internals of a library component. */
+export function roleOf(element: Element): string {
+  return (
+    element.getAttribute('role') ?? internalsOf(element)?.getARIA('role') ?? ''
+  );
 }
 
 export type { ElementInternalsController };

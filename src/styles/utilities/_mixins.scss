@@ -1,27 +1,103 @@
-@mixin ig-scrollbar($track-size, $track-bg, $thumb-bg) {
-    // Firefox only
-    scrollbar-width: $track-size;
-    scrollbar-color: $thumb-bg $track-bg;
+@use 'sass:math';
+@use 'functions' as *;
+@use 'igniteui-theming/sass/themes/mixins' as *;
+@use 'igniteui-theming/sass/typography/functions' as *;
+@use 'igniteui-theming/sass/themes/components/scrollbar/scrollbar-theme' as *;
 
-    // Chromium only
-    ::-webkit-scrollbar {
-        width: $track-size;
-        height: $track-size;
-        background: $track-bg;
+/// Emits the scrollbar tokens of `$schema` on `$scope` and applies them.
+/// A host takes only the two colors. `.ig-scrollbar` takes all the tokens, as in Angular.
+/// `scrollbar-width` does not inherit, so an inner element that scrolls sets it.
+@mixin scrollbar($schema, $scope: ':host') {
+    $theme: scrollbar-theme($schema);
+
+    @if $scope == ':host' {
+        $theme: host-scrollbar-theme($schema);
     }
 
-    ::-webkit-scrollbar-thumb {
-        background: $thumb-bg;
+    #{$scope} {
+        // No theme markers, so `.ig-scrollbar` on `<html>` keeps the detected theme.
+        @include css-vars-from-theme($theme);
+
+        scrollbar-width: var(--sb-width, auto);
+        scrollbar-color: var(--sb-thumb-bg-color) var(--sb-track-bg-color);
     }
 }
 
 /// The label asterisk of a required control, with empty alternative text to
 /// keep it out of the accessible name.
 @mixin required-asterisk {
-    content: '*';
+    content: '*' / '';
+}
 
-    // An older browser drops the whole value with the alternative text.
-    @supports (content: '*' / '') {
-        content: '*' / '';
+/// Fades the native `::backdrop` of a modal dialog in, or not at all with
+/// reduced motion. For the fade-out, set the backdrop `opacity` to `0` and keep
+/// the dialog modal until the fade ends.
+@mixin modal-backdrop($duration, $easing) {
+    &::backdrop {
+        transition: opacity $duration $easing;
+
+        @starting-style {
+            opacity: 0;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            transition: none;
+        }
     }
 }
+
+/// The `breathe` keyframes of the skeleton shapes, which peak at their own size.
+/// `scale`, not `transform`, keeps the transform of a shape. Keyframes are
+/// scoped to a shadow root, so each sheet that animates a shape includes them.
+@mixin skeleton-breathe-keyframes {
+    @keyframes breathe {
+        0%,
+        100% {
+            opacity: 0.6;
+            scale: math.div(1, 1.02);
+        }
+
+        50% {
+            opacity: 1;
+            scale: 1;
+        }
+    }
+}
+
+/// Runs the `breathe` animation on a skeleton shape, except with reduced motion.
+@mixin skeleton-breathe {
+    @include with-motion() {
+        animation: breathe 1.5s ease-in-out infinite;
+    }
+}
+
+/// A skeleton shape: a `$color` fill with `$radius` corners. Forced colors
+/// remove the fill, so a transparent border, drawn in the text color, outlines it.
+@mixin skeleton-shape($color, $radius: null) {
+    background-color: $color;
+    border-radius: $radius;
+
+    @media (forced-colors: active) {
+        border: rem(1px) solid transparent;
+    }
+}
+
+/// Outlines the keyboard focused `$selector` in forced colors, which remove the
+/// background and shadow focus looks of the themes.
+@mixin forced-colors-focus-outline($selector: "[part~='focused']") {
+    @media (forced-colors: active) {
+        #{$selector} {
+            outline: rem(2px) solid Highlight;
+            outline-offset: rem(-1px);
+        }
+    }
+}
+
+/// Declares the transitions in `@content` only without reduced motion, so a
+/// consumer can still add transitions to the parts.
+@mixin with-motion {
+    @media (prefers-reduced-motion: no-preference) {
+        @content;
+    }
+}
+

@@ -1,4 +1,5 @@
 @use 'styles/utilities' as *;
+@use 'components/skeleton/themes/light/themes' as skeleton;
 
 :host {
     --item-count: 6;
@@ -11,8 +12,11 @@
     }
 
     igc-icon,
-    ::slotted(igc-icon),
-    igc-input:not([part='search-input']) {
+    ::slotted(igc-icon) {
+        --ig-size: var(--combo-size);
+    }
+
+    igc-input:not([part~='search-input']) {
         // Overwrite the igc-input component size.
         // Needed due to imperative size declaration of size by SizableMixin.
         --component-size: var(--combo-size) !important;
@@ -44,7 +48,7 @@
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     @include border-radius(rem(4px));
 
     width: 100%;
@@ -53,22 +57,18 @@
     outline-style: none;
 
     igc-input {
-        --ig-size: var(--ig-size-small);
+        --ig-size: var(--ig-size-small, 1);
         --ig-theme: material;
-    }
-
-    [part~='case-icon'] {
-        color: color(gray, 600);
-    }
-
-    [part='case-icon active'] {
-        color: color(primary, 500);
     }
 }
 
-[part='filter-input'] {
+[part~='filter-input'],
+[part~='actions'] {
     padding-inline: pad-inline(rem(4px), rem(8px), rem(16px));
     padding-block: pad-block(rem(8px));
+}
+
+[part~='filter-input'] {
     z-index: 26;
 
     igc-input::part(input) {
@@ -76,12 +76,19 @@
     }
 }
 
-[part='list'] {
+[part~='actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: rem(8px);
+}
+
+[part~='list'] {
     height: calc(var(--size) * var(--item-count));
     outline-style: none;
 }
 
-[part='empty'] {
+[part~='empty'] {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -90,10 +97,67 @@
     font-size: rem(13px);
 }
 
+// The toggle icon keeps its box while loading, and the spinner covers it.
+[part~='toggle-icon'] {
+    display: grid;
+    place-items: center;
+
+    igc-icon,
+    slot::slotted(*),
+    [part~='loading'] {
+        grid-area: 1 / 1;
+    }
+}
+
+:host([loading]) slot[name='toggle-icon'] {
+    visibility: hidden;
+}
+
+// The size of the icon, in the color of the text.
+[part~='loading'] {
+    --ig-circular-bar-diameter: #{rem(16px)};
+    --ig-circular-bar-fill-color-default: currentcolor;
+    --ig-circular-bar-track-color: color-mix(in srgb, currentcolor 16%, transparent);
+}
+
 [part~='group-header'],
 [part~='item'] {
     // Fix a bug in safari: https://github.com/IgniteUI/igniteui-webcomponents/issues/892
     inset-inline-start: 0;
+}
+
+// Under group header options, the items are one level in, as in the tree.
+[data-selectable-groups] [part~='item']:not([part~='select-all']) {
+    --_combo-item-indent: var(--ig-combo-item-indent, #{sizable(rem(12px), rem(16px), rem(24px))});
+}
+
+// The skeleton of an item to load. Without the skeleton color, a `color` on
+// the part restyles it.
+@include skeleton-breathe-keyframes();
+
+[part~='placeholder'] {
+    --_skeleton-color: #{skeleton.token('shape-color', color-mix(in srgb, currentcolor 16%, transparent))};
+    --ig-checkbox-empty-color: transparent;
+    --ig-checkbox-empty-fill-color: transparent;
+
+    pointer-events: none;
+
+    // The pseudo-element is the box of the checkbox in all the themes.
+    &::part(checkbox)::after,
+    span {
+        @include skeleton-shape(var(--_skeleton-color));
+        @include skeleton-breathe();
+    }
+
+    &::part(checkbox)::after {
+        transition: none;
+    }
+
+    // A text shape. The shared theme sheets set `--_skeleton-radius`.
+    span {
+        block-size: 1em;
+        border-radius: skeleton.token('border-radius', var(--_skeleton-radius));
+    }
 }
 
 :host(:disabled),

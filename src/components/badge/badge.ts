@@ -17,16 +17,17 @@ import type { BadgeShape, StyleVariant } from '../types.js';
 import { styles } from './themes/badge.base.css.js';
 import { styles as shared } from './themes/shared/badge.common.css.js';
 
+const Slots = setSlots();
+
 /**
- * The badge is a component indicating a status on a related item or an area
- * where some active indication is required.
+ * Shows a status on a related item, or marks an area that needs attention.
  *
  * @element igc-badge
  *
- * @slot - Default slot for the badge content.
+ * @slot - The content of the badge.
  *
  * @csspart base - The base wrapper of the badge.
- * @csspart icon - The icon container, present when an `igc-icon` is the only slotted element.
+ * @csspart icon - Added to the base part when an icon is the only slotted element.
  *
  * @example
  * ```html
@@ -44,12 +45,25 @@ export default class IgcBadgeComponent extends LitElement {
     registerComponent(IgcBadgeComponent);
   }
 
-  private readonly _slots = addSlotController(this, {
-    slots: setSlots(),
-    onChange: this._handleSlotChange,
-  });
+  private readonly _slots = addSlotController(this, { slots: Slots });
 
-  private _hasIcon = false;
+  /**
+   * Whether the only content is one icon, which renders as a circle. The filter
+   * drops the whitespace text nodes around it.
+   */
+  private get _hasIcon(): boolean {
+    const [content, ...rest] = this._slots
+      .getAssignedNodes(DefaultSlot)
+      .filter((node) => isElement(node) || node.textContent?.trim());
+
+    // The server has no slotted content, and `isElement` needs the DOM `Node`.
+    return (
+      content !== undefined &&
+      isEmpty(rest) &&
+      isElement(content) &&
+      content.matches('igc-icon')
+    );
+  }
 
   /**
    * The type (style variant) of the badge.
@@ -61,7 +75,7 @@ export default class IgcBadgeComponent extends LitElement {
   public variant: StyleVariant = 'primary';
 
   /**
-   * Sets whether to draw an outlined version of the badge.
+   * Whether the badge has an outline.
    *
    * @attr outlined
    * @default false
@@ -79,8 +93,7 @@ export default class IgcBadgeComponent extends LitElement {
   public shape: BadgeShape = 'rounded';
 
   /**
-   * Sets whether to render a dot type badge.
-   * When enabled, the badge appears as a small dot without any content.
+   * Whether the badge renders as a small dot without content.
    *
    * @attr dot
    * @default false
@@ -94,21 +107,8 @@ export default class IgcBadgeComponent extends LitElement {
     addThemingController(this, all);
 
     addInternalsController(this, {
-      initialARIA: { role: 'status', ariaRoleDescription: 'badge' },
+      initialARIA: { role: 'status' },
     });
-  }
-
-  /**
-   * Sets the `icon` part when the only content is one `igc-icon`, which renders as a circle.
-   * The filter drops the whitespace text nodes around it.
-   */
-  protected _handleSlotChange(): void {
-    const [content, ...rest] = this._slots
-      .getAssignedNodes(DefaultSlot)
-      .filter((node) => isElement(node) || node.textContent?.trim());
-
-    this._hasIcon =
-      isEmpty(rest) && isElement(content) && content.matches('igc-icon');
   }
 
   protected override render() {

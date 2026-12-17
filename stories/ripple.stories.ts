@@ -26,25 +26,14 @@ registerMaterialIcons(
   'work'
 );
 
-// region default
 const metadata: Meta<IgcRippleComponent> = {
   title: 'Ripple',
   component: 'igc-ripple',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A ripple can be applied to an element to represent\nan interactive surface.',
-      },
-    },
-  },
 };
 
 export default metadata;
 
-type Story = StoryObj;
-
-// endregion
+type Story = StoryObj<IgcRippleComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -113,7 +102,7 @@ export const Default: Story = {
         padding: 1rem 0.5rem;
         border: 1px solid var(--ig-gray-300);
         border-radius: 12px;
-        background: var(--ig-surface-500);
+        background: var(--ig-surface-base);
       }
 
       .rp-action igc-icon {

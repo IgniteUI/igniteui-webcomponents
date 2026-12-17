@@ -13,15 +13,15 @@ $inline-inset: rem(24px);
     container-type: inline-size;
 }
 
-[part='chat-container'] {
+[part~='chat-container'] {
     display: grid;
     grid-template-columns: 1fr minmax(rem(320px), #{calc(rem(760px) + $inline-inset * 2)}) 1fr;
     grid-template-rows: auto 1fr auto;
     height: 100%;
 }
 
-[part='input-area-container'],
-[part='message-area-container'] {
+[part~='input-area-container'],
+[part~='message-area-container'] {
     display: grid;
     grid-template-columns: subgrid;
     overflow: hidden auto;
@@ -30,21 +30,21 @@ $inline-inset: rem(24px);
     align-items: start;
 }
 
-[part='message-area-container'] {
+[part~='message-area-container'] {
     grid-row: 2;
 
-    &:has([part='empty-state']) {
+    &:has([part~='empty-state']) {
         grid-template-rows: 1fr auto;
     }
 }
 
-[part='input-area-container'] {
+[part~='input-area-container'] {
     grid-row: 3;
 }
 
-[part='message-list'],
-[part='empty-state'],
-[part='suggestions-container'] {
+[part~='message-list'],
+[part~='empty-state'],
+[part~='suggestions-container'] {
     grid-column: 2 / 3;
     display: grid;
     grid-template-columns: subgrid;
@@ -52,16 +52,23 @@ $inline-inset: rem(24px);
     padding-inline: $inline-inset;
 }
 
-[part='message-list'] {
+[part~='message-list'] {
     padding-block: rem(16px) rem(24px);
     gap: rem(24px);
 }
 
-[part='empty-state'] {
+// A message far from the view skips its rendering. A rendered message keeps its
+// real size; the chat follows the list as messages render late.
+[part~='message-item'] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto rem(100px);
+}
+
+[part~='empty-state'] {
     height: 100%;
 }
 
-[part='header'] {
+[part~='header'] {
     display: flex;
     align-items: center;
     min-height: rem(56px);
@@ -73,13 +80,13 @@ $inline-inset: rem(24px);
     grid-row: 1 / 2;
 }
 
-[part='typing-indicator'] {
+[part~='typing-indicator'] {
     display: flex;
     align-items: center;
     gap: rem(2px);
 }
 
-[part='typing-dot'] {
+[part~='typing-dot'] {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -155,13 +162,13 @@ igc-list-item::part(title) {
 }
 
 @container (max-width: 400px) {
-    [part='message-list'],
-    [part='empty-state'],
-    [part='suggestions-container'] {
+    [part~='message-list'],
+    [part~='empty-state'],
+    [part~='suggestions-container'] {
       padding-inline: rem(16px);
     }
 
-    [part='message-list'] {
+    [part~='message-list'] {
       padding-block: rem(12px);
     }
 }

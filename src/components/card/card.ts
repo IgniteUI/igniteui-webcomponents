@@ -1,5 +1,6 @@
 import { html, LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { all } from '#themes/card/themes/container.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -52,7 +53,7 @@ export default class IgcCardComponent extends LitElement {
   }
 
   /**
-   * Sets the card to have an elevated appearance with shadow.
+   * Whether the card has an elevated appearance with a shadow.
    * When false, the card uses an outlined style with a border.
    *
    * @attr elevated
@@ -64,6 +65,7 @@ export default class IgcCardComponent extends LitElement {
   constructor() {
     super();
     addThemingController(this, all);
+    addChangeMotion(this, { settings: () => [this.elevated] });
   }
 
   protected override render() {

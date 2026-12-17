@@ -8,6 +8,7 @@ import {
   unsafeStatic,
 } from '@open-wc/testing';
 import { LitElement } from 'lit';
+import { addAsyncContextConsumer } from './async-consumer.js';
 import {
   addContextProvider,
   type ContextProviderController,
@@ -159,5 +160,39 @@ describe('Context provider controller', () => {
 
     expect(child.received).to.have.lengthOf(2);
     expect(child.received[0]).to.equal(child.received[1]);
+  });
+
+  it('should publish before a provider that connects later announces itself', async () => {
+    const lateTag = 'igc-context-provider-test-late-provider';
+    const waitingTag = defineCE(
+      class extends LitElement {
+        public received: (TestValue | undefined)[] = [];
+
+        constructor() {
+          super();
+          addAsyncContextConsumer(this, testContext, (value) =>
+            this.received.push(value)
+          );
+        }
+      }
+    );
+
+    const container = await fixture<HTMLElement>(
+      `<div><${lateTag}><${waitingTag}></${waitingTag}></${lateTag}></div>`
+    );
+    const waiting = container.querySelector<ConsumerTestElement>(waitingTag)!;
+    await elementUpdated(waiting);
+
+    customElements.define(
+      lateTag,
+      class extends LitElement {
+        public readonly provider = addContextProvider(this, {
+          context: testContext,
+          value: () => ({ first: 1, second: 2 }),
+        });
+      }
+    );
+
+    expect(waiting.received).to.eql([{ first: 1, second: 2 }]);
   });
 });

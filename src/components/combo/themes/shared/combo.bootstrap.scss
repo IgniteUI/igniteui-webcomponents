@@ -1,7 +1,9 @@
+@use 'sass:map';
 @use 'styles/utilities' as *;
 @use '../light/themes' as *;
 @use 'components/input/themes/light/themes' as input-theme;
 @use 'components/dropdown/themes/light/themes' as dropdown-theme;
+@use 'components/skeleton/themes/light/themes' as skeleton;
 
 $theme: $bootstrap;
 $input-theme: input-theme.$bootstrap;
@@ -9,6 +11,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
 
 :host {
     --component-size: var(--ig-size, #{var-get($theme, 'default-size')});
+    --_skeleton-radius: #{map.get(skeleton.$bootstrap, 'border-radius')};
     --combo-size: var(--component-size);
 
     ::part(helper-text) {
@@ -26,7 +29,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
     }
 }
 
-[part='list-wrapper'] {
+[part~='list-wrapper'] {
     border: var-get($dropdown-theme, 'border-width') solid
         var-get($dropdown-theme, 'border-color');
     background: var-get($dropdown-theme, 'background-color');
@@ -70,7 +73,7 @@ $dropdown-theme: dropdown-theme.$bootstrap;
         border-radius: 0;
     }
 
-    [part='search-input'] {
+    [part~='search-input'] {
         [part~='case-icon'] {
             border-block-end: rem(1px) solid color(gray, 400);
             border-inline: none;
@@ -88,12 +91,8 @@ $dropdown-theme: dropdown-theme.$bootstrap;
     }
 }
 
-[part='clear-icon'] {
+[part~='clear-icon'] {
     border-inline-end: rem(1px) solid var-get($input-theme, 'border-color');
-}
-
-[part='case-icon active'] {
-    color: color(primary, 500);
 }
 
 :host(:disabled),

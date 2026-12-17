@@ -20,11 +20,11 @@ For every component-like layer in the target artboard, collect the evidence that
 
 | Evidence | Where it comes from | Strength |
 | --- | --- | --- |
-| **Layer / main-component name** | `data-name` in `figma_get_design_context`; instance names in `figma_get_metadata` XML | Medium. Designers rename layers, and detached instances keep the old name. |
+| **Layer / main-component name** | `data-name` in `get_design_context`; instance names in `get_metadata` XML | Medium. Designers rename layers, and detached instances keep the old name. |
 | **Variant properties** (`Variant=Primary`, `Size=md`, `State=Hover`) | The design-context code (component props), or the REST API (below) | Strong. This is the kit's own statement of role and variant. |
 | **Component description** | REST `components` map, or design-context annotations | Strong when present. Kits often document intent here. |
-| **Code Connect mapping** | `figma_get_code_connect_map` | Strong for **role**, but it can point to a *different* library. See the caveat below. |
-| **Library / source file name** | `figma_get_libraries` (the libraries the file subscribes to: name, key, description) and `figma_search_design_system` (returns `libraryName` for a component name). Check the tool list of the connected server, because the available tools change with the Figma MCP version. | Strong for kit identity. Call `get_libraries` **once per file**: it identifies the kits that the file uses before you look at a single instance. |
+| **Code Connect mapping** | `get_code_connect_map` | Strong for **role**, but it can point to a *different* library. See the caveat below. |
+| **Library / source file name** | `get_libraries` (the libraries the file subscribes to: name, key, description) and `search_design_system` (returns `libraryName` for a component name). Check the tool list of the connected server, because the available tools change with the Figma MCP version. | Strong for kit identity. Call `get_libraries` **once per file**: it identifies the kits that the file uses before you look at a single instance. |
 | **Structure + visuals** | Auto-layout, children, fills, size, the screenshot | Weak alone. It is the only evidence for un-componentized frames. |
 
 **Reading exact variant properties through the REST API** (use it when names are ambiguous and `FIGMA_TOKEN` + `FILE_KEY` are available. The token is the REST API token from `mcp-setup.md § Personal access token`, not an MCP credential):
@@ -47,7 +47,7 @@ jq '.nodes[].components, .nodes[].componentSets' /tmp/figma_nodes.json
 - `data-name` keeps the main-component name, for example `.Status badge`. Components can also show as local functions with typed props (`Button({ variant = "outline" })`). These props contain the variant values.
 - Nodes inside an instance have IDs like `I9:12;6:3`. Treat those as parts of the parent component, not as components of their own.
 - If the response has the **sparse** flag (large frames), fetch the visible child nodes in one parallel batch. Do not guess from the partial output.
-- Code Connect can map components to a non-Ignite library. In that case, pass `disableCodeConnect: true` (where the server supports it). This keeps foreign imports out of the reference output. Read the mapping separately with `figma_get_code_connect_map`.
+- Code Connect can map components to a non-Ignite library. In that case, pass `disableCodeConnect: true` (where the server supports it). This keeps foreign imports out of the reference output. Read the mapping separately with `get_code_connect_map`.
 
 `remote: true` on a component means that it came from a published library. `componentSetId` groups the variants of one component. Use the **component-set name** as the main-component name, because designers frequently edit instance layer names.
 
@@ -172,7 +172,7 @@ Rules for Tier C:
 
 ## Code Connect Caveat
 
-`figma_get_code_connect_map` can return mappings to **another** library. For example, a shadcn kit can connect to `@/components/ui/button`, or an in-house kit can connect to the company's React package. Use these mappings as **strong evidence of the role and props**. For example, a Code Connect snippet `<Button variant="outline" size="sm">` confirms *button / medium emphasis / small*. **Never** copy their imports, tags, or props into the implementation. The target is always Ignite UI.
+`get_code_connect_map` can return mappings to **another** library. For example, a shadcn kit can connect to `@/components/ui/button`, or an in-house kit can connect to the company's React package. Use these mappings as **strong evidence of the role and props**. For example, a Code Connect snippet `<Button variant="outline" size="sm">` confirms *button / medium emphasis / small*. **Never** copy their imports, tags, or props into the implementation. The target is always Ignite UI.
 
 ---
 

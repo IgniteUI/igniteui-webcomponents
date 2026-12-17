@@ -13,7 +13,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { initialsOf, renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -31,97 +31,14 @@ registerMaterialIcons(
   'work'
 );
 
-// region default
 const metadata: Meta<IgcChipComponent> = {
   title: 'Chip',
   component: 'igc-chip',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'Chips help people enter information, make selections, filter content, or trigger actions.',
-      },
-    },
-    actions: { handles: ['igcRemove', 'igcSelect'] },
-  },
-  argTypes: {
-    disabled: {
-      type: 'boolean',
-      description: 'Whether the chip is disabled or not.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    removable: {
-      type: 'boolean',
-      description: 'Whether the chip is removable or not.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the chip is outlined or not.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    selectable: {
-      type: 'boolean',
-      description: 'Whether the chip is selectable or not.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    selected: {
-      type: 'boolean',
-      description: 'Whether the chip is selected or not.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    variant: {
-      type: {
-        name: 'enum',
-        value: ['primary', 'info', 'success', 'warning', 'danger'],
-      },
-      description:
-        'A property that sets the color variant of the chip component.',
-      options: ['primary', 'info', 'success', 'warning', 'danger'],
-      control: { type: 'select' },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale for the resource strings. Falls back to the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    disabled: false,
-    removable: false,
-    outlined: false,
-    selectable: false,
-    selected: false,
-  },
 };
 
 export default metadata;
 
-interface IgcChipArgs {
-  /** Whether the chip is disabled or not. */
-  disabled: boolean;
-  /** Whether the chip is removable or not. */
-  removable: boolean;
-  /** Whether the chip is outlined or not. */
-  outlined: boolean;
-  /** Whether the chip is selectable or not. */
-  selectable: boolean;
-  /** Whether the chip is selected or not. */
-  selected: boolean;
-  /** A property that sets the color variant of the chip component. */
-  variant: 'primary' | 'info' | 'success' | 'warning' | 'danger';
-  /** The locale for the resource strings. Falls back to the global locale. */
-  locale: string;
-}
-type Story = StoryObj<IgcChipArgs>;
-
-// endregion
+type Story = StoryObj<IgcChipComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -155,6 +72,18 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'disabled',
+        'removable',
+        'outlined',
+        'selectable',
+        'selected',
+        'variant',
+        'locale',
+      ] satisfies (keyof IgcChipComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -164,13 +93,13 @@ export const Default: Story = {
   },
   render: (args) => html`
     <igc-chip
-      .disabled=${args.disabled}
-      .removable=${args.removable}
-      .selectable=${args.selectable}
-      .selected=${args.selected}
-      .outlined=${args.outlined}
-      variant=${ifDefined(args.variant)}
-      locale=${ifDefined(args.locale)}
+      .disabled=${orDefault(args.disabled)}
+      .removable=${orDefault(args.removable)}
+      .selectable=${orDefault(args.selectable)}
+      .selected=${orDefault(args.selected)}
+      .outlined=${orDefault(args.outlined)}
+      .variant=${orDefault(args.variant)}
+      .locale=${orDefault(args.locale)}
     >
       <igc-icon slot="prefix" name="work"></igc-icon>
       Remote
@@ -247,7 +176,6 @@ const facets: { key: keyof Job; label: string; options: string[] }[] = [
 ];
 
 export const Filters: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -371,7 +299,6 @@ const invalidLabel = (email: string) =>
   html`${email}<span class="sr-only">(not a valid address)</span>`;
 
 export const Recipients: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -387,12 +314,7 @@ export const Recipients: Story = {
     const input = () => story.host!.querySelector<HTMLInputElement>('#ch-to')!;
     const isValid = (email: string) => emailPattern.test(email);
     const initials = (email: string) =>
-      email
-        .split('@')[0]
-        .split(/[._-]/)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('')
-        .slice(0, 2);
+      initialsOf(email.split('@')[0].replace(/[._-]/g, ' '));
 
     const commit = () => {
       const field = input();
@@ -573,7 +495,6 @@ const replies: Record<
 };
 
 export const Suggestions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -761,7 +682,6 @@ const issues: { id: number; title: string; labels: Label[] }[] = [
 ];
 
 export const Labels: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

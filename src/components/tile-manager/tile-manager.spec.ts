@@ -4,24 +4,41 @@ import {
   expect,
   fixture,
   html,
+  nextFrame,
   oneEvent,
+  waitUntil,
 } from '@open-wc/testing';
 import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
+import { registerI18n } from 'igniteui-i18n-core';
+import { TileResourceStringsBG } from 'igniteui-i18n-resources';
 import { range } from 'lit/directives/range.js';
 import { match, restore, spy, stub } from 'sinon';
 import { getActiveViewTransition } from '#animations/view-transition.js';
 import { internalsOf } from '#internals/controllers/internals.js';
+import { escapeKey } from '#internals/controllers/keys.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  allowMotion,
+  expectCloseTo,
+  frameFixture,
   isFocused,
+  isUnderPageLayer,
+  openPopout,
   viewTransitionComplete,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
-import { simulateClick } from '#internals/testing/simulate.spec.js';
+import {
+  simulateClick,
+  simulateKeyboard,
+  simulateLostPointerCapture,
+  simulatePointerDown,
+  simulatePointerMove,
+} from '#internals/testing/simulate.spec.js';
 import { firstOf } from '#internals/utils/arrays.js';
 import { getCenterPoint } from '#internals/utils/dom.js';
-import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
+import type { ElementWindow } from '#internals/utils/element-window.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
+import { styles as transitionStyles } from './themes/view-transitions.base.css.js';
 import IgcTileManagerComponent from './tile-manager.js';
 import IgcTileComponent from './tile.js';
 
@@ -34,6 +51,31 @@ describe('Tile Manager component', () => {
 
   function getTileManagerBase() {
     return tileManager.renderRoot.querySelector<HTMLElement>('[part="base"]')!;
+  }
+
+  /** How far each resize handle stands out of `tile`, toward the inline end and the bottom. */
+  function getHandleOffsets(tile: IgcTileComponent) {
+    const rtl = getComputedStyle(tile).direction === 'rtl';
+    const box = tile.getBoundingClientRect();
+    const offset = (part: string) => {
+      const rect = tile.renderRoot
+        .querySelector(`[part~="${part}"]`)!
+        .getBoundingClientRect();
+      return {
+        x: rtl ? box.left - rect.left : rect.right - box.right,
+        y: rect.bottom - box.bottom,
+      };
+    };
+
+    return {
+      side: offset('trigger-side').x,
+      corner: offset('trigger'),
+      bottom: offset('trigger-bottom').y,
+    };
+  }
+
+  function handleOffsets(offset: number) {
+    return { side: offset, corner: { x: offset, y: offset }, bottom: offset };
   }
 
   function getTileManagerSlot() {
@@ -142,17 +184,11 @@ describe('Tile Manager component', () => {
     it('should render properly', () => {
       expect(tileManager).dom.to.equal(
         `<igc-tile-manager>
-          <igc-tile
-            style="view-transition-name: tile-transition-customId-1; order: 0;"
-            id="customId-1"
-          >
+          <igc-tile style="order: 0;" id="customId-1">
             <span slot="title">Tile Header 1</span>
             <p>Content 1</p>
           </igc-tile>
-          <igc-tile
-            style="view-transition-name: tile-transition-customId-2; order: 1;"
-            id="customId-2"
-          >
+          <igc-tile style="order: 1;" id="customId-2">
             <h1 slot="title">Tile Header 2</h1>
             <p>Content 2</p>
           </igc-tile>
@@ -163,8 +199,12 @@ describe('Tile Manager component', () => {
         `</div>
           <div
             part="base"
-            style=""
+            style="--_fit-columns: 3;"
           >
+          <div id="track-probe">
+            <div></div>
+            <div></div>
+          </div>
           <slot></slot>
         </div>`
       );
@@ -176,7 +216,7 @@ describe('Tile Manager component', () => {
       );
 
       expect(tiles[0]).dom.to.equal(
-        `<igc-tile style="view-transition-name: tile-transition-customId-1; order: 0;" id="customId-1">
+        `<igc-tile style="order: 0;" id="customId-1">
             <span slot="title">Tile Header 1</span>
             <p>Content 1</p>
           </igc-tile>`
@@ -290,6 +330,57 @@ describe('Tile Manager component', () => {
       ]);
     });
 
+    it('names the default actions in its locale', async () => {
+      registerI18n(TileResourceStringsBG, 'bg');
+      tile.locale = 'bg';
+      await elementUpdated(tile);
+
+      expect(getActionButtons(tile).map(({ ariaLabel }) => ariaLabel)).to.eql([
+        TileResourceStringsBG.tile_maximize,
+        TileResourceStringsBG.tile_enter_fullscreen,
+      ]);
+
+      tile.maximized = true;
+      await elementUpdated(tile);
+
+      expect(getActionButtons(tile).map(({ ariaLabel }) => ariaLabel)).to.eql([
+        TileResourceStringsBG.tile_restore,
+        TileResourceStringsBG.tile_enter_fullscreen,
+      ]);
+    });
+
+    it('names the default actions in the locale of the manager', async () => {
+      const bgNames = [
+        TileResourceStringsBG.tile_maximize,
+        TileResourceStringsBG.tile_enter_fullscreen,
+      ];
+
+      registerI18n(TileResourceStringsBG, 'bg');
+      tileManager.locale = 'bg';
+      await elementUpdated(tile);
+
+      expect(tile.locale).to.equal('bg');
+      expect(getActionButtons(tile).map(({ ariaLabel }) => ariaLabel)).to.eql(
+        bgNames
+      );
+
+      const added = document.createElement(IgcTileComponent.tagName);
+      tileManager.append(added);
+      await elementUpdated(added);
+
+      expect(getActionButtons(added).map(({ ariaLabel }) => ariaLabel)).to.eql(
+        bgNames
+      );
+
+      tile.locale = 'en';
+      await elementUpdated(tile);
+
+      expect(getActionButtons(tile).map(({ ariaLabel }) => ariaLabel)).to.eql([
+        'Maximize',
+        'Enter full screen',
+      ]);
+    });
+
     it('hides the header divider from assistive technology', () => {
       const divider = tile.renderRoot.querySelector('igc-divider')!;
       expect(divider.getAttribute('aria-hidden')).to.equal('true');
@@ -318,7 +409,7 @@ describe('Tile Manager component', () => {
       const style = getComputedStyle(getTileManagerBase());
 
       expect(style.gridTemplateColumns).to.equal(
-        '234.656px 234.656px 234.656px 0px 0px'
+        '241.328px 241.328px 241.328px'
       );
 
       tileManager.columnCount = 15;
@@ -364,7 +455,7 @@ describe('Tile Manager component', () => {
       await elementUpdated(tile);
 
       expect(getComputedStyle(tile).gridArea).to.equal(
-        '5 / 7 / span 5 / span 5'
+        '5 / 1 / span 5 / span 3'
       );
     });
 
@@ -385,11 +476,530 @@ describe('Tile Manager component', () => {
         'auto / auto / span 1 / span 1'
       );
     });
+
+    it('fits the spans into a smaller column count and keeps them', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager
+          column-count="4"
+          min-column-width="3rem"
+          style="inline-size: 20rem"
+        >
+          <igc-tile col-span="3"><p>A</p></igc-tile>
+          <igc-tile col-span="2"><p>B</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const grid = getTileManagerBase();
+      const tiles = tileManager.tiles;
+      const spans = () =>
+        tiles.map((tile) => getComputedStyle(tile).gridColumn);
+
+      tileManager.columnCount = 1;
+      await elementUpdated(tileManager);
+
+      expect(spans()).to.eql(['auto / span 1', 'auto / span 1']);
+      expect(getComputedStyle(grid).gridTemplateColumns.split(' ')).lengthOf(1);
+      expect(grid.scrollWidth).to.equal(grid.clientWidth);
+
+      tileManager.columnCount = 4;
+      await elementUpdated(tileManager);
+
+      expect(tiles.map(({ colSpan }) => colSpan)).to.eql([3, 2]);
+      expect(spans()).to.eql(['auto / span 3', 'auto / span 2']);
+    });
+
+    it('fits the tiles into a column count from a style sheet', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager
+          min-column-width="3rem"
+          style="inline-size: 20rem; --column-count: 2"
+        >
+          <igc-tile col-span="3"><p>A</p></igc-tile>
+          <igc-tile col-start="4" col-span="2"><p>B</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const [wide, late] = tileManager.tiles;
+
+      expect(getComputedStyle(wide).gridColumn).to.equal('auto / span 2');
+      expect(getComputedStyle(late).gridColumn).to.equal('1 / span 2');
+      expect(
+        getComputedStyle(getTileManagerBase()).gridTemplateColumns.split(' ')
+      ).lengthOf(2);
+    });
+
+    it('truncates a column count to a whole number', async () => {
+      tileManager.setAttribute('column-count', '2.5');
+      await elementUpdated(tileManager);
+
+      expect(tileManager.columnCount).to.equal(2);
+      expect(
+        getComputedStyle(getTileManagerBase()).gridTemplateColumns.split(' ')
+      ).lengthOf(2);
+    });
+
+    it('fits the spans and the starts into the columns of the responsive layout', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager min-column-width="10rem" style="inline-size: 35rem">
+          <igc-tile col-span="5"><p>A</p></igc-tile>
+          <igc-tile col-start="4" col-span="2"><p>B</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const grid = getTileManagerBase();
+      const [wide, late] = tileManager.tiles;
+      const columns = () =>
+        getComputedStyle(grid).gridTemplateColumns.split(' ');
+
+      expect(columns()).lengthOf(3);
+      expect(getComputedStyle(wide).gridColumn).to.equal('auto / span 3');
+      expect(getComputedStyle(late).gridColumn).to.equal('2 / span 2');
+
+      tileManager.style.inlineSize = '20rem';
+      await waitUntil(() => columns().length === 1);
+
+      expect(getComputedStyle(wide).gridColumn).to.equal('auto / span 1');
+      expect(grid.scrollWidth).to.equal(grid.clientWidth);
+
+      tileManager.minColumnWidth = '5rem';
+      await elementUpdated(tileManager);
+
+      expect(columns()).lengthOf(3);
+      expect(getComputedStyle(wide).gridColumn).to.equal('auto / span 3');
+      expect([wide.colSpan, late.colStart, late.colSpan]).to.eql([5, 4, 2]);
+    });
+
+    it('counts the responsive columns again when a style sheet changes their inputs', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager style="inline-size: 35rem">
+          <igc-tile col-span="5"><p>A</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const [wide] = tileManager.tiles;
+      const span = () => getComputedStyle(wide).gridColumn;
+
+      expect(span()).to.equal('auto / span 2');
+
+      // One tile in one row: the grid keeps its size.
+      tileManager.style.setProperty('--min-col-width', '10rem');
+      await waitUntil(() => span() === 'auto / span 3');
+
+      tileManager.style.setProperty('--grid-gap', '5rem');
+      await waitUntil(() => span() === 'auto / span 2');
+
+      expect(
+        getComputedStyle(getTileManagerBase()).gridTemplateColumns.split(' ')
+      ).lengthOf(2);
+    });
+
+    it('keeps the column count while the grid is hidden', async () => {
+      const container = await fixture<HTMLElement>(html`
+        <div style="inline-size: 700px">
+          <igc-tile-manager>
+            <igc-tile col-span="9"><p>A</p></igc-tile>
+          </igc-tile-manager>
+        </div>
+      `);
+      tileManager = container.querySelector(IgcTileManagerComponent.tagName)!;
+      await elementUpdated(tileManager);
+
+      const count = () =>
+        getTileManagerBase().style.getPropertyValue('--_fit-columns');
+
+      expect(count()).to.equal('3');
+
+      container.style.display = 'none';
+      await nextFrame();
+      await nextFrame();
+      await nextFrame();
+
+      expect(count()).to.equal('3');
+    });
+
+    it('counts the columns as the grid does with a border, a percentage gap or a percentage minimum width', async () => {
+      const wide = html`<igc-tile col-span="9"><p>A</p></igc-tile>`;
+      const layouts = [
+        html`<style>
+            .bordered::part(base) {
+              border: 10px solid;
+            }
+          </style>
+          <igc-tile-manager class="bordered" style="inline-size: 660px"
+            >${wide}</igc-tile-manager
+          >`,
+        html`<igc-tile-manager gap="5%" style="inline-size: 660px"
+          >${wide}</igc-tile-manager
+        >`,
+        html`<igc-tile-manager min-column-width="30%" style="inline-size: 250px"
+          >${wide}</igc-tile-manager
+        >`,
+      ];
+
+      for (const layout of layouts) {
+        const container = await fixture<HTMLElement>(
+          html`<div>${layout}</div>`
+        );
+        tileManager = container.querySelector(IgcTileManagerComponent.tagName)!;
+        await elementUpdated(tileManager);
+
+        // A count above the tracks of the grid adds a column of 0px for the
+        // wide tile, and one below leaves an empty track of 0px.
+        const tracks =
+          getComputedStyle(getTileManagerBase()).gridTemplateColumns.split(' ');
+        expect(tracks.map(Number.parseFloat)).to.satisfy((widths: number[]) =>
+          widths.every((width) => width > 0)
+        );
+      }
+    });
+
+    it('counts the columns of a template that a style sheet sets on the `base` part', async () => {
+      const container = await fixture<HTMLElement>(html`
+        <div>
+          <style>
+            .four::part(base) {
+              grid-template-columns: repeat(4, 1fr);
+            }
+          </style>
+          <igc-tile-manager class="four" style="inline-size: 600px">
+            <igc-tile col-start="3" col-span="2"><p>A</p></igc-tile>
+          </igc-tile-manager>
+        </div>
+      `);
+      tileManager = container.querySelector(IgcTileManagerComponent.tagName)!;
+      await elementUpdated(tileManager);
+
+      expect(getComputedStyle(tileManager.tiles[0]).gridColumn).to.equal(
+        '3 / span 2'
+      );
+    });
+
+    it('counts the responsive columns in the update that removes `columnCount`', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager column-count="6" style="inline-size: 660px">
+          <igc-tile col-start="5"><p>A</p></igc-tile>
+        </igc-tile-manager>
+      `);
+
+      tileManager.columnCount = 0;
+      await elementUpdated(tileManager);
+
+      // In the same frame: a count of 6 would add columns of 0px for the tile.
+      const tracks =
+        getComputedStyle(getTileManagerBase()).gridTemplateColumns.split(' ');
+      expect(tracks).lengthOf(3);
+      expect(getComputedStyle(tileManager.tiles[0]).gridColumn).to.equal(
+        '3 / span 1'
+      );
+    });
+
+    it('counts the columns of a template with line names', async () => {
+      const container = await fixture<HTMLElement>(html`
+        <div>
+          <style>
+            .named::part(base) {
+              grid-template-columns: [start] repeat(3, 1fr) [end];
+            }
+          </style>
+          <igc-tile-manager class="named" style="inline-size: 600px">
+            <igc-tile col-start="3" col-span="2"><p>A</p></igc-tile>
+          </igc-tile-manager>
+        </div>
+      `);
+      tileManager = container.querySelector(IgcTileManagerComponent.tagName)!;
+      await elementUpdated(tileManager);
+
+      expect(getComputedStyle(tileManager.tiles[0]).gridColumn).to.equal(
+        '3 / span 1'
+      );
+    });
+
+    it('counts again when the columns change but keep their width', async () => {
+      // 830px holds 4 columns of 200px with gaps of 10px, and 620px holds 3.
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager
+          style="inline-size: 830px; --grid-padding: 0px; --grid-gap: 10px"
+        >
+          <igc-tile col-span="4"><p>A</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const [wide] = tileManager.tiles;
+      const span = () => getComputedStyle(wide).gridColumn;
+
+      expect(span()).to.equal('auto / span 4');
+
+      // Let the first observer callback and its count pass.
+      for (let frame = 0; frame < 3; frame++) {
+        await nextFrame();
+      }
+
+      tileManager.style.inlineSize = '620px';
+      await waitUntil(() => span() === 'auto / span 3');
+    });
+
+    it('counts again when the width and the gap of the grid change by the same amount', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager
+          style="inline-size: 670px; --grid-padding: 25px; --grid-gap: 10px"
+        >
+          <igc-tile col-span="3"><p>A</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const [wide] = tileManager.tiles;
+      const span = () => getComputedStyle(wide).gridColumn;
+
+      expect(span()).to.equal('auto / span 3');
+
+      // The content width grows from 620px to 630px, and the gap from 10px to 20px.
+      tileManager.style.setProperty('--grid-padding', '20px');
+      tileManager.style.setProperty('--grid-gap', '20px');
+      await waitUntil(() => span() === 'auto / span 2');
+    });
+
+    it('does not alternate two column counts when a count change moves a scrollbar', async () => {
+      // With 4 columns the layout is 250px tall, with 3 columns 200px, and with
+      // 4 tracks but a count of 3 only 150px.
+      const container = await fixture<HTMLElement>(html`
+        <div style="inline-size: 400px">
+          <igc-tile-manager
+            style="--grid-padding: 0px; --grid-gap: 0px; --min-col-width: 100px; --min-row-height: 50px"
+          >
+            <igc-tile col-span="3"></igc-tile>
+            <igc-tile row-span="3"></igc-tile>
+            <igc-tile col-start="3" col-span="4" row-span="2"></igc-tile>
+          </igc-tile-manager>
+        </div>
+      `);
+      tileManager = container.querySelector(IgcTileManagerComponent.tagName)!;
+      await elementUpdated(tileManager);
+
+      // A stand-in for a page scrollbar, which the test browser hides: it
+      // takes 5px of the width while the manager is taller than 225px.
+      const scrollbar = new ResizeObserver(() => {
+        container.style.inlineSize =
+          tileManager.offsetHeight > 225 ? '395px' : '400px';
+      });
+      let changes = 0;
+      const counts = new MutationObserver(() => changes++);
+
+      const { onerror } = window;
+
+      // The stand-in resizes the element that it observes, a loop error.
+      window.onerror = (message, ...args) =>
+        /ResizeObserver loop/.test(String(message)) ||
+        (onerror?.call(window, message, ...args) ?? false);
+      scrollbar.observe(tileManager);
+      counts.observe(getTileManagerBase(), { attributeFilter: ['style'] });
+
+      try {
+        for (let frame = 0; frame < 20; frame++) {
+          await nextFrame();
+        }
+      } finally {
+        window.onerror = onerror;
+        scrollbar.disconnect();
+        counts.disconnect();
+      }
+
+      expect(changes).to.be.at.most(2);
+    });
+
+    it('does not pass the column count and the gap to a nested manager', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager column-count="7" gap="25px">
+          <igc-tile col-span="7">
+            <igc-tile-manager id="inner">
+              <igc-tile><p>Inner</p></igc-tile>
+            </igc-tile-manager>
+          </igc-tile>
+        </igc-tile-manager>
+      `);
+      const inner =
+        tileManager.querySelector<IgcTileManagerComponent>('#inner')!;
+      await elementUpdated(inner);
+
+      const style = getComputedStyle(
+        inner.renderRoot.querySelector('[part~="base"]')!
+      );
+
+      expect(style.getPropertyValue('--column-count')).to.be.empty;
+      expect(style.gap).to.equal('10px');
+    });
+
+    it('sets the padding of the grid from `--grid-padding`', async () => {
+      const style = getComputedStyle(getTileManagerBase());
+
+      expect(style.padding).to.equal('20px');
+
+      tileManager.style.setProperty('--grid-padding', '0px');
+
+      expect(style.padding).to.equal('0px');
+    });
+
+    it('does not pass `--grid-padding` to a nested manager', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager style="--grid-padding: 0px">
+          <igc-tile>
+            <igc-tile-manager id="inner">
+              <igc-tile><p>Inner</p></igc-tile>
+            </igc-tile-manager>
+          </igc-tile>
+        </igc-tile-manager>
+      `);
+      const inner =
+        tileManager.querySelector<IgcTileManagerComponent>('#inner')!;
+      await elementUpdated(inner);
+
+      expect(getComputedStyle(getTileManagerBase()).padding).to.equal('0px');
+      expect(
+        getComputedStyle(inner.renderRoot.querySelector('[part~="base"]')!)
+          .padding
+      ).to.equal('20px');
+    });
+
+    it('lets the content fill the tile under the header', async () => {
+      const manager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager min-row-height="300px">
+          <igc-tile>
+            <span slot="title">Chart</span>
+            <div style="block-size: 100%"></div>
+          </igc-tile>
+        </igc-tile-manager>
+      `);
+      const [tile] = manager.tiles;
+      const [base, container, content] = [
+        tile.renderRoot.querySelector('[part~="base"]')!,
+        tile.renderRoot.querySelector('[part="content-container"]')!,
+        tile.querySelector('div')!,
+      ].map((element) => element.getBoundingClientRect());
+
+      expect(container.bottom).to.equal(base.bottom);
+      expect(content.height).to.equal(container.height);
+      expect(content.height).to.be.greaterThan(200);
+    });
+  });
+
+  describe('Resize handles and `--grid-padding`', () => {
+    async function createManager(padding?: string) {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager column-count="2" resize-mode="always">
+          <igc-tile><p>A</p></igc-tile>
+          <igc-tile><p>B</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      if (padding) {
+        tileManager.style.setProperty('--grid-padding', padding);
+      }
+      return tileManager.tiles[1];
+    }
+
+    function expectNoGridScroll() {
+      const grid = getTileManagerBase();
+
+      expect(grid.scrollWidth).to.equal(grid.clientWidth);
+      expect(grid.scrollHeight).to.equal(grid.clientHeight);
+    }
+
+    it('stand half out of the tile by default', async () => {
+      const tile = await createManager();
+
+      expect(getHandleOffsets(tile)).to.eql(handleOffsets(5.5));
+    });
+
+    it('stand half out of the tile in RTL', async () => {
+      const tile = await createManager();
+      tileManager.dir = 'rtl';
+
+      expect(getHandleOffsets(tile)).to.eql(handleOffsets(5.5));
+    });
+
+    ['0', '0px', '0 1rem'].forEach((padding) => {
+      it(`stay inside the tile with a padding of \`${padding}\``, async () => {
+        const tile = await createManager(padding);
+
+        expectNoGridScroll();
+        expect(getHandleOffsets(tile)).to.eql(handleOffsets(0));
+      });
+    });
+
+    it('stay inside a grid without padding in RTL', async () => {
+      const tile = await createManager('0');
+      tileManager.dir = 'rtl';
+
+      expectNoGridScroll();
+      expect(getHandleOffsets(tile)).to.eql(handleOffsets(0));
+    });
+
+    it('stand out of the tile by at most the padding', async () => {
+      const tile = await createManager('2px');
+
+      expect(getHandleOffsets(tile)).to.eql(handleOffsets(2));
+    });
+  });
+
+  describe('Stacking', () => {
+    function tileAt({ x, y }: { x: number; y: number }) {
+      return document.elementFromPoint(x, y)?.closest('igc-tile');
+    }
+
+    it('keeps the content of a tile under the next tile', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager column-count="2">
+          <igc-tile>
+            <div style="position: fixed; inset: 0; z-index: 1"></div>
+          </igc-tile>
+          <igc-tile><p>B</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const next = tileManager.tiles[1];
+
+      expect(tileAt(getCenterPoint(next))).to.equal(next);
+    });
+
+    it('keeps the resize handles of a tile under the next tile', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager column-count="2" gap="0" resize-mode="always">
+          <igc-tile><p>A</p></igc-tile>
+          <igc-tile><p>B</p></igc-tile>
+        </igc-tile-manager>
+      `);
+      const [tile, next] = tileManager.tiles;
+      const { right, top, bottom } = tile.renderRoot
+        .querySelector('[part~="trigger-side"]')!
+        .getBoundingClientRect();
+
+      expect(tileAt({ x: right - 1, y: (top + bottom) / 2 })).to.equal(next);
+    });
+
+    it('keeps the resize handles above content with any z-index', async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager resize-mode="always">
+          <igc-tile>
+            <div
+              style="position: relative; z-index: 100000; block-size: 100%"
+            ></div>
+          </igc-tile>
+        </igc-tile-manager>
+      `);
+      const tile = tileManager.tiles[0];
+      const { left, top } = tile.renderRoot
+        .querySelector('[part~="trigger"]')!
+        .getBoundingClientRect();
+
+      expect(document.elementFromPoint(left + 2, top + 2)).to.equal(tile);
+    });
   });
 
   describe('Maximize', () => {
+    allowMotion();
+
     beforeEach(async () => {
       tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+    });
+
+    it('paints a maximized tile under an earlier page layer', async () => {
+      const tile = tileManager.tiles[0];
+
+      tile.maximized = true;
+      await elementUpdated(tileManager);
+
+      expect(isUnderPageLayer(tileManager, tile)).to.be.true;
     });
 
     it('issue 2029 - preserves grid container height when maximizing the only tile with the maximum row-span', async () => {
@@ -538,29 +1148,26 @@ describe('Tile Manager component', () => {
       expect(tile.style.viewTransitionClass).to.equal('');
     });
 
-    it('fades the new content of a maximizing tile in with a theme style sheet', async () => {
+    it('fades the new content of a maximizing tile in', async () => {
       const tile = tileManager.tiles[0];
 
-      // The theme style sheets style the view transitions of the tiles.
-      await withDocumentSheets([bootstrap.styleSheet!], async () => {
-        simulateClick(getActionButtons(tile)[0]);
+      simulateClick(getActionButtons(tile)[0]);
 
-        const transition = getActiveViewTransition()!;
-        await transition.ready;
+      const transition = getActiveViewTransition()!;
+      await transition.ready;
 
-        const fadeIn = document
-          .getAnimations()
-          .find(
-            (animation) =>
-              animation instanceof CSSAnimation &&
-              animation.animationName === 'igc-tile-fade-in' &&
-              (animation.effect as KeyframeEffect).pseudoElement ===
-                `::view-transition-new(${tile.style.viewTransitionName})`
-          );
+      const fadeIn = document
+        .getAnimations()
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation &&
+            animation.animationName === 'igc-tile-fade-in' &&
+            (animation.effect as KeyframeEffect).pseudoElement ===
+              `::view-transition-new(${tile.style.viewTransitionName})`
+        );
 
-        expect(fadeIn).to.exist;
-        await transition.finished;
-      });
+      expect(fadeIn).to.exist;
+      await transition.finished;
     });
 
     it('aligns the transition of a right-to-left tile to its right edge', async () => {
@@ -629,6 +1236,10 @@ describe('Tile Manager component', () => {
       const names = () =>
         others.map((tile) => getComputedStyle(tile).viewTransitionName);
 
+      for (const tile of tileManager.tiles) {
+        tile.style.viewTransitionName = `card-${tile.id}`;
+      }
+
       first.maximized = true;
       await elementUpdated(tileManager);
 
@@ -643,6 +1254,347 @@ describe('Tile Manager component', () => {
       expect(names()).to.eql(
         others.map((tile) => tile.style.viewTransitionName)
       );
+    });
+
+    it('names the tiles of the manager only while its transition runs', async () => {
+      const other = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager><igc-tile id="other"></igc-tile></igc-tile-manager>
+      `);
+      const names = (manager: IgcTileManagerComponent) =>
+        manager.tiles.map(({ style }) => style.viewTransitionName);
+
+      simulateClick(getActionButtons(tileManager.tiles[0])[0]);
+      const running = [names(tileManager), names(other)];
+
+      await getActiveViewTransition()?.finished;
+
+      expect(running).to.eql([
+        tileManager.tiles.map(({ id }) => `tile-transition-${id}`),
+        [''],
+      ]);
+      expect(names(tileManager).every((name) => name === '')).to.be.true;
+    });
+
+    it('keeps the names until the last of two quick maximize clicks applies', async () => {
+      const tile = tileManager.tiles[0];
+      const [maximize] = getActionButtons(tile);
+
+      simulateClick(maximize);
+      simulateClick(maximize);
+      // The second transition skips the first, which then finishes.
+      await viewTransitionComplete();
+
+      expect(tile.style.viewTransitionName).to.equal(
+        `tile-transition-${tile.id}`
+      );
+
+      await getActiveViewTransition()?.finished;
+
+      expect(tile.style.viewTransitionName).to.equal('');
+    });
+
+    it('maximizes a tile that an `igcTileMaximize` listener removes', async () => {
+      const tile = tileManager.tiles[0];
+
+      tile.addEventListener('igcTileMaximize', () => tile.remove(), {
+        once: true,
+      });
+      simulateClick(getActionButtons(tile)[0]);
+
+      await getActiveViewTransition()?.finished;
+
+      expect(tile.isConnected).to.be.false;
+      expect(tile.maximized).to.be.true;
+      expect(tile.style.viewTransitionClass).to.equal('');
+    });
+
+    it('keeps an inline view transition name of the author', async () => {
+      const tile = tileManager.tiles[0];
+
+      tile.style.viewTransitionName = 'chart';
+      simulateClick(getActionButtons(tile)[0]);
+
+      expect(tile.style.viewTransitionName).to.equal('chart');
+
+      await getActiveViewTransition()?.finished;
+
+      expect(tile.style.viewTransitionName).to.equal('chart');
+    });
+  });
+
+  describe('View transition rules', () => {
+    allowMotion();
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+    });
+
+    it('adds its view transition rules to the document on connect and in a transition', async () => {
+      const [maximize] = getActionButtons(tileManager.tiles[0]);
+      const application = new CSSStyleSheet();
+
+      await withDocumentSheets([], async () => {
+        document.adoptedStyleSheets = [];
+        tileManager.parentElement!.append(tileManager);
+
+        expect(document.adoptedStyleSheets).to.have.ordered.members([
+          transitionStyles.styleSheet,
+        ]);
+
+        // The application replaces the adopted sheets.
+        document.adoptedStyleSheets = [application];
+
+        for (const _ of [1, 2]) {
+          simulateClick(maximize);
+          await getActiveViewTransition()?.finished;
+
+          expect(document.adoptedStyleSheets).to.have.ordered.members([
+            transitionStyles.styleSheet,
+            application,
+          ]);
+        }
+      });
+    });
+
+    it('lets a rule of the application with the same specificity override its view transition rules', async () => {
+      const tile = tileManager.tiles[0];
+      const application = new CSSStyleSheet();
+      const zIndexes: string[] = [];
+
+      await withDocumentSheets([], async () => {
+        document.adoptedStyleSheets = [application];
+
+        for (const selector of [
+          '::view-transition-group(*)',
+          '::view-transition-group(*.igc-tile-resize)',
+        ]) {
+          application.replaceSync(`${selector} { z-index: 5; }`);
+          simulateClick(getActionButtons(tile)[0]);
+
+          const transition = getActiveViewTransition()!;
+          await transition.ready;
+
+          zIndexes.push(
+            getComputedStyle(
+              document.documentElement,
+              `::view-transition-group(${tile.style.viewTransitionName})`
+            ).zIndex
+          );
+          await transition.finished;
+        }
+      });
+
+      expect(zIndexes).to.deep.equal(['1', '5']);
+    });
+  });
+
+  describe('In an iframe', () => {
+    allowMotion();
+
+    let iframe: HTMLIFrameElement;
+    let doc: Document;
+
+    /** Expects `ghost`, in the document of the iframe, to cover `tile`. */
+    function expectToCover(ghost: Element, tile: Element): void {
+      const box = tile.getBoundingClientRect();
+      const covered = ghost.getBoundingClientRect();
+
+      expectCloseTo(
+        [covered.x, covered.y, covered.width, covered.height],
+        [box.x, box.y, box.width, box.height],
+        1
+      );
+    }
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+      iframe = await frameFixture(
+        'width: 1000px; height: 1000px; margin: 30px; border: 5px solid'
+      );
+      doc = iframe.contentDocument!;
+
+      for (const tile of tileManager.tiles) {
+        tile.colSpan = 1;
+        tile.rowSpan = 1;
+      }
+
+      tileManager.dragMode = 'tile';
+      doc.body.append(tileManager);
+      await elementUpdated(tileManager);
+    });
+
+    afterEach(() => {
+      // The fixture cleanup removes only the containers in this page.
+      tileManager.remove();
+    });
+
+    it('adds its view transition rules to the document of the iframe and runs its transitions there', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulateClick(getActionButtons(tile)[0]);
+
+      const transition = doc.activeViewTransition!;
+      const [sheet] = doc.adoptedStyleSheets;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+      expect(
+        Array.from(sheet.cssRules).some((rule) =>
+          rule.cssText.includes('igc-tile-resize')
+        )
+      ).to.be.true;
+
+      await transition.finished;
+      expect(tile.maximized).to.be.true;
+    });
+
+    it('covers the dragged tile with the drag ghost and cancels the drag on Escape', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulatePointerDown(tile);
+
+      const ghost = doc.querySelector('[data-drag-ghost]')!;
+
+      expect(document.querySelector('[data-drag-ghost]'), 'in this page').to.be
+        .null;
+      expectToCover(ghost, tile);
+      // The library document creates the copy, so it is an upgraded tile.
+      expect(ghost).to.be.instanceOf(IgcTileComponent);
+      expect(ghost.shadowRoot).to.exist;
+
+      // The cancel event waits for the restore to apply.
+      const cancelled = oneEvent(tile, 'igcTileDragCancel');
+      simulateKeyboard(tile, escapeKey);
+
+      expect(doc.querySelector('[data-drag-ghost]')).to.be.null;
+      await cancelled;
+    });
+
+    it('swaps the tiles in a view transition of the iframe', async () => {
+      const [dragged, target] = tileManager.tiles;
+      const { x, y } = getCenterPoint(target);
+
+      simulatePointerDown(dragged);
+      simulatePointerMove(
+        dragged,
+        { clientX: x, clientY: y },
+        { x: 1, y: 1 },
+        3
+      );
+
+      const transition = doc.activeViewTransition!;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+
+      await transition.finished;
+      simulateLostPointerCapture(dragged);
+      await elementUpdated(tileManager);
+
+      expect([dragged.position, target.position]).to.eql([1, 0]);
+    });
+
+    it('covers the resized tile with the resize ghost and cancels the resize on Escape', async () => {
+      const tile = tileManager.tiles[0];
+      tileManager.resizeMode = 'always';
+      await elementUpdated(tileManager);
+
+      const corner =
+        tile.renderRoot.querySelector<HTMLElement>('[part~="trigger"]')!;
+      simulatePointerDown(corner);
+      await elementUpdated(tile);
+
+      expectToCover(doc.querySelector('[data-resize-ghost]')!, tile);
+
+      const cancelled = oneEvent(tile, 'igcTileResizeCancel');
+      simulateKeyboard(corner, escapeKey);
+      await cancelled;
+
+      expect(doc.querySelector('[data-resize-ghost]')).to.be.null;
+    });
+
+    it('adds rows of a minimum height in rem when a resize passes the last row', async () => {
+      // 200px with the default root font size.
+      tileManager.minRowHeight = '12.5rem';
+      tileManager.resizeMode = 'always';
+      await elementUpdated(tileManager);
+
+      const tile = tileManager.tiles[0];
+      const handle = tile.renderRoot.querySelector<HTMLElement>(
+        '[part~="trigger-bottom"]'
+      )!;
+      const start = getCenterPoint(handle);
+      const pointerY = 900;
+      const rowStep =
+        200 + Number.parseFloat(getComputedStyle(getTileManagerBase()).rowGap);
+
+      simulatePointerDown(handle, { clientX: start.x, clientY: start.y });
+      await elementUpdated(tile);
+      simulatePointerMove(handle, { clientY: pointerY });
+      await elementUpdated(tile);
+      simulateLostPointerCapture(handle);
+      await doc.activeViewTransition?.finished;
+      await elementUpdated(tile);
+
+      // Past the last row, the span rounds up to whole rows of the minimum
+      // height, so the tile ends less than one row below the pointer.
+      const { bottom } = tile.getBoundingClientRect();
+
+      expect(bottom).to.be.at.least(pointerY);
+      expect(bottom).to.be.below(pointerY + rowStep);
+    });
+  });
+
+  describe('In a popout', () => {
+    let popout: ElementWindow;
+
+    beforeEach(async () => {
+      tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
+      popout = openPopout();
+      // `allowMotion()` emulates the media of this page only.
+      stub(popout, 'matchMedia').returns({ matches: false } as MediaQueryList);
+
+      tileManager.dragMode = 'tile';
+      popout.document.body.append(tileManager);
+      await elementUpdated(tileManager);
+    });
+
+    afterEach(() => {
+      popout.close();
+    });
+
+    it('adds its view transition rules to the popout and runs its transitions there', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulateClick(getActionButtons(tile)[0]);
+
+      const transition = popout.document.activeViewTransition!;
+
+      expect(transition).to.exist;
+      expect(getActiveViewTransition()).to.be.null;
+      expect(
+        popout.document.adoptedStyleSheets.some((sheet) =>
+          Array.from(sheet.cssRules).some((rule) =>
+            rule.cssText.includes('igc-tile-resize')
+          )
+        )
+      ).to.be.true;
+
+      await transition.finished;
+      expect(tile.maximized).to.be.true;
+    });
+
+    it('puts the drag ghost into the popout', async () => {
+      const tile = tileManager.tiles[0];
+
+      simulatePointerDown(tile);
+
+      expect(document.querySelector('[data-drag-ghost]')).to.be.null;
+      expect(popout.document.querySelector('[data-drag-ghost]')).to.exist;
+
+      const cancelled = oneEvent(tile, 'igcTileDragCancel');
+      simulateKeyboard(tile, escapeKey);
+      await cancelled;
     });
   });
 
@@ -903,6 +1855,10 @@ describe('Tile Manager component', () => {
       });
     });
 
+    it('should keep a custom adorner flush with the tile edges', () => {
+      expect(getHandleOffsets(tileManager.tiles[0])).to.eql(handleOffsets(0));
+    });
+
     it('should disable resize behavior when resize mode is "none"', async () => {
       const tile = tileManager.tiles[0];
 
@@ -982,7 +1938,7 @@ describe('Tile Manager component', () => {
     });
   });
 
-  describe('Native fullscreen', () => {
+  describe('Fullscreen sync', () => {
     let tile: IgcTileComponent;
     let plainTile: IgcTileComponent;
 
@@ -1135,7 +2091,7 @@ describe('Tile Manager component', () => {
     });
   });
 
-  describe('Tile state change behavior', () => {
+  describe('Tile state changes', () => {
     let tile: any;
 
     beforeEach(async () => {
@@ -1543,7 +2499,7 @@ describe('Tile Manager component', () => {
 
       expect(firstTileStyles.gridColumn).to.equal('auto');
       expect(firstTileStyles.gridRow).to.equal('auto');
-      expect(secondTileStyles.gridColumn).to.equal('7 / span 3');
+      expect(secondTileStyles.gridColumn).to.equal('1 / span 3');
       expect(secondTileStyles.gridRow).to.equal('7 / span 3');
     });
 

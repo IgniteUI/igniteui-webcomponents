@@ -1,30 +1,21 @@
 import { property } from 'lit/decorators.js';
 import { CalendarDay } from '#internals/date/model.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import { formatDisplayDate } from '#internals/i18n/i18n-controller.js';
-import type { AbstractConstructor } from '#internals/mixins/constructor.js';
+import { formatDisplayDate } from '#internals/i18n/date-formats.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { FormValueDateRangeTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { all } from '#themes/input/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
-import {
-  type DatePart,
-  type DatePartDeltas,
-  DatePartType,
-} from '../date-time-input/date-part.js';
-import {
-  IgcDateTimeInputBaseComponent,
-  type PartDirection,
-} from '../date-time-input/date-time-input.base.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
+import { IgcDateTimeInputBaseComponent } from '../date-time-input/date-time-input.base.js';
 import { styles } from '../input/themes/input.base.css.js';
 import { styles as shared } from '../input/themes/shared/input.common.css.js';
 import type { DateRangeValue } from '../types.js';
 import {
   DateRangeMaskParser,
   type DateRangePart,
-  DateRangePosition,
 } from './date-range-mask-parser.js';
 
 export interface IgcDateRangeInputComponentEventMap {
@@ -42,12 +33,10 @@ export interface IgcDateRangeInputComponentEventMap {
 /* blazorSuppress */
 export default class IgcDateRangeInputComponent extends EventEmitterMixin<
   IgcDateRangeInputComponentEventMap,
-  AbstractConstructor<
-    IgcDateTimeInputBaseComponent<DateRangeValue, DateRangePart>
-  >
+  typeof IgcDateTimeInputBaseComponent<DateRangeValue, DateRangePart>
 >(IgcDateTimeInputBaseComponent) {
   public static readonly tagName = 'igc-date-range-input';
-  public static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -69,15 +58,7 @@ export default class IgcDateRangeInputComponent extends EventEmitterMixin<
   // #region Public attributes and properties
 
   /* @tsTwoWayProperty(true, "igcChange", "detail", false, true) */
-  /**
-   * The value of the date range input.
-   *
-   * Only ever holds a committed value. While the user is typing, the intermediate
-   * state lives in the masked text and is committed - together with an `igcChange`
-   * event - when the edit is committed on blur.
-   *
-   * @attr
-   */
+  /** The committed range. The typed text commits on blur. */
   @property({ attribute: false })
   public override set value(value: DateRangeValue | null) {
     this._applyValue(value);
@@ -85,16 +66,6 @@ export default class IgcDateRangeInputComponent extends EventEmitterMixin<
 
   public override get value(): DateRangeValue | null {
     return this._formValue.value;
-  }
-
-  // #endregion
-
-  // #region Lifecycle Hooks
-
-  public override connectedCallback(): void {
-    super.connectedCallback();
-    this._initializeDefaultMask();
-    this._updateMaskDisplay();
   }
 
   // #endregion
@@ -107,65 +78,11 @@ export default class IgcDateRangeInputComponent extends EventEmitterMixin<
 
   // #endregion
 
-  // #region Keybindings overrides
-
-  protected override _setCurrentDateTime(): void {
-    const today = CalendarDay.today.native;
-    this._setDraftValue({ start: today, end: today });
-    this._emitInputEvent();
-  }
-
-  protected override _calculatePartNavigationPosition(
-    inputValue: string,
-    direction: PartDirection
-  ): number {
-    const cursorPos = this._maskSelection.start;
-    const rangeParts = this._parser.parts;
-
-    const currentPart = this._parser.getPartForCursor(cursorPos);
-
-    if (direction === 'back') {
-      if (currentPart && cursorPos !== currentPart.start) {
-        return currentPart.start;
-      }
-      const prevPart = rangeParts.findLast(
-        (p) => p.type !== DatePartType.Literal && p.end < cursorPos
-      );
-      return prevPart?.start ?? 0;
-    }
-
-    if (currentPart && cursorPos !== currentPart.end) {
-      return currentPart.end;
-    }
-    const nextPart = rangeParts.find(
-      (p) => p.type !== DatePartType.Literal && p.start > cursorPos
-    );
-    return nextPart?.end ?? inputValue.length;
-  }
-
-  // #endregion
-
   // #region Internal API Overrides
 
-  protected override _performStep(
-    datePart: DateRangePart | undefined,
-    delta: number | undefined,
-    sign: 1 | -1
-  ): boolean {
-    // With no value, start from today.
-    const current = this._uncommittedValue;
-
-    if (!current?.start && !current?.end) {
-      const today = CalendarDay.today.native;
-      this._setDraftValue({ start: today, end: today });
-      const { start, end } = this._inputSelection;
-      this.updateComplete.then(() =>
-        this._input?.setSelectionRange(start, end)
-      );
-      return true;
-    }
-
-    return super._performStep(datePart, delta, sign);
+  /** Today, at midnight. */
+  protected override _seedDate(): Date {
+    return CalendarDay.today.native;
   }
 
   protected override _buildDisplayValue(): string {
@@ -177,90 +94,15 @@ export default class IgcDateRangeInputComponent extends EventEmitterMixin<
       .join(this._parser.separator);
   }
 
-  protected override _calculateSpunValue(
-    range: DateRangePart,
-    delta: number | undefined,
-    sign: 1 | -1
-  ): DateRangeValue {
-    const part = this._parser.getPartByTypeAndPosition(
-      range.part as DatePartType,
-      range.position
-    );
-
-    // `_performStep` starts an empty range from today, so `current` is set.
-    const current = this._uncommittedValue!;
-
-    if (!part) {
-      return current;
-    }
-
-    const effectiveDelta =
-      delta ?? this._datePartDeltas[range.part as keyof DatePartDeltas] ?? 1;
-    const spinAmount = effectiveDelta * sign;
-
-    const amPmValue = this._readAmPmFromMask(part);
-
-    return this._parser.spinDateRangePart(
-      part,
-      spinAmount,
-      current,
-      this.spinLoop,
-      amPmValue
-    );
-  }
-
-  /** The range part at the cursor, or undefined outside any part (for example, in the separator). */
-  protected override _getDatePartAtCursor(): DateRangePart | undefined {
-    const part = this._parser.getPartForCursor(this._inputSelection.start);
-
-    return part
-      ? { part: part.type as DatePart, position: part.position }
-      : undefined;
-  }
-
-  /** The part to target when the input is not focused: the first start date part. */
-  protected override _getDefaultDatePart(): DateRangePart | undefined {
-    const firstPart = this._parser.getFirstDatePartForPosition(
-      DateRangePosition.Start
-    );
-    if (firstPart) {
-      return {
-        part: firstPart.type as DatePart,
-        position: DateRangePosition.Start,
-      };
-    }
-
-    return undefined;
-  }
-
-  protected override _parseMask(strict: boolean): DateRangeValue | null {
-    if (strict && !this._isMaskComplete()) {
-      return null;
-    }
-
-    const parsed = this._parser.parseDateRange(this._maskedValue);
-    return parsed?.start || parsed?.end ? parsed : null;
-  }
-
-  protected override _formatValue(value: DateRangeValue | null): string {
-    return this._parser.formatDateRange(value);
-  }
-
   protected override _applyMask(formatString: string): void {
     super._applyMask(formatString);
     this._parser.prompt = this.prompt;
   }
 
-  // #region Public API Overrides
-
-  /** Increments a date/time portion. */
-  public override stepUp(datePart?: DateRangePart, delta?: number): void {
-    super.stepUp(datePart, delta);
-  }
-
-  /** Decrements a date/time portion. */
-  public override stepDown(datePart?: DateRangePart, delta?: number): void {
-    super.stepDown(datePart, delta);
+  /** The typed end at the caret. The separator has no end. */
+  protected override _typedDate(): Date | null {
+    const position = this._parser.partAt(this._inputSelection.start)?.position;
+    return position ? (this._uncommittedValue?.[position] ?? null) : null;
   }
 
   // #endregion

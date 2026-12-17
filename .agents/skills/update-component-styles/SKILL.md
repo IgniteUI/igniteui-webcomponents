@@ -1,6 +1,9 @@
 ---
+license: MIT
 name: update-component-styles
-description: Update component styling following the SCSS to Lit CSS workflow with proper theme support
+description: "Changes the SCSS and the themes of a component in this repository, for each theme in light and dark mode. WHEN TO USE: changing the SCSS or theme files of a component, or adding or changing its CSS parts or CSS custom properties. WHEN NOT TO USE: the theme files of a new component (use create-new-component)."
+metadata:
+  internal: true
 ---
 
 # Update Component Styles
@@ -71,8 +74,18 @@ the two bases: `dark-overrides(light.$bootstrap, $theme, $base, light.$base)` (s
 - Add a new theme file to the aggregator (`themes.ts`), in cascade order. The component must
   not import a per-theme sheet directly: the publish build fails, because the sheet would
   reach the bundles of the other themes.
-- The shared sizing, scrollbar and `[hidden]` rules are in `src/styles/common/component.scss`,
-  which compiles once to `componentBase`. Do not `@use` it in a base file.
+- The shared sizing and `[hidden]` rules are in `src/styles/common/component.scss`, which
+  compiles once to `componentBase`. Do not `@use` it in a base file. A component without
+  `componentBase` that sets a host `display` takes the `[hidden]` rule alone from
+  `src/styles/common/hidden.scss`.
+- A component with `addChangeMotion` and ElementInternals puts the `instant` sheet
+  (`src/styles/common/instant.scss`) after `componentBase` or `hidden` in `static styles`.
+  The sheet turns off the transitions of the host while its `ig-instant` state shows a change
+  from code at once, so a theme file needs no rule for it.
+- The scrollbar colors come from the scrollbar sheet that the theming controller adopts. A part
+  that scrolls inherits them. To change its width, set `scrollbar-width: var(--sb-width, <width>)`
+  on the part, for example `thin`, because `scrollbar-width` does not inherit. Do not use
+  `::-webkit-scrollbar`.
 
 ### 2. Document new parts or custom properties
 
@@ -83,7 +96,7 @@ the two bases: `dark-overrides(light.$bootstrap, $theme, $base, light.$base)` (s
  */
 ```
 
-Run `npm run cem && npm run build:meta`. Parts and custom properties are public API, so also
+Run `npm run cem`. Parts and custom properties are public API, so also
 add a row to `### CSS Shadow parts` or `### CSS custom properties` in `spec.md`, add a TOC entry
 for a new section, and add a row to `## Revision history`. A visual change that adds no part or
 property does not change the spec, unless it contradicts documented behavior.
@@ -121,7 +134,7 @@ four themes in light and dark mode.
 | Change does not show              | `build:styles` did not run, or the filename is outside the glob    |
 | Change is gone after a build      | A `.css.ts` file was edited. Edit the `.scss`.                     |
 | Applies in one theme only         | It is in a theme file, not in `shared/[component].common.scss`     |
-| Part selector stopped matching    | `[part='x']` with a multi-name `partMap`                           |
+| Part selector stopped matching    | `[part='x']` with a multi-name `partMap`. Stylelint rejects it.    |
 | `var-get()` emits nothing         | The key is not in the schema                                       |
 | Dark looks like light             | The dark file is empty, or its entry is missing in `themes.ts`     |
 | Dark repeats the light values     | The dark file uses `diff()`, not `dark-overrides()`                |

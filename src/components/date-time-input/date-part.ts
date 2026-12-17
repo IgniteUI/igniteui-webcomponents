@@ -3,8 +3,13 @@
  * the time parts share one class. Only the types and the factory are exported.
  */
 
-import { daysInMonth } from '#internals/date/model.js';
-import { clamp, modulo } from '#internals/utils/math.js';
+import { daysInMonth, YEAR_RANGE } from '#internals/date/model.js';
+import {
+  clamp,
+  clampToward,
+  modulo,
+  numberInRangeInclusive,
+} from '#internals/utils/math.js';
 
 //#region Types and Enums
 
@@ -18,17 +23,8 @@ export enum DatePart {
   AmPm = 'amPm',
 }
 
-/** Types of date/time parts that can appear in a format string */
-export const DatePartType = {
-  Month: 'month',
-  Year: 'year',
-  Date: 'date',
-  Hours: 'hours',
-  Minutes: 'minutes',
-  Seconds: 'seconds',
-  AmPm: 'amPm',
-  Literal: 'literal',
-} as const;
+/** The part types of a format string: the date parts and the literals between them. */
+export const DatePartType = { ...DatePart, Literal: 'literal' } as const;
 
 export type DatePartType = (typeof DatePartType)[keyof typeof DatePartType];
 
@@ -45,15 +41,6 @@ export const TIME_PART_TYPES = new Set<DatePartType>([
   DatePartType.Minutes,
   DatePartType.Seconds,
 ]);
-
-export const DEFAULT_DATE_PARTS_SPIN_DELTAS = Object.freeze<DatePartDeltas>({
-  date: 1,
-  month: 1,
-  year: 1,
-  hours: 1,
-  minutes: 1,
-  seconds: 1,
-});
 
 /**
  * The amounts by which each date or time part is incremented or decremented on
@@ -74,7 +61,6 @@ export interface DatePartDeltas {
   seconds?: number;
 }
 
-/** Options for creating a date part */
 export interface DatePartOptions {
   /** Start position in the masked string */
   start: number;
@@ -84,13 +70,12 @@ export interface DatePartOptions {
   format: string;
 }
 /* blazorSuppress */
-/** Options for spin operations */
 export interface SpinOptions {
   /** The current date value */
   date: Date;
   /** Whether to loop values at boundaries */
   spinLoop: boolean;
-  /** For AM/PM: the current masked value to determine AM or PM */
+  /** For AM/PM: `AM` or `PM`, the side of the value. */
   amPmValue?: string;
   /** For AM/PM: the original date (for rollover prevention) */
   originalDate?: Date;
@@ -102,22 +87,14 @@ export interface SpinOptions {
  */
 export interface IDatePart {
   readonly type: DatePartType;
-  /** Start position in the masked string */
   readonly start: number;
-  /** End position in the masked string */
   readonly end: number;
   readonly format: string;
 
-  /**
-   * Validates a numeric value for this part.
-   * @param context - Optional context (year, month) for date-dependent validation
-   */
+  /** Whether `value` is valid; `context` gives the month length. */
   validate(value: number, context?: DateValidationContext): boolean;
 
-  /**
-   * Spins (increments/decrements) this part's value on the given date.
-   * @param delta - The amount to spin (positive = up, negative = down)
-   */
+  /** Spins this part of `options.date` by `delta`. */
   spin(delta: number, options: SpinOptions): void;
 
   /** Returns the formatted value of this part for `date`. */
@@ -176,6 +153,7 @@ const TIME_PART_CONFIG: Record<TimePartType, TimePartConfig> = {
 };
 
 const DATE_BOUNDS = {
+  year: YEAR_RANGE,
   month: { min: 0, max: 11 },
   date: { min: 1, max: 31 },
 } as const;
@@ -225,8 +203,12 @@ abstract class DatePartBase implements IDatePart {
     this.format = options.format;
   }
 
-  abstract validate(value: number, context?: DateValidationContext): boolean;
-  abstract spin(delta: number, options: SpinOptions): void;
+  validate(_value: number, _context?: DateValidationContext): boolean {
+    return true;
+  }
+
+  spin(_delta: number, _options: SpinOptions): void {}
+
   abstract getValue(date: Date): string;
 }
 
@@ -236,49 +218,54 @@ abstract class DatePartBase implements IDatePart {
 
 /** Year part (yyyy, yy) */
 class YearPart extends DatePartBase {
-  constructor(options: DatePartOptions) {
-    super(DatePartType.Year, options);
+  override validate(value: number): boolean {
+    // A year from code can be negative.
+    return Number.isInteger(value);
   }
 
-  validate(_value: number): boolean {
-    // Years have no upper bound.
-    return _value >= 0;
-  }
-
-  spin(delta: number, options: SpinOptions): void {
+  override spin(delta: number, options: SpinOptions): void {
     const { date } = options;
-    const maxDate = daysInMonth(date.getFullYear() + delta, date.getMonth());
+    const { min, max } = DATE_BOUNDS.year;
+    const current = date.getFullYear();
+    // Never loops.
+    const year = clampToward(current + delta, current, min, max);
+    const maxDate = daysInMonth(year, date.getMonth());
 
     // Clip to max day to avoid leap year change shifting the entire value
     if (date.getDate() > maxDate) {
       date.setDate(maxDate);
     }
 
-    date.setFullYear(date.getFullYear() + delta);
+    date.setFullYear(year);
   }
 
+  /** A year below 0 takes a `-` inside the run width. */
   getValue(date: Date): string {
     const length = this.format.length;
-    const year =
-      length === 2
-        ? date.getFullYear().toString().slice(-2)
-        : date.getFullYear();
-    return padValue(year, length);
+    const year = date.getFullYear();
+
+    if (length === 2) {
+      return padValue(year.toString().slice(-2), length);
+    }
+
+    return year < 0
+      ? `-${padValue(-year, length - 1)}`
+      : padValue(year, length);
   }
 }
 
 /** Month part (MM, M) */
 class MonthPart extends DatePartBase {
-  constructor(options: DatePartOptions) {
-    super(DatePartType.Month, options);
-  }
-
-  validate(value: number): boolean {
+  override validate(value: number): boolean {
     // Month is 0-based internally, but 1-12 in display
-    return value >= DATE_BOUNDS.month.min && value <= DATE_BOUNDS.month.max;
+    return numberInRangeInclusive(
+      value,
+      DATE_BOUNDS.month.min,
+      DATE_BOUNDS.month.max
+    );
   }
 
-  spin(delta: number, options: SpinOptions): void {
+  override spin(delta: number, options: SpinOptions): void {
     const { date, spinLoop } = options;
     const { min, max } = DATE_BOUNDS.month;
 
@@ -297,11 +284,7 @@ class MonthPart extends DatePartBase {
 
 /** Date (day of month) part (dd, d) */
 class DateOfMonthPart extends DatePartBase {
-  constructor(options: DatePartOptions) {
-    super(DatePartType.Date, options);
-  }
-
-  validate(value: number, context?: DateValidationContext): boolean {
+  override validate(value: number, context?: DateValidationContext): boolean {
     if (value < DATE_BOUNDS.date.min) {
       return false;
     }
@@ -314,7 +297,7 @@ class DateOfMonthPart extends DatePartBase {
     return value <= DATE_BOUNDS.date.max;
   }
 
-  spin(delta: number, options: SpinOptions): void {
+  override spin(delta: number, options: SpinOptions): void {
     const { date, spinLoop } = options;
     const maxDate = daysInMonth(date.getFullYear(), date.getMonth());
     const { min } = DATE_BOUNDS.date;
@@ -334,16 +317,16 @@ class DateOfMonthPart extends DatePartBase {
 class TimePart extends DatePartBase {
   private readonly _config: TimePartConfig;
 
-  constructor(type: TimePartType, options: DatePartOptions) {
+  constructor(type: DatePartType, options: DatePartOptions) {
     super(type, options);
-    this._config = TIME_PART_CONFIG[type];
+    this._config = TIME_PART_CONFIG[type as TimePartType];
   }
 
-  validate(value: number): boolean {
-    return value >= this._config.min && value <= this._config.max;
+  override validate(value: number): boolean {
+    return numberInRangeInclusive(value, this._config.min, this._config.max);
   }
 
-  spin(delta: number, options: SpinOptions): void {
+  override spin(delta: number, options: SpinOptions): void {
     const { date, spinLoop } = options;
     const { min, max, get, set } = this._config;
 
@@ -363,16 +346,7 @@ class TimePart extends DatePartBase {
 
 /** AM/PM part (tt, t) */
 class AmPmPart extends DatePartBase {
-  constructor(options: DatePartOptions) {
-    super(DatePartType.AmPm, options);
-  }
-
-  validate(_value: number): boolean {
-    // AM/PM doesn't have numeric validation
-    return true;
-  }
-
-  spin(_delta: number, options: SpinOptions): void {
+  override spin(_delta: number, options: SpinOptions): void {
     const { date, amPmValue, originalDate } = options;
 
     if (!amPmValue) return;
@@ -394,19 +368,6 @@ class AmPmPart extends DatePartBase {
 
 /** Literal part (separators like /, -, :, space, etc.) */
 class LiteralPart extends DatePartBase {
-  constructor(options: DatePartOptions) {
-    super(DatePartType.Literal, options);
-  }
-
-  validate(_value: number): boolean {
-    // Literals don't have validation
-    return true;
-  }
-
-  spin(_delta: number, _options: SpinOptions): void {
-    // Literals can't be spun
-  }
-
   getValue(_date: Date): string {
     return this.format;
   }
@@ -416,29 +377,32 @@ class LiteralPart extends DatePartBase {
 
 //#region Factory Function
 
+const PART_CLASSES: Record<
+  DatePartType,
+  new (type: DatePartType, options: DatePartOptions) => IDatePart
+> = {
+  year: YearPart,
+  month: MonthPart,
+  date: DateOfMonthPart,
+  hours: TimePart,
+  minutes: TimePart,
+  seconds: TimePart,
+  amPm: AmPmPart,
+  literal: LiteralPart,
+};
+
 /** Creates a date part of `type`. The only way to create one outside this module. */
 export function createDatePart(
   type: DatePartType,
   options: DatePartOptions
 ): IDatePart {
-  switch (type) {
-    case DatePartType.Year:
-      return new YearPart(options);
-    case DatePartType.Month:
-      return new MonthPart(options);
-    case DatePartType.Date:
-      return new DateOfMonthPart(options);
-    case DatePartType.Hours:
-    case DatePartType.Minutes:
-    case DatePartType.Seconds:
-      return new TimePart(type, options);
-    case DatePartType.AmPm:
-      return new AmPmPart(options);
-    case DatePartType.Literal:
-      return new LiteralPart(options);
-    default:
-      throw new Error(`Unknown date part type: ${type}`);
+  const PartClass = PART_CLASSES[type];
+
+  if (!PartClass) {
+    throw new Error(`Unknown date part type: ${type}`);
   }
+
+  return new PartClass(type, options);
 }
 
 //#endregion

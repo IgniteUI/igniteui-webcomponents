@@ -4,19 +4,23 @@ import {
   expect,
   fixture,
   html,
+  nextFrame,
   oneEvent,
   unsafeStatic,
 } from '@open-wc/testing';
-import { css, LitElement, html as litHtml } from 'lit';
+import { type CSSResult, css, LitElement, html as litHtml } from 'lit';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
+import { painted, sheetText } from '#internals/testing/helpers.spec.js';
+import { transitionsIn } from '#internals/testing/motion.spec.js';
+import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
 import IgcThemeProviderComponent from '../components/theme-provider/theme-provider.js';
-import { configureTheme } from './config.js';
+import { configureTheme, getTheme } from './config.js';
 import {
   addThemingController,
   type ThemingController,
 } from './theming-controller.js';
 import { CHANGE_THEME_EVENT } from './theming-event.js';
-import type { ComponentThemes, Theme, Themes } from './types.js';
+import type { ComponentThemes, Theme, Themes, ThemeVariant } from './types.js';
 
 const mockThemes: Themes = {
   light: {
@@ -75,6 +79,12 @@ const mockThemes: Themes = {
   },
 };
 
+function scrollbarSheets(variant: ThemeVariant, theme: Theme) {
+  return [scrollbars[variant][theme]]
+    .flat()
+    .map((style) => (style as CSSResult).styleSheet!);
+}
+
 type ThemedTestComponentElement = LitElement & {
   themingController: ThemingController;
   themeChangeCallCount: number;
@@ -84,6 +94,44 @@ type ThemedTestComponentElement = LitElement & {
 type ThemedTestComponentNoCallbackElement = LitElement & {
   themingController: ThemingController;
 };
+
+// Runs first: the theme context starts with the first provider of the page.
+describe('Theming Controller before the first theme provider', () => {
+  it('sends the context request of a component that connected before the provider', async () => {
+    expect(customElements.get(IgcThemeProviderComponent.tagName)).to.be
+      .undefined;
+
+    const tag = defineCE(
+      class extends LitElement {
+        public themingController = addThemingController(this, mockThemes);
+      }
+    );
+    const container = await fixture<HTMLDivElement>(html`
+      <div>
+        <igc-theme-provider theme="material" variant="dark">
+          <${unsafeStatic(tag)}></${unsafeStatic(tag)}>
+        </igc-theme-provider>
+      </div>
+    `);
+    const el = container.querySelector(
+      tag
+    ) as ThemedTestComponentNoCallbackElement;
+    const { theme, themeVariant } = getTheme();
+
+    expect([el.themingController.theme, el.themingController.variant]).to.eql([
+      theme,
+      themeVariant,
+    ]);
+
+    defineComponents(IgcThemeProviderComponent);
+    await elementUpdated(el);
+
+    expect([el.themingController.theme, el.themingController.variant]).to.eql([
+      'material',
+      'dark',
+    ]);
+  });
+});
 
 describe('Theming Controller', () => {
   let themedTag: string;
@@ -499,6 +547,8 @@ describe('Theming Controller', () => {
       setTimeout(() => configureTheme('material', 'dark'));
       await oneEvent(window, CHANGE_THEME_EVENT);
       await elementUpdated(el);
+      // The instant mark of the switch ends in a quiet frame.
+      await painted();
 
       expect(el.shadowRoot?.adoptedStyleSheets.length).to.be.greaterThan(0);
       expect(el.shadowRoot?.adoptedStyleSheets.length).to.equal(
@@ -521,14 +571,70 @@ describe('Theming Controller', () => {
       setTimeout(() => configureTheme('material', 'dark'));
       await oneEvent(window, CHANGE_THEME_EVENT);
       await elementUpdated(el);
+      // The instant mark of the switch ends in a quiet frame.
+      await painted();
 
       expect(Array.from(root.adoptedStyleSheets)).to.have.ordered.members([
         elementSheet,
+        ...scrollbarSheets('dark', 'material'),
         mockThemes.dark.shared!.styleSheet,
         mockThemes.dark.material!.styleSheet,
         foreign,
       ]);
     });
+    it('adopts copies of its style sheets in the document of another window', async () => {
+      configureTheme('bootstrap', 'light');
+
+      const tag = unsafeStatic(themedTag);
+      const el = await fixture<ThemedTestComponentElement>(
+        html`<${tag}></${tag}>`
+      );
+      const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+      const sheets = Array.from(el.shadowRoot!.adoptedStyleSheets);
+
+      iframe.contentDocument!.body.append(el);
+
+      try {
+        const moved = Array.from(el.shadowRoot!.adoptedStyleSheets);
+
+        expect(moved.map(sheetText)).to.deep.equal(sheets.map(sheetText));
+        expect(moved.some((sheet) => sheets.includes(sheet))).to.be.false;
+
+        iframe.remove();
+        setTimeout(() => configureTheme('material', 'dark'));
+        await oneEvent(window, CHANGE_THEME_EVENT);
+        expect(Array.from(el.shadowRoot!.adoptedStyleSheets)).to.deep.equal(
+          moved
+        );
+      } finally {
+        // A test element gets no release on pagehide, so it would stay
+        // connected and listening to the theme.
+        el.remove();
+      }
+    });
+
+    it('adopts its style sheets of this document again when it moves back', async () => {
+      configureTheme('bootstrap', 'light');
+
+      const tag = unsafeStatic(themedTag);
+      const el = await fixture<ThemedTestComponentElement>(
+        html`<${tag}></${tag}>`
+      );
+      const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+      const root = el.shadowRoot!;
+      const parent = el.parentElement!;
+      const sheets = Array.from(root.adoptedStyleSheets);
+
+      // The browser drops the sheets of another document on a move.
+      root.adoptedStyleSheets.push(new CSSStyleSheet());
+      iframe.contentDocument!.body.append(el);
+      parent.append(el);
+
+      expect(Array.from(root.adoptedStyleSheets)).to.have.ordered.members(
+        sheets
+      );
+    });
+
     it('adopts a constructed style sheet of the element styles as is', async () => {
       configureTheme('bootstrap', 'light');
 
@@ -553,6 +659,7 @@ describe('Theming Controller', () => {
         Array.from(el.shadowRoot!.adoptedStyleSheets)
       ).to.have.ordered.members([
         sheet,
+        ...scrollbarSheets('light', 'bootstrap'),
         mockThemes.light.shared!.styleSheet,
         mockThemes.light.bootstrap!.styleSheet,
       ]);
@@ -680,6 +787,7 @@ describe('Theming Controller', () => {
       expect(
         Array.from(el.shadowRoot!.adoptedStyleSheets)
       ).to.have.ordered.members([
+        ...scrollbarSheets('light', 'bootstrap'),
         mockThemes.light.shared!.styleSheet,
         base.styleSheet,
         override.styleSheet,
@@ -695,10 +803,15 @@ describe('Theming Controller', () => {
 
       configureTheme('bootstrap', 'dark');
       await elementUpdated(el);
+      // The instant mark of the switch ends in a quiet frame.
+      await painted();
 
       expect(
         Array.from(el.shadowRoot!.adoptedStyleSheets)
-      ).to.have.ordered.members([base.styleSheet]);
+      ).to.have.ordered.members([
+        ...scrollbarSheets('dark', 'bootstrap'),
+        base.styleSheet,
+      ]);
     });
 
     it('gives the instances of a class the same sheets', async () => {
@@ -741,5 +854,104 @@ describe('Theming Controller', () => {
         });
       }
     }
+  });
+});
+
+describe('Theming Controller theme switch', () => {
+  const colors: ComponentThemes = {
+    light: {
+      bootstrap: css`
+        div {
+          color: rgb(255, 0, 0);
+          transition: color 1s;
+        }
+      `,
+      material: css`
+        div {
+          color: rgb(0, 0, 255);
+          transition: color 1s;
+        }
+
+        div.on {
+          color: rgb(0, 128, 0);
+        }
+      `,
+    },
+    dark: {},
+  };
+  let tag: string;
+
+  before(() => {
+    defineComponents(IgcThemeProviderComponent);
+    tag = defineCE(
+      class extends LitElement {
+        constructor() {
+          super();
+          addThemingController(this, colors);
+        }
+
+        protected override render() {
+          return litHtml`<div>Text</div>`;
+        }
+      }
+    );
+  });
+
+  after(() => configureTheme('bootstrap', 'light'));
+
+  async function createSwitched(): Promise<LitElement> {
+    configureTheme('bootstrap', 'light');
+
+    const name = unsafeStatic(tag);
+    const el = await fixture<LitElement>(html`<${name}></${name}>`);
+    await nextFrame();
+
+    configureTheme('material', 'light');
+    await elementUpdated(el);
+    await nextFrame();
+    return el;
+  }
+
+  it('shows a theme switch at once', async () => {
+    const el = await createSwitched();
+    const div = el.renderRoot.querySelector('div')!;
+
+    expect(transitionsIn(el)).to.be.empty;
+    expect(getComputedStyle(div).color).to.equal('rgb(0, 0, 255)');
+  });
+
+  it('fades a later change and keeps the sheets of the theme after the switch', async () => {
+    const el = await createSwitched();
+    const div = el.renderRoot.querySelector('div')!;
+    const sheets = Array.from(el.shadowRoot!.adoptedStyleSheets);
+
+    await painted();
+    div.classList.add('on');
+
+    expect(transitionsIn(el)).to.not.be.empty;
+    expect(
+      Array.from(el.shadowRoot!.adoptedStyleSheets)
+    ).to.have.ordered.members(sheets.slice(0, -1));
+  });
+
+  it('shows a theme provider switch at once', async () => {
+    const name = unsafeStatic(tag);
+    const provider = await fixture<IgcThemeProviderComponent>(
+      html`<igc-theme-provider theme="bootstrap"
+        ><${name}></${name}
+      ></igc-theme-provider>`
+    );
+    const el = provider.firstElementChild as LitElement;
+    await painted();
+
+    provider.theme = 'material';
+    await elementUpdated(provider);
+    await elementUpdated(el);
+    await nextFrame();
+
+    expect(transitionsIn(el)).to.be.empty;
+    expect(
+      getComputedStyle(el.renderRoot.querySelector('div')!).color
+    ).to.equal('rgb(0, 0, 255)');
   });
 });

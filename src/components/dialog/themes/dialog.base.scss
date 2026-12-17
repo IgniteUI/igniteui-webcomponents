@@ -1,8 +1,7 @@
 @use 'styles/utilities' as *;
+@use 'igniteui-theming/sass/animations/easings' as *;
 
 :host {
-    --transition-duration: 350ms;
-
     display: contents;
     border-style: none;
     padding: unset;
@@ -16,16 +15,19 @@
     border-style: inherit;
     border-radius: inherit;
     min-width: inherit;
+
+    // The duration and easing of the surface fade (`fadeIn()` and `fadeOut()`).
+    @include modal-backdrop(350ms, $out-sine);
 }
 
-[part='content'] {
+[part~='content'] {
     @include type-style('body-1') {
         margin: 0;
     }
 }
 
-[part='title'],
-[part='footer'] {
+[part~='title'],
+[part~='footer'] {
     display: none;
     align-items: center;
 
@@ -34,20 +36,20 @@
     }
 }
 
-[part='footer'] {
+[part~='footer'] {
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: rem(8px);
 }
 
 [part~='titled'] {
-    [part='title'] {
+    [part~='title'] {
         display: flex;
     }
 }
 
 [part~='footed'] {
-    [part='footer'] {
+    [part~='footer'] {
         display: flex;
     }
 }
@@ -72,21 +74,7 @@ slot[name='title'] {
     display: inline-block;
 }
 
-dialog::backdrop {
+// The dialog stays modal until the exit animation of the surface ends.
+[data-closing]::backdrop {
     opacity: 0;
-}
-
-[part~='backdrop'] {
-    position: fixed;
-    inset: 0;
-    z-index: 10005;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--transition-duration) ease-out;
-}
-
-:host([open]) {
-    [part='backdrop'] {
-        opacity: 1;
-    }
 }

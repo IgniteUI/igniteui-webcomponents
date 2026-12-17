@@ -1,16 +1,19 @@
-import { ContextConsumer } from '@lit/context';
-import {
-  adoptStyles,
-  type ReactiveController,
-  type ReactiveControllerHost,
-  type ReactiveElement,
+import { ContextEvent } from '@lit/context';
+import type {
+  CSSResultOrNative,
+  ReactiveController,
+  ReactiveControllerHost,
+  ReactiveElement,
 } from 'lit';
 
+import { markInstant } from '#animations/instant.js';
+import { sheetsFor, toSheet } from '#internals/utils/element-window.js';
 import { getOrInsertComputed } from '#internals/utils/objects.js';
-import { _themeChangedEmitter, getTheme } from './config.js';
+import { all as scrollbars } from '#themes/scrollbar/themes/themes.js';
+import { _globalThemeListeners, getTheme } from './config.js';
 import { type ThemeContext, themeContext } from './context.js';
-import { CHANGED_THEME_EVENT } from './theming-event.js';
 import type {
+  ComponentStyles,
   ComponentThemes,
   Theme,
   ThemeVariant,
@@ -20,40 +23,84 @@ import type {
 type ThemeProviderSource = 'uninitialized' | 'context' | 'global';
 
 type ElementClass = typeof ReactiveElement;
+type ElementStyles = readonly CSSResultOrNative[];
 
 /**
- * The sheets that the instances of an element class adopt, keyed by the theme
- * map, the class and `variant:theme`. The instances share them, so a theme
+ * The sheets that hosts adopt, keyed by the theme map, the element styles and
+ * `variant:theme`. Lit makes the element styles once per class, so a theme
  * resolves once per class.
  */
 const resolvedSheets = new WeakMap<
   ComponentThemes,
-  WeakMap<ElementClass, Map<string, ReadonlySet<CSSStyleSheet>>>
+  WeakMap<ElementStyles, Map<string, ReadonlySet<CSSStyleSheet>>>
 >();
 
-/** Returns the element styles of `ctor` followed by the shared and the theme styles. */
+/** Set by the first theme provider. Until then, nothing can answer a request. */
+let themeContextEnabled = false;
+
+/**
+ * Called by a theme provider. The first call also sends the context request
+ * of the components that connected before the provider.
+ */
+export function enableThemeContext(): void {
+  if (themeContextEnabled) {
+    return;
+  }
+
+  themeContextEnabled = true;
+
+  // After the provider connects and listens.
+  queueMicrotask(() => {
+    for (const listener of Array.from(_globalThemeListeners)) {
+      listener.requestThemeContext();
+    }
+  });
+}
+
+/** The sheets of a controller that has adopted nothing yet. */
+const NO_SHEETS: ReadonlySet<CSSStyleSheet> = new Set();
+
+/** Whether `adopted` starts with `sheets`, in their order. */
+function adoptsFirst(
+  adopted: readonly CSSStyleSheet[],
+  sheets: ReadonlySet<CSSStyleSheet>
+): boolean {
+  let index = 0;
+
+  for (const sheet of sheets) {
+    if (adopted[index++] !== sheet) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/** Returns the element styles, then the scrollbar, shared and theme styles. */
 function resolveSheets(
-  ctor: ElementClass,
+  elementStyles: ElementStyles,
   themes: ComponentThemes,
   theme: Theme,
   variant: ThemeVariant
 ): ReadonlySet<CSSStyleSheet> {
-  const perClass = getOrInsertComputed(
+  const perStyles = getOrInsertComputed(
     resolvedSheets,
     themes,
     () => new WeakMap()
   );
-  const perTheme = getOrInsertComputed(perClass, ctor, () => new Map());
+  const perTheme = getOrInsertComputed(
+    perStyles,
+    elementStyles,
+    () => new Map()
+  );
 
   return getOrInsertComputed(perTheme, `${variant}:${theme}`, () => {
     const { shared, [theme]: themed } = themes[variant];
 
     return new Set(
-      [...ctor.elementStyles, ...[shared, themed].flat()]
+      [...elementStyles, ...[scrollbars[variant][theme], shared, themed].flat()]
         .filter((style) => style !== undefined)
-        .map((style) =>
-          style instanceof CSSStyleSheet ? style : style.styleSheet!
-        )
+        .map((style) => toSheet(style)!)
     );
   });
 }
@@ -67,11 +114,11 @@ function resolveSheets(
  * 2. **Global** - the application-wide theme set via `configureTheme()`.
  *
  * When a context provider is present, the controller subscribes to its updates
- * and stops listening to global theme change events. When the host element is
+ * and stops following the global theme. When the host element is
  * disconnected and reconnected outside a provider, it automatically falls back
  * to the global theme.
  *
- * Theme styles are applied directly to the host's shadow root via `adoptStyles`
+ * Theme styles are applied directly to the host's shadow root
  * every time the active theme or variant changes. The controller replaces only
  * its own sheets and keeps the sheets that other code adopted, after its own.
  */
@@ -90,7 +137,19 @@ class ThemingController implements ReactiveController {
   private _observed = false;
 
   /** The element and theme sheets that this controller adopted last. */
-  private _sheets: ReadonlySet<CSSStyleSheet> = new Set();
+  private _sheets = NO_SHEETS;
+
+  /** The styles that the host uses in place of its own, if any. */
+  private _replacement?: ComponentStyles;
+
+  /** Ends the subscription to the theme provider that answered last. */
+  private _unsubscribe?: () => void;
+
+  /** The context callback. A stable function, as a provider dedupes by it. */
+  private _contextCallback?: (
+    value: ThemeContext,
+    unsubscribe?: () => void
+  ) => void;
 
   //#endregion
 
@@ -119,18 +178,6 @@ class ThemingController implements ReactiveController {
     this._themes = themes;
     this._options = config;
 
-    // Registered before this controller, so a connected provider answers its
-    // context request before `hostConnected` below falls back to the global theme.
-    new ContextConsumer(this._host, {
-      context: themeContext,
-      callback: (value) => {
-        if (value) {
-          this._applyContextTheme(value);
-        }
-      },
-      subscribe: true,
-    });
-
     this._host.addController(this);
   }
 
@@ -138,15 +185,22 @@ class ThemingController implements ReactiveController {
 
   /** @internal */
   public hostConnected(): void {
+    // A connected provider answers at once, before the global fallback below.
+    if (themeContextEnabled) {
+      this.requestThemeContext();
+    }
+
     if (this._themeSource === 'uninitialized') {
-      _themeChangedEmitter.addEventListener(CHANGED_THEME_EVENT, this);
+      _globalThemeListeners.add(this);
       this._applyGlobalTheme();
     }
   }
 
   /** @internal */
   public hostDisconnected(): void {
-    _themeChangedEmitter.removeEventListener(CHANGED_THEME_EVENT, this);
+    this._unsubscribe?.();
+    this._unsubscribe = undefined;
+    _globalThemeListeners.delete(this);
 
     // Re-resolve the theme source on reconnect, which may be in another part of the tree.
     this._themeSource = 'uninitialized';
@@ -154,12 +208,55 @@ class ThemingController implements ReactiveController {
 
   //#endregion
 
-  //#region Event handling
+  //#region Global theme
 
   /** @internal */
-  public handleEvent(): void {
+  public requestThemeContext(): void {
+    this._contextCallback ??= (value, unsubscribe) => {
+      // Another answer means another provider.
+      if (this._unsubscribe !== unsubscribe) {
+        this._unsubscribe?.();
+        this._unsubscribe = unsubscribe;
+      }
+      if (value) {
+        this._applyContextTheme(value);
+      }
+    };
+
+    this._host.dispatchEvent(
+      new ContextEvent(themeContext, this._host, this._contextCallback, true)
+    );
+  }
+
+  /** @internal */
+  public globalThemeChanged(): void {
     if (this._themeSource === 'global') {
       this._applyGlobalTheme();
+    }
+  }
+
+  //#endregion
+
+  //#region Style replacement
+
+  /**
+   * Adopts `styles` in place of the element styles and the themes of the host,
+   * or the own styles again without an argument. A swap after the first render
+   * shows at once, as a theme switch does.
+   */
+  public useStyles(styles?: ComponentStyles): void {
+    if (styles === this._replacement) {
+      return;
+    }
+
+    this._replacement = styles;
+
+    if (this._sheets !== NO_SHEETS) {
+      this._adoptStyles();
+
+      if (this._host.hasUpdated) {
+        markInstant(this._host);
+      }
     }
   }
 
@@ -168,7 +265,7 @@ class ThemingController implements ReactiveController {
   //#region Internal methods
 
   private _applyContextTheme({ theme, variant }: ThemeContext): void {
-    _themeChangedEmitter.removeEventListener(CHANGED_THEME_EVENT, this);
+    _globalThemeListeners.delete(this);
     this._themeSource = 'context';
     this._applyTheme(theme, variant);
   }
@@ -181,10 +278,24 @@ class ThemingController implements ReactiveController {
   }
 
   private _applyTheme(theme: Theme, variant: ThemeVariant): void {
+    const first = this._sheets === NO_SHEETS;
+    const changed = first || theme !== this._theme || variant !== this._variant;
+
     this._theme = theme;
     this._variant = variant;
-
     this._adoptStyles();
+
+    // A reconnect in the same theme changes nothing that the host renders.
+    if (!changed) {
+      return;
+    }
+
+    // A theme switch shows at once; the first styles have nothing to
+    // transition from.
+    if (!first) {
+      markInstant(this._host.shadowRoot!);
+    }
+
     this._options?.themeChange?.call(this._host, this._theme);
 
     // A host that never reads the theme renders the same output for every theme.
@@ -195,19 +306,35 @@ class ThemingController implements ReactiveController {
 
   private _adoptStyles(): void {
     const root = this._host.shadowRoot!;
-    const sheets = resolveSheets(
-      this._host.constructor as ElementClass,
-      this._themes,
+    const resolved = resolveSheets(
+      this._replacement?.styles ??
+        (this._host.constructor as ElementClass).elementStyles,
+      this._replacement?.themes ?? this._themes,
       this._theme,
       this._variant
     );
+
+    // Copies in another window; nothing in a document without a window.
+    const sheets = sheetsFor(resolved, root.ownerDocument);
+
+    if (!sheets) {
+      return;
+    }
+
+    // Adopted already; the check still repairs a root whose sheets were replaced.
+    if (
+      sheets === this._sheets &&
+      adoptsFirst(root.adoptedStyleSheets, sheets)
+    ) {
+      return;
+    }
 
     // The sheets that other code adopted, such as a virtual scroll or a highlight.
     const foreign = root.adoptedStyleSheets.filter(
       (sheet) => !(sheets.has(sheet) || this._sheets.has(sheet))
     );
 
-    adoptStyles(root, [...sheets, ...foreign]);
+    root.adoptedStyleSheets = [...sheets, ...foreign];
     this._sheets = sheets;
   }
 

@@ -9,11 +9,24 @@ import {
   arrowUp,
 } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  parseServerRendered,
+  waitForHydration,
+} from '#internals/testing/first-render.spec.js';
+import {
+  allowMotion,
+  finishAnimationsFor,
+  isFocused,
+  isUnderPageLayer,
+  painted,
+} from '#internals/testing/helpers.spec.js';
+import { runHiddenAncestorTests } from '#internals/testing/hidden-ancestor.spec.js';
+import { transitionsIn, withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
+import { runValueStateMotionTests } from '#internals/testing/value-state.spec.js';
 import IgcButtonGroupComponent from './button-group.js';
 import IgcToggleButtonComponent from './toggle-button.js';
 
@@ -36,7 +49,7 @@ describe('Button Group', () => {
   let buttonGroup: IgcButtonGroupComponent;
   let buttons: IgcToggleButtonComponent[];
 
-  describe('', () => {
+  describe('With three buttons', () => {
     beforeEach(async () => {
       buttonGroup = await createButtonGroupComponent();
       buttons = getButtons(buttonGroup);
@@ -46,6 +59,15 @@ describe('Button Group', () => {
       it('passes the a11y audit', async () => {
         await expect(buttonGroup).to.be.accessible();
         await expect(buttonGroup).shadowDom.to.be.accessible();
+      });
+
+      it('paints a selected button under an earlier page layer', async () => {
+        buttons[1].selected = true;
+        await elementUpdated(buttons[1]);
+        // The toggle transitions its z-index.
+        finishAnimationsFor(buttons[1].shadowRoot!);
+
+        expect(isUnderPageLayer(buttonGroup, buttons[1])).to.be.true;
       });
 
       it('should initialize a button group with toggle buttons', () => {
@@ -77,7 +99,7 @@ describe('Button Group', () => {
       });
     });
 
-    describe('Properties` Tests', () => {
+    describe('Properties Tests', () => {
       it('sets `selection` property successfully', async () => {
         buttonGroup.selection = 'multiple';
         await elementUpdated(buttonGroup);
@@ -931,6 +953,27 @@ describe('Button Group', () => {
 
       expect(group.selectedItems).to.have.same.members(['left']);
     });
+
+    it('keeps the selection, the value and the tab stop after a hydration', async () => {
+      const group = parseServerRendered(
+        IgcButtonGroupComponent.tagName,
+        `<igc-toggle-button value="left" selected>Left</igc-toggle-button>
+        <igc-toggle-button value="center" selected>Center</igc-toggle-button>
+        <igc-toggle-button value="right">Right</igc-toggle-button>`
+      );
+      const items = getButtons(group);
+
+      await waitForHydration(group);
+      for (const button of items) {
+        await elementUpdated(button);
+      }
+
+      // A single selection keeps the last selected button.
+      expect(group.value).to.eql(['center']);
+      expect(items.filter((button) => !button.hasAttribute('tabindex'))).to.eql(
+        [items[1]]
+      );
+    });
   });
 
   describe('Disabled state', () => {
@@ -1194,6 +1237,24 @@ describe('Button Group', () => {
         await elementUpdated(second);
 
         expect(second).not.to.have.attribute('tabindex');
+      });
+
+      it('keeps the tab order the author gave a button in the multiple mode', async () => {
+        await setup(html`
+          <igc-button-group>
+            <igc-toggle-button value="left">Left</igc-toggle-button>
+            <igc-toggle-button value="center" tabindex="-1"
+              >Center</igc-toggle-button
+            >
+            <igc-toggle-button value="right">Right</igc-toggle-button>
+          </igc-button-group>
+        `);
+
+        group.selection = 'multiple';
+        await elementUpdated(group);
+
+        expect(getTabStops()).to.eql([items[0], items[2]]);
+        expect(items[1]).to.have.attribute('tabindex', '-1');
       });
 
       it('keeps the tab order the author gave a button that leaves the group', async () => {
@@ -1525,4 +1586,55 @@ describe('Button Group', () => {
       }`
     );
   }
+
+  runHiddenAncestorTests(html`
+    <igc-button-group>
+      <igc-toggle-button value="left">Left</igc-toggle-button>
+      <igc-toggle-button value="right" selected>Right</igc-toggle-button>
+    </igc-button-group>
+  `);
+
+  runValueStateMotionTests<IgcButtonGroupComponent>({
+    template: html`
+      <igc-button-group>
+        <igc-toggle-button value="left">Left</igc-toggle-button>
+      </igc-button-group>
+    `,
+    changedTemplate: html`
+      <igc-button-group>
+        <igc-toggle-button value="left" selected>Left</igc-toggle-button>
+      </igc-button-group>
+    `,
+    changeFromCode: (group) => {
+      group.selectedItems = ['left'];
+    },
+    changeByUser: (group) =>
+      simulateClick(group.querySelector('igc-toggle-button')!),
+  });
+
+  describe('Value state motion in single selection', () => {
+    allowMotion();
+
+    it('animates the button that the group deselects for a click', async () => {
+      await withTheme('material', async () => {
+        const group = await fixture<IgcButtonGroupComponent>(html`
+          <igc-button-group selection="single">
+            <igc-toggle-button value="left" selected>Left</igc-toggle-button>
+            <igc-toggle-button value="right">Right</igc-toggle-button>
+          </igc-button-group>
+        `);
+        const [left, right] = group.querySelectorAll(
+          IgcToggleButtonComponent.tagName
+        );
+        await painted();
+
+        simulateClick(right);
+        await painted();
+
+        expect(left.selected).to.be.false;
+        expect(transitionsIn(left)).to.not.be.empty;
+        expect(transitionsIn(right)).to.not.be.empty;
+      });
+    });
+  });
 });

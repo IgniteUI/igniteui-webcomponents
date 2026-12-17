@@ -5,13 +5,26 @@
     align-items: center;
     position: relative;
     gap: rem(16px);
-    transition: background .15s ease-out;
+
+    @include with-motion() {
+        transition: background .15s ease-out;
+    }
+
     padding-inline: pad-inline(rem(4px), rem(8px), rem(16px));
     padding-block: pad-block(rem(2px), rem(4px), rem(8px));
+
+    // An item far from the view skips its rendering. The placeholder is about
+    // an item with a title and a subtitle; a rendered item keeps its real size.
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto sizable(rem(46px), rem(50px), rem(56px));
 
     ::slotted(igc-avatar) {
         --ig-size: 1;
     }
+}
+
+[data-cell] {
+    display: contents;
 }
 
 ::slotted(*) {
@@ -24,35 +37,35 @@
     opacity: inherit;
 }
 
-[part='content'] {
+[part~='content'] {
     flex-grow: 1;
 }
 
-[part='header'] {
+[part~='header'] {
     display: flex;
     flex-direction: column;
     gap: rem(2px);
 }
 
-[part='start'],
-[part='end'] {
+[part~='start'],
+[part~='end'] {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: rem(8px);
 }
 
-[part='start'] {
+[part~='start'] {
     ::slotted(*) {
         display: flex;
     }
 }
 
-[part='title'] {
+[part~='title'] {
     @include type-style('subtitle-1');
 }
 
-[part='subtitle'] {
+[part~='subtitle'] {
     @include type-style('body-2');
 }
 

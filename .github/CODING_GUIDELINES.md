@@ -21,7 +21,74 @@
 8. Prefix internal API (properties, methods, getters, setters) with `_`.
 9. Use `readonly` for properties that are not reassigned.
 10. Give functions and methods explicit return types, unless the type is obvious or adds noise.
+    A public getter of a component always has one, and so does a public field whose initializer
+    is an imported constant: without it the manifest has no type, and `npm run check` fails.
+    For the same reason, a parameter of a public method with a default value has a type:
+    `stepUp(n: number = 1)`.
 11. Do not use native private fields (`#field`). Use TypeScript `private` with a `_` prefix.
+
+## Browser Support
+
+The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The `browserslist`
+entry in `package.json` holds the same list.
+
+1. A platform feature that all these versions have needs no feature detection and no fallback. Check each feature
+   in the MDN browser compatibility data. Safari adds features in minor versions, so check against the first
+   release of the older major version (for example 26.0, not 26.2).
+2. Any other feature needs feature detection and a fallback that keeps the component usable.
+3. When a fallback becomes redundant, remove it together with its tests.
+
+## Element window
+
+An application can move a library element into the document of another same-origin window, such as an iframe or a
+popout from `window.open()`, and back. The **library window** loads the library and defines its elements. The
+**element window** is the window of the document that holds an element now.
+
+Code that depends on a window uses the element window at the time of the call, never the library window:
+
+| Need                                                       | Use                                                                                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| The window or the document of a node                        | `windowOf(node)` and `documentOf(node)` from `#internals/utils/element-window.js`                             |
+| A timeout, an interval or a frame callback                  | `startTimeout`, `startInterval`, `requestFrame`, `createTimer(callback, delay, node)` or `createFrame(callback, node)` from `#internals/timing.js`. A timer whose window goes away first moves to the window of its node |
+| A listener on the element window or its document            | `createMovableListener(events, listener)` from `#internals/utils/events.js`, which follows a move              |
+| A setup that a module runs once in each document            | `onceForDocument(doc, key, setup)`                                                                             |
+| State that a module keeps for each document                 | A `WeakMap` keyed by `Document`, or `createDocumentStore(create)` when the value needs the window. Never key by window: an iframe keeps its window when it navigates |
+| A constructed sheet in a document or a shadow root          | `adoptStylesOnce(root, styles)`, or `sheetFor(styles, doc)`                                           |
+| A type check of a node or an event                          | `isElement`, `isText`, `isHTMLElement(node, 'input')`, `isShadowRoot` from `#internals/utils/dom.js`, or a member check |
+| `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `CSS.highlights`, `navigator`, `ClipboardItem`, `EyeDropper` | The constructor or the member of `windowOf(node)`                                                     |
+| A text write to the clipboard                               | `writeClipboardText(node, text)` from `#internals/utils/element-window.js`                                    |
+
+`registerComponent()` handles the shadow root styles of every component, through `supportElementWindows()`. The
+first render root in another window and each move adopt copies of the sheets, and a window that goes away runs the
+disconnect path of its elements. Chromium and WebKit also remove the event listeners of those nodes, so the README asks
+the application to move an element out before its window closes, or in its `pagehide`. The browser runs the
+disconnect of a move after the adoption, so read the document of a disconnect from a field that the connect set, not
+from `ownerDocument`.
+
+The lint rules `no-restricted-globals` and `no-restricted-properties` reject the globals of the library window in
+`src`. Some code must use the library window. Mark each such line with
+`// oxlint-disable-next-line <rule> -- <reason>`, or with a comment where the rules do not see it, such as
+`globalThis` as an argument:
+
+- Create a library element in the library `document`, or with `document.importNode()`, and then move it. Only the
+  library window defines the library elements, so the element of a `cloneNode()` or a `createElement()` in another
+  document is not upgraded.
+- The global theme: `configureTheme()` and `getTheme()`. All windows have one theme, and the application loads the
+  theme CSS into each element window.
+- An event or a value that the library makes keeps the realm of the library window, because the application code
+  that listens to it runs there.
+- A pure function or a feature test, such as `CSS.supports()` or `CSS.escape()`.
+- The timer that frees a resource of the library window, such as the `URL.revokeObjectURL()` of a URL that
+  `URL.createObjectURL()` made there. A timer of the element window stops when that window closes.
+
+Reasons: one rule replaces a patch at each site. A hidden opener tab slows its timers and pauses its frames, so an
+element in a popout uses the timers of its own window. An API that needs the focus or the user activation of its
+window, such as a clipboard write or the eye dropper, fails in the opener of a popout: Chromium refuses a clipboard
+write from the opener, which has no focus. The ghost of a drag or a resize goes into the document of its target, so
+it shares the coordinates of the pointer in a scaled or nested iframe and in a popout.
+
+In a spec, `frameFixture()` and `openPopout()` from `#internals/testing/helpers.spec.js` give a window to move a
+fixture into.
 
 ## Project Structure
 
@@ -29,7 +96,7 @@
 src/
 ├── animations/  # Animation players and presets            → #animations/*
 ├── components/  # One directory per component, each with its own spec.md
-├── extras/      # Opt-in add-ons, published as `igniteui-webcomponents/extras`
+├── extras/      # Opt-in add-ons, one directory each with a README.md, published under `igniteui-webcomponents/extras`
 ├── internals/   # Shared building blocks, never public API  → #internals/*
 ├── styles/      # Global SCSS: utilities, mixins, themes
 ├── theming/     # Theming controller and types             → #theming/*
@@ -44,18 +111,18 @@ src/
 | `controllers/`     | Reactive controllers. See [Controllers](#controllers).                                              |
 | `date/`            | The `CalendarDay` model, date comparison and conversion helpers                                     |
 | `decorators/`      | `coercedProperty`, `shadowOptions`, the Blazor markers                                              |
-| `definitions/`     | `registerComponent`, `defineComponents`, `defineAllComponents`                                      |
+| `definitions/`     | `registerComponent`, `supportElementWindows`, `defineComponents`, `defineAllComponents`              |
 | `directives/`      | The `resizable()` and `draggable()` pointer directives                                              |
 | `i18n/`            | The localization controller and the deprecated EN resource shapes                                   |
 | `mixins/`          | `EventEmitterMixin`, `I18nMixin`, `HostAriaMixin`, the form-associated mixins, mask behavior        |
 | `templates/`       | Shared render fragments: `input-shell`, `masked-input`, `toggle-shell`, `slotted-icon`              |
 | `testing/`         | Test helpers and shared suites. They are `*.spec.ts` files, and production code never imports them. |
-| `utils/`           | Helpers split by domain: `arrays`, `dom`, `events`, `lit`, `math`, `objects`, `strings`, `types`    |
+| `utils/`           | Helpers split by domain: `arrays`, `dom`, `element-window`, `events`, `lit`, `math`, `objects`, `strings`, `tab-index`, `types` |
 | `abort-handler.ts` | `createAbortHandle`, a resettable `AbortController`                                                 |
 | `context.ts`       | The Lit context keys that components share                                                          |
 | `mask-history.ts`  | `createMaskHistory`, the undo and redo history of the mask editors                                  |
 | `part-map.ts`      | The `partMap` directive                                                                             |
-| `timing.ts`        | `createTimer`, a restartable timeout                                                                |
+| `timing.ts`        | `createTimer` and `createFrame` (restartable), and the timers and frames of the element window      |
 | `validators.ts`    | The shared constraint validators                                                                    |
 
 `src/index.ts` re-exports only a few approved symbols from `src/internals`:
@@ -184,9 +251,14 @@ declare global {
 - React to property changes in the lifecycle:
   - `willUpdate()` computes derived state before render.
   - `update()` runs side effects that need the DOM. Call `super.update()`.
-  - `@coercedProperty` coerces a value or runs a side effect on each set. See
+  - `@coercedProperty` coerces a value or runs a side effect on a change. See
     [Properties and Attributes](#properties-and-attributes).
   - Guard each branch with `changedProperties.has()`.
+  - Override `requestUpdate()` only when a reaction cannot wait for the next update, also for
+    a property of a base class. Lit calls it from the setter with the name and the old value.
+    Call `super.requestUpdate()` first, and compare the value with the old value. The form
+    mixin writes the `name` attribute there and submits the form value again. The radio
+    moves to the group of a new `name`.
 - Export a new component from `src/index.ts`, in alphabetical order:
 
   ```ts
@@ -258,30 +330,38 @@ Before you write lifecycle code, look for a controller that already does it:
 | `addKeybindings`                                              | `#internals/controllers/key-bindings.js`    | Keyboard interaction. The key constants are in `keys.js`.      |
 | `addRovingFocusController`                                    | `#internals/controllers/roving-focus.js`    | Arrow-key focus movement between items (roving tab index)      |
 | `addAriaTarget` / `addAriaProjector` / `ariaBindings` / `hostAria` | `#internals/controllers/aria-projection.js` | Projecting composite ARIA across shadow roots, and forwarding the host name and description |
-| `addToggleController`                                         | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts         |
-| `addHostListeners`                                            | `#internals/controllers/host-listeners.js`  | Listeners that exist while the host is connected               |
-| `addCommandController`                                        | `#internals/controllers/command.js`         | The Invoker Commands API (`command` / `commandfor`)            |
+| `addToggleController` / `@toggleState`                        | `#internals/controllers/toggle.js`          | The open/close sequence and events of toggleable hosts; the decorator reports `open` writes |
+| `addToggleCommands`                                           | `#internals/controllers/command.js`         | The `--show`, `--hide` and `--toggle` invoker commands         |
 | `addIdRefResolver`                                            | `#internals/controllers/id-resolver.js`     | Resolving IDREF attributes to elements                         |
 | `addRootClickController`                                      | `#internals/controllers/root-click.js`      | Closing overlays on an outside click                           |
+| `addListboxPopup`                                             | `#internals/controllers/listbox-popup.js`   | The keys, clicks and selection of a single selection list in a popup, such as the select and the dropdown |
 | `createMutationController` / `addResizeObserverController`    | `#internals/controllers/*-observer.js`      | Observing DOM mutations and size changes                       |
 | `addGesturesController`                                       | `#internals/controllers/gestures.js`        | Swipe gestures                                                 |
+| `addHiddenUntilFoundController`                               | `#internals/controllers/hidden-until-found.js` | Collapsed content with `hidden="until-found"`, so that find-in-page and a link to its content open the host |
 | `addKeyboardFocusRing`                                        | `#internals/controllers/focus-ring.js`      | Focus styles for keyboard focus only                           |
 | `addFullscreenController`                                     | `#internals/controllers/fullscreen.js`      | Fullscreen state                                               |
 | `addAdoptedStylesController`                                  | `#internals/controllers/adopt-styles.js`    | Adopting document styles into a shadow root                    |
 | `addContextProvider` / `addAsyncContextConsumer`              | `#internals/controllers/context-provider.js`, `async-consumer.js` | Sharing state between a parent and its children through Lit context |
 | `createGroupRegistry`                                         | `#internals/controllers/group.js`           | Grouping peers by key, such as radios by `name`                |
 | `addI18nController`                                           | `#internals/i18n/i18n-controller.js`        | Localized resource strings                                     |
+| `addChangeMotion` / `addFieldChangeMotion`                    | `#animations/change-motion.js`              | Animating only a user change of the value state; a change from code, a setting or the first render shows at once. A host with ElementInternals lists the `instant` sheet (`styles/common/instant.css.js`) in `static styles` |
+| `markUserChange` / `isUserChange`                             | `#internals/user-change.js`                 | Marking the update that a user action causes                   |
+| `addCopyStatus`                                               | `#internals/controllers/copy-status.js`     | The copy result of a copy button: the latest one shows for one second and is announced after a short gap |
 
 For pointer resizing and dragging, use the `resizable()` and `draggable()` directives from
 `#internals/directives/`.
 
-Store a controller in a `readonly` field that is initialized inline. The exceptions are
-`addThemingController` and `addKeybindings`, which you call in the constructor:
+Store a controller in a `readonly` field that is initialized inline. Call these controllers in the
+constructor instead: `addThemingController`, `addKeybindings`, and a controller that the component
+never reads after it adds it, such as `addAriaProjector` or the combo navigation. TypeScript rejects
+a private field that is never read. A component that reads one of them later, such as `igc-button`,
+which calls `useStyles()` on its theming controller, stores it in a field.
+
+A controller in a field:
 
 ```ts
 private readonly _slots = addSlotController(this, {
   slots: setSlots('prefix', 'suffix'),
-  onChange: this._handleSlotChange,
 });
 ```
 
@@ -289,17 +369,36 @@ private readonly _slots = addSlotController(this, {
 
 - Use slots for content composition and document each one with `@slot`. The default slot holds
   the main content. Named slots (`prefix`, `suffix`, `header`) have one purpose each.
-- Use `addSlotController` to react to slot changes. Query the default slot with the
-  `DefaultSlot` key (`'[default]'`):
+- Use `addSlotController` to query slotted content and to react to slot changes. Query the
+  default slot with the `DefaultSlot` key (`'[default]'`). When the template depends on slotted
+  content, query from `render()`, not from an `onChange` handler that stores state:
 
   ```ts
-  private _handleSlotChange(): void {
-    this._hasPrefix = this._slots.hasAssignedElements('prefix');
-    this._hasIcon = this._slots.hasAssignedElements('[default]', {
+  protected override render() {
+    const hasPrefix = this._slots.hasAssignedElements('prefix');
+    const hasIcon = this._slots.hasAssignedElements('[default]', {
       selector: 'igc-icon',
     });
+    // ...
   }
   ```
+
+  Queries from `render()` see the slotted content in the first render too. A query that runs
+  before it, such as from a setter, the first `willUpdate()` or an earlier controller, reports
+  no content. In the first render, a query also reports content for a slot that the template
+  does not render, and a flattened query does not return fallback content.
+
+  A handler that keeps state, such as a list of child components, needs no option. The controller
+  calls `onChange` once for each observed slot, in `slots` order, before the first render and after
+  `willUpdate()`. Without `slots`, it makes one call, for the default slot. The queries of these
+  calls see the slotted content. After a hydration, these calls run when the hydration ends. A
+  controller without `onChange` makes no such calls.
+
+  The first `willUpdate()` runs before these calls, so derive state from their results in the
+  handler or in `update()`. A handler whose `firstUpdated()` does the first sync returns while
+  `!this.hasUpdated`. When `render()` queries no slot and the handler writes the state that
+  `render()` reads, set `requestUpdate: false`. Do not keep slot state from a template `slotchange`
+  listener: it never runs after a hydration.
 
 ## Shadow DOM and CSS Parts
 
@@ -322,8 +421,12 @@ private readonly _slots = addSlotController(this, {
   }
   ```
 
-- In SCSS, match parts with `[part~='base']`, not `[part='base']`. `partMap` emits a
-  space-separated list, and an exact-match selector stops matching when a second name is added.
+- Match parts with `[part~='base']`, not `[part='base']`, in SCSS and in a TypeScript selector
+  such as `@query`. `partMap` emits a space-separated list, and an exact-match selector stops
+  matching when a second name is added. Stylelint rejects `[part='…']`, and oxlint does too
+  in `src`, outside the specs. To match a part with two names at the specificity of one, write
+  `[part~='base']:where([part~='focused'])`. To skip a part that has another name too, write
+  `[part~='dot']:where(:not([part~='active']))`.
 - To delegate focus to an inner element, use `@shadowOptions`:
 
   ```ts
@@ -376,8 +479,24 @@ themes/
   ```
 
 - `src/styles/common/component.scss` holds the rules that every component shares: sizing,
-  `box-sizing`, scrollbars and `[hidden]`. It compiles once, to `componentBase`. Put
-  `componentBase` first in `static styles`. Do not `@use` this file in a base file.
+  `box-sizing` and `[hidden]`. It compiles once, to `componentBase`. Put
+  `componentBase` first in `static styles`. Do not `@use` this file in a base file. A
+  component without `componentBase` that sets a host `display` puts the `[hidden]` rule
+  alone, from `src/styles/common/hidden.css.js`, first in `static styles`.
+- `src/styles/common/instant.scss` compiles to the `instant` sheet: the rule that turns off
+  the transitions of a host with the `ig-instant` state. A component with `addChangeMotion`
+  and ElementInternals puts it after `componentBase` (or `hidden`) in `static styles`. The
+  "Library hosts" spec in `src/animations/change-motion.spec.ts` fails for a host that
+  misses it.
+- The theming controller adopts the scrollbar sheet of the theme
+  (`src/components/scrollbar/themes/themes.ts`) after the element styles of every themed
+  component. It sets `--sb-thumb-bg-color` and `--sb-track-bg-color` from `scrollbar-theme()` on
+  `:host` and applies them with `scrollbar-color` and `scrollbar-width`. `scrollbar-color`
+  inherits, so the parts take the colors of the host. `scrollbar-width` does not, so a part that
+  scrolls and needs another width sets `scrollbar-width: var(--sb-width, <width>)` itself. Do not
+  use `::-webkit-scrollbar`. `components/scrollbar/` is the one theme folder with no component:
+  `#themes` and the single-theme build look only under `src/components`. Its aggregator has no
+  `shared` sheet and no `_themes.scss`.
 - Theme values come from the `igniteui-theming` schemas. `_themes.scss` digests them, and
   `var-get()` reads them. `light/[component].shared.scss` emits the full `$base` variable set.
   A light theme file emits only `diff($base, $theme)`. In dark mode, the component adopts the
@@ -422,10 +541,10 @@ themes/
 
   ```ts
   // ✅ DO
-  import { all } from '#themes/button/themes/button/themes.js';
+  import { all } from '#themes/badge/themes/themes.js';
 
   // ❌ DON'T
-  import { all } from './themes/button/themes.js';
+  import { all } from './themes/themes.js';
   ```
 
   A component imports its base and `shared/*.common` styles directly, and every per-theme
@@ -450,8 +569,9 @@ WCAG 2.1 Level AA.
   this._internals.setARIA({ ariaExpanded: `${this.open}` });
   ```
 
-- If tooling that reads only content attributes (such as axe) must see the role, set
-  `reflectRole: true`. Do not write `this.role = '…'`. The controller writes the role
+- If tooling that reads only content attributes must see the role, set `reflectRole: true`.
+  axe in an application is such a tool. The specs and Storybook let axe read the internals
+  through `src/internals/testing/axe-internals.spec.ts`. Do not write `this.role = '…'`. The controller writes the role
   attribute on connect and on each `setARIA()` role change. It does not override a `role`
   attribute that the author sets.
 - To reach the internals of another component (composite hosts, specs), use `internalsOf()`.
@@ -565,9 +685,6 @@ Testing cross-root ARIA:
   For other components, use `runHostAriaTests` from `src/internals/testing/host-aria.spec.ts`.
 - Check reflected relations by identity (`input.ariaControlsElements[0] === list`), not by
   the attribute. Reflection clears the attribute.
-- For the same reason, axe reports `aria-required-attr` for `aria-controls` on
-  `role="combobox"` editors. Suppress only that rule with `axeReflectedRelationsOptions` from
-  `#internals/testing/helpers.spec.js`, next to a test that checks the real relation.
 
 ## Testing
 
@@ -603,17 +720,50 @@ Each component has tests in `[component].spec.ts`. They cover:
 
 - After a programmatic change, `await elementUpdated(element)` before you assert.
 - Test the light DOM and the shadow DOM (`expect(el).dom…`, `expect(el).shadowDom…`).
-- Use the shared helpers in `#internals/testing/`:
+- Use the shared helpers in `#internals/testing/`. Each module there has a row in one of these
+  tables, and `npm run check` fails when a module has none.
 
-  | Module                     | Provides                                                                       |
-  | -------------------------- | ------------------------------------------------------------------------------ |
-  | `simulate.spec.js`         | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, … |
-  | `form-testbed.spec.js`     | `createFormAssociatedTestBed` and the shared label and ARIA projection suites  |
-  | `validity-helpers.spec.js` | Validity assertions and `runValidationContainerTests`. Await it.               |
-  | `invoker-commands.spec.js` | `runInvokerCommandsTests`                                                      |
-  | `helpers.spec.js`          | Animation, focus, scroll and style helpers, and `axeReflectedRelationsOptions` |
-  | `fast-check-setup.spec.js` | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`      |
-  | `date-arbitraries.spec.js` | Date arbitraries, wall clocks and `assumeWallClock` for date properties        |
+  Shared suites and helpers, for any component:
+
+  | Module                        | Provides                                                                                                          |
+  | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+  | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                                    |
+  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout` and `axeHiddenLabelOptions`              |
+  | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                                   |
+  | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites                    |
+  | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                                  |
+  | `host-aria.spec.js`           | `runHostAriaTests`, for a component that forwards the host name and description                                   |
+  | `first-render.spec.js`        | `readFirstUpdate`, `runFirstRenderLabelTests`, and `parseServerRendered` with `waitForHydration`                  |
+  | `focus-before-render.spec.js` | `runFocusBeforeRenderTests`                                                                                       |
+  | `hidden-ancestor.spec.js`     | `runHiddenAncestorTests`: a hidden ancestor hides the component at once, in each theme                            |
+  | `disabled-popup.spec.js`      | `runDisabledPopupTests`: a disabled component with a popup stays closed                                           |
+  | `listbox-popup.spec.js`       | `runListboxPopupTests`: the popup rules of `decideListboxIntent` for keys and item clicks                         |
+  | `invoker-commands.spec.js`    | `runInvokerCommandsTests`                                                                                         |
+  | `value-state.spec.js`         | `runValueStateMotionTests`, `runSettingMotionTests`, `instantMarksEnded`, `hasInstantMark` and `transitionsAfter` |
+  | `defined-tags.spec.js`        | `definedTags` and `fixtureTag`, for a check over every component                                                  |
+  | `fast-check-setup.spec.js`    | `fc` with the seed, `SLOW_PROPERTY_RUNS`, `orderedPair` and `withFixture`                                         |
+
+  Helpers of one component family:
+
+  | Module                     | Provides                                                                                                        |
+  | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+  | `alert.spec.js`            | `runAlertTests`: the display time and the `container` positioning of the snackbar and the toast                 |
+  | `calendar.spec.js`         | DOM getters of the calendar views (`getCalendarDOM`, `getDayViewDOM`, …), for the calendar and the date pickers |
+  | `combo.spec.js`            | Combo data, DOM getters and waits (`getComboDOM`, `openComboPopover`, `expectActiveOption`, …)                  |
+  | `commit-session.spec.js`   | `createRecordingPicker`, for the commit session of the date pickers                                             |
+  | `date-arbitraries.spec.js` | Date arbitraries, wall clocks and `assumeWallClock` for date properties                                         |
+  | `qr-decoder.spec.js`       | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                                    |
+  | `qr-ec-blocks.spec.js`     | `EC_BLOCKS_FIXTURE`, the ISO/IEC 18004 block table that the QR model specs compare with                         |
+  | `streams.spec.js`          | `createFeed`, a `ReadableStream` that the spec feeds and that records a cancel                                  |
+
+  Test-page setup. `testRunnerHtml` in `web-test-runner.config.mjs` loads these modules for
+  every test file, before mocha. A spec does not import them.
+
+  | Module                     | Provides                                                                                                 |
+  | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | `assertion-errors.spec.ts` | Sends a failed assertion on an uncloneable value (a sinon spy, a DOM node) to Node in its inspected form |
+  | `inner-events.spec.ts`     | Fails a test file when an `igc*` event of an inner element reaches a component host                      |
+  | `axe-internals.spec.ts`    | Lets axe read the `ElementInternals` ARIA of the components                                              |
 
   Use the simulated events, not `element.click()` or a hand-built `KeyboardEvent`. They send
   the full event sequence of a real user interaction.
@@ -690,24 +840,33 @@ A parser, converter or serializer that takes user or stored input also gets prop
   public items: Array<Item> = [];
   ```
 
-- To coerce a value or run a side effect on each set, use `@coercedProperty` below `@property`.
+  Exception: the array `value` of a form control, such as the combo or the button group, has a
+  JSON `value` attribute, because the attribute is the default value of a form reset. Parse it with
+  `readArrayAttribute()` from `#internals/mixins/forms/form-transformers.js`.
+
+- To coerce a value or run a side effect on a change, use `@coercedProperty` below `@property`.
   Do not write a backing-field accessor pair:
 
   ```ts
   import { coercedProperty } from '#internals/decorators/coerced-property.js';
 
   @property({ type: Number })
-  @coercedProperty<number, IgcRatingComponent>({
-    transform: ({ value }) => clamp(value, 0, 100), // coerces each incoming value
-    onChange: ({ host }) => host._validate(),       // runs after each later set
+  @coercedProperty<number, IgcTileComponent>({
+    transform: ({ value }) => Math.trunc(asNumber(value)), // coerces each incoming value
+    onChange: ({ value, host }) => {                       // runs after each later set
+      host.style.order = value.toString();
+    },
   })
-  public max = 100;
+  public position = -1;
   ```
 
   Keep the field initializer. It gives the default value, and `onChange` does not run for it.
   Use hand-written accessors only for a computed getter or for storage outside the instance.
-  To share a config between properties, put it in a static field, as
-  `IgcInputComponent._revalidate` does.
+  To share a config between the properties of one class, put it in a static field, as
+  `IgcHighlightComponent._search` does. To share a config between classes, export it from
+  a module, as `reflectReadOnly` in `#internals/mixins/forms/associated.js` does. When the
+  config needs state that is private to a module, export a decorator factory from that
+  module, as `toggleState()` in `#internals/controllers/toggle.js` does.
 
 ## Custom Events
 
@@ -720,23 +879,40 @@ A parser, converter or serializer that takes user or stored input also gets prop
     igcStateChange: CustomEvent<Record<string, unknown>>;
   }
 
-  export default class IgcFooBarComponent extends EventEmitterMixin<
-    IgcFooBarEventMap,
-    Constructor<LitElement>
-  >(LitElement) {}
+  export default class IgcFooBarComponent extends EventEmitterMixin<IgcFooBarEventMap>(
+    LitElement
+  ) {}
   ```
+
+  For a base class other than `LitElement`, give its type as the second type argument:
+  `EventEmitterMixin<IgcFooBarEventMap, typeof IgcFooBaseComponent>(IgcFooBaseComponent)`. Do
+  not use `Constructor<…>` there, because it removes the statics of the base and `static styles`
+  then cannot take `override`.
 
 - Declare the event map in the module of the class that emits the events. When `src/index.ts`
   exports the class, export the map too, as `export type { IgcFooBarEventMap } from …`. The
   public API snapshot then records it.
 - Event names are camelCase with an `igc` prefix. Cancelable events usually end in `-ing`.
-- By default, `emitEvent` sends an event that bubbles, is composed and is not cancelable. For a
-  cancelable event, check the return value:
+- By default, `emitEvent` sends an event that bubbles, is composed and is not cancelable. An event
+  with `bubbles: false` is also not composed, because a composed event reaches the listeners on
+  each shadow host around the target. For a cancelable event, check the return value:
 
   ```ts
   if (!this.emitEvent('igcOpening', { cancelable: true, detail: data })) {
     return; // canceled
   }
+  ```
+
+- A composite stops the `igc*` events of the components in its shadow root. Otherwise they reach
+  the listeners on the host, with a detail that the host does not own. Stop them on the inner
+  element: call `event.stopPropagation()` in the handler, or bind `stopPropagation` from
+  `#internals/utils/events.js` when there is no handler. A listener on the host is not
+  sufficient, because the other listeners on the host still run. The test runner loads
+  `src/internals/testing/inner-events.spec.ts`, which fails a spec file when such an event
+  reaches a host.
+
+  ```ts
+  html`<igc-input @igcInput=${this._handleInput} @igcChange=${stopPropagation}></igc-input>`;
   ```
 
 ## Form Integration
@@ -780,6 +956,9 @@ export default class IgcInputComponent extends FormAssociatedRequiredMixin(
   required message first.
 - For non-string values, pass transformers to `createFormValueState`. See
   `form-transformers.ts` (`FormValueDateTimeTransformers`, `FormValueNumberTransformers`, …).
+- A `setFormValue` transformer that reads a host property, such as `name` or a mode, lists that
+  property in `reads`. A change of a listed property submits the value again at once. Without
+  the entry, the submitted value stays stale until the next value write.
 
 **Updating the value.** `setValueAndFormState()` writes the value, sends it to the form and
 validates again. Use it in the public setter and in the input handlers. A set of
@@ -807,17 +986,22 @@ public get value(): string {
 **Validation lifecycle.** The mixins copy the native lifecycle. Use their hooks and do not
 duplicate them:
 
-- `_validate()` runs the validators and updates the validity. Properties that affect
-  constraints (`minLength`, `pattern`, `min`, …) call it through
-  `@coercedProperty({ onChange })`.
+- `_validate()` runs the validators and updates the validity. The first connect, a value write
+  and a constraint change run it. A validator lists the constraints that it reads in `reads`:
+  the host properties other than the value, such as `required`, `minLength` or `type`. A change
+  of a listed constraint, or of the list that `__validators` returns, validates again at once.
+  Do not call `_validate()` from a constraint setter. When a validator reads private state, such
+  as the radio group state, the control calls `_validate()` when that state changes.
 - The `ig-invalid` custom state applies the invalid styles, but only after the control is
   touched: a blur or a failed submit. A disabled control is not validated and never shows
   invalid styles.
 - `invalid` is a visual state and is not reflected. Its getter returns the effective state:
   a touched control that fails validation reads `true` after you set `false`.
-- Bind `@blur` on the native editor to `_handleBlur` (touches and validates), and `@keydown`
-  to `_handleEnterKeydown` (submits with `form.requestSubmit()`, so the browser shows its own
-  validation feedback).
+- Bind `@blur` on the native editor to `_handleBlur` (touches and validates), and both
+  `@keydown` and `@keypress` to `_handleEnterKey`. It submits as native implicit submission
+  does: a click on the default button, or `form.requestSubmit()` from the only text field of a
+  form with no submit button. A text field control overrides `_blocksImplicitSubmission` to
+  return `true`.
 - `formResetCallback` restores the default through the public `value` or `checked` setter, so
   clamping applies. It also clears the pristine, touched and developer-set invalid states.
   Override it only for state that the mixin does not know, and call
@@ -849,7 +1033,7 @@ export default class IgcChipComponent extends I18nMixin(LitElement, i18n) {
 ```
 
 - A component that only needs the locale, and no public resource API, calls
-  `addI18nController` directly (see `date-time-input.base.ts`).
+  `addLocaleController` directly (see `date-time-input.base.ts`).
 - Do not put user-facing text in a template. Read it from the resource strings, so that it
   follows the active locale and consumer overrides.
 - Format dates and times with `getDateTimeFormat` / `formatDisplayDate` from
@@ -868,23 +1052,34 @@ export default class IgcChipComponent extends I18nMixin(LitElement, i18n) {
 - Listeners:
   - Lit manages template listeners (`@event`) and listeners on the host. They need no clean-up.
     Add host listeners with `addSafeEventListener` from `#internals/utils/events.js`, which does
-    nothing during SSR.
-  - For listeners on other targets (`window`, `document`, the render root), use
-    `addHostListeners`. It adds them on connect and removes them on disconnect with one abort
-    signal. It does not bind the listener, so bind a method first:
+    nothing during SSR. `addSafeEventListeners` adds one listener object for several events.
+  - Add a listener on another target (the element window or its document) in `connectedCallback`
+    and remove it in `disconnectedCallback`. Use an arrow function field, so that both calls get the same
+    function:
 
     ```ts
+    private _view?: Window;
+
     constructor() {
       super();
       addSafeEventListener(this, 'click', this._handleClick);
-
-      this._handleResize = this._handleResize.bind(this);
-      addHostListeners(this, {
-        target: () => window,
-        events: ['resize'],
-        listener: this._handleResize,
-      });
     }
+
+    public override connectedCallback(): void {
+      super.connectedCallback();
+      // The element window, as the host can move into another window.
+      this._view = windowOf(this);
+      this._view?.addEventListener('resize', this._handleResize);
+    }
+
+    public override disconnectedCallback(): void {
+      this._view?.removeEventListener('resize', this._handleResize);
+      super.disconnectedCallback();
+    }
+
+    private readonly _handleResize = (): void => {
+      // ...
+    };
     ```
 
 ## Common Pitfalls
@@ -938,9 +1133,15 @@ does not need it, for example `slider-label.ts`, which renders only hidden light
 
 ### 6. Editing generated files
 
-The `.css.ts` files and the `// region default` block of a story are build output. Edit the
-`.scss` source or the JSDoc. `npm run build:styles` and `npm run build:meta` overwrite other
-edits.
+The `.css.ts` files are build output. Edit the `.scss` source. `npm run build:styles`
+overwrites other edits.
+
+### 7. Reaching for the library window
+
+`document.querySelector()`, `window.addEventListener()`, `setTimeout()` and
+`instanceof HTMLElement` work only while the element is in the library window. After the
+application moves the element into an iframe or a popout, they read the wrong document, miss
+the events or fail. See [Element window](#element-window).
 
 ## API Documentation
 
@@ -989,6 +1190,9 @@ edits.
    */
   ```
 
+- Some properties write their own attribute and do not use the `reflect` option of
+  `@property`. Put `@reflect` after `@attr` on them, so the manifest shows them as reflected.
+  Examples are `name`, `disabled` and `readOnly` of the form controls.
 - A deprecated member uses this format:
   ``@deprecated since [SemVer]. Use the `[new API]` [type] instead.``
 
@@ -1001,16 +1205,14 @@ edits.
   public updateState(state: T) {}
   ```
 
-- After you change a description, regenerate the derived files and commit them:
-
-  ```bash
-  npm run cem        # custom-elements.json
-  npm run build:meta # the `// region default` block of each story
-  ```
+- After you change a description, run `npm run cem`. Storybook reads the descriptions and
+  the controls from `custom-elements.json`. `npm run public-api:update` rewrites the
+  committed API files.
 
 ## Specifications
 
-Each public component directory has a `spec.md`: the behavioral contract of the component.
+Each public component directory has a `spec.md`: the behavioral contract of the component. An extra that no component
+specification covers, such as `src/extras/qr-payloads`, has one too.
 JSDoc documents one API member. The specification documents the whole component: its purpose,
 its behavior, its keyboard and assistive technology support, its test coverage, and its
 limits.
@@ -1053,8 +1255,8 @@ The skeleton is a default, not a schema:
 
 - If a section does not apply, write "None applicable." instead of removing it. Then a reader
   can see the difference between a missing feature and a missing document. Remove a section
-  only if the whole area has no meaning for the component. For example, the splitter has no
-  `## Assumptions and limitations`.
+  only if the whole area has no meaning for the component. For example, the validation
+  container has no `## Assumptions and limitations`.
 - Add sections where a component needs them: `### CSS custom properties` for the rating and
   the highlight, `### Terms` for the carousel.
 - A directory with several components can split `## API` into one subsection for each
@@ -1079,8 +1281,13 @@ The skeleton is a default, not a schema:
 - **Link sibling specifications relatively**: `[the popover](../popover/spec.md)`, or
   `../popover/spec.md#keyboard-interactions` for a heading.
 - **Test scenarios mirror the suite.** Use one subsection for each `describe` block, with the
-  same name, and number the scenarios contiguously across the section. Name the shared runners
-  that the suite uses. Do not repeat what they check.
+  same name, and number the scenarios contiguously across the section. When a spec file has
+  one root block, a subsection of its child block can also be named `<root title> - <title>`.
+  A subsection named after a shared suite (`External label association`) covers it. Name the
+  shared runners that the suite uses. Do not repeat what they check.
+- **List each scenario subsection in the table of contents**, when the specification has one.
+  `npm run check-spec-scenarios` fails on a missing entry and on a `#anchor` link that matches
+  no heading.
 - **State the gaps.** Put documented behavior that no test covers under
   `### Not covered by the suite`.
 - **Describe the code as it is.** If the implementation differs from the design, correct the
@@ -1106,66 +1313,81 @@ revision history row.
 
 ## Storybook
 
-Each component has a story in `stories/[component-name].stories.ts`.
+Each component has a story in `stories/[component-name].stories.ts`. Storybook reads
+`custom-elements.json` (the `customElements` field of `package.json`) and makes the rows of the
+Controls panel and the component description from it. `npm run storybook:build` runs
+`npm run cem` first. `npm run storybook` runs it only when the file is missing, and
+`cem:watch` keeps the file current.
 
-- The `metadata` object, the args interface and their descriptions are **generated** into a
-  `// region default … // endregion` block. Do not edit it. Fix the JSDoc and run
-  `npm run cem && npm run build:meta`.
-
-  > [!CAUTION]
-  > The generator skips a story in two cases. If the filename does not match the tag name
-  > (`igc-date-picker` → `date-picker.stories.ts`), it warns. If the region fence is missing,
-  > it does **not** warn. In both cases, the story descriptions do not match the JSDoc.
-
-- The stories outside the region are hand-written. Show the important states and
-  configurations.
+- The meta has only the `title` and the `component` tag, and the overrides that the stories
+  need. Type it with the component class: `Meta<IgcBadgeComponent>` and
+  `StoryObj<IgcBadgeComponent>`.
+- A **scenario story** shows the component in a realistic use. It has no controls: the preview
+  turns them off for every story.
+- A **playground story** turns the controls on with
+  `controls: { disable: false, include: [...] }`. The list names the args that its render
+  reads, with `satisfies (keyof IgcBadgeComponent)[]`, so a renamed property fails
+  `npm run check-stories`.
+- A playground starts from the component defaults. Set `args` only for values that differ from
+  them.
+- Bind an arg to its property with `orDefault()` from `stories/story.ts`, or with `?attr` for a
+  boolean. `orDefault()` leaves an unset arg unbound. When the arg becomes unset again, for
+  example after Reset controls, the property gets its default back.
+- `include` matches the row name. The preview hides the part and slot rows that have the name
+  of an included property, so only the property row shows.
+- When the manifest has no type for a property, docgen gives it no control. Add an `argTypes`
+  override with the control.
+- The preview logs every `igc*` event that reaches the story root in the Actions panel.
+  `parameters: { actions: { disable: true } }` turns this off, for example for an event that
+  fires on each move of a drag.
 
 ```ts
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { defineComponents, IgcBadgeComponent } from 'igniteui-webcomponents';
+import { orDefault } from './story.js';
 
 defineComponents(IgcBadgeComponent);
 
-// region default
 const metadata: Meta<IgcBadgeComponent> = {
   title: 'Badge',
   component: 'igc-badge',
-  argTypes: {
-    variant: {
-      options: ['primary', 'info', 'success', 'warning', 'danger'],
-      control: { type: 'select' },
-    },
-  },
-  args: { variant: 'primary' },
 };
 
 export default metadata;
 
 type Story = StoryObj<IgcBadgeComponent>;
-// endregion
 
-export const Basic: Story = {
-  render: (args) => html`<igc-badge .variant=${args.variant}>Badge</igc-badge>`,
+export const Default: Story = {
+  parameters: {
+    controls: {
+      disable: false,
+      include: ['variant', 'outlined'] satisfies (keyof IgcBadgeComponent)[],
+    },
+  },
+  render: ({ variant, outlined }) => html`
+    <igc-badge .variant=${orDefault(variant)} ?outlined=${outlined}>New</igc-badge>
+  `,
 };
 ```
 
 ## Verifying Your Work
 
-| Command                         | What it does                                                                               |
-| ------------------------------- | ------------------------------------------------------------------------------------------ |
-| `npm run build:styles`          | Compiles SCSS into the generated `.css.ts` files                                           |
-| `npm run check`                 | Import aliases, dependency-cruiser rules, TypeScript, registration and the public API      |
-| `npm run lint`                  | oxlint, lit-analyzer, oxfmt and Stylelint                                                  |
-| `npm run format`                | Applies the oxlint and oxfmt fixes                                                         |
-| `npm run test`                  | Builds the styles and runs the Web Test Runner suite with coverage                         |
-| `npm run test:ssr`              | Builds the package and renders every tag through Lit SSR; fails when a render throws       |
-| `npm run build:publish`         | Builds the package in `dist`, then writes and checks the single-theme aggregators          |
-| `npm run cem`                   | Regenerates `custom-elements.json`                                                         |
-| `npm run public-api:update`     | Rewrites `public-api.json` after an intended public API change                             |
-| `npm run report:spec-scenarios` | Lists `spec.md` test scenarios out of step with the specs, and specs without an a11y audit |
-| `npm run build:meta`            | Regenerates the story metadata regions                                                     |
-| `npm run storybook`             | Dev server with style, manifest and story watchers                                         |
+| Command                        | What it does                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `npm run build:styles`         | Compiles SCSS into the generated `.css.ts` files                                                                    |
+| `npm run check`                | Aliases, dependency rules, TypeScript, registration, public API, `spec.md` scenarios, MCP setup, helper tables      |
+| `npm run check-spec-scenarios` | Fails when `spec.md` test scenarios or their TOC entries are out of step; lists the specs without an a11y audit     |
+| `npm run lint`                 | oxlint, lit-analyzer, oxfmt and Stylelint                                                                           |
+| `npm run format`               | Applies the oxlint and oxfmt fixes                                                                                  |
+| `npm run test`                 | Builds the styles and runs the Web Test Runner suite with coverage                                                  |
+| `npm run test:ssr`             | Builds the package and renders every tag through Lit SSR; fails when a render throws                                |
+| `npm run test:cross-browser`   | Builds the styles and runs the specs of `web-test-runner.cross-browser.config.mjs` in Firefox and WebKit            |
+| `npm run build:publish`        | Builds the package in `dist`, then writes and checks the single-theme aggregators                                   |
+| `npm run cem`                  | Regenerates `custom-elements.json`                                                                                  |
+| `npm run public-api:update`    | Rewrites `public-api.json` and `api-reference/` after a public API or JSDoc change                                  |
+| `npm run mcp-setup:update`     | Rewrites the MCP setup blocks of the end-user skills from `scripts/templates/mcp/`                                  |
+| `npm run storybook`            | Dev server with style and manifest watchers; writes the manifest first when it is missing                           |
 
 Before you open a PR, run `npm run check`, `npm run lint` and `npm run test`.
 
@@ -1186,16 +1408,5 @@ For a new component or a bug fix, update the
 
 ## Checklist for New Components
 
-- [ ] `spec.md` follows the splitter structure, with a TOC and a version 1 revision history.
-      Its API tables match the code, and its test scenarios match the suite.
-- [ ] Standard structure and region fences. Internal API has the `_` prefix.
-- [ ] `addThemingController` in the constructor (themed components)
-- [ ] Cross-cutting imports use the `#internals` / `#theming` / `#animations` aliases
-- [ ] The a11y audit passes
-- [ ] JSDoc for properties, events, slots and parts, with no `igc-` tag names in prose
-- [ ] Events use `EventEmitterMixin` with a typed map
-- [ ] Tests cover the list in [Testing](#testing)
-- [ ] A story with a regenerated `// region default` block
-- [ ] Exported from `src/index.ts`
-- [ ] CHANGELOG updated
-- [ ] `npm run check`, `npm run lint` and `npm run test` pass
+The [create-new-component](../.agents/skills/create-new-component/SKILL.md#validation-checklist)
+skill has the checklist for a new component.

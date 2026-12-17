@@ -49,11 +49,11 @@ $theme: input-theme.$bootstrap;
     }
 }
 
-[part='separator'] {
+[part~='separator'] {
     @include type-style('body-1');
 }
 
-[part='actions'] {
+[part~='actions'] {
     min-height: #{sizable(rem(47px), rem(54px), rem(64px))};
 }
 

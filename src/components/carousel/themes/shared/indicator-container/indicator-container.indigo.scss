@@ -7,7 +7,7 @@ $theme: $indigo;
     --dot-shadow-color: transparent;
 }
 
-[part='base focused'] {
+[part~='base']:where([part~='focused']) {
     --dot-shadow-color: #{var-get($theme, 'indicator-focus-color')};
 
     ::slotted(div) {

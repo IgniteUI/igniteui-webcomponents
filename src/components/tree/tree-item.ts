@@ -1,14 +1,16 @@
 import { html, LitElement, type PropertyValues } from 'lit';
-import {
-  property,
-  query,
-  queryAssignedElements,
-  state,
-} from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { createRef, type Ref, ref } from 'lit/directives/ref.js';
 import { addAnimationController } from '#animations/player.js';
 import { growVerIn, growVerOut } from '#animations/presets/grow/index.js';
+import { addHiddenUntilFoundController } from '#internals/controllers/hidden-until-found.js';
+import {
+  addSlotController,
+  type InferSlotNames,
+  type SlotChangeCallbackParameters,
+  setSlots,
+} from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
 import { HostAriaMixin } from '#internals/mixins/host-aria.js';
 import { partMap } from '#internals/part-map.js';
@@ -21,8 +23,10 @@ import {
   addSafeEventListener,
   getElementFromPath,
 } from '#internals/utils/events.js';
+import { bindIf } from '#internals/utils/lit.js';
 import { all } from '#themes/tree/themes/item.js';
 import { addThemingController } from '#theming/theming-controller.js';
+import { styles as hidden } from '../../styles/common/hidden.css.js';
 import IgcCheckboxComponent from '../checkbox/checkbox.js';
 import IgcIconComponent from '../icon/icon.js';
 import IgcCircularProgressComponent from '../progress/circular-progress.js';
@@ -42,18 +46,23 @@ import type IgcTreeComponent from './tree.js';
 import type { IgcTreeNavigationService } from './tree.navigation.js';
 import type { IgcTreeSelectionService } from './tree.selection.js';
 
+const Slots = setSlots('label');
+
 /**
  * The tree-item component represents a child item of the tree component or another tree item.
+ * Find-in-page, a text fragment or a link to an element in the children of a
+ * collapsed item expands it.
  *
  * @element igc-tree-item
  *
  * @slot - Renders nested tree-item component.
- * @slot label - Renders the tree item container.
+ * @slot label - Renders the content of the tree item, in place of the `label` property.
  * @slot indicator - Renders the expand indicator container.
  * @slot loading - Renders the tree item loading indicator container.
  * @slot indentation - Renders the container (by default the space) before the tree item.
  *
  * @csspart wrapper - The wrapper for the tree item.
+ * @csspart indentation - The indentation area before the tree item.
  * @csspart selected - Indicates selected state. Applies to `wrapper`.
  * @csspart focused - Indicates focused state. Applies to `wrapper`.
  * @csspart active - Indicates an active state. Applies to `wrapper`.
@@ -63,11 +72,11 @@ import type { IgcTreeSelectionService } from './tree.selection.js';
  * @csspart select - The checkbox of the tree item when selection is enabled.
  */
 export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
-  public static readonly tagName = TREE_ITEM_TAG;
-  public static override styles = [styles, shared];
+  public static readonly tagName: 'igc-tree-item' = TREE_ITEM_TAG;
+  public static override styles = [hidden, styles, shared];
 
   /* blazorSuppress */
-  public static register() {
+  public static register(): void {
     registerComponent(
       IgcTreeItemComponent,
       IgcIconComponent,
@@ -76,7 +85,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     );
   }
 
-  private _tabbableEl?: HTMLElement[];
+  private _tabbableEl: HTMLElement[] = [];
   private _focusedProgrammatically = false;
   private _ariaDelegate?: HTMLElement;
 
@@ -84,6 +93,16 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
 
   private _animationPlayer = addAnimationController(this, this._groupRef);
 
+  private readonly _untilFound = addHiddenUntilFoundController(this, {
+    content: this._groupRef,
+    reveal: () => {
+      this.expandWithEvent();
+      return this.expanded;
+    },
+  });
+
+  // A move into another tree changes whether the item renders the select marker.
+  @state()
   private _tree?: IgcTreeComponent;
 
   /* blazorSuppress */
@@ -100,8 +119,11 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   /** @hidden @internal */
   public init = false;
 
-  @queryAssignedElements({ slot: 'label', flatten: true })
-  private _contentList!: Array<HTMLElement>;
+  private readonly _slots = addSlotController(this, {
+    slots: Slots,
+    onChange: this._handleSlotChange,
+    requestUpdate: false,
+  });
 
   private get _selectionService(): IgcTreeSelectionService | undefined {
     return this.tree?.selectionService;
@@ -109,6 +131,10 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
 
   private get _navService(): IgcTreeNavigationService | undefined {
     return this.tree?.navService;
+  }
+
+  private get _isSelectable(): boolean {
+    return !!this.tree && this.tree.selection !== 'none';
   }
 
   private get _parts() {
@@ -147,42 +173,44 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   public label = '';
 
   /**
-   * The tree item expansion state.
+   * Whether the tree item is expanded.
    * @attr
    */
   @property({ reflect: true, type: Boolean })
   public expanded = false;
 
   /**
-   * Marks the item as the tree's active item.
+   * Whether the item is the active item of the tree. When true, the ancestors of
+   * the item expand.
    * @attr
    */
   @property({ reflect: true, type: Boolean })
   public active = false;
 
   /**
-   * Get/Set whether the tree item is disabled. Disabled items are ignored for user interactions.
+   * Whether the tree item is disabled. A disabled item does not respond to user interaction.
    * @attr
    */
   @property({ reflect: true, type: Boolean })
   public disabled = false;
 
   /**
-   * The tree item selection state.
+   * Whether the tree item is selected.
    * @attr
    */
   @property({ reflect: true, type: Boolean })
   public selected = false;
 
   /**
-   * To be used for load-on-demand scenarios in order to specify whether the item is loading data.
+   * Whether the item is loading data, for load-on-demand scenarios. The item
+   * shows a loading indicator in place of the expand indicator.
    * @attr
    */
   @property({ reflect: true, type: Boolean })
   public loading = false;
 
   /**
-   * The value entry that the tree item is visualizing. Required for searching through items.
+   * The value that the tree item represents. The component does not use it.
    * @type any
    * @attr
    */
@@ -251,11 +279,10 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
 
   /**
    * The full path to the tree item, starting from the top-most ancestor.
-   *
-   * `parent` is read into a local first: reading `parent.path` twice per level
-   * would make a single access cost 2^depth instead of `depth`.
    */
   public get path(): IgcTreeItemComponent[] {
+    // `parent` is read into a local first: reading `parent.path` twice per level
+    // would make a single access cost 2^depth instead of `depth`.
     const parent = this.parent;
     return parent ? [...parent.path, this] : [this];
   }
@@ -294,7 +321,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
       this._navService?.focusItem(this, false);
       scrollIntoView(this.wrapper, { behavior: 'smooth' });
     }
-    if (this._tabbableEl?.length) {
+    if (this._tabbableEl.length) {
       this._setTabbable(0);
       this._focusedProgrammatically = true;
       this._tabbableEl[0].focus();
@@ -308,7 +335,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   }
 
   private _onFocusIn(ev: Event): void {
-    ev?.stopPropagation();
+    ev.stopPropagation();
     if (!this.disabled) {
       // A click on a tabbable element while the item is not focused.
       if (!this._focusedProgrammatically) {
@@ -321,7 +348,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   }
 
   private _onFocusOut(ev: Event): void {
-    ev?.stopPropagation();
+    ev.stopPropagation();
     this._isFocused = false;
     this._setTabbable(-1);
 
@@ -332,15 +359,32 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     }
   }
 
+  private _handleSlotChange({
+    slot,
+    isDefault,
+  }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
+    if (slot === 'label') {
+      this._labelChange();
+    }
+
+    if (isDefault) {
+      this.hasChildren = hasTreeItemChildren(this);
+    }
+  }
+
   private _labelChange(): void {
-    this._tabbableEl = getTabbables(this._contentList[0]);
+    const [label] = this._slots.getAssignedElements<HTMLElement>('label', {
+      flatten: true,
+    });
+
+    this._tabbableEl = label ? getTabbables(label) : [];
     this._setTabbable(-1);
     this._syncAria();
   }
 
   /** Applies `value` as the tabIndex of every focusable element in the label. */
   private _setTabbable(value: number): void {
-    for (const element of this._tabbableEl ?? []) {
+    for (const element of this._tabbableEl) {
       element.tabIndex = value;
     }
   }
@@ -351,7 +395,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
    * `role="none"` host ignores it.
    */
   private get _ariaTarget(): HTMLElement {
-    return this._tabbableEl?.length ? this._tabbableEl[0] : this;
+    return this._tabbableEl.length ? this._tabbableEl[0] : this;
   }
 
   private _syncAria(): void {
@@ -379,7 +423,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     setOrRemoveAttribute(
       target,
       'aria-selected',
-      this.tree && this.tree.selection !== 'none' ? String(this.selected) : null
+      this._isSelectable ? String(this.selected) : null
     );
     setOrRemoveAttribute(
       target,
@@ -388,9 +432,10 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     );
   }
 
-  private async _toggleAnimation(dir: 'open' | 'close') {
-    const animation = dir === 'open' ? growVerIn : growVerOut;
-    return this._animationPlayer.playExclusive(animation());
+  private async _toggleAnimation(open: boolean): Promise<boolean> {
+    return this._untilFound.animate(open, () =>
+      this._animationPlayer.playExclusive(open ? growVerIn() : growVerOut())
+    );
   }
 
   private _expandedChange(oldValue: boolean): void {
@@ -420,16 +465,17 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
   }
 
   private _selectedChange(): void {
-    if (this.selected && !this._selectionService?.isItemSelected(this)) {
-      this._selectionService?.selectItemsWithNoEvent([this]);
-    }
-    if (!this.selected && this._selectionService?.isItemSelected(this)) {
-      this._selectionService?.deselectItemsWithNoEvent([this]);
-    }
-  }
+    const service = this._selectionService;
 
-  private _handleChange(): void {
-    this.hasChildren = hasTreeItemChildren(this);
+    if (!service || service.isItemSelected(this) === this.selected) {
+      return;
+    }
+
+    if (this.selected) {
+      service.selectItemsWithNoEvent([this]);
+    } else {
+      service.deselectItemsWithNoEvent([this]);
+    }
   }
 
   /* blazorSuppress */
@@ -476,7 +522,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
     }
 
     this.expanded = expand;
-    if (await this._toggleAnimation(expand ? 'open' : 'close')) {
+    if (await this._toggleAnimation(expand)) {
       this.tree?.emitEvent(expand ? 'igcItemExpanded' : 'igcItemCollapsed', {
         detail: this,
       });
@@ -543,7 +589,7 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
           }
         </div>
         ${
-          this.tree?.selection !== 'none'
+          this._isSelectable
             ? html`
                 <div part="select" aria-hidden="true">
                   <igc-checkbox
@@ -561,7 +607,6 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
         <div part="label">
           <slot
             name="label"
-            @slotchange=${this._labelChange}
             @focusin=${this._onFocusIn}
             @focusout=${this._onFocusOut}
           >
@@ -569,8 +614,15 @@ export default class IgcTreeItemComponent extends HostAriaMixin(LitElement) {
           </slot>
         </div>
       </div>
-      <div ${ref(this._groupRef)} role="group" .inert=${!this.expanded}>
-        <slot @slotchange=${this._handleChange}></slot>
+      <div
+        ${ref(this._groupRef)}
+        role="group"
+        hidden=${this._untilFound.value(!this.expanded, !this.disabled)}
+        @beforematch=${this._untilFound.handleBeforeMatch}
+        aria-hidden=${bindIf(!this.expanded, 'true')}
+        .inert=${this._untilFound.closing}
+      >
+        <slot></slot>
       </div>
     `;
   }

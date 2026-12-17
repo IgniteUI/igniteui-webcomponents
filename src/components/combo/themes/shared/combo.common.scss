@@ -17,11 +17,15 @@ $dropdown-theme: dropdown-theme.$material;
     }
 }
 
-[part='filter-input'] {
+[part~='filter-input'] {
     border-bottom: rem(1px) dashed var-get($theme, 'search-separator-border-color');
 }
 
-[part='empty'] {
+[part~='actions'] {
+    border-top: rem(1px) dashed var-get($theme, 'search-separator-border-color');
+}
+
+[part~='empty'] {
     color: var-get($theme, 'empty-list-placeholder-color');
     background: var-get($theme, 'empty-list-background');
 }
@@ -35,7 +39,7 @@ $dropdown-theme: dropdown-theme.$material;
     }
 }
 
-[part='toggle-icon filled'] {
+[part~='toggle-icon']:where([part~='filled']) {
     color: var-get($theme, 'toggle-button-foreground-filled');
 }
 
@@ -46,6 +50,14 @@ $dropdown-theme: dropdown-theme.$material;
     igc-icon {
         color: inherit;
     }
+}
+
+[part~='case-icon'] {
+    color: var-get($theme, 'case-icon-color');
+}
+
+[part~='case-icon']:where([part~='active']) {
+    color: var-get($theme, 'case-icon-color-active');
 }
 
 igc-input[slot='anchor']:focus-within {

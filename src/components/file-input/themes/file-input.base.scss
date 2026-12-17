@@ -10,7 +10,7 @@ $theme-file-input: file-input.$base;
         display: contents;
     }
 
-    [part='file-selector-button'] {
+    [part~='file-selector-button'] {
         align-content: center;
         grid-area: 1 / 2;
 
@@ -19,7 +19,7 @@ $theme-file-input: file-input.$base;
         }
     }
 
-    [part='file-names'] {
+    [part~='file-names'] {
         display: flex;
         align-items: center;
         min-width: 0;

@@ -29,12 +29,16 @@ export function isSpeechToTextErrorCode(
 export class SpeechToTextProviderError extends Error {
   /** Returns `error` if it is a provider error. Otherwise, wraps it with the code `unknown`. */
   public static from(error: unknown): SpeechToTextProviderError {
-    return error instanceof SpeechToTextProviderError
-      ? error
-      : new SpeechToTextProviderError(
-          'unknown',
-          error instanceof Error ? error.message : String(error)
-        );
+    if (error instanceof SpeechToTextProviderError) {
+      return error;
+    }
+
+    // A member check, because an error of another window fails `instanceof Error`.
+    const message = (error as { message?: unknown } | null)?.message;
+    return new SpeechToTextProviderError(
+      'unknown',
+      isString(message) ? message : String(error)
+    );
   }
 
   /** The error code. */

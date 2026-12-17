@@ -10,7 +10,11 @@ import { spy } from 'sinon';
 import { getActiveViewTransition } from '#animations/view-transition.js';
 import { escapeKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
-import { viewTransitionComplete } from '#internals/testing/helpers.spec.js';
+import {
+  allowMotion,
+  hasCSSZoom,
+  viewTransitionComplete,
+} from '#internals/testing/helpers.spec.js';
 import {
   simulateKeyboard,
   simulateLostPointerCapture,
@@ -69,7 +73,9 @@ describe('Tile resize', () => {
     </div>`;
   }
 
-  describe('Tile resize behavior', () => {
+  describe('Resize', () => {
+    allowMotion();
+
     beforeEach(async () => {
       tileManager = (
         await fixture<IgcTileManagerComponent>(createTileManager())
@@ -352,14 +358,174 @@ describe('Tile resize', () => {
       expect(getComputedStyle(firstTile).gridColumn).to.eql('5 / span 6');
     });
 
-    it('Should set colStart to 0(auto) and colSpan to columnCount when both are greater than columnCount', async () => {
+    it('moves a tile that starts after the last column back so that its span fits, and keeps its start and span', async () => {
       tileManager.columnCount = 10;
       firstTile.colStart = 11;
       firstTile.colSpan = 12;
       await elementUpdated(tileManager);
 
       expect(getColumns().length).to.eql(10);
-      expect(getComputedStyle(firstTile).gridColumn).to.eql('auto / span 10');
+      expect(getComputedStyle(firstTile).gridColumn).to.eql('1 / span 10');
+      expect([firstTile.colStart, firstTile.colSpan]).to.eql([11, 12]);
+    });
+
+    it('snaps a horizontal resize with the column gap, not the row gap', async () => {
+      const DOM = getTileDOM(firstTile);
+
+      tileManager.columnCount = 4;
+      tileManager.gap = '8px 40px';
+      await elementUpdated(tileManager);
+
+      const column = Number.parseFloat(firstOf(getColumns()));
+      const { left } = firstTile.getBoundingClientRect();
+
+      simulatePointerDown(DOM.adorners.side);
+      await elementUpdated(firstTile);
+
+      // Past the middle of the next column with an 8px gap, not with 40px.
+      simulatePointerMove(DOM.adorners.side, {
+        clientX: left + 1.5 * column + 24,
+      });
+      await elementUpdated(firstTile);
+
+      simulateLostPointerCapture(DOM.adorners.side);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect(firstTile.colSpan).to.equal(1);
+    });
+
+    it('snaps a resize with percentage gaps as the grid resolves them', async () => {
+      const DOM = getTileDOM(firstTile);
+
+      tileManager.columnCount = 2;
+      tileManager.gap = '5%';
+      await elementUpdated(tileManager);
+
+      const [first, second, third] = getTiles().map((tile) =>
+        tile.getBoundingClientRect()
+      );
+      const columnGap = second.left - first.right;
+      const rowGap = third.top - first.bottom;
+
+      // Short of the middle of the next track with the resolved gaps, and past
+      // it with the percentages read as pixels.
+      simulatePointerDown(DOM.adorners.corner);
+      await elementUpdated(firstTile);
+
+      simulatePointerMove(DOM.adorners.corner, {
+        clientX: first.left + 1.5 * first.width + columnGap / 2,
+        clientY: first.top + 1.5 * first.height + rowGap / 2,
+      });
+      await elementUpdated(firstTile);
+
+      simulateLostPointerCapture(DOM.adorners.corner);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect([columnGap, rowGap].every((gap) => gap > 10)).to.be.true;
+      expect([firstTile.colSpan, firstTile.rowSpan]).to.eql([1, 1]);
+    });
+
+    it('does not cancel a resize whose end listener removes the tile', async () => {
+      const DOM = getTileDOM(firstTile);
+      const canceled = spy();
+
+      firstTile.addEventListener('igcTileResizeCancel', canceled);
+      firstTile.addEventListener('igcTileResizeEnd', () => firstTile.remove());
+
+      simulatePointerDown(DOM.adorners.side);
+      await elementUpdated(firstTile);
+      simulateLostPointerCapture(DOM.adorners.side);
+
+      expect(firstTile.isConnected).to.be.false;
+      expect(canceled).not.called;
+    });
+
+    it('ends a resize that changes no span at once, without a view transition', async () => {
+      const DOM = getTileDOM(firstTile);
+      const ended = spy();
+
+      firstTile.addEventListener('igcTileResizeEnd', ended);
+
+      simulatePointerDown(DOM.adorners.side);
+      await elementUpdated(firstTile);
+      simulateLostPointerCapture(DOM.adorners.side);
+
+      expect(getActiveViewTransition()).to.be.null;
+      expect(ended).calledOnce;
+      expect(firstTile.part.contains('resizing')).to.be.false;
+    });
+
+    it('keeps a tile that moved back from after the last column in place on a resize', async () => {
+      const DOM = getTileDOM(firstTile);
+
+      tileManager.columnCount = 4;
+      Object.assign(firstTile, { colStart: 6, colSpan: 3 });
+      await elementUpdated(tileManager);
+
+      expect(getComputedStyle(firstTile).gridColumn).to.eql('2 / span 3');
+
+      const column =
+        Number.parseFloat(firstOf(getColumns())) +
+        Number.parseFloat(tileManagerStyles.columnGap);
+      const { left } = firstTile.getBoundingClientRect();
+
+      simulatePointerDown(DOM.adorners.side);
+      await elementUpdated(firstTile);
+
+      simulatePointerMove(DOM.adorners.side, { clientX: left + 2 * column });
+      await elementUpdated(firstTile);
+
+      simulateLostPointerCapture(DOM.adorners.side);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect([firstTile.colStart, firstTile.colSpan]).to.eql([2, 2]);
+      expect(getComputedStyle(firstTile).gridColumn).to.eql('2 / span 2');
+    });
+
+    it('keeps a column span that the column count cuts after a vertical resize', async () => {
+      const DOM = getTileDOM(firstTile);
+
+      tileManager.columnCount = 2;
+      firstTile.colSpan = 3;
+      await elementUpdated(tileManager);
+
+      simulatePointerDown(DOM.adorners.bottom);
+      await elementUpdated(firstTile);
+
+      simulatePointerMove(DOM.adorners.bottom, { clientY: rowSize * 3 });
+      await elementUpdated(firstTile);
+
+      simulateLostPointerCapture(DOM.adorners.bottom);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect(firstTile.colSpan).to.equal(3);
+      expect(firstTile.rowSpan).to.be.greaterThan(1);
+      expect(getComputedStyle(firstTile).gridColumn).to.eql('auto / span 2');
+    });
+
+    it('does not widen a tile in the last column past the column count', async () => {
+      const DOM = getTileDOM(firstTile);
+
+      tileManager.columnCount = 4;
+      firstTile.colStart = 6;
+      await elementUpdated(tileManager);
+
+      simulatePointerDown(DOM.adorners.side);
+      await elementUpdated(firstTile);
+
+      simulatePointerMove(DOM.adorners.side, { clientX: columnSize * 20 });
+      await elementUpdated(firstTile);
+
+      simulateLostPointerCapture(DOM.adorners.side);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect(firstTile.colSpan).to.equal(1);
+      expect(getComputedStyle(firstTile).gridColumn).to.eql('4 / span 1');
     });
 
     it('Should maintain column position on resize when colStart is set', async () => {
@@ -498,6 +664,36 @@ describe('Tile resize', () => {
 
       expect(DOM.container.part.contains('active')).to.be.false;
       expect(DOM.adorners.side).to.be.null;
+    });
+
+    it('keeps the handles in hover mode while a resize runs, also after the pointer leaves the tile', async () => {
+      tileManager.resizeMode = 'hover';
+      await elementUpdated(tileManager);
+
+      const DOM = getTileDOM(firstTile);
+      const eventSpy = spy(firstTile, 'emitEvent');
+
+      simulatePointerEnter(DOM.container);
+      await elementUpdated(firstTile);
+
+      simulatePointerDown(DOM.adorners.bottom);
+      await elementUpdated(firstTile);
+
+      // Firefox sends `pointerleave` while the handle holds the pointer capture.
+      simulatePointerLeave(DOM.container);
+      await elementUpdated(firstTile);
+
+      expect(DOM.adorners.bottom).to.not.be.null;
+      expect(eventSpy).not.calledWith('igcTileResizeCancel');
+
+      simulatePointerMove(DOM.adorners.bottom, { clientY: rowSize * 3 });
+      await elementUpdated(firstTile);
+      simulateLostPointerCapture(DOM.adorners.bottom);
+      await elementUpdated(firstTile);
+      await getActiveViewTransition()?.finished;
+
+      expect(eventSpy).calledWith('igcTileResizeEnd');
+      expect(DOM.adorners.bottom).to.be.null;
     });
 
     it('should cancel resize by pressing ESC key', async () => {
@@ -751,64 +947,168 @@ describe('Tile resize', () => {
     });
   });
 
-  // A `dir` attribute and a CSS `direction` both make the layout right-to-left.
-  for (const [label, rtl] of [
-    ['dir', (content: unknown) => html`<div dir="rtl">${content}</div>`],
-    [
-      'CSS direction',
-      (content: unknown) => html`<div style="direction: rtl">${content}</div>`,
-    ],
-  ] as const) {
-    describe(`Right-to-left (${label})`, () => {
-      beforeEach(async () => {
-        const container = await fixture<HTMLElement>(rtl(createTileManager()));
-        tileManager = container.querySelector('igc-tile-manager')!;
-        firstTile = firstOf(getTiles());
-        tileManagerStyles = getComputedStyle(
-          tileManager.shadowRoot!.querySelector('[part~="base"]')!
-        );
-        columnSize =
-          Number.parseFloat(firstOf(getColumns())) +
-          Number.parseFloat(tileManagerStyles.gap);
-      });
-
-      it('places the side and corner handles on the inline-end edge', () => {
-        const DOM = getTileDOM(firstTile);
-        const { left } = firstTile.getBoundingClientRect();
-
-        for (const adorner of [DOM.adorners.side, DOM.adorners.corner]) {
-          const rect = adorner.getBoundingClientRect();
-          expect(rect.left).to.be.lessThan(left);
-          expect(rect.right).to.be.greaterThan(left);
-        }
-      });
-
-      it('grows the tile toward the inline end', async () => {
-        const DOM = getTileDOM(firstTile);
-        const tileRect = firstTile.getBoundingClientRect();
-
-        simulatePointerDown(DOM.adorners.side);
-        await elementUpdated(firstTile);
-
-        simulatePointerMove(DOM.adorners.side, {
-          clientX: tileRect.right - columnSize * 1.75,
+  describe('Right-to-left resize', () => {
+    // A `dir` attribute and a CSS `direction` both make the layout right-to-left.
+    for (const [label, rtl] of [
+      ['dir', (content: unknown) => html`<div dir="rtl">${content}</div>`],
+      [
+        'CSS direction',
+        (content: unknown) =>
+          html`<div style="direction: rtl">${content}</div>`,
+      ],
+    ] as const) {
+      describe(label, () => {
+        beforeEach(async () => {
+          const container = await fixture<HTMLElement>(
+            rtl(createTileManager())
+          );
+          tileManager = container.querySelector('igc-tile-manager')!;
+          firstTile = firstOf(getTiles());
+          tileManagerStyles = getComputedStyle(
+            tileManager.shadowRoot!.querySelector('[part~="base"]')!
+          );
+          columnSize =
+            Number.parseFloat(firstOf(getColumns())) +
+            Number.parseFloat(tileManagerStyles.gap);
         });
-        await elementUpdated(firstTile);
 
-        const ghostRect = DOM.ghostElement.getBoundingClientRect();
-        expect(ghostRect.width).to.be.greaterThan(tileRect.width);
-        expect(ghostRect.right).to.be.approximately(tileRect.right, 1);
+        it('places the side and corner handles on the inline-end edge', () => {
+          const DOM = getTileDOM(firstTile);
+          const { left } = firstTile.getBoundingClientRect();
 
-        simulateLostPointerCapture(DOM.adorners.side);
-        await viewTransitionComplete();
+          for (const adorner of [DOM.adorners.side, DOM.adorners.corner]) {
+            const rect = adorner.getBoundingClientRect();
+            expect(rect.left).to.be.lessThan(left);
+            expect(rect.right).to.be.greaterThan(left);
+          }
+        });
 
-        const resized = firstTile.getBoundingClientRect();
-        expect(firstTile.colSpan).to.equal(2);
-        expect(resized.right).to.be.approximately(tileRect.right, 1);
-        expect(resized.left).to.be.lessThan(tileRect.left);
+        it('grows the tile toward the inline end', async () => {
+          const DOM = getTileDOM(firstTile);
+          const tileRect = firstTile.getBoundingClientRect();
+
+          simulatePointerDown(DOM.adorners.side);
+          await elementUpdated(firstTile);
+
+          simulatePointerMove(DOM.adorners.side, {
+            clientX: tileRect.right - columnSize * 1.75,
+          });
+          await elementUpdated(firstTile);
+
+          const ghostRect = DOM.ghostElement.getBoundingClientRect();
+          expect(ghostRect.width).to.be.greaterThan(tileRect.width);
+          expect(ghostRect.right).to.be.approximately(tileRect.right, 1);
+
+          simulateLostPointerCapture(DOM.adorners.side);
+          await viewTransitionComplete();
+
+          const resized = firstTile.getBoundingClientRect();
+          expect(firstTile.colSpan).to.equal(2);
+          expect(resized.right).to.be.approximately(tileRect.right, 1);
+          expect(resized.left).to.be.lessThan(tileRect.left);
+        });
       });
+    }
+  });
+
+  describe('Resize under CSS zoom', () => {
+    const ZOOM = 2;
+
+    /** One track and its gap on each axis, and the gap, in viewport pixels. */
+    let track: { column: number; row: number; gap: number };
+
+    beforeEach(async function () {
+      if (!hasCSSZoom) {
+        this.skip();
+      }
+
+      const container = await fixture<HTMLElement>(html`
+        <div style="zoom: ${ZOOM}; width: 400px">
+          <igc-tile-manager
+            column-count="4"
+            gap="10px"
+            min-row-height="100px"
+            resize-mode="always"
+          >
+            ${Array.from(range(8)).map(
+              (i) => html`<igc-tile id="tile${i}">${i + 1}</igc-tile>`
+            )}
+          </igc-tile-manager>
+        </div>
+      `);
+      tileManager = container.querySelector('igc-tile-manager')!;
+      tileManagerStyles = getComputedStyle(
+        tileManager.shadowRoot!.querySelector('[part~="base"]')!
+      );
+
+      const gap = Number.parseFloat(tileManagerStyles.columnGap);
+      track = {
+        column: ZOOM * (Number.parseFloat(firstOf(getColumns())) + gap),
+        row: ZOOM * (Number.parseFloat(firstOf(getRows())) + gap),
+        gap: ZOOM * gap,
+      };
     });
-  }
+
+    async function resize(
+      tile: IgcTileComponent,
+      handle: 'side' | 'bottom',
+      to: PointerEventInit
+    ): Promise<DOMRect> {
+      const adorner = getTileDOM(tile).adorners[handle];
+
+      simulatePointerDown(adorner);
+      await elementUpdated(tile);
+      simulatePointerMove(adorner, to);
+      await elementUpdated(tile);
+
+      const ghostRect = getTileDOM(tile).ghostElement.getBoundingClientRect();
+
+      simulateLostPointerCapture(adorner);
+      await viewTransitionComplete();
+      return ghostRect;
+    }
+
+    it('grows an auto-placed tile by the tracks that the pointer covers', async () => {
+      const tile = getTiles()[1];
+      const { right } = tile.getBoundingClientRect();
+
+      await resize(tile, 'side', { clientX: right + track.column });
+
+      expect(tile.colSpan).to.equal(2);
+      expect(tile.rowSpan).to.equal(1);
+    });
+
+    it('grows an auto-placed tile in the second row by one row', async () => {
+      const tile = getTiles()[5];
+      const { bottom } = tile.getBoundingClientRect();
+
+      await resize(tile, 'bottom', { clientY: bottom + track.row });
+
+      expect(tile.rowSpan).to.equal(2);
+      expect(tile.colSpan).to.equal(1);
+    });
+
+    it('keeps the span of an auto-placed tile in the last column', async () => {
+      const tile = getTiles()[3];
+      const { right } = tile.getBoundingClientRect();
+
+      await resize(tile, 'side', { clientX: right + track.column });
+
+      expect(tile.colSpan).to.equal(1);
+      expect(tile.rowSpan).to.equal(1);
+    });
+
+    it('snaps the ghost to the zoomed tracks', async () => {
+      const tile = firstOf(getTiles());
+      const { left } = tile.getBoundingClientRect();
+      const ghostRect = await resize(tile, 'side', {
+        clientX: left + track.column * 1.7,
+      });
+
+      expect(ghostRect.width).to.be.closeTo(track.column * 2 - track.gap, 1);
+      expect(tile.colSpan).to.equal(2);
+    });
+  });
 });
 
 function getTileDOM(tile: IgcTileComponent) {

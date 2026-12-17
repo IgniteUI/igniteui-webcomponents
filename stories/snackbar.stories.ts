@@ -12,12 +12,12 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   focusAfterUpdate,
   plural,
   prefersReducedMotion,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -28,99 +28,14 @@ defineComponents(
 );
 registerMaterialIcons('arrow-down', 'delete');
 
-// region default
 const metadata: Meta<IgcSnackbarComponent> = {
   title: 'Snackbar',
   component: 'igc-snackbar',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A snackbar component is used to provide feedback about an operation\nby showing a brief message at the bottom of the screen.\n\nThe component integrates with the\n[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API):\nan Ignite button or a native `<button>` with `command="--show"` / `"--hide"` /\n`"--toggle"` and `commandfor` pointing to this element will call the\ncorresponding method declaratively without any JavaScript.',
-      },
-    },
-    actions: { handles: ['igcAction'] },
-  },
-  argTypes: {
-    actionText: {
-      type: 'string',
-      description: 'The text of the action button.',
-      control: 'text',
-    },
-    open: {
-      type: 'boolean',
-      description: 'Sets the open state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    displayTime: {
-      type: 'number',
-      description:
-        'Sets the time in milliseconds that the component stays visible.\nThe time stops while the pointer or the keyboard focus is in the\ncomponent, and starts again when both leave.',
-      control: 'number',
-      table: { defaultValue: { summary: '4000' } },
-    },
-    keepOpen: {
-      type: 'boolean',
-      description: 'Keeps the component open after the `displayTime` is over.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    position: {
-      type: { name: 'enum', value: ['bottom', 'middle', 'top'] },
-      description:
-        'Sets the position of the component in the viewport or in the container.',
-      options: ['bottom', 'middle', 'top'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'bottom' } },
-    },
-    positioning: {
-      type: { name: 'enum', value: ['viewport', 'container'] },
-      description:
-        'Sets the positioning strategy of the component.\n\n`viewport` - positions against the viewport, ignoring every ancestor.\n`container` - positions inside the bounding box of the closest visible\nancestor, at the place that `position` sets.',
-      options: ['viewport', 'container'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'viewport' } },
-    },
-  },
-  args: {
-    open: false,
-    displayTime: 4000,
-    keepOpen: false,
-    position: 'bottom',
-    positioning: 'viewport',
-  },
 };
 
 export default metadata;
 
-interface IgcSnackbarArgs {
-  /** The text of the action button. */
-  actionText: string;
-  /** Sets the open state of the component. */
-  open: boolean;
-  /**
-   * Sets the time in milliseconds that the component stays visible.
-   * The time stops while the pointer or the keyboard focus is in the
-   * component, and starts again when both leave.
-   */
-  displayTime: number;
-  /** Keeps the component open after the `displayTime` is over. */
-  keepOpen: boolean;
-  /** Sets the position of the component in the viewport or in the container. */
-  position: 'bottom' | 'middle' | 'top';
-  /**
-   * Sets the positioning strategy of the component.
-   *
-   * `viewport` - positions against the viewport, ignoring every ancestor.
-   * `container` - positions inside the bounding box of the closest visible
-   * ancestor, at the place that `position` sets.
-   */
-  positioning: 'viewport' | 'container';
-}
-type Story = StoryObj<IgcSnackbarArgs>;
-
-// endregion
+type Story = StoryObj<IgcSnackbarComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -145,6 +60,17 @@ export const Default: Story = {
     actionText: 'Undo',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'actionText',
+        'open',
+        'displayTime',
+        'keepOpen',
+        'position',
+        'positioning',
+      ] satisfies (keyof IgcSnackbarComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -157,10 +83,10 @@ export const Default: Story = {
       id="sb-archived"
       ?open=${args.open}
       ?keep-open=${args.keepOpen}
-      .displayTime=${args.displayTime}
+      .displayTime=${orDefault(args.displayTime)}
       .actionText=${args.actionText}
-      .position=${args.position}
-      .positioning=${args.positioning}
+      .position=${orDefault(args.position)}
+      .positioning=${orDefault(args.positioning)}
       @igcAction=${({ target }: CustomEvent) =>
         (target as IgcSnackbarComponent).hide()}
     >
@@ -183,7 +109,6 @@ const tasks = [
 type Task = (typeof tasks)[number];
 
 export const UndoDelete: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -372,7 +297,6 @@ function messageTime(n: number) {
 }
 
 export const NewMessages: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

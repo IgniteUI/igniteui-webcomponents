@@ -7,7 +7,7 @@ $thumb-size: rem(16px);
 $thumb-radius: math.div($thumb-size, 2);
 
 :host(:hover) {
-    [part='fill'] {
+    [part~='fill'] {
         background: var-get($theme, 'track-hover-color');
     }
 
@@ -29,17 +29,17 @@ $thumb-radius: math.div($thumb-size, 2);
     height: calc(($thumb-size) + (#{$focus-outline-offset} * 2));
 }
 
-[part='track'],
-[part='fill'],
-[part='inactive'] {
+[part~='track'],
+[part~='fill'],
+[part~='inactive'] {
     height: rem(4px);
 }
 
-[part='inactive'] {
+[part~='inactive'] {
     top: initial;
 }
 
-[part='tick-label'] {
+[part~='tick-label'] {
     color: var-get($theme, 'tick-label-color');
 }
 
@@ -53,7 +53,7 @@ $thumb-radius: math.div($thumb-size, 2);
 
 :host([disabled]),
 :host(:disabled) {
-    [part='fill'] {
+    [part~='fill'] {
         background: var-get($theme, 'disabled-fill-track-color');
     }
 
@@ -61,7 +61,7 @@ $thumb-radius: math.div($thumb-size, 2);
         border-color: var-get($theme, 'thumb-disabled-border-color');
     }
 
-    [part='tick-label'] {
+    [part~='tick-label'] {
         color: var-get($theme, 'disabled-fill-track-color');
     }
 }

@@ -6,213 +6,790 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 ### Added
+- #### All components
+  - A component can move into the document of another window of the same origin, such as an iframe or a popout from `window.open()`, and back. It keeps its styles, its pointer, keyboard and focus handling, its timers, its animations, its clipboard writes and the color panel eye dropper there, also in a nested or scaled iframe. Load the library and create the elements in one window, and load the same theme CSS in each window. To keep a component, move it out before its window closes, or in the `pagehide` event of that window: Chromium and Safari remove the event listeners of the nodes that stay in a closed window. A component that stays stops to listen for global events. The events keep the constructors of the window that loaded the library. To go full screen in an iframe, the iframe needs `allow="fullscreen"`. See "Moving elements into another window" in the README.
+- #### Button
+  - `name` and `value`, as on a native button. When the button submits its form, the form data gets the `name` with the `value`, and the `submitter` of the `submit` event has both. In a `method="dialog"` form, the value becomes the `returnValue` of the dialog. A button without `name` and `value` submits as before, with no `submitter`. The icon button does not get them, because its `name` is the name of the icon.
+  - `selected`, the selected state of the button in a button group. Outside a group, it changes neither the ARIA nor the look of the button.
+- #### Button group
+  - The button group is a form control. Under its `name`, the form gets one entry for each selected value. `value` gets and sets the values of the selected buttons, and its attribute is a JSON array. A form reset restores the value of the first render, or a `defaultValue` that is set later. A disabled group sends nothing. A `<label for>` names the group, and a click on the label focuses the tab stop. `setCustomValidity()` makes the group invalid.
+  - `igcChange` comes once for each user change of the value, after the change, with the new value. A switch in a single selection mode is one change. A click on a button without a value changes no value, so it emits no `igcChange`.
+  - `igc-button` is the button of the group. In a group, it has the look of a toggle button, and its `value` and `selected` make the selection. It ignores `variant`, `type`, `href`, the invoker command and its own `name`, and it is not the default button of its form. A button that leaves the group gets its own look and behavior back. A group can hold `igc-button` and `igc-toggle-button` elements together. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` too.
+- #### Chat
+  - `copyButton` in the options of `createMarkdownRenderer()` and `setupMarkdownRenderer()` from `igniteui-webcomponents/extras` adds a copy button to each code block, from `igc-copy-to-clipboard`. A code block that still streams gets its button when its closing fence arrives. The renderer loads the component only with the option. See "Copy button" in the README of the Markdown renderer.
+  - `bindChatAssistant()` from `igniteui-webcomponents/extras/chat-assistant` binds a chat to an assistant, such as a model API. You give it a `respond` function that gets the history of the conversation and returns the reply, as text chunks or as the whole text. The binding streams the reply into the chat and shows the typing indicator. Until the reply ends, a new message stays in the input. Regenerate writes a new answer into the same message. A `stopButton` renderer takes the place of the send button while a reply streams. `readServerSentEvents()` reads a server-sent event stream from `fetch()`, such as the streamed answer of a model API, as text chunks. See "Extras" in the README.
+- #### Copy to clipboard
+  - New `igc-copy-to-clipboard` component. It overlays a copy button on its slotted content and writes the rendered text to the clipboard. The button appears on hover or when focus enters the component, and stays visible on devices without hover.
+    - `format` selects the serialization: `plain` (default) collapses whitespace, with one line break between blocks, and `preserve` keeps paragraph breaks and indentation.
+    - `disable-interaction` hides the button. The `--copy` command from the Invoker Commands API still triggers the copy action. Where the browser does not support that API, call `copy()`. It resolves with the status and the text.
+    - The `copy-icon`, `success-icon` and `error-icon` slots replace the default icons. A visually hidden live region announces the result of the copy action.
+    - `igcCopy` gives the `status` (`'success'` or `'error'`) and the `text` of each copy action, from the button or the `--copy` command; the text is there also on failure. A component that is not rendered or not visible copies nothing and gives the `error` status. While the status icon shows, the component matches `:state(ig-success)` or `:state(ig-error)`.
+    - The `aria-label`, `aria-labelledby` and `aria-describedby` of the component name and describe the copy button.
+    - The button name and the announcements come from the `CopyToClipboardResourceStringsEN` resource strings. Set `locale` or `resourceStrings` to change them.
+- #### Checkbox
+  - The `indeterminate` part is added to the `control` and `indicator` parts while the checkbox is indeterminate.
+- #### Color panel
+  - New `igc-color-panel` component: the surface of the color picker, alone in the page, for theme editors and sidebars. It has `value`, `format`, `show-alpha`, `hide-formats` and `swatches`. It emits `igcInput` while the user changes the color and `igcChange` when the change ends, as a native range input does. It is not a form control. The color picker shows a panel in its popup, and its parts and behavior do not change.
+  - New `igc-color-swatch` and `igc-color-swatch-group` components: swatches as light DOM children of a color panel or a color picker, in groups with a label. A swatch has `color` and `label`. A swatch without a color is the no-color swatch, and a pick of it clears the value. A swatch resolves `var()`, and a pick writes the resolved color.
+  - All swatches are the options of one listbox: the arrow keys move the focus, also to the row above or below, <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last swatch, and <kbd>Enter</kbd> or <kbd>Space</kbd> picks. The first swatch that has the color of the value is selected, with `aria-selected`, the `ig-selected` custom state, and the `selected` part for a swatch of `swatches`.
+  - `views` (`gradient`, `swatches` or both) and `active-view` set the views of the panel. With both views, a view switcher shows at the top.
+  - An `aria-label` or `aria-labelledby` attribute makes the panel a `group` with that name, so a screen reader tells which color its controls edit. Without a name, the panel has no role.
+- #### Color picker
+  - `format` takes `oklch`, also in the color panel, and the format select has an OKLCH item. The value writes as `oklch(L% C H)`, with an alpha below 1 as `oklch(L% C H / A)`. Firefox and Safari read the same 8-bit color back from it. Chromium converts OKLCH with other matrices, so for 0.45 % of the colors a channel near 0 comes back one step off. A gray writes its hue as 0.
+  - `selection-commit="confirm"` makes the changes in the popup a draft. `value` keeps its color, and the picker emits no `igcInput` until the user applies the draft with Apply, or with <kbd>Enter</kbd> on the canvas marker, a slider or a swatch. Apply emits one `igcChange` at once. Cancel and every other close drop the draft. A preview shows the initial color beside the draft, and a click on the initial color restores it. The `footer` slot adds content below the color panel in both modes. The `footer`, `actions`, `preview`, `preview-initial`, `preview-current`, `cancel-button` and `apply-button` parts style them, and the `color_picker_apply`, `color_picker_cancel` and `color_picker_initial_color` strings give their texts. The preview, Cancel and Apply styles are temporary until the design is ready.
+  - The picker shows its `igc-color-swatch` and `igc-color-swatch-group` children in its popup, and passes `views` and `active-view` to the color panel. A view that the user picks becomes the `activeView` of the picker.
+  - The hue and alpha sliders have value text for assistive technology, also in the color panel: the angle and the name of the hue, such as "120 degrees, green", and the alpha percentage, in the number format of the locale. The value text of the saturation and value marker ends with the color name, such as "dark vibrant blue", while a color is set. The picker makes the color name from the OKLCH lightness, chroma and hue of the color, with the `color_picker_name_*` words and word order of the resource strings, and `color_picker_value_with_name` joins a value and a name.
+  - After a copy, the copy button shows a check icon for one second, or an error icon after a failure, and a live region announces "Copied" or "Copy failed". A copy without a clipboard API, as outside a secure context, also fails. The `color_picker_copied` and `color_picker_copy_failed` strings give the announcements.
+  - `contrast-against` shows a contrast readout at the bottom of the popup, also in the color panel: the WCAG 2 contrast ratio of the color over that background, such as "Contrast 4.54:1", and "pass" or "fail" for the AA (4.5:1) and AAA (7:1) levels for normal text. A color with alpha goes over the background, and a background with alpha over white. `contrast-against` takes any CSS color, and a color that depends on its context, such as a `var()`, `currentcolor` or `light-dark()`, resolves from the popup. An empty or invalid color, or an empty value, hides the readout. The `contrast`, `contrast-ratio`, `contrast-mark`, `pass` and `fail` parts style it, and the `color_picker_contrast_ratio`, `color_picker_contrast_pass`, `color_picker_contrast_fail`, `color_picker_contrast_aa` and `color_picker_contrast_aaa` strings give its texts. Its styles are temporary until the design is ready.
+  - `contrastRatio` gives the contrast ratio of the value over `contrast-against` as a number, not rounded, also in the color panel, or `null` without one. A `var()` resolves again on each read, so an app can validate a color against a background that changed. In the confirm mode, it is the ratio of `value`, not of the draft.
+  - `valueAs(format)` gives the value in another format, also in the color panel, by the same rules as `value`, so an app can store hex while the user switches the format.
+  - In the `oklch` format, the area of the popup is saturation by value in display-p3, also in the color panel, as in the color picker of the Chrome DevTools. The hue slider is the display-p3 hue. A line with an "sRGB" label marks where the colors leave sRGB, and the marker crosses it: a pick past the line gives a color outside sRGB, which the `oklch` format writes. The `hex`, `rgb` and `hsl` formats give the sRGB copy of such a color, with the same OKLCH lightness and hue and less chroma, and a switch back to `oklch` shows the color again. A write of the sRGB copy keeps the color, so a framework that writes the value back does not drop it.
+  - In input mode, a clear icon shows in the text field while a color is set. A click clears the value, and `igcChange` reports it when the focus leaves the picker. The `clear-icon` slot and part customize it, and `clear()` clears the value from code with no events. Assistive technology reads it as a "Clear color" button. [#2647](https://github.com/IgniteUI/igniteui-webcomponents/issues/2647)
+  - In input mode, the `field` part is the text field, so `--ig-input-group-*` variables set on `::part(field)` style it and not the inputs inside the picker. The field also forwards `input`, `native-input`, `label`, `prefix` and `suffix`, as in the select and the combo. [#2637](https://github.com/IgniteUI/igniteui-webcomponents/issues/2637)
+- #### Combo
+  - `--ig-skeleton-shape-color` sets the color of the skeletons of the items to load, which `totalItemCount` adds, and `--ig-skeleton-border-radius` sets the radius of their bar. Without `--ig-skeleton-shape-color`, a `color` on `::part(placeholder)` still sets their color.
+- #### Date range picker
+  - A custom range can have `getDateRange` in place of `dateRange`. The picker calls it when the user selects the chip. Thus a period relative to today, such as the last quarter, stays current after midnight. `dateRange` is now optional. `getDateRange` is not available in Blazor. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `selectedRange` (`selected-range`) is the key of the range that set the value, and its chip shows as selected. The built-in keys are those of `PredefinedRangeKey`. A custom range has an optional `key`. Without it, the key is the label. Set `selectedRange` to select a range and set its value from code, for example from saved state. The key is `null` after the user selects other dates. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `igcSelectedRangeChange` is emitted before `igcChange` when a commit of the user changes `selectedRange`. The detail has the `key`, the `label` and the `value`. New type: `IgcSelectedRangeChangeEventArgs`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - `predefinedRanges` chooses the built-in ranges that `usePredefinedRanges` shows, and their order. The default is the four ranges that the picker showed before. New built-in ranges: `today`, `yesterday`, `lastWeek`, `lastMonth`, `currentQuarter`, `lastQuarter`, `quarterToDate`, `currentYear` and `lastYear`. `lastWeek` starts on `weekStart`, and the quarters are calendar quarters. Their labels come from the resource strings `date_range_picker_today` to `date_range_picker_lastYear`. The languages of `igniteui-i18n-resources` 2.1 translate them. New type: `PredefinedRangeKey`. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - A range chip is disabled when its range includes a date before `min`, after `max` or in `disabledDates`, so a chip no longer sets a value that is not valid. The picker checks the ranges each time it opens. Thus a relative range follows the day. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+- #### List
+  - `navigation` turns on keyboard navigation, as in the Ignite UI for Angular list. The list stays one tab stop: Tab reaches the item focused last, else the first selected item, else the first item.
+    - `listbox`: the list follows the ARIA listbox pattern. Up, Down, Home, End and typed letters move between the items, and Enter or Space dispatches a `click` on the focused item. Each item exposes its `selected` state to assistive technology.
+    - `grid`: the list follows the ARIA layout grid pattern, with one cell per item, for items that hold buttons, links or fields. The list takes those controls out of the tab order. Left and Right reach them, Up and Down move from a control to the next or previous item, and Escape or F2 returns to the item. A control that uses the arrow keys, such as a text field, keeps them. A group with its own tab stop, such as a single-selection button group, a radio group, tabs or a nested list with navigation, counts as one control and is entered at that tab stop, such as the selected button.
+    - The app keeps its own selection logic: it toggles `selected` in a `click` handler and sets `aria-multiselectable` on the list.
+  - An item with content in its `title` slot is named by that content, and described by its `subtitle` slot and by the header of its group. Headers are hidden from assistive technology in a list with navigation.
+  - The `empty` slot renders while the list has no items, such as a "No results" message. Items with `hidden` do not count, so an app that filters with `hidden` shows it. In a list with navigation, the empty list is a tab stop, and the focus moves to the items when they arrive or lose `hidden`.
+  - When the focused item is removed or gets `hidden`, the focus moves to the next item. When a focused control in an item becomes disabled or hidden, or moves, the focus moves to the item.
+- #### QR code
+  - `dot-style`, `square-style` and `corner-dot-style` take `squircle`, a square with soft corners.
+  - `corner-dot-style` sets the shape of the inner corner dots. When you do not set it, the inner corner dots use `dot-style`, as before.
+  - `dot-scale` sets the size of the data modules, from 0.7 to 1 of their cell, to leave a gap between them. The corners keep their full size.
+  - The `alignment` CSS part styles the alignment patterns. They take `--ig-qr-code-dark-color`.
+  - `dot-style` takes `diamond`, `plus`, `liquid`, `horizontal-bars` and `vertical-bars`. `liquid` fills the inside corners where `rounded` modules join. A bar style draws each run of dark modules in a row or a column as one bar with round ends. Without `corner-dot-style`, the corner dots draw `diamond` and `plus` as `square`, and the other new styles as `rounded`.
+  - `square-style` and `corner-dot-style` take `leaf`, a square with two opposite round corners on the diagonal toward the center of the code. In a `circle` corner square, a `leaf` corner dot draws as a circle.
+  - `gradient` paints the data modules, the alignment patterns and the corners with a `linear` or `radial` gradient, from `--ig-qr-code-gradient-start` to `--ig-qr-code-gradient-end`. `gradient-angle` turns a linear gradient. An explicit `--ig-qr-code-corner-square-color` or `--ig-qr-code-corner-dot-color` wins for its part. Keep both colors much darker than the background.
+  - `logo-shape` clips the logo to a `circle`, `rounded` or `squircle` shape that fills the logo box. The cutout removes only the modules under the shape.
+  - `createWifiPayload()`, `createVCardPayload()`, `createEpcPayload()` and `createEventPayload()` from `igniteui-webcomponents/extras/qr-payloads` build the value of a code that a phone turns into a Wi-Fi login, a contact card, a SEPA payment or a calendar event. They escape the text and throw a `RangeError` for input that the format does not allow.
+- #### Skeleton
+  - New `igc-skeleton` component shows a placeholder while its content loads. Set `loading` to hide the content and draw a shape over each visible leaf element and each line of text. A text shape is as tall as the font size, so consecutive lines keep a gap. The `animation` attribute selects `breathe` (the default), `wave` or `none`. When loading ends, the content fades in and the host has the `revealing` custom state. No animation runs when the user prefers reduced motion.
+  - While loading, the content is inert and the host has `aria-busy="true"`.
 - #### Speech to text
   - New `igc-speech-to-text` component: a button that turns speech into text. Recognized text arrives through `igcInterim` (interim results, opt-in with `interim-results`) and `igcResult` (final results) events, and the session ends with `igcEnd` carrying the full transcript and the reason (`manual`, `silence`, `error` or `provider`). `igcError` reports failures with Web Speech API compatible codes plus `not-supported`. The `locale` of the component selects the language of the speech, the `silence-timeout` attribute stops the session after a period without speech, Escape aborts it, and the default slot replaces the microphone icon with custom trigger content.
-  - The host `aria-label`, `aria-labelledby` and `aria-describedby` name and describe the button. A polite live region announces when listening starts and stops, and a localized message for each error code. The strings are exported as `SpeechToTextResourceStringsEN` / `ISpeechToTextResourceStrings`; register a translation under the same keys with `registerI18n()`. Method calls and property changes do not emit `igcStateChange` for the state they set.
-  - Recognition is delegated to a `SpeechToTextProvider`. The built-in `WebSpeechProvider` wraps the Web Speech API of the browser and the component renders disabled where it is unavailable. `WebSocketSpeechToTextProvider` from `igniteui-webcomponents/extras` records the microphone with `MediaRecorder` and streams it to a WebSocket endpoint over a small JSON + binary protocol, for browsers without the API or for a recognition service you control. The protocol is documented in [src/extras/speech-to-text-websocket-protocol.md](src/extras/speech-to-text-websocket-protocol.md).
+  - The host `aria-label`, `aria-labelledby` and `aria-describedby` name and describe the button. A polite live region announces when listening starts and stops, and a localized message for each error code. The strings come from `igniteui-i18n-core` as `SpeechToTextResourceStringsEN` / `ISpeechToTextResourceStrings`, and `igniteui-i18n-resources` has their translations. Method calls and property changes do not emit `igcStateChange` for the state they set. `focus()` and `blur()` move the focus to and from the button, also right after the component connects.
+  - Recognition is delegated to a `SpeechToTextProvider`. The built-in `WebSpeechProvider` wraps the Web Speech API of the browser and the component renders disabled where it is unavailable. `WebSocketSpeechToTextProvider` from `igniteui-webcomponents/extras/speech-to-text-websocket-provider` records the microphone with `MediaRecorder` and streams it to a WebSocket endpoint over a small JSON + binary protocol, for browsers without the API or for a recognition service you control. Its [README](src/extras/speech-to-text-websocket-provider/README.md) and [protocol](src/extras/speech-to-text-websocket-provider/protocol.md) describe it. A provider gets the component in `start()`, and the built-in providers use the browser APIs of its window, so the microphone prompt of a component in a popout opens in the popout.
   - Known limitation: Firefox, including Nightly and Firefox-based browsers such as Zen, ships the Web Speech API recognition interface behind the `media.webspeech.recognition.enable` preference, which is off by default. The component renders disabled there unless the preference is enabled or a custom provider is assigned.
-### Added
-- #### Calendar, Date picker, Date range picker
-  - `DateRangeDescriptor` has an optional `label`. The calendar adds the labels of the matching `specialDates` and `disabledDates` descriptors to the accessible name of a date, for example "Thursday, October 8, 2026, Free delivery". Before, the special state was only visual, and assistive technologies did not announce it. [#2423](https://github.com/IgniteUI/igniteui-webcomponents/pull/2423)
-- #### Library
-  - The repository has new `SECURITY.md`, `PRIVACY.md`, `ACCESSIBILITY.md`, `THREAT-MODEL.md` and `.github/SUPPORT.md` documents. `SECURITY.md` gives the supported versions: 7.x gets all security fixes, and 6.5.x gets fixes for critical vulnerabilities only. Report a vulnerability through GitHub private vulnerability reporting, not in a public issue. [#2383](https://github.com/IgniteUI/igniteui-webcomponents/pull/2383)
-  - The package has four export conditions that keep only one theme in your bundle: `igc-theme-material`, `igc-theme-bootstrap`, `igc-theme-indigo` and `igc-theme-fluent`. Set one condition in your bundler, or with `node --conditions`. The bundle then contains only the component styles of that theme, light and dark, and is approximately 15–17% smaller after gzip. Without a condition, the bundle contains all four themes, as before. If you call `configureTheme()` with a theme that is not in the bundle, the components show only their structural styles. For the bundler settings, see "Bundling a single theme" in the README.
-  - When another class already defines the tag of a component, the component now writes one warning to the console. An example is a second copy or another version of the library on the same page. The component does not define the tag, so the page keeps the first class. Before, the component skipped the definition and gave no warning.
-- #### Tabs
-  - `header-background` theme token. It paints the full header strip behind the tab items, and it follows `item-background` until you set it. So a translucent `item-background` shows over the header color and does not stack on a copy of itself. You can also make only the header transparent. The `tabs-theme` function of `igniteui-theming` 29.1.0 has the matching `$header-background` parameter. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-- #### Text selection
-  - The date picker, the date time input, the input, the mask input and the textarea have read-only `selectionStart` and `selectionEnd` properties. Before, an application could set the selection with `setSelectionRange()`, but it could not read it. In the input, the two properties are `null` for the `email` and `number` types, as on the native input. In the mask input and the date time input, they report the selection from `setRangeText()` when `updateComplete` resolves. [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451) [#2452](https://github.com/IgniteUI/igniteui-webcomponents/pull/2452)
+- #### Splitter
+  - The splitter follows `--ig-size`. The bar is 6px, 12px or 18px thick, the drag handle 4px, 6px or 8px with a 2px, 8px or 8px radius, and the expanders grow with them. The default is small, which is the size from before, so a splitter without `--ig-size` looks the same. `--ig-splitter-size` still sets the small size, and the medium and large steps add to it. A `--ig-splitter-border-radius` that you set applies at every size. In the Indigo theme the idle bar is 1px, 4px or 8px thick by size. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
 
 ### Changed
+- #### Accordion, Expansion panel
+  - A change of `open` on a panel shows at once. This includes the spacing that an accordion gives it, and the transitions that the app puts on the panel. Before, the spacing animated while the content showed at once. `show()`, `hide()`, `toggle()` and the user still animate both.
+- #### Badge, Button, Button group, Chip, Combo, Date picker, Date range picker, Date time input, Dropdown, File input, Input, Mask input, Select, Tabs, Textarea
+  - A size token on a slotted icon or avatar has priority over the size that the component gives it. Before, the component size won. This applies to `--ig-icon-size` and `--ig-size` on an `igc-icon`, `--ig-size` on any content of a dropdown item, and `--ig-avatar-size` on an `igc-avatar` in a chip. A token on an ancestor, such as `:root`, does not have priority over the component size. A rule that selects all icons, such as `igc-icon { --ig-icon-size: 32px; }`, now also sizes the icons in these components. To keep the old look, limit the rule to the icons that it is for, for example with a class. [#2723](https://github.com/IgniteUI/igniteui-webcomponents/issues/2723)
+- #### Button group, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Input, List, Mask input, Navigation drawer, Radio, Select, Switch, Textarea, Tree
+  - Only a change by the user animates a checkbox, a switch, a radio, a toggle button, and the label of an input or a textarea (also the inputs of the pickers, the select and the combo), as for the chip. A change from code and the first render show at once, so a virtualized list does not animate them while it scrolls. A list item shows a change of `selected` at once, because only code sets it. A change that a component makes for a user action animates too: the radio that a group unchecks, the toggle button that a single selection deselects, the items of a tree cascade and the options of a combo. A commit of the combo with Enter or Apply is a change by the user too. A change from app code, also in an event handler, such as a "Select all" checkbox, shows at once. A change from code to the control that the user changes, while its transitions still run, such as `disabled` set in its `igcChange` handler, joins those transitions, also on a button in a button group. Hover, focus and the invalid state still fade. With `prefers-reduced-motion: reduce`, these controls, the list item and the navigation drawer item have no transitions of their own, and a transition that the app adds to a part still applies.
+  - While a change from code shows at once, these controls and the chip turn off all their transitions, also the ones that the app sets on parts and slotted elements. Before, the chip turned off only the transitions of its base and its indicator.
+  - The Material switch moves its thumb with a transition only. Before, it also played a keyframe animation, also on the first render.
+- #### Chip
+  - A selection change by the user animates the chip, as in Ignite UI for Angular. The colors fade, and the selection indicator opens and fades in, or fades out and closes. A change from code and the first render show at once, so a virtualized list does not animate its chips while it scrolls. With `prefers-reduced-motion: reduce`, the chip does not animate. [#2621](https://github.com/IgniteUI/igniteui-webcomponents/issues/2621)
+- #### Color picker
+  - A swatch of `swatches` is an `igc-color-swatch` element, not a `button`, and an empty string in `swatches` gives the no-color swatch. The swatch list is always in the DOM, hidden without swatches. The swatch list is one tab stop, and the arrow keys move between the swatches. Before, each swatch was a tab stop.
+  - A swatch without a `label` is named by its color name, such as "vibrant red", with its alpha when it is not opaque, such as "vibrant red, alpha 50%". Before, its name was the color string.
+  - The names of the formats in the format select come from the resource strings. Before, they were fixed English text.
+  - A value from code with the same color keeps the hue of a gray, as the user set it.
+  - An arrow key moves the saturation and value marker 1 % of the area, at any area size, and <kbd>Shift</kbd> + Arrow, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move it 10 %. Before, an arrow key moved it 1 pixel, and there was no large step.
+  - In input mode, the picker is a block and the text field fills its container, as in the date picker. The clear icon takes its space from the text, so the field keeps its width when the value clears. Before, the field had the width of its content. To keep a narrow field, set the width of the picker. [#2647](https://github.com/IgniteUI/igniteui-webcomponents/issues/2647)
+  - A commit of a typed color emits `igcInput`, as a swatch pick does. This applies to the color value input in the popup and to the text field of the input mode. `igcChange` follows when the focus leaves. In the confirm mode, a commit in the popup changes the draft and emits nothing. Before, a typed color emitted no `igcInput`, so a live preview missed it.
+- #### Combo
+  - A change of `showSelectAll` or `groupSelection` keeps the active item. Before, no option was active after the change. When the change removes the active select-all option, or an active group header is no longer an option, no option is active.
+  - With a `valueKey`, `select()` takes a key that `data` does not hold, as `value` does. The key goes into `value` and shows when `data` holds its item. In single selection, it replaces the selection. Before, `select()` ignored the key, and in single selection it cleared the selection. `select()` does not add a `null` or `undefined` array item, or a key without a `valueKey`. In single selection, such a call now keeps the selection. Before, it cleared the selection. [#2672](https://github.com/IgniteUI/igniteui-webcomponents/issues/2672)
+  - The skeleton of each item to load, which `totalItemCount` adds, looks like an `igc-skeleton` shape. The bar is as tall as the font size and has the skeleton radius of the theme. The bar and the checkbox box breathe, and no wave moves across the bar. In forced colors, they show as outlines in the text color.
+- #### Date picker
+  - Without `activeDate`, a value set from code brings its month into view in the calendar, also while the calendar is open. Before, the calendar stayed on its month until the next open from the calendar icon or the keyboard.
+  - With `visibleMonths` above 1, an open by the user, from the calendar icon, <kbd>Alt</kbd> + <kbd>Arrow Down</kbd> or a click on the input or the label in dialog mode, shows the value in the first month. Before, the value could open in another month.
+- #### Date picker, Date range picker
+  - While you type, the calendar selects a complete typed date. While the date is incomplete or not valid, the calendar keeps its last selection, and an empty input clears it. In the date range picker, each end follows its own text. The value still changes only when the edit is committed. Before, the date picker calendar showed the committed date until the blur. The date range picker calendar dropped an end while its text was incomplete, and the whole range in single input mode.
+  - In editable dropdown mode, a clear through the clear icon is reported with `igcChange` when the focus leaves the picker. Before, the input reported it when the focus left the input, also on a move to the calendar or to the other input of a date range picker.
+- #### Date picker, Date time input
+  - `stepUp(DatePart.AmPm)` and `stepDown(DatePart.AmPm)` move the time 12 hours also when the input format has no AM/PM part, as a step does for the other parts that the format does not show. Before, they did nothing.
+- #### Date range picker
+  - In dialog mode, a range that you select stays unconfirmed when code closes the picker with `hide()`, `toggle()` or `open`. After a new open, Done emits `igcChange` for it, and Cancel or Escape restores the range from before it. Before, the next open kept the range without an `igcChange`.
+  - An empty range is `null`: the initial `value` and `defaultValue`, the detail of `igcChange` and `igcInput`, a range that the calendar clears and a range that the inputs empty. Before, some of these were `{ start: null, end: null }`. Check for `null` before you read `value.start`.
+  - Each write puts the ends of the range in order of time: a value set from code, the `value` attribute, `defaultValue` and a custom range chip. Before, only a commit of the inputs swapped the ends, and it compared only the days. The `igcInput` detail is in order too, while the inputs keep the typed text.
+  - The two inputs and the `value` attribute keep the time of the dates. Before, they set the time to midnight.
+  - A change of `useTwoInputs` drops an edit in an input that the change removes, also when the input loses the focus before the next render. Before, that input could still commit its edit.
+  - Without `activeDate`, a range with one end set from code brings that end into view, as a full range brings its start.
+- #### Dialog
+  - `open = true` and a first render with `open` show the backdrop at once, as they do the dialog. So do an append of an open dialog and a reopen after a close that the dialog cannot cancel. Before, the backdrop faded in. `show()` still fades both in.
+- #### Dropdown
+  - <kbd>Enter</kbd> closes the open list also when no item is active, as in the select. Before, the list stayed open.
+- #### Form controls
+  - Only <kbd>Enter</kbd> and <kbd>Shift</kbd> + <kbd>Enter</kbd> submit the form, in every browser, as in a native text field of Chromium and Safari. Before, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> submitted too.
+  - On a control that was never in the document, a change of a constraint, such as `required`, `minLength` or `min`, updates the validity when the control connects. Before, some constraints updated it at once.
+  - `defaultValue` has the type of the default that the control keeps. Before, its type was `unknown`. The type is `string` for the input, textarea, mask input and color picker, `number` for the rating and slider, `string | undefined` for the select, `ComboValue<T>[]` for the combo, `Date | null` for the date time input and date picker, `DateRangeValue | null` for the date range picker, and `null` for the file input. As for `value`, the date controls also accept a string. In TypeScript, a write of another type is now an error.
 - #### Library
-  - The package has a new runtime dependency, `tslib`. The components import the TypeScript helpers from it, so a bundle contains one copy of each helper.
-  - The bundle of all components is approximately 6% smaller after gzip. The components share one copy of their common styles, and the dark theme styles contain only the values that are different from the light theme.
-  - A theme change now updates only the components that render differently for each theme. A `configureTheme()` call with the active theme and variant does not update the components.
-  - The component styles no longer have vendor prefixes for KaiOS, Opera Mini, UC Browser and QQ Browser. The library does not support these browsers.
-  - The minimum versions of the optional peer dependencies are now `dompurify` 3.4.16, `marked` 18.1.0 and `shiki` 4.5.0. [#2450](https://github.com/IgniteUI/igniteui-webcomponents/pull/2450)
-- #### Snackbar, Toast
-  - The display time now stops while the pointer is on the component or the keyboard focus is in it. It starts again in full when both leave. Before, the component closed under the pointer, and a keyboard user could lose the snackbar action before they got to it. A pointer click on the action does not keep the component open, also when the action has the keyboard focus. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
-  - `show()` on an open component now starts the display time again. It still resolves `false`. Before, a new message in an open component closed with the time that remained from the previous message. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
+  - The library supports the last 2 major versions of Chrome, Edge, Firefox, Opera and Safari. The fallbacks for older browsers are removed, and the styles no longer have vendor prefixes for them.
+  - The custom elements manifest gives the members of an aliased literal union in `parsedType`, the name that `@wc-toolkit/type-parser` and Storybook read. Before, it gave them in `expandedType`.
+  - Dependencies:
+    - `igniteui-i18n-core` 2.1, for the labels of the new built-in ranges of the date range picker. If you register languages from `igniteui-i18n-resources`, update it to 2.1 too. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+- #### Mask input
+  - A change of `mask` after the first render fits the value to the new mask. `value` becomes the raw value of the text that the new mask shows. For example, value `1234` with the mask `00-00` becomes `12` after a change to `00`, and stays `12` after a change back. The change emits no events and keeps the control pristine. The attributes and properties that you set before the first render do not fit the value. They read it with the final `mask` and `prompt`, in any order. A change of `prompt` keeps the raw value and the positions of the text. Before, `value` kept the characters that the mask cut, so the `raw` and `withFormatting` modes submitted different text. Ignite UI for Angular changes only the text.
+- #### Navigation drawer
+  - A drawer that is `open` on its first render shows at once, with no slide and no backdrop fade. This also applies when a framework renders the drawer open after a user action. To slide it in, call `show()`, or set `open` after the first render.
+- #### QR code
+  - The code splits its value into numeric, alphanumeric and byte segments with the fewest bits. A value that mixes long runs of digits or uppercase letters with other text, such as an order number in a URL, can get a smaller version. A scanner reads the same text.
+  - The cutout under the logo holds whole modules, so it cuts no module in part.
+  - `logoSize` is a share of the code without its quiet zone, so `margin` no longer changes the logo. At the default `margin`, logos are smaller than before: 28% smaller in side on a version 1 code, and 4% on a version 40 code. The old size covered more than the safe area of level `M`: 5.9% of a version 3 code at the default `margin`, against 4%.
+  - Each module covers a whole number of pixels, so the edges are sharp. The pixels that are left over widen the quiet zone, so the code can be smaller than `size`, and `margin` is a minimum. An export gets whole pixels at its own size.
+  - The alignment patterns take the shapes of the corners: a ring of `square-style` around a dot of the corner dot style. A `rounded` module no longer joins them.
+  - With a logo, a `rounded` module ends round at the edge of the cutout, and so do the `liquid` modules and the bars. Before, a `rounded` module next to the cutout was cut straight.
+- #### Radio
+  - Each radio keeps its own default, as a native radio does. The `checked` attribute of one radio no longer clears `defaultChecked` of the other radios of its group. As before, the last radio with the `checked` attribute is checked at the start and after a form reset.
+  - `checkValidity()` and `reportValidity()` emit `invalid` on the radios of the group in DOM order. Before, the other radios emitted it first, and the called radio last.
+- #### Range slider, Slider
+  - With `prefers-reduced-motion: reduce`, the slider has no transitions of its own, as the checkbox and the radio. Before, the Indigo thumb grew on hover with a transition, the ripple of the Material thumb scaled in, and the track, the steps and the tick labels faded. A transition that the app adds to a part still applies.
+- #### Select
+  - <kbd>Tab</kbd> and <kbd>Escape</kbd> on the select act also when other code already called `preventDefault()` on the key, as in the dropdown. Content in the `header` and `footer` slots still keeps a key that it handled.
+  - Type-ahead goes forward from the active option. A letter moves to the next option that starts with it, so the same letter typed again cycles through those options. Before, each search started at the first option, and a letter typed again found no option. The search collapses each run of whitespace in the option text.
+- #### Splitter
+  - An app that sets `--ig-size` to medium or large on the splitter or on an ancestor gets a thicker bar. Before, the splitter had one size. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - The 48px gap around the drag handle is measured from the icon box of the design, so each expander is 5px further from the handle at the default size, 3px in the Indigo theme. The area of an expander that takes the pointer is that icon box, centered on the arrow: 18px, 20px or 24px square, 14px, 16px or 24px in the Indigo theme. Before, it was the arrow alone, 4px by 8px at the default size. The bar stays above both panes, so content of the end pane that reaches over the bar shows under it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+- #### Tabs
+  - The first render shows at once. The selected indicator does not slide in from the start of the strip, and the selected header does not fade in. This also applies when the tabs show later than they render. A selection change after that still animates.
+- #### Themes
+  - The scrollbars take the scrollbar tokens of igniteui-theming, as in Ignite UI for Angular. Each component and each `.ig-scrollbar` element gets the thumb and track colors of the scrollbar schema of its theme, through `scrollbar-color`. To change them, set the global `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color`, set `--sb-thumb-bg-color` and `--sb-track-bg-color` on a component, or emit `scrollbar-theme()` with `tokens()`. `--sb-width` takes `auto`, `thin` or `none` and sets the `scrollbar-width` of the host, and of the parts of the navigation drawer that scroll. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The scrollbars of four themes change color to the schema colors that Ignite UI for Angular uses. The Fluent light and dark thumb is gray 300, before gray 400. The Bootstrap dark thumb and track are gray 200 and gray 100, both at 50% opacity, before gray 400 and gray 100. The Indigo dark thumb and track are gray 100 and gray 50, before gray 400 and gray 200.
+
 - #### Tile manager
-  - The default actions of a tile now have names that tell what they do: "Maximize" or "Restore", and "Enter full screen" or "Exit full screen". Before, screen readers announced the icon names, such as "expand_content". The names are in English. To localize them, put your own buttons in the `maximize-action` and `fullscreen-action` slots. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A tile is now a region, and the content of its `title` slot gives its name. So screen reader users can move from tile to tile. An `aria-label` or `aria-labelledby` on the tile replaces the title as the name. Before, a tile had no role. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - In Chromium, the Tab order and the reading order of screen readers now follow the layout: the `position` of the tiles and the gaps that later tiles fill. Other browsers do not support `reading-flow` yet and keep the DOM order. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - `igcTileDragEnd` and `igcTileDragCancel` now fire after the tiles have their new or restored positions, as `igcTileResizeEnd` does. So a handler can call `saveLayout()` and `loadLayout()`. The end or cancel event of a drag still comes before the `igcTileDragStart` of the next drag. Before, the events fired before the view transition applied the positions. So `saveLayout()` returned the old layout, and the transition overwrote the layout from `loadLayout()`. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-- #### Theming
-  - The component styles no longer declare `--ig-theme` and `--ig-theme-variant`. The library reads the two variables from the document root only. Thus `getComputedStyle()` on a component gives the inherited values, usually the values of the document root.
+  - The tile transition rules come with the tile manager, first in the adopted style sheets of the document. A rule in a `<link>` or `<style>` element needs a more specific selector to override them, for example `:root::view-transition-group(*.igc-tile-resize)`. An adopted sheet of the application overrides them with the same specificity. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
+
+### Deprecated
+- #### Button group
+  - `selectedItems` and the `selected-items` attribute. Use the `value` property instead.
+  - `igcSelect` and `igcDeselect`. Use the `igcChange` event instead.
+  - `igc-toggle-button`. Use `igc-button` in the group instead. The next major version removes it.
+- #### Date time input
+  - `mask` and the `mask` attribute. Use the `inputFormat` property instead. Until the next major version removes it, `mask` sets and gets the input format. When both are set before the first render, `inputFormat` takes priority.
+
+### Removed
+- #### Themes
+  - `--ig-scrollbar-size`, `--ig-scrollbar-thumb-background` and `--ig-scrollbar-track-background` are removed. Use `--ig-scrollbar-sb-thumb-bg-color` and `--ig-scrollbar-sb-track-bg-color` for the colors and `--sb-width` for the width. `--ig-scrollbar-size` had no effect, because `scrollbar-width` takes no length. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+  - The styles have no `::-webkit-scrollbar` rules. Chrome, Edge and Firefox ignored them already, because `scrollbar-color` wins. Safari applies `scrollbar-color` from 26.2, so Safari 26.0 and 26.1 show their default scrollbars.
 
 ### Fixed
-- #### Accordion
-  - The arrow keys, `Home` and `End` now skip a panel that does not render, such as a panel with the `hidden` attribute or `display: none`. Before, the focus stayed on the current panel. [#2418](https://github.com/IgniteUI/igniteui-webcomponents/pull/2418)
-- #### AI-Assisted Development
-  - The `igniteui-wc-migrate-grid-lite-to-premium` skill now shows a correct custom sort strategy for the Premium Grid: an object with a `sort()` method that reads the cell values through `valueResolver`. Before, the example extended `DefaultSortingStrategy`, which the grid package does not export. [#2407](https://github.com/IgniteUI/igniteui-webcomponents/pull/2407)
-- #### Button, Icon button
-  - A button with `href` now keeps the link role of its anchor. Before, the anchor had `role="button"`, so screen readers announced a link as a button. [#2421](https://github.com/IgniteUI/igniteui-webcomponents/pull/2421)
-  - A disabled link now renders a disabled native `<button>` with `role="link"` in place of the anchor. So it leaves the tab order, cannot navigate and dispatches no click. Before, the link stayed in the tab order, and `Enter` still followed it. While the link is disabled, the `base` part is the `<button>`. [#2421](https://github.com/IgniteUI/igniteui-webcomponents/pull/2421)
-  - A change of the host `aria-label` alone now updates the name of the native button or link. Before, the new label applied only after the next change of a property. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - A host `aria-labelledby` and `aria-describedby` now get to the native button or link, and a `<label>` for the button names it. A host `aria-label` still has priority over a `<label>`, as for a native button. An `igc-tooltip` on a button now describes the native button. Before, the button forwarded only `aria-label`. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+- #### All components
+  - A component moved into the document of another window, such as an iframe, keeps its styles. Before, it lost them and threw `NotAllowedError`.
+  - A switch of the theme or the variant, with `configureTheme()` or a theme provider, restyles the components at once. Before, their colors and shadows faded into the new theme.
+  - Slotted content with the `hidden` attribute does not render, such as a link in the `start` slot of a list item or the `actions` of a banner. Before, a component that sets `display` on its slotted content still showed it. `hidden="until-found"` keeps its box, so find-in-page can reach it.
+  - In Safari, the custom states of a component, which `:state()` selects, follow the component. Before, a WebKit bug could keep a removed state, so the component kept its styles for that state. [WebKit bug 303467](https://bugs.webkit.org/show_bug.cgi?id=303467)
+- #### Badge, Chat, Checkbox, Chip, Circular progress, Combo, Date picker, Date range picker, Date time input, Dialog, Expansion panel, File input, Input, Linear progress, Mask input, Navigation drawer, Radio, Rating, Select, Stepper, Switch, Textarea, Tile manager, Tooltip
+  - The first render shows the slotted content, such as a checkbox label, the `prefixed` part of an input or the `icon` part of a badge. Before, it showed only after the next update.
+- #### Banner
+  - The `hidden` attribute hides the banner. Before, it still rendered.
+- #### Breadcrumb
+  - A disabled item takes all its content out of the tab order, slotted components included, and takes no clicks. Before, Tab and the mouse still reached slotted components.
+- #### Dropdown, Range slider, Rating, Slider, Textarea, Tree
+  - After the hydration of a server render, the component uses its slotted content: the symbols of a rating set `max`, the text of a textarea sets the value, slider labels set the scale, a tree item with child items shows its expand indicator and gives its role to a slotted link, and the dropdown target announces the popup. Before, when the component loaded after the page, it ignored that content until the content changed. The first render also uses it.
+- #### Button
+  - A button whose first render is in a disabled `<fieldset>` is enabled again with the fieldset. Before, it got the `disabled` attribute and stayed disabled. This also applies to the icon button.
 - #### Button group
-  - A change of `aria-label` alone on a toggle button now updates the name of its native button. Before, the change applied only after the next change of a property. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - A toggle button now forwards a host `aria-labelledby` and `aria-describedby` to its native button. Before, it forwarded only `aria-label`. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### Calendar
-  - A calendar without `activeDate` now gets the active date from its value before the first render, so it renders once. Before, it rendered a second time, and Lit in development mode warned that an update was scheduled after an update completed. [#2423](https://github.com/IgniteUI/igniteui-webcomponents/pull/2423)
-- #### Card
-  - In the dark Bootstrap theme, the last card content now has its bottom padding. Before, the dark variant did not apply the Bootstrap layout styles of the card.
+  - The toggle buttons of a disabled group, or of a group in a disabled `<fieldset>`, look and act disabled in Firefox and Safari too. A selected button there has the look of a selected disabled button. A click in a disabled fieldset no longer selects a button. [#2658](https://github.com/IgniteUI/igniteui-webcomponents/issues/2658)
+  - A toggle button takes the role, the disabled state and the tab order of a group only while it is a child of the group. Before, a toggle button deeper in the group, or one that left the group, kept them, but the group did not select it.
+  - `focus()` on a toggle button right after its group or the `<fieldset>` around the group is enabled, in the same task, focuses the button, as in a native fieldset. Before, the button stayed disabled until the next render, so the focus did not move.
+  - In the multiple mode, a button keeps a `tabindex` that the app sets, such as `-1`. Before, the group removed it.
+  - A value that no button has stays pending, as in the radio group, so a group can render before its buttons load. A button with that value that is added later becomes selected, with no events. A user change or a change of `selection` drops the pending value, and a form reset restores a value of the first render that waits for its buttons. Before, the group dropped the value. [#2715](https://github.com/IgniteUI/igniteui-webcomponents/issues/2715)
+- #### Button, Carousel, Checkbox, Chip, Color picker, Combo, Date picker, Date range picker, Date time input, File input, Icon button, Input, Mask input, Radio, Range slider, Rating, Select, Slider, Switch, Textarea, Toggle button
+  - `focus()` right after a change that enables the component, such as `disabled = false`, in the same task, moves the focus, as for a native control, also when slotted content of the component has the focus. Before, the focus did not move, because the inner control stayed disabled until the next render.
+- #### Button, Card, Date time input, Icon button, Input, Mask input, Range slider, Slider, Tabs, Textarea
+  - A change of a setting from code shows at once, as on a native control: `disabled` and `variant` of the button and the icon button, `elevated` of the card, `disabled` of the slider, the range slider and a tab, `alignment` of the tabs, `readOnly` of the input, the textarea, the mask input and the date time input, and `type` of the input. Before, the change faded with the transitions of the hover and the focus styles.
+- #### Button, Icon button, Toggle button
+  - In forced colors mode, such as Windows High Contrast, a button with keyboard focus shows a 2px outline in the system highlight color. Before, forced colors removed the background and the shadow of the focus look, so the focused button showed no focus indicator.
+- #### Calendar, Carousel, Navigation drawer
+  - The components follow `dir="rtl"` on any ancestor, such as `<html>`, and a nested `dir="ltr"` or `dir="auto"`. The calendar mirrors its navigation buttons, the carousel mirrors its navigation buttons and keeps its indicators centered, and a `start` or `end` navigation drawer slides out past its own edge. Before, the carousel and the navigation drawer followed `dir` only on the element, or on `<body>` through a theme, and the calendar followed `dir` on an ancestor only in Chromium. A carousel or navigation drawer with `dir="rtl"` inside a `<body dir="rtl">` with a theme flipped twice and showed LTR. The carousel and the navigation drawer follow `dir`, not `--ig-dir`. Before, `--ig-dir: -1` without `dir` mirrored only parts of them, and a closed `start` drawer slid into view. [#2605](https://github.com/IgniteUI/igniteui-webcomponents/issues/2605)
+- #### Themes
+  - The themes set `--ig-dir: -1` on a `<body>` whose direction is RTL, also through `dir` on `<html>`. Before, only `<body dir="rtl">` set it. [#2605](https://github.com/IgniteUI/igniteui-webcomponents/issues/2605)
+- #### Calendar, Date picker, Date range picker
+  - The week numbers follow ISO 8601 when the week starts on Friday, Saturday or Sunday, as it does by default for `en-US`. Each row shows the ISO week that holds most of its days. Before, a row showed the week of its first day, which was one too low. [#2722](https://github.com/IgniteUI/igniteui-webcomponents/issues/2722)
+- #### Calendar, Date picker, Date range picker, Date time input
+  - An ISO string with a signed six digit year, such as `+010000-01-01T00:00:00.000Z`, sets the value. `toISOString()` gives this format for dates before year 0 and after year 9999. Before, the value became `null`.
+  - While the input has focus, a year past 9999 or before year 1 shows all its digits, such as `01/01/10000` or `01/01/-0001`. An edit of another part keeps the year. Before, the extra digits pushed the other parts out of place, and an edit could change the year.
+  - You type at most four year digits. When you type in a year past 9999 or before year 1, your digits replace the whole year.
+  - A spin, <kbd>Ctrl</kbd> + <kbd>;</kbd> and an undo keep the selection on the same part when the year changes its number of digits.
+  - The calendar keeps you in the years 1 to 9999, as a year spin does. The keys stop at the first and the last date of these years. The previous and next buttons are disabled on the first and the last page.
+  - The calendar disables the dates outside the years 1 to 9999, and the years view hides the years outside them. An active date outside the range, such as one set from code, moves only toward it. Before, the calendar went past year 9999 and before year 1.
+- #### Carousel, Combo, Expansion panel, Focus trap, Tree, Virtual scroll
+  - The API reference and the custom elements manifest give a type to `indicatorsLabelFormat` and `slidesLabelFormat` of the carousel, `displayKey` of the combo, `focused` and `focusableElements` of the focus trap, the static `tagName` of the tree item and `estimatedItemSize` of the virtual scroll, and to their attributes. Before, they gave none, so Storybook showed no control for them. They also give `Promise<boolean>` as the return type of `hide()`, `show()` and `toggle()` of the expansion panel, which they gave as empty. The TypeScript types do not change.
+- #### Carousel
+  - The first render shows the active slide and its indicator, or the label when there are more slides than `maximumIndicatorsCount`. A navigation button at an end that `disableLoop` stops is disabled from the first render too. Before, the carousel showed these states only after the next update.
+  - After the hydration of a server render, the carousel uses the projected indicators. Before, when the carousel loaded after the page, it added its default indicators and the projected indicators stayed inactive.
 - #### Chat
-  - The chat now creates one object URL for each attached file, and revokes it when you remove the attachment or when a listener cancels `igcAttachmentAdded`. Before, each render created a new object URL and did not revoke the old one, so the memory use increased.
-  - While the typing indicator or the suggestions show, the message area now scrolls to the bottom only when content is added. Before, each update of the chat scrolled it to the bottom, for example a change of `headerText`, also while the user read earlier messages.
-- #### Checkbox
-  - The indicator icon is now hidden from assistive technologies. Before, each checkbox had an unnamed image next to it in the accessibility tree. [#2425](https://github.com/IgniteUI/igniteui-webcomponents/pull/2425)
-- #### Chip
-  - The chip now delegates the focus to its action control, so `focus()` and `blur()` work on the host. Before, `focus()` did nothing, so an application could not move the focus to a chip, for example after a removal. [#2426](https://github.com/IgniteUI/igniteui-webcomponents/pull/2426)
-  - The host `aria-label`, `aria-labelledby` and `aria-describedby` now name and describe the action button. Before, these attributes stayed on the host, where screen readers did not use them. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### Circular progress, Linear progress
-  - The default `aria-valuetext` is now the percentage that the label shows. Before, it was the value with a percent sign: "50%" for 50 of 200, while the label showed 25%. [#2427](https://github.com/IgniteUI/igniteui-webcomponents/pull/2427)
-  - The percentage now rounds correctly to two decimals: 12.996% shows as 13%, not "12.100%", and 1.005% shows as 1.01%, not 1%. [#2427](https://github.com/IgniteUI/igniteui-webcomponents/pull/2427)
-  - A fractional `max` now gives the correct percentage, such as 50% for 0.25 of 0.5. Before, it showed 25%. [#2427](https://github.com/IgniteUI/igniteui-webcomponents/pull/2427)
+  - In Safari, a new `messages` array without the previous last message scrolls the list to the bottom, as when an app switches conversations. Before, a list away from the top moved to the top.
+  - Copy, Regenerate and a custom action button of a message no longer change its `reactions`. Before, they replaced a like or a dislike. Only like and dislike change `reactions` now.
+- #### Checkbox, Radio, Switch
+  - A change of `value` no longer makes a checked control dirty, so a later `defaultChecked` still sets the checked state, as for a native checkbox or radio.
+- #### Color picker, Combo, Date picker, Date range picker, Dropdown
+  - The focus that the component moves itself, such as the Tab wrap of the dialog or the Tab order of the combo header and footer, skips the shadow tree and the slotted content of an element with `tabindex="-1"`, as Tab does. Before, it could focus an element that Tab never reaches.
 - #### Color picker
-  - The initial `value` is now in the notation of `format` when the `value` attribute comes before the `format` attribute. Before, `value` and the form data stayed in hex until the color changed. [#2413](https://github.com/IgniteUI/igniteui-webcomponents/pull/2413)
-  - The HSL saturation no longer becomes infinite for a very small saturation at full value. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
-  - The hue slider track now has the correct colors. Before, the thumb for yellow was on the orange part of the track.
-  - The alpha slider track now starts and ends at the limits of the thumb movement. Before, at 0% and 100% the track under the thumb was approximately 4% and 96% opaque.
-  - In right-to-left layouts, the hue and alpha slider tracks now go from right to left, as the sliders do. Before, each thumb was on the wrong color.
+  - A value in a notation other than hex, `rgb()` and `hsl()`, such as `oklch()`, `lab()`, `lch()`, `color()`, a relative color or `color-mix()`, gave `NaN` channels in Chromium and Safari. The picker now reads it in every browser, and keeps a color outside the sRGB gamut.
+  - A color that depends on its context, such as `currentcolor`, `var()`, `light-dark()` or a system color like `Canvas`, is invalid and clears the value, also when the user types it. Before, Chromium and Safari turned `currentcolor` into black and a system color into its light value.
+  - A color change of the user marks the picker touched, so a change that fails validation shows the invalid styles at once.
+  - A value set from code while the focus is in the picker no longer emits `igcChange` when the focus leaves.
+  - In input mode, the text input no longer shows the invalid styles when the focus moves from it to the color button. The text input shows the invalid state of the picker, together with its validation message.
+  - In input mode, the color swatch keeps its color and its border at 30% opacity while the picker is disabled, and keeps its border while the picker is invalid; the text field shows the invalid state. Before, a disabled swatch lost its color and its border color, and an invalid swatch took the invalid color. [#2690](https://github.com/IgniteUI/igniteui-webcomponents/issues/2690)
+- #### Color picker, Combo, Date picker, Date range picker, Select
+  - Disabling an open component closes it, also when a disabled fieldset disables it. A disabled component does not open: `show()` and `toggle()` resolve to `false`, and the `open` attribute does not apply. In dialog mode, disabling the date range picker discards a range that you did not confirm with Done, as Cancel does. Before, the popup stayed open next to the disabled control, and a click in the color picker or the select changed the value. [#2601](https://github.com/IgniteUI/igniteui-webcomponents/issues/2601)
+  - In Safari, a click on an external `<label>` moves the focus into the input of the component. Before, the focus stopped on the element around the input, and the input itself did not have the focus.
+- #### Color picker, Date picker, Date range picker, Dropdown, Tooltip
+  - A popup with a `top-start`, `top-end`, `bottom-start` or `bottom-end` placement that does not fit at the left or right edge of the viewport changes to the other alignment, such as `bottom-end`. In a bottom corner, it also opens above its anchor. The dropdown does this with `flip`. Before, the popup slid along the edge, so it no longer lined up with its anchor; in a corner it covered the anchor, and in Chromium and Safari it was cut off on a page that is larger than the viewport.
 - #### Combo
-  - Arrow Down no longer closes the list, or moves the focus back to the search input, when a search finds one match or none. [#2428](https://github.com/IgniteUI/igniteui-webcomponents/pull/2428)
-  - A form reset now clears the invalid styles of a required single-selection combo that had the focus. [#2428](https://github.com/IgniteUI/igniteui-webcomponents/pull/2428)
-  - The native input no longer has `aria-disabled`. Its native `disabled` state is sufficient. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### Date range picker, Date time input, Mask input
-  - A mask position holds one UTF-16 code unit. So the editors now reject an astral character, such as an emoji, as input and as a prompt. Before, it moved the positions after it or split into two halves. A mask or input format with an astral literal now edits at the correct positions. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
-  - In the mask input, an empty value is no longer a bad input. Only `required` makes an empty control invalid. A value that fits no position of a letter mask, such as `12` for `LLL`, is now a bad input. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
-  - In the date time input and the date range picker: [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
-    - A mask flag in the input format, such as `A` or `0`, now stays literal. The letters of a date range separator, such as the `t` of `' to '`, also stay literal.
-    - A `yyyy` year of three or four typed digits now stays as typed, also in the calendar: `0049` is year 49, and `02/29/0000` is valid. One or two typed digits still resolve to the range 1950 to 2049.
-    - A `y` or `yyy` year format now widens to four characters in the mask and in the default placeholder, and keeps its case.
-  - In the date range picker, `min` or `max` with a value before the first render no longer causes a `TypeError`. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
-- #### Dialog
-  - An `aria-label` on the dialog is now its only accessible name. Before, the inner `<dialog>` also got `aria-labelledby` with the text of the label, which is not a valid ID reference. [#2429](https://github.com/IgniteUI/igniteui-webcomponents/pull/2429)
-  - A change of `aria-label` alone now updates the name of the dialog. When you remove `aria-label`, the title gives the name again. Before, the change applied only after the next change of a property, such as `open`. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - A host `aria-labelledby` now names the dialog, with priority over `aria-label` and the title. A host `aria-describedby` describes the dialog. Before, the dialog forwarded only `aria-label`. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - When the platform closes the dialog while `open` stays `true`, the dialog now opens again. An example is a second Escape when an `igcClosing` handler cancels the close. Before, only `keepOpenOnEscape` did this. In other cases, `open` stayed `true` with a closed dialog, the backdrop still covered the page, and `show()` did nothing. [#2441](https://github.com/IgniteUI/igniteui-webcomponents/pull/2441)
-- #### Expansion panel
-  - The host `aria-label`, `aria-labelledby` and `aria-describedby` now name and describe the header. Before, these attributes stayed on the host, where screen readers did not use them. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+  - In Firefox, the checkbox of the select-all option and of a group header of `groupSelection` gets the `indeterminate` part, as the indicator does. Before, only the indicator got it.
+  - A closed list has no active option. Before, when code closed the list and opened it again, the old option was still active. When an app canceled `igcOpening` while the user typed, Arrow Down opened the list on the second match.
+  - In single selection, the input no longer shows the invalid styles when the focus moves from it to slotted content of the combo. The input shows the invalid state of the combo, together with its validation message.
+  - In multiple selection, a change of `name` moves the submitted values to the new name at once. Before, the form submitted them under the old name.
+  - In single selection, a value without an item in `data` stays when the app cancels the `igcChange` of a click. The clear icon and typing in the input remove it with one cancelable `igcChange` of the `deselection` type. Before, a canceled change dropped it, the clear icon removed it with no event, and typing kept it.
+  - `bindComboDataSource()` calls `resolve` as soon as `value` gets a value without an item, also from `select()` or a commit of the confirm mode. Before, it waited for the next load or opening of the list.
+  - In single selection, a `valueKey` value that is an array stays one value. Before, the combo split it into its items.
+- #### Date picker
+  - The first render no longer logs a Lit development warning that a cached field was read before the first update.
+  - The `igcInput` and `igcChange` events of slotted content, such as an input in the `suffix` slot, go on to the application and do not change the value. Before, the picker stopped them, and an `igcChange` from slotted content could change the value.
+  - `inputFormat` and `displayFormat` return the formats of the locale before the first render, as in the date range picker. Before, they returned `undefined`, so a min/max validation message that was built then showed its bound in another format.
+- #### Date picker, Date range picker
+  - An editor no longer shows the invalid styles when the focus moves from it to other content of the picker, such as the other editor of a date range picker. The editors show the invalid state of the picker, together with its validation message.
+  - When you clear the value and then open and close the picker before you leave it, the picker now emits `igcChange` for the clear.
+  - The date range picker emits `igcChange` when you clear it in dialog mode or in non-editable mode and leave it. The detail is `null`.
+  - A predefined or custom range chip keeps the date range picker open when `keepOpenOnSelect` is set.
+  - With `activeDate` set, the calendar keeps the month that you navigate to. Before, each update of the picker, such as a pick in the second month of a date range picker, moved the calendar back to `activeDate`.
+- #### Date picker, Date range picker, Date time input
+  - A form reset discards the text that you typed and did not commit yet, as for a native date input. Before, a partly typed date stayed in the focused input, and in a picker the next blur committed it as a date, also over the restored default value.
+  - An empty value that code or a form reset sets while the input has focus replaces the date that the input shows. Before, the input kept showing the old date, and a spin started from it.
+  - A year spin stops at year 9999 and at year 1, and a year outside them, such as one set from code, only moves toward them. Before, a spin past year 9999 gave a five digit year that did not fit the input.
+  - A `prompt` that is also a separator of the input format no longer makes a typed date incomplete. Examples are `-` with `yyyy-MM-dd`, and `-` with the ` - ` of the date range picker. Before, the `igcInput` detail of a complete date was `null`, and an arrow key or a spin started again from today.
+  - Ctrl + Arrow Left and Ctrl + Arrow Right stop at each date part in an input format without separators, such as `yyyyMMdd`, and do not stop inside a separator of more than one character, such as `, `. Before, the date time input went to the start or the end of the input, and the single input of the date range picker skipped a part.
+  - An input that becomes read-only while you type, for example when code sets `readOnly`, `nonEditable` or the dialog mode of a picker, commits the typed date on blur and emits `igcChange`, as a native input does. Before, the input took the date and emitted nothing, so a picker kept its old value.
+- #### Date picker, Date range picker, Date time input, Input, Mask input, Rating, Textarea
+  - A change of `readOnly` updates the `readonly` attribute at once, as for a native control, so constraint validation follows it at once. Before, the attribute changed in the next render. Until then, a required empty control that became read-only still blocked a form submission.
+- #### Date picker, Date time input
+  - `stepUp(DatePart.AmPm)` and `stepDown(DatePart.AmPm)` read AM or PM from the value. Before, while the input did not have focus and the display format was different from the input format, they read the display text, so they did nothing or switched only from PM to AM.
+- #### Date range picker
+  - In single input mode, Arrow Up and Arrow Down in a typed end spin that end and keep the text of the other end. Before, both ends changed to today.
+  - In single input mode, a spin of an empty end sets today, without a step and without the time of day. Before, it set the current time and stepped it.
+  - A value in the first month that is set while the second month of the calendar is active no longer shifts the months by one.
+  - In single input mode, the calendar shows the month of the end that you type or spin, as it does with two inputs. Before, it showed only the month of the start.
+  - The `igcInput` and `igcChange` events of content in the prefix and suffix slots of the inputs reach your handlers, and they no longer change the value of the picker. Before, the picker stopped them, and an `igcChange` from that content cleared the value, or its end date with two inputs.
+  - A change of `name` renames the submitted `-start` and `-end` entries at once. Before, the form submitted the range under the old name.
+  - The range chips of a read-only picker that opens from code are disabled. Before, a chip changed the value. [#2534](https://github.com/IgniteUI/igniteui-webcomponents/issues/2534)
+  - A range chip marks the picker as touched, as a calendar selection does. So a custom range with one date shows the invalid state of a required picker at once. Before, the invalid state showed only after the focus left the picker.
+- #### Date range picker, Date time input
+  - A change of `inputFormat` that adds or removes the date or time parts updates the `min` and `max` validity at once. Before, the bounds kept the granularity of the old format until the next change of the value or a bound. In the date time input, the deprecated `mask` does the same.
+- #### Date time input
+  - The API reference and the custom elements manifest give `value` the type `Date | null`. Before, they gave `T | null`. The TypeScript type does not change.
+  - A `mask` set when the input is created stays after the first render, and a later `mask` write shows the new format. Before, the first render replaced it with the format of the locale, and a later write did not update the shown text or the placeholder until the next focus.
+- #### Dropdown, Select, Tooltip
+  - A `left-start`, `left-end`, `right-start` or `right-end` placement that does not fit at the top or bottom edge of the viewport changes to the other alignment. The dropdown does this with `flip`. Before, on a page that scrolls, the popup was cut off at the edge in Chromium and Safari.
+- #### Dropdown, Tooltip
+  - In Firefox, a new anchor while the popup is open, such as a `show(target)` of the dropdown or a new `anchor` of the tooltip, moves the popup to it. Before, the popup stayed at the old anchor.
 - #### File input
-  - In the Bootstrap, Fluent and Indigo themes, a long file name ends with an ellipsis again. Before, the file names did not shrink and went outside the component. [#2384](https://github.com/IgniteUI/igniteui-webcomponents/issues/2384) [#2411](https://github.com/IgniteUI/igniteui-webcomponents/pull/2411)
+  - A form reset always clears the selection and submits no files, also after code writes `defaultValue`. Before, the form submitted a file list written to `defaultValue` while the control showed no files, and a string one character per entry.
+  - The selected files are submitted under the current `name`. Before, a change of `name` kept them under the old name, and a `name` set after the selection submitted no files.
+- #### Focus trap, Theme provider, Tree
+  - The `hidden` attribute hides a tree item, a focus trap and a theme provider with their content, as for the other components. Before, their own `display` style won over it, so they stayed visible.
 - #### Form controls
-  - A failed form submit or `form.reportValidity()` now moves the focus to the first invalid control, as for native controls. This also occurs when an invalid native control comes after it. `reportValidity()` of an invalid control moves the focus to that control. `form.checkValidity()` does not move the focus. Before, the focus did not move, because the controls cancel the `invalid` event to hide the browser message. Only the select moved the focus on `reportValidity()`. To tell a submit from `form.checkValidity()`, also when one runs in the other, the library wraps `checkValidity()`, `reportValidity()` and `requestSubmit()` of `HTMLFormElement.prototype`. [#2430](https://github.com/IgniteUI/igniteui-webcomponents/pull/2430)
-  - The controls no longer send an `invalid` event while the user edits an invalid field or leaves it. Before, each validation sent one, unlike a native control. Now only `checkValidity()`, `reportValidity()`, the same methods of the form, and a failed submit send the event. [#2430](https://github.com/IgniteUI/igniteui-webcomponents/pull/2430)
-  - In the rating, the slider and the range slider, `focus()` now moves the focus to the control, and `blur()` removes it. The rating focuses its slider element, and the slider focuses its thumb. The range slider focuses its lower thumb, unless one of its thumbs has the focus already. A disabled control does not take the focus. Before, `focus()` did nothing, so a failed submit and `reportValidity()` did not move the focus to an invalid rating or slider. [#2448](https://github.com/IgniteUI/igniteui-webcomponents/pull/2448)
-  - A host `aria-describedby` now describes the native control, after the helper text. So an `igc-tooltip` on the control also describes it. In the two-input date range picker, the end editor gets only the host description. Before, the description stayed on the host, where screen readers did not use it. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - The asterisk of a required control is no longer part of its accessible name. Before, screen readers read the label as "Email star". [#2428](https://github.com/IgniteUI/igniteui-webcomponents/pull/2428)
-  - In the date picker, the date range picker, the date time input and the mask input, `required` now sets `aria-required` on the native input of each editor. This includes the two-input mode of the date range picker. Before, screen readers did not announce these fields as required. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### Highlight
-  - A space in `searchText` now matches any sequence of whitespace in the content, such as a line break in the HTML source. Before, "cold brew" did not find the two words when a line break separated them. [#2430](https://github.com/IgniteUI/igniteui-webcomponents/pull/2430)
-- #### Icon
-  - The SVG of an icon is now hidden from assistive technologies, because the host carries the name. Before, the SVG of an icon without a title was still an unnamed image. A change of `aria-label` or `aria-labelledby` now updates the role of the icon. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### Input
-  - `pattern` now has to match the full value, as for a native input. Before, a match in a part of the value was sufficient, so `[0-9]{3}` accepted `1234`. The pattern also compiles with the `v` flag. An invalid pattern sets no constraint. Before, an invalid pattern caused an error in `checkValidity()`. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### List
-  - `igc-list-header` now has the `listitem` role. Before, it had the `separator` role. A list cannot contain a separator, and a separator hides its content from assistive technologies, so a screen reader could skip the text of the header. Screen readers now read the header and count it with the items. Put a heading in the header, so that users can move from group to group. [#2439](https://github.com/IgniteUI/igniteui-webcomponents/pull/2439)
-  - The title and subtitle container of `igc-list-item` is now a `div`, not a `header` element. Before, Chromium exposed it as a `sectionheader` in each item. The `header` part does not change. [#2439](https://github.com/IgniteUI/igniteui-webcomponents/pull/2439)
-- #### Navigation drawer
-  - When a drawer with a `mini` variant closes, the focus now goes back to the element that had the focus when the drawer opened, such as a menu button in the rail. Before, the drawer closed its dialog while the rail was still hidden, so the focus went to the page body. [#2440](https://github.com/IgniteUI/igniteui-webcomponents/pull/2440)
-  - When the platform closes the dialog of a drawer that stays open, the drawer now opens the dialog again. An example is a second Escape when an `igcClosing` handler cancels the close. When the drawer then closes, the focus goes back to the element that had it when the drawer first opened. Before, `open` stayed `true` with a closed dialog, and `show()` did nothing. [#2440](https://github.com/IgniteUI/igniteui-webcomponents/pull/2440)
-  - The host `aria-label`, `aria-labelledby` and `aria-describedby` now name and describe the drawer. `label` still has priority over the host `aria-label`. Before, these attributes stayed on the host, where screen readers did not use them. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### QR code
-  - Codes of versions 31 and 32 now have their alignment patterns at the positions of ISO/IEC 18004. Before, the last alignment pattern of each row and column was two modules out of position, so a scanner could fail to read these codes.
-  - Without `error-level`, a logo larger than the safe area of level `M` now raises the error correction level to the smallest level that holds the logo, as documented. Before, the default `M` always applied, so the logo became smaller. An explicit `error-level`, `M` included, still limits the size of the logo. [#2414](https://github.com/IgniteUI/igniteui-webcomponents/pull/2414)
-  - Versions 30 to 40 at the `M` error correction level now use the data codeword counts of ISO/IEC 18004. Before, these codes had the wrong block structure. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
-  - A new `aria-label` alone now updates the `<title>` of the code. Before, the title changed only on the next change of a different property. [#2414](https://github.com/IgniteUI/igniteui-webcomponents/pull/2414)
-  - A host `aria-labelledby` and `aria-describedby` now name and describe the SVG. The exported SVG does not include the two relations. Before, only `aria-label` got to the code. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - The logo in an exported SVG now also has `xlink:href`, so SVG 1.1 consumers show it, such as Illustrator, the Office import, Batik and older librsvg. Before, they did not show the logo and left a blank area in the code. [#2414](https://github.com/IgniteUI/igniteui-webcomponents/pull/2414)
-- #### Radio group
-  - In the horizontal alignment, the helper text and the validation messages of the radios now show under the radios, each in a row of its own. Before, the messages of two radios showed on top of each other. With a `label` element in the group, the messages showed between the label and the radios. [#2442](https://github.com/IgniteUI/igniteui-webcomponents/pull/2442)
-- #### Range slider, Slider
-  - A value on a fractional step now stays where it is. Before, each change of a constraint moved it down by one step: 0.5 with `step="0.01"` became 0.47. With `step="0.1"` on a scale of 0 to 1, the arrow keys, Page Up and `stepUp()` stopped at 0.4. [#2433](https://github.com/IgniteUI/igniteui-webcomponents/issues/2433) [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - A value now snaps to the nearest step, as for a native range input. A tie goes to the higher step, and the steps count from `min`. Before, a value went down to the step below it. The steps also counted from `lowerBound`, so the values did not match the discrete track and the ticks. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - The order of `value`, `lower`, `upper`, `min`, `max` and `step` no longer changes the result, as attributes or as properties set in one task. For example, `<igc-slider value="0.5" min="0" max="1" step="0.01">` gives 0.5, `<igc-slider value="150" max="200">` gives 150, and `<igc-slider min="150" max="200">` gives a `min` of 150. Before, the slider checked each value against the constraints of that moment. When an update ends with `min` above `max`, the slider keeps the previous `min` and `max`. [#2434](https://github.com/IgniteUI/igniteui-webcomponents/issues/2434) [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - A negative `step` now keeps the previous step. Before, the slider accepted it and reversed the arrow keys. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - The removal of the `lower-bound` or `upper-bound` attribute, or a `null` or `undefined` value, now unsets the bound, so it follows `min` or `max` again. Before, the removal set the bound to 0, which could move the value, and `undefined` kept the previous bound. [#2445](https://github.com/IgniteUI/igniteui-webcomponents/pull/2445)
-  - When the projected `igc-slider-label` elements go, `min`, `max` and `step` return to the values that the author set. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - `upper` of the range slider now follows `upperBound` until you set it, and again after you remove the attribute. So `<igc-range-slider>` covers the full scale. Before, `upper` was 0. A `lower` above `upper` from code or markup now swaps the two values, as a drag does. Before, the thumbs crossed and the fill had a negative width. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - The keyboard no longer emits `igcInput` and `igcChange` when the value stays the same, for example End on the last step below `max`. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - A right click no longer moves a thumb. A second pointer, such as a second finger, no longer takes control of a drag. A drag now sends one `igcChange`. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - Each thumb of the range slider now announces its own value: the label text, or the formatted value. Before, the focused thumb announced label indexes such as "0 - 2", and the other thumb announced English text such as "min 20". The host `aria-label` and `aria-labelledby` now name the group of the two thumbs, and the host `aria-describedby` describes the two thumbs. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - The thumb label is now in the top layer. So a container that clips its overflow, such as a card or a dialog body, no longer cuts it off. The label also shows while a thumb has the keyboard focus. Escape hides it, also while the focus is on a different element. A modifier key alone, such as Shift, no longer counts as keyboard focus. [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
-  - The box of the slider now holds the ticks and their labels, so a slider with tick labels is taller. Before, the labels were outside the box, by approximately 25 px for the `end` orientation and more for rotated labels. So the next element covered them, unless the page added space. A page that added space for the labels can remove it. The tick label is now next to its tick in the shadow DOM, and it is not absolutely positioned. The rotated labels at the start are 4 px nearer to the ticks, at the same distance as the other labels. [#2445](https://github.com/IgniteUI/igniteui-webcomponents/pull/2445)
-  - A tick label now stays on one line. Before, a label at the end of the track wrapped at each space, such as "1,000" and "GB" on two lines. [#2445](https://github.com/IgniteUI/igniteui-webcomponents/pull/2445)
-- #### Snackbar, Toast
-  - `container` positioning now anchors the component with a name that it adds to the inline `anchor-name` of the container while it is open. It adds the name again when a new `style` attribute removes it. Before, the container was the `source` of the popover. So the browser moved the snackbar to the start of the container in the tab order, and Tab got to the action before the content of the container. Some containers are still the `source` and keep their anchor names: a container with anchor names of its own, also when it gets them while the component is open, and a container in a different tree, such as the host of the shadow root that holds the component. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
-  - A component that moves while it is open now shows again in its new place, with a full display time. Before, it stayed hidden with `open` set. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
-  - `show()` and `toggle()` during the fade-out of `hide()` now keep the component open, and `hide()` during the fade-out resolves `false`. Before, `show()` resolved `false` and the component closed. `toggle()` or a second `hide()` closed the component immediately, without the remaining fade-out. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
-  - The default action of the snackbar now shows the keyboard focus style of a flat button in every theme, also on hover. Before, it showed none in the Material and Fluent themes, and none in any theme when the `action-text` attribute was set. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
-- #### Splitter
-  - The host `aria-labelledby` and `aria-label` now name the splitter bar, and a host `aria-describedby` describes it. Before, every bar had the name "Resize panes". So the bars of nested splitters had the same name, and an application could not localize the name. A bar without a host name keeps the name "Resize panes". [#2449](https://github.com/IgniteUI/igniteui-webcomponents/pull/2449)
-  - The bar no longer has the English description "Start pane expanded and End pane expanded". Its value already tells which pane is collapsed: 0% for the start pane and 100% for the end pane. [#2449](https://github.com/IgniteUI/igniteui-webcomponents/pull/2449)
-- #### Stepper
-  - A click in the content of a step no longer activates that step. Before, a button in the content that called `next()`, `prev()`, `navigateTo()` or `reset()` had its change undone by the same click, with an `igcActiveStepChanging` and `igcActiveStepChanged` pair. A click on a header of a nested stepper no longer changes the outer stepper. [#2453](https://github.com/IgniteUI/igniteui-webcomponents/pull/2453)
-  - The content of the inactive steps is now `inert`. Before, it was only transparent, so Tab moved into the fields of hidden steps, and screen readers read every panel. [#2453](https://github.com/IgniteUI/igniteui-webcomponents/pull/2453)
-  - The header of a disabled step, and of a step that linear mode locks, now has `aria-disabled`. Before, screen readers did not announce these steps as unavailable. [#2453](https://github.com/IgniteUI/igniteui-webcomponents/pull/2453)
-  - The host `aria-label`, `aria-labelledby` and `aria-describedby` of a step now name and describe its header. Before, these attributes stayed on the host, where screen readers did not use them. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-- #### Tabs
-  - `alignment` now works in the Material, Fluent and Indigo themes. Before, `center`, `end` and `justify` rendered like `start`, because outside the Bootstrap theme the header grid did not take the full width of the strip. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-  - `justify` now gives every tab the same width, as the Angular tabs do. Before, each tab got its content width and an equal part of the free space. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-  - The Material and Fluent themes now paint the full header strip, as the Angular tabs do. Before, only the area under the tab items had the color, so the strip ended at the last tab. [IgniteUI/igniteui-angular#17421](https://github.com/IgniteUI/igniteui-angular/issues/17421) [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-  - A tab that you select through its `selected` property, from markup or by a framework binding, now scrolls into view. This is the same as for a tab that you select by click, keyboard or `select()`. The scroll stays in the header strip and never moves the page. The fix for [#2267](https://github.com/IgniteUI/igniteui-webcomponents/issues/2267) stays in effect. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-  - A tab added as selected that makes the strip overflow now scrolls fully into view. Before, the end scroll button that had just appeared covered part of it. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-  - The scroll buttons now go away when the removal of tabs makes the strip fit again. Before, the buttons stayed, because the overflow measurement included their own columns. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
-  - A tab added as selected now gets the selection, also when the selected tab is deselected or removed at the same time, as a framework render or new `innerHTML` does. A selected tab that moves keeps the selection. Before, the first tab got the selection in these cases. When several tabs become selected at the same time, the last one in document order gets the selection, as in the initial markup. [#2446](https://github.com/IgniteUI/igniteui-webcomponents/pull/2446)
-  - The host `aria-label`, `aria-labelledby` and `aria-describedby` of a tab now name and describe its header. Before, these attributes stayed on the host, where screen readers did not use them. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
-  - Tabs that you remove before their first frame no longer throw `Failed to execute 'observe' on 'ResizeObserver'`. This occurs when a framework renders the tabs and replaces them at once, for example in a grid detail row. When you add these tabs again, the selected indicator and the scroll buttons now follow a change of size. Before, they did not. [#2416](https://github.com/IgniteUI/igniteui-webcomponents/issues/2416)
-- #### Text selection
-  - In the input and the textarea, `setRangeText()` without `start` and `end` now replaces the selected text, as the native method does. Before, it inserted the text at the start of the value. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432) [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451)
-  - In the date picker, the `start` and `end` parameters of `setRangeText()` are now optional, as in the date time input. Without them, the method replaces the selected text. Before, the TypeScript signature required them, although the method worked without them. [#2452](https://github.com/IgniteUI/igniteui-webcomponents/pull/2452)
-- #### Textarea
-  - A change of `minLength` or `maxLength` now updates the validity immediately. Before, the validity changed only at the next change of the value.
-  - Whitespace in the default slot, such as the indentation around a slotted helper text, no longer clears the value. Before, it replaced the value from the `value` attribute or the property with an empty string. Whitespace added later cleared the text that the user typed. Projected text still sets the value, and its removal still clears the value. [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451)
-  - The `spellcheck` attribute now works as the native attribute: only `false` turns the spell check off. Before, an empty attribute, such as `<igc-textarea spellcheck>`, and a removed attribute turned it off. [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451)
-- #### Theming
-  - A theme change now replaces only the theme style sheets of a component. It keeps the style sheets that other code adopted into the shadow root, after the theme style sheets. Before, a theme change removed them. [#2436](https://github.com/IgniteUI/igniteui-webcomponents/pull/2436)
+  - A change of the `value` or `checked` attribute keeps the control pristine, so a later `defaultValue` or `defaultChecked` still sets the value, as for a native control.
+  - A change of `name` updates the `name` attribute at once, as for a native control, so the form data takes the new name. Before, a control that submits a string kept the old name until the next render. Such controls include the input, the select and a single selection combo. A `null` or `undefined` name also removes the attribute at once.
 - #### Tile manager
-  - Maximize and full screen now keep the focus on the action, also when resizing is on. Before, the tile rendered its content again, so the focus went to the page body. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - While a tile is maximized, the other tiles are hidden, and Tab skips their content. Before, Tab moved the focus into the tiles under the maximized tile. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - The divider under the tile header is hidden from assistive technologies. Before, screen readers found a separator in each tile. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - `fullscreen` now follows the browser. It becomes `false` after Escape, also when a listener cancels `igcTileFullscreen`. It becomes `true` when a custom `fullscreen-action` calls `requestFullscreen()` on the tile. The `igcTileFullscreen` event after such a change is not cancelable, because the change already occurred. Before, the tile could show the wrong actions and keep resizing off. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - When the browser rejects a request to enter full screen, the tile now emits `igcTileFullscreen` with `state: false`, which is not cancelable. Before, the state rolled back without an event, after the event that announced `state: true`. A rejected exit from full screen works the same way, with `state: true`. Before, the tile showed the normal state while it stayed in full screen. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A fullscreen tile that you remove from the page and add again is no longer `fullscreen`. Before, the tile kept the state, and drag and resize stayed off. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - Two quick clicks on the maximize action now set the state that the two `igcTileMaximize` events report. Before, the tile toggled two times, and a skipped view transition caused an unhandled error. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - When you remove a maximized tile, the manager now releases the grid height that it kept for the maximized tile. Before, the grid kept that height. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - The tile manager keeps its background while a tile is maximized. Before, the background went away. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A maximized or fullscreen tile now scrolls by touch while dragging is on. Before, the tile canceled each `touchstart`, although you cannot drag it in that state. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - With `drag-mode="tile-header"`, the tile content now scrolls by touch, and you can drag an image or a link in it natively. The actions and the resize handles also no longer cancel a touch. Before, the tile canceled every `touchstart` and `dragstart`, also where a drag cannot start. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A drag no longer swaps with a tile that leaves the manager before the swap applies. Before, the dragged tile could take the position of the removed tile, so two tiles had the same position. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A drag now swaps with a tile that the pointer gets to directly from a different tile, as in a fast move. Before, the drag swapped only after the pointer went through a gap between the tiles. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A dragged tile keeps its size. Before, the line around its placeholder was a border, which made the tile 2 px larger in a grid that sizes to its content. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - The drag and resize styles of a tile now apply also when the tile has a `part` attribute of its own. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - Escape after a drag that moved a tile back and forth now restores every tile. This also occurs when tiles leave the manager during the drag, and when the next drag starts immediately. A tile that moves to a different manager during the drag keeps its place there. A start column that a smaller `columnCount` removed stays removed. A layout from `loadLayout()` during the drag stays. Before, two tiles could get the same position, and a tile could get a width of 0. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A drag or a resize now cancels when the tile leaves the page, also from an `igcTileDragStart` or `igcTileResizeStart` listener, or when the browser sends `pointercancel`. The tile then emits `igcTileDragCancel` or `igcTileResizeCancel`. Before, the tile stayed invisible or half transparent and did not accept clicks. The events of a second pointer no longer move or end the operation. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A tile that moves out of its manager no longer drags or resizes. The tiles of a manager that the browser defines after them now connect to it. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - When tiles move in the DOM, for example when a framework reorders a list, their positions no longer change. Before, a moved tile changed places with the tile before it. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - `loadLayout` now gives every tile a unique position, and `position` takes a whole number. A value that applies to no tile changes no position. Before, a layout with two equal positions gave two tiles the same place, and a fractional position did not change the CSS `order`. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - In a manager that is narrower than `minColumnWidth`, a responsive column now takes the width of the manager. Before, the column kept the minimum width, and the manager scrolled horizontally. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - Resizing now works for a tile whose `grid-column` or `grid-row` comes from author CSS, and the spans and the starts take whole numbers. A start from a negative line, such as `-1 / span 2`, now comes from the place of the tile. Before, the resize caused an error and left its preview in the page, and it read a negative line as a line from the start. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - A resize below the last row now reads `min-row-height` and `min-column-width` in any CSS length, such as `rem`. Before, `10rem` counted as 10 pixels, so the tile got too many new rows. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - In a right-to-left layout, the side and corner resize handles are on the left edge, and the tile and its preview both grow to the left. Before, the handles were on the right edge, and the preview grew to the right while the tile grew to the left. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - In nested tile managers, a drag moves only the innermost tile, and it changes places only with the tiles of its own manager. Before, the outer tile also started a drag, and an inner tile could change places with the outer tile that held it. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - In nested tile managers, the tiles of an inner manager no longer take the spans and the starts of the tile that holds the manager. Before, a resize of the outer tile to two columns or two rows made each inner tile two columns wide or two rows tall. [#2457](https://github.com/IgniteUI/igniteui-webcomponents/pull/2457)
-  - The swaps of a tile that holds a nested tile manager now animate. Before, the drag preview copied the view transition names of the inner tiles, so the browser skipped each swap transition and logged a duplicate name. [#2457](https://github.com/IgniteUI/igniteui-webcomponents/pull/2457)
-  - The drag and resize previews now render in the nearest modal dialog, fullscreen element or open popover that holds the manager. This includes the dialog of `igc-dialog`. A preview there does not scroll or clip with its container. It covers the tile also when the container has a translate or a scale, such as the one that centers a modal. A rotation is not supported. Before, the previews went into the document body and were hidden under the container. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - The drag and resize previews in the page body now cover the tile, also when the body is positioned or has a filter, and when the page scrolls during the operation. Before, the drag preview was off by the margin of the body. In a positioned body, both previews were off. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-  - The maximize, restore and resize animations now keep the tile content sharp. The box of the tile grows or shrinks and shows the content at its real size. The new content fades in at the start, and the tiles that a maximized tile covers fade in place. The drag preview stays on the pointer during a swap. Before, the animation stretched the tile images, so the text was blurred and out of shape, and the covered tiles moved. The rules for these animations are in the theme style sheets, such as `themes/light/bootstrap.css`. The view transition classes of the author stay on the tile. Browsers without view transition classes keep the default animation. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
-- #### Tree
-  - A tree item that gives its role to a link in its label now copies the host `aria-label`, `aria-labelledby` and `aria-describedby` to that link, unless the link has its own. Before, these attributes stayed on the host, where screen readers did not use them. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+  - The tile transitions are styled also with a theme compiled from Sass. The tile manager adds their rules to the document instead of the theme style sheets. [#2608](https://github.com/IgniteUI/igniteui-webcomponents/issues/2608)
+  - In `hover` resize mode, a resize in Firefox no longer cancels when the pointer leaves the tile.
+  - Under a CSS `zoom` on the tile manager or an ancestor, a resize gives the spans that the pointer covers, and the resize ghost snaps to the tracks. The drag ghost shows the content of the tile at its zoom. Before, the spans and the snapping were wrong, a resize could also change the span on the other axis, an auto-placed tile could resize from the first column, and the drag ghost drew the content at the size without the zoom.
+- #### Icon
+  - An outline icon, whose SVG has `fill="none"` on its root, stays an outline. Before, the icon filled its shapes with the text color, so outline icons such as Lucide, Tabler and Heroicons showed as solid shapes. Other icons still take the text color, also when their SVG names a fill color on its root. An SVG with `fill="none"` on its root and no fill or stroke on its shapes now shows nothing, as it does outside the icon. To keep such an icon visible, remove `fill="none"` from its root. [#2724](https://github.com/IgniteUI/igniteui-webcomponents/issues/2724)
+- #### Input
+  - A change of `type` updates the validity at once, as on a native input. Before, the validity kept the checks of the old type, such as the email or the number checks, until the next change of the value or a constraint.
+- #### Input, Textarea
+  - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
+- #### List
+  - The `hidden` attribute hides a list item and a list header. Before, they still rendered.
+  - `--ig-avatar-icon-color` sets the icon color of an avatar in the `start` slot of an item, in every state of the item. Before, the item color won, so a themed avatar could get the new background with the old icon color. [#2723](https://github.com/IgniteUI/igniteui-webcomponents/issues/2723)
+- #### Mask input
+  - The submitted value is `value`. A change of `valueMode`, `mask` or `prompt` updates it and the validity at once, also when the `value` attribute comes before `value-mode` or `mask`. Before, the form kept the old text, `badInput` could stay set for a valid value, and the attribute order could submit the raw text in `withFormatting` mode.
+  - A formatted value that you empty submits nothing. Before, the form submitted the empty mask, such as `__-__`.
+  - A focused empty control shows the empty mask of a new `mask` or `prompt`. Before, it kept the old empty mask, and a typed character could put its old prompts or literals into the value.
+  - A write of the same `value`, `mask` or `prompt`, as a React wrapper does on each render, keeps the text that you typed. Before, it moved the characters after an empty position to the left. A write of the same empty value also removed the empty mask from a focused control.
+  - A change of `prompt` keeps the empty positions of the text. Before, it moved the characters after an empty position to the left.
+  - A change of `mask` or `prompt` keeps the placeholder on an unfocused control whose value fills no position, as a value write does. Before, it showed the empty mask.
+  - A value with the mask length and each literal in its place, such as the `igcChange` detail in `withFormatting` mode, keeps its positions. For example, `12-34` with the mask `00-00` shows `12-34`, and `value` in `raw` mode reads `1234`. Before, the input read the literals as typed characters and showed `12-_3`, so a two-way binding in `withFormatting` mode broke the text. A prompt character in the value shows as an empty position.
+  - When you type past the end of a mask with an escaped character, such as `(+35\9) CCC-CCC`, the input no longer emits `igcInput`. The value does not change there.
+- #### Navigation drawer
+  - An item without content gets the `mini` part, as the part description says. Before, an item with neither content nor an icon did not get it.
+  - The scrollbar of the drawer is `thin`. Set `--sb-width` on the drawer to change it. Before, it had the browser's default width, because the `rem(8px)` that it set for `--ig-scrollbar-size` is not a valid `scrollbar-width`. [#2609](https://github.com/IgniteUI/igniteui-webcomponents/issues/2609)
+- #### QR code
+  - A logo no longer makes a short value unreadable. The component selects a larger version, so that the logo hides no more codewords than the error correction recovers. When you set `version`, the logo gets smaller.
+  - A code with `square-style="circle"` no longer fails to scan at some sizes, about 1 time in 10. For this fix, a `square` corner dot in a `circle` corner square draws as a circle.
+  - `toBlob()` and `toImage()` drop a logo that they fetch but cannot read, as they drop a logo that they cannot fetch. Before, the export failed with an error.
+  - A value that leaves fewer than 4 bits of a version for the terminator at the end of the data gets that version. The terminator gets shorter or goes, as ISO/IEC 18004 allows. Before, such a value got the next version, for example 41 digits at level `L` got version 2, not 1. On a pinned `version`, and for 7089 digits at level `L`, the code rendered nothing. A value that the code writes as bytes only, such as lowercase text, keeps its version.
+- #### Radio
+  - The validity of a group changes at once when a radio joins or leaves the group, and on a form reset. A radio joins or leaves by `name`, by form owner or by a DOM change. A removed radio has the validity of a group of its own, as a native radio does. Before, the other radios kept the old validity. A group stayed invalid after its required radio left. After a form reset, the validity was correct only after the next render.
+  - A checked radio that joins a group, by connect, `name` or form owner, unchecks the other radios of the group, as a native radio does. Before, two radios of the group could stay checked.
+  - A radio that its group unchecks stays pristine, so a later `defaultChecked` still sets its checked state, as for a native radio. Before, the first render made the other radios of the group dirty.
+- #### Range slider
+  - `lower` follows `lowerBound` until you set it, as `upper` follows `upperBound`. So the default range covers all of the bounds, also when `lowerBound` is below 0. The removal of the `lower` attribute, or a `null` value, makes `lower` follow `lowerBound` again. Before, `lower` started at 0 and kept its last value after the removal of its attribute. [#2671](https://github.com/IgniteUI/igniteui-webcomponents/issues/2671)
+  - `lower` and `upper` accept `null` and `undefined` in TypeScript.
+  - When a thumb meets an unset thumb on a drag or a key press, the unset thumb stays unset. A `lower` or `upper` that is not a number changes nothing. Before, both set the thumb, so it stopped following its bound.
+- #### Rating
+  - A later `defaultValue` no longer replaces a value set from code before the first render.
+  - A `max` below the value, also from projected symbols, lowers the value and keeps the rating pristine, so a later `defaultValue` still sets the value. Before, the lower value made the rating dirty.
+- #### Select
+  - A selection that fails validation shows the invalid styles at once, also when the select never had the focus.
+  - <kbd>Tab</kbd> on the open list without an active option no longer clears a `value` that matches no option yet, for example one whose option a framework renders later.
+  - The input shows the content of an element with an empty `slot` attribute in the selected item, as the item shows it. Before, the input left it out.
+- #### Slider
+  - A change of the user that fails validation shows the invalid styles at once.
+- #### Splitter
+  - On a bar too short for the drag handle, the two expanders and the 48px gaps between them, the drag handle keeps 25% of the bar length and the gaps get narrower. Before, the gaps stayed 48px, so the handle shrank and the expanders touched the ends of the bar. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - In the Indigo theme, the minimum sizes of the panes count the full thickness of the bar while it is idle. Before, they counted the thickness that the idle bar shows, so two minimums that filled the splitter overflowed it. [#2634](https://github.com/IgniteUI/igniteui-webcomponents/issues/2634)
+  - A collapse during a drag, from `toggle()`, `startCollapsed`, `endCollapsed` or the keyboard, cancels the drag, as a `pointercancel` does. Before, the drag kept resizing the collapsed panes and replaced a size that the app set while a pane was collapsed.
+- #### Stepper
+  - After the hydration of a server render, the stepper finds its steps and activates one. Before, when the stepper loaded after the page, it had no steps until they changed.
+- #### Tooltip
+  - With a border on the `base` part, as in the forced colors mode, the arrow points at the center of the anchor and stays outside the border. Before, the border moved the arrow by its width and covered it, and an aligned arrow could pass the end of the tooltip.
 - #### Virtual scroll
-  - `layoutComplete` now resolves after the rendered items are measured. Before, it could resolve first. So `scrollToIndex` stopped its correction early, and an item with a size different from the estimate landed up to tens of pixels from the requested edge. [#2410](https://github.com/IgniteUI/igniteui-webcomponents/pull/2410)
-  - A list larger than the maximum scroll size of the browser now shows its last items at the end of the scroll range, and `scrollToIndex` puts the item at the requested edge. The items also move evenly during a scroll. Before, you could not get to the last items, the item landed tens of pixels off, and the items jumped by some pixels each time the rendered window changed. [#2410](https://github.com/IgniteUI/igniteui-webcomponents/pull/2410)
-  - A new `data` array with new items at the rendered indices now measures those items again. Before, an item element that kept its index was not measured again. So the scroll size and the item positions used the estimate until the item left the rendered window. [#2412](https://github.com/IgniteUI/igniteui-webcomponents/pull/2412)
+  - In Firefox, a list whose total size passes the largest size that the browser supports, about 17.9 million pixels, scrolls and shows its items. Before, the list could not scroll, so only its first items showed.
+
+## [7.5.0] - 2026-11-16
+### Added
+- #### Accordion, Expansion panel, Tabs, Tree
+  - Find-in-page, text fragments and links to an element now find content in collapsed panels, in tabs that are not selected and in collapsed tree items. The component shows the match and emits its usual events. [#2594](https://github.com/IgniteUI/igniteui-webcomponents/pull/2594)
+    - Expansion panel: opens and emits `igcOpening`, which you can cancel, and `igcOpened`. In an accordion with `single-expand`, the other panels close with no animation.
+    - Tabs: selects the tab and emits `igcChange`. The focus does not move, and a link tab does not follow its link.
+    - Tree: expands the collapsed items above the match. Each item emits `igcItemExpanding`, which you can cancel, and `igcItemExpanded`. In WebKit, the tree does not scroll to a match in an item that skips its rendering.
+    - A disabled panel, tab or item stays closed, and its content is not searchable.
+    - The browser must support `hidden="until-found"` (Chrome 102, Firefox 139, Safari 26.2). Other browsers hide the content as before.
+- #### API documentation
+  - The manifest and the API documentation now list the custom states and 20 parts that were not documented. The states are `ig-invalid` of the form controls, `disabled` and `label-before` of the radio group, and `start-collapsed` and `end-collapsed` of the splitter. Style a state with `:state()`, for example `igc-input:state(ig-invalid)`. [#2489](https://github.com/IgniteUI/igniteui-webcomponents/pull/2489)
+- #### Calendar, Date picker, Date range picker
+  - `DateRangeDescriptor` has an optional `label`. The calendar adds the labels of the matching `specialDates` and `disabledDates` to the accessible name of a date, for example "Thursday, October 8, 2026, Free delivery". [#2423](https://github.com/IgniteUI/igniteui-webcomponents/pull/2423)
+- #### Chat
+  - `focusInput()` moves the focus to the text area, for example after you set `draftMessage`. It waits for the first render. It does nothing when a custom `input` renderer replaces the text area. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474) [#2539](https://github.com/IgniteUI/igniteui-webcomponents/pull/2539)
+  - `igcNavigate` is emitted before a plain click or Enter opens a message link in the same tab. Cancel it to route on the client. The detail has the message and the absolute URL. The event does not bubble, so listen to it on the chat. [#2573](https://github.com/IgniteUI/igniteui-webcomponents/pull/2573)
+- #### Combo
+  - Remote data: set `filteringOptions.mode` to `remote` to stop the local filter. Read `detail.searchText` of `igcSearchInput`, search on the server, and set `data` to the results. When the user scrolls near the end of `data`, `igcDataRequest` asks for `count` more items at `startIndex`. New types: `ComboFilteringMode`, `IgcComboSearchInputEventArgs`. [#2519](https://github.com/IgniteUI/igniteui-webcomponents/issues/2519) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - `totalItemCount` gives the size of a remote source. The list shows a skeleton for each item that is not loaded, so the scrollbar shows the full length. `loading` shows a spinner in place of the toggle icon. Change them with the `loading` slot and the `loading` and `placeholder` parts. [#2519](https://github.com/IgniteUI/igniteui-webcomponents/issues/2519) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - `bindComboDataSource()` from `igniteui-webcomponents/extras/combo-data-source` connects a combo to a server that searches and pages. You give it a `load` function that returns one page, and an optional `resolve` function for the items of preset values. It sets `totalItemCount` and `loading`. See "Extras" in the README. [#2519](https://github.com/IgniteUI/igniteui-webcomponents/issues/2519) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - `showSelectAll` adds a "Select all" option in multiple selection. `selectAllItems()` and `deselectAllItems()` do the same from code. Both act on the items that the filter shows. Give `ignoreFilter` to the methods to act on all of `data`. Part: `select-all`. Resource string: `combo_select_all`. [#2535](https://github.com/IgniteUI/igniteui-webcomponents/issues/2535) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - `groupSelection` makes each group header an option that selects or deselects the shown items of its group, in multiple selection with `groupKey`. The items are indented under their header. Set `--ig-combo-item-indent` to change the indent. [#2535](https://github.com/IgniteUI/igniteui-webcomponents/issues/2535) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - `selectionCommit="confirm"` holds the changes of the user while the list is open, in multiple selection. Each toggle emits `igcPendingChange`, which you can cancel. Enter or the Apply button applies the changes with one `igcChange`. Any other close drops them. For a custom `footer`, use `pendingValue`, `commitSelection()` and `cancelSelection()`. New type: `ComboSelectionCommit`. [#2533](https://github.com/IgniteUI/igniteui-webcomponents/issues/2533) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - The `detail` of `igcClosing` and `igcClosed` gives the `trigger` of the close, for example `enter`, `escape`, `outside-click` or `apply`. New types: `IgcComboClosingEventArgs`, `ComboCloseTrigger`. [#2533](https://github.com/IgniteUI/igniteui-webcomponents/issues/2533) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - The group header template gets `key`, the `groupKey` value of the group. New types: `ComboGroupHeaderTemplate`, `ComboGroupHeaderContext`. [#2462](https://github.com/IgniteUI/igniteui-webcomponents/issues/2462) [#2468](https://github.com/IgniteUI/igniteui-webcomponents/pull/2468)
+- #### Dropdown
+  - The `header` and `footer` slots hold content before and after the items, outside the `listbox` role. Use them for a search field or action buttons. [#2531](https://github.com/IgniteUI/igniteui-webcomponents/issues/2531) [#2585](https://github.com/IgniteUI/igniteui-webcomponents/pull/2585)
+- #### File input
+  - `directory` lets the user select a folder. The selection holds all the files in the folder and its subfolders. `webkitRelativePath` gives the path of each file. [#2481](https://github.com/IgniteUI/igniteui-webcomponents/pull/2481)
+- #### Form controls
+  - `--ig-helper-min-lines` keeps space for `1`, `2` or `3` message lines below a control, so a validation message does not move the content below. Set it on a form to apply it to all its controls. The browser must support container style queries. [#2491](https://github.com/IgniteUI/igniteui-webcomponents/pull/2491)
+- #### Host ARIA attributes
+  - Button, Chip, Icon button: a host `aria-expanded`, `aria-haspopup` and `aria-controls` now go to the inner button or link. So assistive technology knows that the control opens a menu or a panel. A selectable chip keeps its `aria-pressed`. [#2513](https://github.com/IgniteUI/igniteui-webcomponents/issues/2513) [#2517](https://github.com/IgniteUI/igniteui-webcomponents/pull/2517) [#2581](https://github.com/IgniteUI/igniteui-webcomponents/pull/2581)
+  - Button, Icon button: a host `aria-pressed` now goes to the native button, so the button can be a toggle button. A link does not get it. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474)
+  - Date time input, File input, Input, Mask input, Textarea: a host `role="combobox"`, `aria-expanded`, `aria-haspopup`, `aria-autocomplete`, `aria-controls` and `aria-activedescendant` now go to the native field. Use them to make the field a combobox over your own listbox, for example in a command palette. Do not set `role` on a textarea, because HTML does not allow it. [#2548](https://github.com/IgniteUI/igniteui-webcomponents/pull/2548)
+- #### Library
+  - A component no longer defines its tag when another class already defines it, for example a second copy of the library on the page. It writes one warning to the console. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+- #### Localization
+  - The color picker, dialog, splitter, tile and tooltip have `locale` and `resourceStrings`. Before, their default labels were English only. The English label of the color value input is now "Color value". [#2477](https://github.com/IgniteUI/igniteui-webcomponents/pull/2477) [#2480](https://github.com/IgniteUI/igniteui-webcomponents/pull/2480)
+  - The chat and the tile manager have `locale`. The tile manager gives its locale to the tiles that have no `locale`. [#2475](https://github.com/IgniteUI/igniteui-webcomponents/pull/2475) [#2478](https://github.com/IgniteUI/igniteui-webcomponents/pull/2478)
+- #### QR code
+  - `copyToClipboard()` copies the code as a PNG image. With `format: 'svg'`, it copies an SVG image and a PNG image. `scale` multiplies the size. The promise resolves with the format that the clipboard got. Browsers allow the copy only during a user action. So call the method directly in the event handler, with no `await` before it. New types: `QrCodeCopyFormat`, `QrCodeCopyOptions`. [#2483](https://github.com/IgniteUI/igniteui-webcomponents/pull/2483)
+- #### Tabs
+  - `headerPosition` (`header-position`) puts the headers in a column on the `start` or `end` side of the panels. The default is `top`. In a column, Up and Down move between the tabs. Give the tabs a `height` or a `max-height` to scroll a tall panel and to show the scroll buttons. New type: `TabsHeaderPosition`. [#2553](https://github.com/IgniteUI/igniteui-webcomponents/issues/2553) [#2556](https://github.com/IgniteUI/igniteui-webcomponents/pull/2556)
+  - Link tabs: a tab with `href` renders its header as a link. A plain click, Enter or Space selects the tab, emits `igcChange` and `igcNavigate`, and follows the link. Cancel `igcNavigate` to route on the client. A middle click, Ctrl/Cmd+click and Ctrl/Cmd+Enter open the link in a new browser tab and do not change the selection. `target` and `rel` go to the link. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+  - The `header-background` theme token paints the full header strip. Until you set it, it follows `item-background`. The `tabs-theme` function of `igniteui-theming` 29.1.0 has the matching `$header-background` parameter. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
+- #### Text selection
+  - The date picker, date time input, input, mask input and textarea have read-only `selectionStart` and `selectionEnd`. In the input, both are `null` for the `email` and `number` types, as in the native input. [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451) [#2452](https://github.com/IgniteUI/igniteui-webcomponents/pull/2452)
+- #### Theming
+  - Four export conditions keep only one theme in your bundle: `igc-theme-material`, `igc-theme-bootstrap`, `igc-theme-indigo` and `igc-theme-fluent`. Set one in your bundler or with `node --conditions`. The bundle is then approximately 15–17% smaller after gzip. With a theme that is not in the bundle, `configureTheme()` gives only the structural styles. See "Bundling a single theme" in the README. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+- #### Tile manager
+  - `--grid-padding` sets the padding of the grid. The default is `1.25rem`. Use it, not a padding on the `base` part, so that the resize handles stay inside the tiles. [#2501](https://github.com/IgniteUI/igniteui-webcomponents/pull/2501)
+- #### Tooltip
+  - `showAt()` shows the tooltip at a point or a rectangle, in viewport coordinates. For example, `tooltip.showAt({ x: event.clientX, y: event.clientY })` shows it at the pointer over a canvas. Call it again to move the tooltip. The application shows and hides the tooltip, and Escape still closes it. After it closes, `anchor` applies again. New type: `TooltipRect`. [#2538](https://github.com/IgniteUI/igniteui-webcomponents/issues/2538) [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+
+### Changed
+- #### Avatar, Badge, Carousel
+  - The avatar, the badge and the carousel slide no longer set `aria-roledescription`. Screen readers now announce their role in the language of the user, not the English words "avatar", "badge" and "slide". To set a role description, add an `aria-roledescription` attribute. The carousel keeps its role description, from the `carousel_role_description` resource string. [#2472](https://github.com/IgniteUI/igniteui-webcomponents/pull/2472) [#2477](https://github.com/IgniteUI/igniteui-webcomponents/pull/2477)
+- #### Calendar, Chat, Color picker, Combo
+  - **Behavioral change:** The events of inner components no longer leave the component. Listen to the events of the component. [#2530](https://github.com/IgniteUI/igniteui-webcomponents/issues/2530) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545) [#2568](https://github.com/IgniteUI/igniteui-webcomponents/pull/2568)
+    - Chat: use `igcInputChange`, not `igcInput` or `igcChange` of the text area. Use `igcAttachmentRemoved`, not `igcRemove` of the attachment chip.
+    - Combo: use `igcSearchInput`, not `igcInput` of the inputs. A listener on the combo no longer gets a second `igcChange` from the search input. For more data on scroll, use `igcDataRequest` of the combo in remote mode, not the events of the inner list.
+    - Color picker: the `igcInput` of its inputs and the open and close events of its format select stay inside.
+    - Calendar: the internal `igcActiveDateChange` and `igcRangePreviewDateChange` stay inside, also in the date pickers.
+- #### Carousel
+  - **Behavioral change:** The carousel takes the height of its tallest slide, so the text of a slide no longer overflows. Before, it took the height of its parent, at least 240px. A `height` or `max-height` on the carousel, or a height from its parent, still sets the height. Set a height to keep the page stable when slide content loads late. An image that is a direct child of a slide does not add height. [#2550](https://github.com/IgniteUI/igniteui-webcomponents/pull/2550)
+- #### Chat
+  - The message area follows the newest message only while it is at the bottom. When the user scrolls up, new messages do not move it. A new message of the current user, or a new conversation, scrolls to the bottom again. At the bottom, the area also stays there when content grows late. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461) [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474) [#2594](https://github.com/IgniteUI/igniteui-webcomponents/pull/2594)
+  - The Markdown renderer of `igniteui-webcomponents/extras` does less work. It loads shiki only when syntax highlighting is on, and it loads only the themes that it uses. While a message streams, it highlights each finished code block one time. Renderers with the same languages and themes share one highlighter. A code block of more than 2 KB that still streams shows as plain code until its closing fence. [#2494](https://github.com/IgniteUI/igniteui-webcomponents/pull/2494)
+  - The Markdown renderer opens links to another origin in a new tab, with `rel="noopener noreferrer"`. Links in the same origin, such as `/register` or `#top`, and `mailto:` links open in the same tab, so the application can route them. Before, the result depended on the sanitizer. [#2494](https://github.com/IgniteUI/igniteui-webcomponents/pull/2494) [#2500](https://github.com/IgniteUI/igniteui-webcomponents/pull/2500)
+  - `colorReplacements` of the Markdown renderer applies to every theme, not only to the GitHub themes. [#2494](https://github.com/IgniteUI/igniteui-webcomponents/pull/2494)
+- #### Chat, List, Tree
+  - Tree items, list items and chat messages that are far from the view skip their rendering (`content-visibility: auto`). Long lists render faster. For example, the first render of a tree with 2,000 items takes 41% less time. [#2594](https://github.com/IgniteUI/igniteui-webcomponents/pull/2594)
+    - In a container that takes its width from its content, the width follows the items near the view. It can change while the user scrolls.
+    - `innerText` of a skipped item is an empty string. Use `textContent`.
+    - In Safari before 26, find-in-page does not find the text of a skipped item.
+    - To render every item, set `content-visibility: visible` on `igc-tree-item`, on `igc-list-item` or on `igc-chat::part(message-item)`.
+- #### Chip
+  - The `end` slot renders after the `suffix` slot, at the end of the chip. Before, it rendered before the `suffix` slot. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+- #### Combo
+  - **Behavioral change:** A new `data` keeps the selection. A selected item or value that `data` does not hold stays selected until the user or the application deselects it. To clear the selection with the data, for example in cascading combos, set `value` to `[]`. `select()` also accepts objects that `data` does not hold, for example the records of a saved filter. [#2519](https://github.com/IgniteUI/igniteui-webcomponents/issues/2519) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - **Behavioral change:** When `data` holds two or more items with the same value, the selection holds the first item, and `value` lists the value one time. Before, a selection of the value took all its items, and `value` listed the value for each item. The options of all the items of a selected value show as selected. A click on any of them deselects the value. [#2603](https://github.com/IgniteUI/igniteui-webcomponents/pull/2603)
+  - In multiple selection, the options report their checkbox state in `aria-checked`, not in `aria-selected`. Screen readers announce them as checked or not checked. [#2535](https://github.com/IgniteUI/igniteui-webcomponents/issues/2535) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - In TypeScript, `igcClosing` and `igcClosed` are `CustomEvent<IgcComboClosingEventArgs>`, not `CustomEvent<void>`. Change the handlers that declare `CustomEvent<void>`. [#2533](https://github.com/IgniteUI/igniteui-webcomponents/issues/2533) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+- #### Date picker, Date range picker, Date time input
+  - **Behavioral change:** `igcChange` reports only the changes of the user. A value that code sets no longer emits `igcChange` on the next blur or on Done. This applies to `value`, `clear()`, `stepUp()`, `stepDown()`, `setRangeText()`, `select()` and a form reset. The `clear()` of the date pickers still emits it, because their clear icon calls it. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488) [#2489](https://github.com/IgniteUI/igniteui-webcomponents/pull/2489) [#2580](https://github.com/IgniteUI/igniteui-webcomponents/pull/2580)
+- #### Date picker, Date range picker, Dialog
+  - **Breaking change:** The dialog backdrop is now the native `::backdrop`, in the top layer. It covers the full page, also when an ancestor has a `transform`, a `filter` or a stacking context. It also covers a toast or a snackbar that opened before the dialog. [#2549](https://github.com/IgniteUI/igniteui-webcomponents/pull/2549)
+    - Removed parts: `backdrop` and `animating` of the dialog, and `overlay` of the date pickers in dialog mode.
+    - To style the backdrop, use `igc-dialog::part(base)::backdrop`, or `::part(dialog-base)::backdrop` on a date picker.
+  - **Behavioral change:** In dialog mode, the date pickers fade in and out, as the dialog does. `igcOpened` and `igcClosed` come after the animation, and `open` stays `true` until the exit ends. A change of `open` from code still applies at once. [#2574](https://github.com/IgniteUI/igniteui-webcomponents/pull/2574)
+- #### Date range picker
+  - **Behavioral change:** In dialog mode, Done emits `igcChange` after `igcClosing`. Done and Cancel change the range only when the close continues. So a canceled `igcClosing` keeps the dialog open with the selected range. To ask for a confirmation before a close, restore the range through `value` when the user declines. [#2577](https://github.com/IgniteUI/igniteui-webcomponents/pull/2577)
+  - **Behavioral change:** "Last 7 Days" selects 7 days: today and the 6 days before it. Before, it selected 8 days. [#2528](https://github.com/IgniteUI/igniteui-webcomponents/issues/2528) [#2540](https://github.com/IgniteUI/igniteui-webcomponents/pull/2540)
+- #### Form controls
+  - **Behavioral change:** Enter in a text field submits the form as in a native form. It clicks the first submit button of the form. So that button is the `submitter`, and a `click` listener can stop the submission. Before, Enter submitted the form with no submitter. [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545) [#2586](https://github.com/IgniteUI/igniteui-webcomponents/pull/2586) [#2590](https://github.com/IgniteUI/igniteui-webcomponents/pull/2590)
+    - The text fields are the input, mask input, date time input, date picker, date range picker, and the combo in single selection with its list closed. The combo in multiple selection does not submit, as a native `select`.
+    - An `igc-button` with `type="submit"` counts as a submit button. A disabled first submit button blocks the submission.
+    - A form without a submit button submits only when it has one text field.
+    - The checkbox, radio and switch submit only through a submit button.
+    - Enter does not submit when a `keypress` listener cancels it, or when it commits an IME composition.
+- #### Highlight
+  - **Behavioral change:** The match colors come only from `--background`, `--foreground`, `--background-active` and `--foreground-active` on the highlight. A match inside a list, a tree, a button or a nested highlight now shows the colors of the highlight. Before, it took the colors of that component. [#2554](https://github.com/IgniteUI/igniteui-webcomponents/pull/2554)
+  - The highlight searches again when its content changes. You no longer call `search()` after a change. [#2572](https://github.com/IgniteUI/igniteui-webcomponents/pull/2572)
+- #### Library
+  - Dependencies:
+    - New runtime dependency: `tslib`. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+    - `igniteui-i18n-core` 2.0. If you register languages from `igniteui-i18n-resources`, update it to 2.0 too. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474) [#2477](https://github.com/IgniteUI/igniteui-webcomponents/pull/2477) [#2595](https://github.com/IgniteUI/igniteui-webcomponents/pull/2595)
+    - The optional peer dependency `shiki` must be 4.5.0 or later. [#2575](https://github.com/IgniteUI/igniteui-webcomponents/pull/2575)
+    - `marked-shiki` is no longer a peer dependency. You can remove it. [#2494](https://github.com/IgniteUI/igniteui-webcomponents/pull/2494)
+    - The themes are built with `igniteui-theming` 30.2.0. The built-in palettes keep their colors. [#2487](https://github.com/IgniteUI/igniteui-webcomponents/pull/2487) [#2570](https://github.com/IgniteUI/igniteui-webcomponents/pull/2570) [#2576](https://github.com/IgniteUI/igniteui-webcomponents/pull/2576)
+  - Bundle size:
+    - All the components together are approximately 6% smaller after gzip. The components share their common styles, and the dark themes hold only the values that are different from the light themes. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+    - The carousel, chat, chip, combo, file input and tree no longer bundle the date formatter of `igniteui-i18n-core`. Each one is approximately 7 KB smaller after minification. [#2475](https://github.com/IgniteUI/igniteui-webcomponents/pull/2475)
+    - The styles no longer have vendor prefixes for KaiOS, Opera Mini, UC Browser and QQ Browser. The library does not support these browsers. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+- #### Localization
+  - **Behavioral change:** A component without `locale` now inherits the locale. It uses its own `lang`, then the `locale` or `lang` of the nearest ancestor, then the global locale. The search goes up through shadow roots, but not through slots. For example, `<section lang="it">` gives the Italian locale to the components in it. [#2478](https://github.com/IgniteUI/igniteui-webcomponents/pull/2478) [#2493](https://github.com/IgniteUI/igniteui-webcomponents/pull/2493)
+    - If you set `lang` on `<body>` or on another element below `<html>`, the components in it now use that `lang`, not the language from `setCurrentI18n()`. Set `locale` on a component to keep a different locale.
+    - Server-side rendering cannot see the ancestors. Set `locale` on a server-rendered component that must not use the global locale.
+    - This applies to the calendar, carousel, chat, chip, color picker, combo, date picker, date range picker, date time input, dialog, file input, splitter, tile, tile manager, tooltip and tree.
+  - The components no longer register their English strings with `igniteui-i18n-core`. `getCurrentResourceStrings()` now returns only the strings that you register. [#2476](https://github.com/IgniteUI/igniteui-webcomponents/pull/2476)
+  - In TypeScript, the core strings in `resourceStrings` of the date picker and the date range picker are `string`, not `string | undefined`. [#2475](https://github.com/IgniteUI/igniteui-webcomponents/pull/2475)
+- #### Navigation drawer
+  - **Behavioral change:** In Firefox and Safari, a drawer at an edge position slides out and its backdrop fades out, as in Chromium. `hide()` and `toggle()` resolve, and `igcClosed` comes, after the exit. `open` still changes at once. With reduced motion, the drawer changes at once. [#2578](https://github.com/IgniteUI/igniteui-webcomponents/pull/2578)
+- #### Snackbar, Toast
+  - The display time pauses while the pointer or the keyboard focus is on the component. It starts again in full when both leave. A click on the action does not keep the component open. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
+  - `show()` on an open component starts the display time again. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
+- #### Splitter
+  - **Behavioral change:** A change of `orientation` keeps the sizes and the minimum and maximum sizes that you set. Only the sizes from a drag, a key or a collapse go back to the default. The minimum and maximum sizes now also apply on the new axis, so change them together with the orientation when they are different. [#2527](https://github.com/IgniteUI/igniteui-webcomponents/pull/2527)
+  - Each pane has its own stacking context, so slotted content with any `z-index` stays under the focus ring of the bar. [#2567](https://github.com/IgniteUI/igniteui-webcomponents/pull/2567)
+- #### Tabs
+  - With `prefers-reduced-motion: reduce`, the header strip scrolls at once. The scroll buttons also follow a `scroll-behavior` on the `tabs` part. [#2579](https://github.com/IgniteUI/igniteui-webcomponents/pull/2579)
+  - Changes inside a panel no longer make the tabs measure all the headers. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+- #### Textarea
+  - With `resize="auto"`, a browser that supports CSS `field-sizing` sizes the control to its content. Other browsers measure the height as before. [#2479](https://github.com/IgniteUI/igniteui-webcomponents/pull/2479)
+    - The control uses the content box. So a `max-height` or `max-block-size` on the `input` part no longer includes the padding and the border. Subtract them from your value, or give the maximum in lines, for example `max-block-size: 8lh`.
+    - In a shrink-to-fit layout, such as a flex item with no width, the control is approximately 20 characters wide.
+- #### Theming
+  - **Breaking change:** The components take their surface color from `--ig-surface-base`, not from `--ig-surface-500`. The themes also define `--ig-surface-raised`, `--ig-surface-overlay`, `--ig-surface-sunken` and `--ig-surface-container`. To change the surface at runtime, set these surface roles. `--ig-surface-500` has no effect on the components. [#2487](https://github.com/IgniteUI/igniteui-webcomponents/pull/2487)
+  - A theme change updates only the components that render differently for each theme. A `configureTheme()` call with the active theme and variant does nothing. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+  - The component styles no longer declare `--ig-theme` and `--ig-theme-variant`. The library reads them from the document root only. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+- #### Tile manager
+  - **Behavioral change:** A tile no longer spans past the last column. A tile that starts after the last column moves back so that its span fits. `colSpan` and `colStart` keep the values that you set at every column count. So one layout works for all column counts, and `saveLayout()` returns your values. A `--column-count` from a style sheet must be a whole number, and `initial` gives the responsive layout. [#2496](https://github.com/IgniteUI/igniteui-webcomponents/pull/2496) [#2565](https://github.com/IgniteUI/igniteui-webcomponents/pull/2565)
+  - **Behavioral change:** The tile manager no longer inherits `--column-count` and `--grid-gap` from an ancestor. Set them on the tile manager, for example `igc-tile-manager { --column-count: 2; }`. [#2565](https://github.com/IgniteUI/igniteui-webcomponents/pull/2565)
+  - A tile is a region. The content of its `title` slot gives its name. An `aria-label` or `aria-labelledby` on the tile replaces that name. The default actions have names: "Maximize" or "Restore", and "Enter full screen" or "Exit full screen". In Chromium, the Tab order and the screen reader order follow the layout. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456) [#2477](https://github.com/IgniteUI/igniteui-webcomponents/pull/2477)
+  - `igcTileDragEnd` and `igcTileDragCancel` are emitted after the tiles have their new positions, as `igcTileResizeEnd` is. So a handler can call `saveLayout()` and `loadLayout()`. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
+  - The content container fills the tile under the header. So content with `block-size: 100%`, such as a chart, takes the free height. You can remove the flex rules that you added on `::part(base)` or `::part(content-container)` for this. [#2496](https://github.com/IgniteUI/igniteui-webcomponents/pull/2496)
+  - The default resize handles stand out of the tile through a negative margin. If you move them with `bottom`, `right` or `inset-inline-end` on the `trigger`, `trigger-side` or `trigger-bottom` part, also set `margin: 0`. [#2501](https://github.com/IgniteUI/igniteui-webcomponents/pull/2501)
+  - A tile has a `view-transition-name` only during a view transition of its manager. If your own view transition moves tiles, give them a name for that transition. [#2566](https://github.com/IgniteUI/igniteui-webcomponents/pull/2566)
+  - The content of a tile has its own stacking context. So the resize handles stay above content with any `z-index`. [#2566](https://github.com/IgniteUI/igniteui-webcomponents/pull/2566)
+
+### Deprecated
+- #### Combo
+  - The `item` of the group header template. Use `key`. [#2462](https://github.com/IgniteUI/igniteui-webcomponents/issues/2462) [#2468](https://github.com/IgniteUI/igniteui-webcomponents/pull/2468)
+- #### Theming
+  - The numbered surface shades, such as `--ig-surface-500`. A future release of `igniteui-theming` removes them. Use the surface roles. [#2487](https://github.com/IgniteUI/igniteui-webcomponents/pull/2487)
+
+### Fixed
+- #### Accordion, Tabs
+  - The arrow keys, Home and End skip a panel or a tab that does not render, such as one with the `hidden` attribute. [#2418](https://github.com/IgniteUI/igniteui-webcomponents/pull/2418) [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+- #### AI-Assisted Development
+  - The `igniteui-wc-migrate-grid-lite-to-premium` skill shows a correct custom sort strategy for the Premium Grid. [#2407](https://github.com/IgniteUI/igniteui-webcomponents/pull/2407)
+- #### Banner
+  - The banner stays inside its container. A closed banner takes no space in a column flex container, and the banner is never wider than its container. [#2543](https://github.com/IgniteUI/igniteui-webcomponents/issues/2543) [#2546](https://github.com/IgniteUI/igniteui-webcomponents/pull/2546)
+- #### Banner, Dialog, Expansion panel, Snackbar, Toast, Tooltip
+  - A change of `open` during a running `show()`, `hide()` or animation now ends it, and the component keeps the new state. The running method resolves `false`. Before, the end of the animation replaced the new state. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447) [#2549](https://github.com/IgniteUI/igniteui-webcomponents/pull/2549) [#2571](https://github.com/IgniteUI/igniteui-webcomponents/pull/2571)
+    - Dialog, Snackbar, Toast: `open` stays `true` during the exit. To keep the component open, set `open` to `false` and then to `true`.
+    - Snackbar, Toast: `show()` and `toggle()` during the fade-out keep the component open.
+    - Tooltip: when the pointer leaves the anchor during the show animation, the animation ends at once. The pointer can then move onto the tooltip to keep it open.
+- #### Button, Icon button
+  - A button with `href` keeps the link role. [#2421](https://github.com/IgniteUI/igniteui-webcomponents/pull/2421)
+  - A disabled link renders a disabled native `<button>` with `role="link"`. It leaves the tab order and cannot navigate. While the link is disabled, the `base` part is this `<button>`. [#2421](https://github.com/IgniteUI/igniteui-webcomponents/pull/2421)
+  - The form action of a `submit` or `reset` button runs after the `click` listeners, as in a native button. So a listener can stop it. [#2590](https://github.com/IgniteUI/igniteui-webcomponents/pull/2590)
+  - Setting `commandfor` on a detached button no longer throws an error. The change applies when the button is attached. [#2592](https://github.com/IgniteUI/igniteui-webcomponents/pull/2592)
+- #### Button group, Stepper
+  - The arrow keys that the orientation does not use are no longer canceled, so the page can scroll with them. [#2556](https://github.com/IgniteUI/igniteui-webcomponents/pull/2556)
+- #### Calendar
+  - A calendar without `activeDate` renders one time. Before, it rendered two times, and Lit in development mode showed a warning. [#2423](https://github.com/IgniteUI/igniteui-webcomponents/pull/2423)
+- #### Card
+  - In the dark Bootstrap theme, the last card content has its bottom padding. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+  - Header text that does not fit on one line wraps next to the thumbnail, not under it. [#2551](https://github.com/IgniteUI/igniteui-webcomponents/pull/2551)
+- #### Carousel
+  - An icon in the `previous-button` or `next-button` slot gets the arrow color tokens of the theme. [#2550](https://github.com/IgniteUI/igniteui-webcomponents/pull/2550)
+- #### Chat
+  - The chat creates one object URL for each attached file and revokes it when the attachment goes. Before, the memory use increased with each render. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+  - An attachment with an image MIME type, such as `image/png`, renders as an image. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474)
+  - The file picker attaches only the files that `acceptedFiles` allows. A pick or a drop that adds no file does not emit `igcAttachmentAdded`. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474)
+  - Keyboard users can get to the attachment header in a message. Enter and Space emit `igcAttachmentClick`. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474)
+  - The message actions and the input controls take their names from resource strings, such as the `chat_reaction_*` strings and `chat_send_message`. Like and dislike report their state with `aria-pressed`. The remove button of an attachment names the file, for example "Remove photo.png". [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474)
+  - Elements in the `suggestion` slot replace the default suggestions. Content in the `suggestions` or `suggestion` slot shows also without `options.suggestions`. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488) [#2489](https://github.com/IgniteUI/igniteui-webcomponents/pull/2489)
+  - Markdown renderer of `igniteui-webcomponents/extras`: [#2494](https://github.com/IgniteUI/igniteui-webcomponents/pull/2494) [#2573](https://github.com/IgniteUI/igniteui-webcomponents/pull/2573)
+    - A `theme` with only `light` or only `dark` uses the default theme for the other mode. A `theme` that pairs `none` with another theme gives valid colors.
+    - The text of a link keeps its formatting, and the renderer escapes `href` and `title`.
+    - A code block that cannot be highlighted shows as escaped text. Before, HTML in the code, such as `<b>`, rendered as elements.
+    - The default GitHub themes use the `--shiki-purple`, `--shiki-dark-blue`, `--shiki-red`, `--shiki-blue`, `--shiki-green` and `--shiki-orange` variables in the two modes. Set a variable on the chat to change a color.
+- #### Checkbox
+  - The indicator icon is hidden from assistive technology. Before, each checkbox had an unnamed image next to it. [#2425](https://github.com/IgniteUI/igniteui-webcomponents/pull/2425)
+- #### Chip
+  - `focus()` and `blur()` work on the chip. The chip delegates the focus to its action control. [#2426](https://github.com/IgniteUI/igniteui-webcomponents/pull/2426)
+- #### Circular progress, Linear progress
+  - The percentage rounds to two decimals and is correct for a fractional `max`. The default `aria-valuetext` is the percentage that the label shows. [#2427](https://github.com/IgniteUI/igniteui-webcomponents/pull/2427)
+  - With `prefers-reduced-motion: reduce`, the indeterminate animation runs at a third of its speed, and a new value shows at once. [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - Circular progress: in forced colors mode, the ring has the text color and the track is `GrayText`. The element has the size of the ring, so a small ring is at the center of its parent. [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+- #### Color picker
+  - The initial `value` has the notation of `format`, also when the `value` attribute comes before `format`. [#2413](https://github.com/IgniteUI/igniteui-webcomponents/pull/2413)
+  - The HSL saturation is no longer infinite for a very small saturation at full value. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
+  - The hue and alpha slider tracks match the thumb positions, also in right-to-left layouts. [#2466](https://github.com/IgniteUI/igniteui-webcomponents/pull/2466)
+- #### Color picker, Combo, Date picker, Date range picker, Dropdown, Select, Slider, Tooltip
+  - In browsers without CSS anchor positioning, a popup stays at its anchor inside an ancestor with CSS `zoom`. It also stays at an anchor in a modal dialog while the page scrolls. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+- #### Color picker, Combo, Date picker, Date time input, Mask input
+  - The keys that an IME uses, such as the Enter that commits a composition, no longer act in these components. [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+- #### Color picker, Date picker, Date range picker, Select
+  - A closed component no longer cancels Escape. So a parent popup, such as a dropdown, can close on the key. [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545) [#2585](https://github.com/IgniteUI/igniteui-webcomponents/pull/2585)
+- #### Combo
+  - Arrow Down no longer closes the list or moves the focus to the search input when a search finds one match or none. [#2428](https://github.com/IgniteUI/igniteui-webcomponents/pull/2428)
+  - A form reset clears the invalid styles of a required single-selection combo. [#2428](https://github.com/IgniteUI/igniteui-webcomponents/pull/2428)
+  - The native input no longer has `aria-disabled`. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+  - Removing the `locale` attribute no longer throws a `TypeError`. [#2475](https://github.com/IgniteUI/igniteui-webcomponents/pull/2475)
+  - When the list closes while it has the focus, the focus goes to the main input, not to the document. [#2533](https://github.com/IgniteUI/igniteui-webcomponents/issues/2533) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - `newValue` of `igcChange` has the same order as the `value` after the change. [#2533](https://github.com/IgniteUI/igniteui-webcomponents/issues/2533) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545)
+  - A new `itemTemplate` or `groupHeaderTemplate` renders the open list again. [#2555](https://github.com/IgniteUI/igniteui-webcomponents/issues/2555) [#2557](https://github.com/IgniteUI/igniteui-webcomponents/pull/2557)
+  - A new `displayKey` or `valueKey` updates the input text and the deprecated `item` of the group header template. [#2603](https://github.com/IgniteUI/igniteui-webcomponents/pull/2603)
+  - Input text in single selection: [#2603](https://github.com/IgniteUI/igniteui-webcomponents/pull/2603)
+    - When a framework writes back the cleared `value`, the input keeps the text that the user types.
+    - After a blur clears the input, the input shows the text again when `value` selects the same item again.
+  - Active option: [#2612](https://github.com/IgniteUI/igniteui-webcomponents/pull/2612)
+    - A search, a selection or a new `data` no longer moves the active option to a different item. The active option stays on the same object, or on the item with the same `valueKey` value, and the list scrolls to it. Before, `aria-activedescendant` could refer to no option, and the arrow keys did nothing.
+    - After the combo leaves the document and comes back, `aria-activedescendant` no longer refers to the old active option.
+- #### Combo, Dropdown, Highlight, Select
+  - Setting a property to its current value no longer resets the state. This fixes React and other frameworks that set every property on each render. [#2515](https://github.com/IgniteUI/igniteui-webcomponents/issues/2515) [#2516](https://github.com/IgniteUI/igniteui-webcomponents/issues/2516) [#2518](https://github.com/IgniteUI/igniteui-webcomponents/pull/2518) [#2523](https://github.com/IgniteUI/igniteui-webcomponents/pull/2523) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545) [#2572](https://github.com/IgniteUI/igniteui-webcomponents/pull/2572) [#2603](https://github.com/IgniteUI/igniteui-webcomponents/pull/2603)
+    - Combo: `singleSelect`, `disableFiltering` and `filteringOptions` no longer clear the search text or filter the items again. The same `value` no longer updates the combo.
+    - Dropdown, Select: `selected` on an item no longer moves the active item.
+    - Highlight: `searchText` and `caseSensitive` no longer move the active match back to the first match.
+    - Select: `value` no longer moves the active item. When you remove the active item, the navigation goes back to the selected item.
+- #### Combo, Dropdown, Select
+  - Interactive content in the `header` and `footer` slots, and in the `empty` slot of the combo, keeps its keys while the list is open. A text field gets the typed text, the arrow keys, Home and End. A button gets Enter and Space. [#2529](https://github.com/IgniteUI/igniteui-webcomponents/issues/2529) [#2531](https://github.com/IgniteUI/igniteui-webcomponents/issues/2531) [#2532](https://github.com/IgniteUI/igniteui-webcomponents/issues/2532) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545) [#2585](https://github.com/IgniteUI/igniteui-webcomponents/pull/2585)
+    - Tab and Shift+Tab move through this content. Past either end, Tab closes the list, as before.
+    - Escape from this content closes the list only when the content does not use the key.
+    - When the list closes with the focus in it, the focus goes back to the input or to the target.
+    - In the select, the two slots are outside the `listbox` role, so they pass the accessibility audit. In the dropdown, put this content in the new `header` and `footer` slots.
+- #### Date picker, Date range picker
+  - In dialog mode, a canceled `igcClosing` keeps the dialog open. An outside click commits the range only when the close continues. [#2574](https://github.com/IgniteUI/igniteui-webcomponents/pull/2574)
+  - Enter in the content of the `prefix` or `suffix` slot no longer submits the form a second time. [#2590](https://github.com/IgniteUI/igniteui-webcomponents/pull/2590)
+  - Date picker: in a dropdown that is not editable, a selection in the calendar emits one `igcChange`, not two. [#2489](https://github.com/IgniteUI/igniteui-webcomponents/pull/2489)
+- #### Date picker, Date time input
+  - `stepUp()` and `stepDown()` update `value` and the form value at once, also while the input has the focus. A step of a part that is not in the input format no longer goes away on blur. The arrow keys and the mouse wheel still change only the text until blur. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488) [#2489](https://github.com/IgniteUI/igniteui-webcomponents/pull/2489)
+- #### Date range picker
+  - The predefined ranges use the date of the click, not the date of the first render. [#2540](https://github.com/IgniteUI/igniteui-webcomponents/pull/2540)
+  - A change of `mode` no longer sets `keepOpenOnSelect`. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+  - A `min` or `max` that you set before the first render no longer throws a `TypeError`. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
+- #### Date range picker, Date time input, Mask input
+  - The editors reject an astral character, such as an emoji, as input and as a prompt. A mask or an input format with an astral literal edits at the correct positions. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
+  - Mask input: an empty value is not a bad input. Only `required` makes an empty control invalid. A value that fits no position of a letter mask, such as `12` for `LLL`, is a bad input. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
+  - Date range picker, Date time input: [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
+    - Mask flags in the input format, such as `A` or `0`, stay literal. So do the letters of a range separator, such as the `t` of `' to '`.
+    - A `yyyy` year of three or four typed digits stays as typed, so `0049` is the year 49. One or two typed digits still give a year from 1950 to 2049.
+    - A `y` or `yyy` year format widens to four characters.
+- #### Date time input
+  - An empty input without the focus no longer has the `filled` part. [#2580](https://github.com/IgniteUI/igniteui-webcomponents/pull/2580)
+- #### Dialog
+  - `hide()` in the same task as `show()` closes the dialog at once. [#2574](https://github.com/IgniteUI/igniteui-webcomponents/pull/2574)
+  - A dialog that you move, or remove and append again, keeps its state. An open dialog is modal again, with its backdrop, and a closed dialog stays closed. This also applies to the date pickers in dialog mode. [#2577](https://github.com/IgniteUI/igniteui-webcomponents/pull/2577)
+  - An `aria-label` on the dialog is its only accessible name. [#2429](https://github.com/IgniteUI/igniteui-webcomponents/pull/2429)
+  - When the browser closes the dialog while `open` stays `true`, the dialog opens again. An example is a second Escape after a canceled `igcClosing`. [#2441](https://github.com/IgniteUI/igniteui-webcomponents/pull/2441)
+- #### File input
+  - In the Bootstrap, Fluent and Indigo themes, a long file name ends with an ellipsis again. [#2384](https://github.com/IgniteUI/igniteui-webcomponents/issues/2384) [#2411](https://github.com/IgniteUI/igniteui-webcomponents/pull/2411)
+  - An empty string in `value` clears the form value and updates the validity. [#2481](https://github.com/IgniteUI/igniteui-webcomponents/pull/2481)
+- #### Focus
+  - `focus()` right after a component connects moves the focus to the component after its first render, as on a native control. Before, the call did nothing, and in the checkbox, radio, select and switch it threw a `TypeError`. [#2569](https://github.com/IgniteUI/igniteui-webcomponents/pull/2569)
+    - This applies to the button, carousel, checkbox, chip, color picker, combo, date picker, date range picker, date time input, file input, icon button, input, mask input, radio, range slider, rating, select, slider, switch, textarea and toggle button.
+- #### Form controls
+  - A failed submit or `form.reportValidity()` moves the focus to the first invalid control, as for native controls. For this, the library wraps `checkValidity()`, `reportValidity()` and `requestSubmit()` of `HTMLFormElement.prototype`. [#2430](https://github.com/IgniteUI/igniteui-webcomponents/pull/2430)
+  - The controls send `invalid` only from `checkValidity()`, `reportValidity()` or a failed submit, not while the user edits. [#2430](https://github.com/IgniteUI/igniteui-webcomponents/pull/2430)
+  - `focus()` and `blur()` work in the rating, slider and range slider. [#2448](https://github.com/IgniteUI/igniteui-webcomponents/pull/2448)
+  - The asterisk of a required control is no longer part of its accessible name. [#2428](https://github.com/IgniteUI/igniteui-webcomponents/pull/2428)
+  - The date picker, date range picker, date time input and mask input set `aria-required` on each native input. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+  - A click on a button below a control works also when the control shows or hides a validation message on blur. [#2491](https://github.com/IgniteUI/igniteui-webcomponents/pull/2491)
+- #### Hidden ancestors
+  - Components hide at the same time as a hidden ancestor, such as a carousel slide that goes out of view. Before, some stayed visible for the length of their transition. The active slide and indicator of a carousel and the selected indicator of the tabs also hide. [#2552](https://github.com/IgniteUI/igniteui-webcomponents/pull/2552)
+  - After an orientation change, the splitter bar takes its new size at once. [#2552](https://github.com/IgniteUI/igniteui-webcomponents/pull/2552)
+- #### Highlight
+  - A space in `searchText` matches any sequence of whitespace, such as a line break. [#2430](https://github.com/IgniteUI/igniteui-webcomponents/pull/2430)
+  - A `searchText` or `caseSensitive` that you set before the first render runs the search. [#2572](https://github.com/IgniteUI/igniteui-webcomponents/pull/2572)
+- #### Host ARIA attributes
+  - A host `aria-label`, `aria-labelledby` and `aria-describedby` name and describe the inner element that has the role. A change of these attributes applies at once. [#2414](https://github.com/IgniteUI/igniteui-webcomponents/pull/2414) [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432) [#2449](https://github.com/IgniteUI/igniteui-webcomponents/pull/2449)
+    - This applies to the button, icon button, button group, chip, dialog, expansion panel, navigation drawer, QR code, splitter, stepper, tabs and tree, and to `aria-describedby` of the form controls.
+    - Button, Icon button: a `<label>` for the button also names it, and an `igc-tooltip` on it describes it.
+    - Dialog: the host `aria-labelledby` has priority over `aria-label` and the title.
+    - Splitter: the bars of nested splitters no longer have the same name.
+- #### Icon
+  - The SVG is hidden from assistive technology, because the host has the name. A change of `aria-label` or `aria-labelledby` updates the role. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+- #### Input
+  - `pattern` must match the full value, as in a native input. So `[0-9]{3}` no longer accepts `1234`. An invalid pattern sets no constraint. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432)
+  - In the Material theme, the floated label of an outlined search field stays inside the box. [#2526](https://github.com/IgniteUI/igniteui-webcomponents/pull/2526)
+- #### Library
+  - The custom elements manifest no longer lists an event without a name, or chat events on the chat input. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+  - A server-rendered component with slotted content hydrates without an error and shows its slotted content. [#2580](https://github.com/IgniteUI/igniteui-webcomponents/pull/2580)
+- #### List
+  - `igc-list-header` has the `listitem` role, not `separator`, so screen readers read its text. Put a heading in the header, so that users can move from group to group. [#2439](https://github.com/IgniteUI/igniteui-webcomponents/pull/2439)
+  - The title container of `igc-list-item` is a `div`, not a `header`. So browsers no longer expose a section header in each item. [#2439](https://github.com/IgniteUI/igniteui-webcomponents/pull/2439)
+- #### Localization
+  - A change of the global locale updates the chat labels, the combo group sort order, the tree item labels, and a date time input that was outside the document. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474) [#2475](https://github.com/IgniteUI/igniteui-webcomponents/pull/2475)
+  - The calendar, date picker, date range picker and chat resolve every core resource string. Before, the newer strings were `undefined`. [#2474](https://github.com/IgniteUI/igniteui-webcomponents/pull/2474)
+  - The date pickers give the calendar strings of `resourceStrings` to their calendar. [#2475](https://github.com/IgniteUI/igniteui-webcomponents/pull/2475)
+  - English strings that you register with `registerI18n(strings, 'en-US')` before the first component apply. [#2476](https://github.com/IgniteUI/igniteui-webcomponents/pull/2476)
+  - `validationMessage` of the form controls uses the strings, the number format and the date format of the locale. Before, it was always in English, and the date range picker showed "[object Object]". [#2492](https://github.com/IgniteUI/igniteui-webcomponents/pull/2492)
+- #### Navigation drawer
+  - When a drawer with a `mini` variant closes, the focus goes back to the element that had it when the drawer opened. [#2440](https://github.com/IgniteUI/igniteui-webcomponents/pull/2440)
+  - When the browser closes the dialog of a drawer that stays open, the drawer opens the dialog again. [#2440](https://github.com/IgniteUI/igniteui-webcomponents/pull/2440)
+  - In the Material theme, the item highlight shows in a drawer with `position="relative"`. [#2499](https://github.com/IgniteUI/igniteui-webcomponents/pull/2499)
+  - Content with `position: fixed` in a `top` or `bottom` drawer, or in the mini variant, is placed against the viewport. [#2578](https://github.com/IgniteUI/igniteui-webcomponents/pull/2578)
+- #### QR code
+  - Codes of versions 30 to 40 agree with ISO/IEC 18004. The `M` level uses the correct data codeword counts, and versions 31 and 32 have their alignment patterns at the correct positions. Before, a scanner could fail to read these codes. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409) [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+  - Without `error-level`, a logo that is too large for level `M` raises the error correction level, as documented. [#2414](https://github.com/IgniteUI/igniteui-webcomponents/pull/2414)
+  - The logo in an exported SVG also has `xlink:href`, so SVG 1.1 tools, such as Illustrator, show it. [#2414](https://github.com/IgniteUI/igniteui-webcomponents/pull/2414)
+  - `toImage()` reads `size` after pending changes render. [#2483](https://github.com/IgniteUI/igniteui-webcomponents/pull/2483)
+  - A value that does not fit renders nothing and writes a warning to the console. `toBlob()` and `toImage()` reject with the reason. A `version` that is not a whole number from 1 to 40 selects the version automatically. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+- #### Radio group
+  - In the horizontal alignment, the helper text and the validation messages show under the radios, each in its own row. [#2442](https://github.com/IgniteUI/igniteui-webcomponents/pull/2442)
+- #### Range slider, Slider
+  - Values: [#2433](https://github.com/IgniteUI/igniteui-webcomponents/issues/2433) [#2434](https://github.com/IgniteUI/igniteui-webcomponents/issues/2434) [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438) [#2445](https://github.com/IgniteUI/igniteui-webcomponents/pull/2445)
+    - A value snaps to the nearest step, counted from `min`, as in a native range input. A value on a fractional step, such as 0.5 with `step="0.01"`, stays where it is.
+    - The order of `value`, `lower`, `upper`, `min`, `max` and `step` no longer changes the result. When `min` ends above `max`, the slider keeps the previous `min` and `max`.
+    - A negative `step` keeps the previous step.
+    - Removing `lower-bound` or `upper-bound` unsets the bound.
+    - `upper` of the range slider follows `upperBound` until you set it, so the default range covers the full scale. A `lower` above `upper` swaps the two values.
+    - When the `igc-slider-label` elements go, `min`, `max` and `step` go back to your values.
+  - Interaction: [#2438](https://github.com/IgniteUI/igniteui-webcomponents/pull/2438)
+    - The keyboard emits no `igcInput` or `igcChange` when the value stays the same. A drag emits one `igcChange`. A right click or a second pointer no longer moves a thumb.
+    - Each thumb of the range slider announces its own value. The host `aria-label` and `aria-labelledby` name the group of the two thumbs.
+    - The thumb label is in the top layer, so a container that clips its overflow does not cut it. It also shows on keyboard focus, and Escape hides it.
+  - The box of the slider holds the ticks and their labels, so a slider with tick labels is taller. You can remove the space that you added for the labels. A tick label stays on one line. [#2445](https://github.com/IgniteUI/igniteui-webcomponents/pull/2445)
+- #### Select
+  - In forced colors mode, the list has a border. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+- #### Snackbar, Toast
+  - `container` positioning no longer moves the component to the start of the container in the tab order. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
+  - A component that moves while it is open shows again in its new place, with a full display time. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
+  - The default action of the snackbar shows the keyboard focus style in every theme. [#2447](https://github.com/IgniteUI/igniteui-webcomponents/pull/2447)
+- #### Splitter
+  - The bar no longer has the English description "Start pane expanded and End pane expanded". Its value tells which pane is collapsed. [#2449](https://github.com/IgniteUI/igniteui-webcomponents/pull/2449)
+- #### Stacking order
+  - The `z-index` values of the parts stay inside each component, so they no longer compete with the layers of the page. For example, the tab labels no longer show through a sticky page header with `z-index: 1`. Slotted content with a `z-index` also stays inside. [#2499](https://github.com/IgniteUI/igniteui-webcomponents/pull/2499)
+    - This applies to the button group, carousel, checkbox, color picker, date range picker, date time input, file input, input, mask input, navigation drawer with `position="relative"`, radio, splitter, stepper, switch, tabs, textarea and tile manager.
+- #### Stepper
+  - A click in the content of a step no longer activates the step. A click on a header of a nested stepper no longer changes the outer stepper. [#2453](https://github.com/IgniteUI/igniteui-webcomponents/pull/2453)
+  - The content of an inactive step is `inert`, so Tab and screen readers skip it. [#2453](https://github.com/IgniteUI/igniteui-webcomponents/pull/2453)
+  - The header of a disabled step, or of a step that linear mode locks, has `aria-disabled`. [#2453](https://github.com/IgniteUI/igniteui-webcomponents/pull/2453)
+  - `navigateTo()` no longer activates a disabled step. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+  - Setting `active` activates the step at once. When several steps become active in one task, the last one is active. [#2547](https://github.com/IgniteUI/igniteui-webcomponents/pull/2547)
+  - When an `igcActiveStepChanging` handler activates a step, the click stops and does not emit `igcActiveStepChanged`. [#2547](https://github.com/IgniteUI/igniteui-webcomponents/pull/2547)
+  - `next()`, `prev()` and the arrow keys move from a disabled active step to its neighbors. `prev()` moves back from a step that linear mode locks. [#2547](https://github.com/IgniteUI/igniteui-webcomponents/pull/2547)
+  - When all the steps are disabled, enabling a step activates the first enabled step. [#2547](https://github.com/IgniteUI/igniteui-webcomponents/pull/2547)
+  - A control in the title or the subtitle of a step, such as a button, keeps its keys. [#2563](https://github.com/IgniteUI/igniteui-webcomponents/pull/2563)
+- #### Tabs
+  - `alignment` works in the Material, Fluent and Indigo themes. With `justify`, all the tabs have the same width, and a hidden tab leaves no space. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431) [#2556](https://github.com/IgniteUI/igniteui-webcomponents/pull/2556)
+  - The Material and Fluent themes paint the full header strip. [IgniteUI/igniteui-angular#17421](https://github.com/IgniteUI/igniteui-angular/issues/17421) [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
+  - A tab that you select through its `selected` property scrolls into view inside the strip. A new selected tab that makes the strip overflow scrolls fully into view. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
+  - The scroll buttons go away when the tabs fit again. [#2431](https://github.com/IgniteUI/igniteui-webcomponents/pull/2431)
+  - A tab added as selected keeps the selection when the previous selected tab goes at the same time, as in a framework render. [#2446](https://github.com/IgniteUI/igniteui-webcomponents/pull/2446)
+  - Tabs that you remove before their first frame no longer throw `Failed to execute 'observe' on 'ResizeObserver'`. [#2416](https://github.com/IgniteUI/igniteui-webcomponents/issues/2416) [#2467](https://github.com/IgniteUI/igniteui-webcomponents/pull/2467)
+  - Tabs that another component projects through its slot: the keyboard works, and changes to the tabs apply. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+  - The selected indicator follows a change of size of a header and a change of direction. The scroll button arrows follow `dir="rtl"` on any ancestor. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+  - Changes made while the tabs are detached apply when they connect again. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+  - The tabs measure correctly under an ancestor with `zoom`. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+  - The strip no longer snaps to the edge of a tab when you scroll it by touch after a scroll button press. [#2497](https://github.com/IgniteUI/igniteui-webcomponents/pull/2497)
+  - Tabs in a panel of `justify` tabs keep the width limit of a header. [#2556](https://github.com/IgniteUI/igniteui-webcomponents/pull/2556)
+  - The scroll buttons and the selection of a hidden tab no longer scroll the strip. [#2556](https://github.com/IgniteUI/igniteui-webcomponents/pull/2556)
+  - An element with `position: fixed` in the selected panel is placed against the viewport. [#2549](https://github.com/IgniteUI/igniteui-webcomponents/pull/2549)
+- #### Text selection
+  - In the input and the textarea, `setRangeText()` without `start` and `end` replaces the selected text, as the native method does. [#2432](https://github.com/IgniteUI/igniteui-webcomponents/pull/2432) [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451)
+  - In the date picker, the `start` and `end` parameters of `setRangeText()` are optional in TypeScript. [#2452](https://github.com/IgniteUI/igniteui-webcomponents/pull/2452)
+- #### Textarea
+  - A height that the user sets with the resize handle stays. [#2479](https://github.com/IgniteUI/igniteui-webcomponents/pull/2479)
+  - A change of `minLength` or `maxLength` updates the validity at once. [#2461](https://github.com/IgniteUI/igniteui-webcomponents/pull/2461)
+  - Whitespace in the default slot, such as the indentation around a helper text, no longer clears the value. [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451)
+  - `spellcheck` works as the native attribute: only `false` turns the spell check off. [#2451](https://github.com/IgniteUI/igniteui-webcomponents/pull/2451)
+- #### Theming
+  - The breadcrumbs, button and combo use their default sizes when `--ig-size-small`, `--ig-size-medium` and `--ig-size-large` are not registered, for example with a theme used only in a shadow root. [igniteui-theming#652](https://github.com/IgniteUI/igniteui-theming/issues/652) [#2544](https://github.com/IgniteUI/igniteui-webcomponents/pull/2544)
+  - A theme change keeps the style sheets that other code adopted into the shadow root. [#2436](https://github.com/IgniteUI/igniteui-webcomponents/pull/2436)
+- #### Tile manager
+  - Focus and accessibility: [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
+    - Maximize and full screen keep the focus on the action.
+    - While a tile is maximized, Tab skips the other tiles.
+    - Screen readers no longer find a separator in each tile.
+  - Maximize and full screen: [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
+    - Two quick clicks on the maximize action no longer cause an unhandled error.
+    - When you remove a maximized tile, the manager releases the grid height that it kept for the tile.
+    - `fullscreen` follows the browser, also after Escape or after a custom action calls `requestFullscreen()`. When the browser rejects a change, the tile emits an `igcTileFullscreen` with the real state, which you cannot cancel.
+    - A fullscreen tile that you remove and add again is no longer `fullscreen`.
+  - Touch: a maximized or fullscreen tile scrolls by touch. With `drag-mode="tile-header"`, the content scrolls by touch, and the native drag of images and links works. [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
+  - Drag and resize: [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456) [#2565](https://github.com/IgniteUI/igniteui-webcomponents/pull/2565)
+    - A drag swaps with the tile under the pointer also during a fast move. It no longer swaps with a tile that left the manager.
+    - Escape after a drag restores every tile.
+    - A drag or a resize cancels when the tile leaves the page or the browser sends `pointercancel`. The tile then emits `igcTileDragCancel` or `igcTileResizeCancel`. A second pointer no longer moves or ends the operation.
+    - A resize works with a `grid-column` or `grid-row` from your CSS, with `min-row-height` and `min-column-width` in any CSS unit, and with a percentage `gap`.
+    - In a right-to-left layout, the resize handles are on the left edge, and a drag reads the CSS `direction`.
+    - The copy of the tile during a drag no longer acts as a second tile. Its form controls, frames and media do nothing.
+    - A dragged tile keeps its size.
+    - A drag gives an inline `user-select` back to the page body when it ends. A resize also stops text selection and touch scrolling.
+  - Layout: [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456) [#2565](https://github.com/IgniteUI/igniteui-webcomponents/pull/2565)
+    - Tiles that move in the DOM, for example in a list that a framework sorts, keep their positions.
+    - `loadLayout()` gives every tile a unique position.
+    - A fractional `columnCount` is truncated to a whole number.
+    - In a manager that is narrower than `minColumnWidth`, a responsive column takes the width of the manager.
+  - Nested tile managers: [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456) [#2457](https://github.com/IgniteUI/igniteui-webcomponents/pull/2457) [#2565](https://github.com/IgniteUI/igniteui-webcomponents/pull/2565)
+    - An inner manager no longer takes the column count, the gap, the spans or the starts of the outer manager or tile.
+    - A drag moves only the innermost tile, and it swaps only with the tiles of its own manager.
+    - The swaps of a tile that holds a nested manager animate.
+  - Previews and animations: [#2456](https://github.com/IgniteUI/igniteui-webcomponents/pull/2456)
+    - The drag and resize previews render in the nearest modal dialog, fullscreen element or open popover. They cover the tile also when the page body is positioned or the page scrolls.
+    - The maximize, restore and resize animations keep the content sharp. The animation rules are in the theme style sheets.
+- #### Tooltip
+  - An event in both `show-triggers` and `hide-triggers` emits `igcOpening` one time, not two. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+  - After a show at another target, the triggers of the anchor bind one time, not two. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+  - `show(target)` after a change of `anchor` in the same task shows the tooltip at the target. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+  - A tooltip that moves in the DOM still closes on Escape and hides when the pointer leaves it. A tooltip that you remove while it opens no longer takes the Escape key. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+  - Removing the `placement` attribute no longer throws an error. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+  - With `with-arrow`, the arrow is at the center of the anchor on the first show, and it stays inside the tooltip for the `-start` and `-end` placements. [#2520](https://github.com/IgniteUI/igniteui-webcomponents/issues/2520) [#2524](https://github.com/IgniteUI/igniteui-webcomponents/pull/2524) [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+  - `message` shows when there is only whitespace between the tags. [#2561](https://github.com/IgniteUI/igniteui-webcomponents/pull/2561)
+- #### Tree
+  - A tree item outside a tree no longer renders a selection checkbox. [#2488](https://github.com/IgniteUI/igniteui-webcomponents/pull/2488)
+- #### Virtual scroll
+  - `scrollToIndex()`: [#2410](https://github.com/IgniteUI/igniteui-webcomponents/pull/2410) [#2545](https://github.com/IgniteUI/igniteui-webcomponents/pull/2545) [#2603](https://github.com/IgniteUI/igniteui-webcomponents/pull/2603)
+    - It puts the item at the requested edge, also when the size of the item is different from the estimate.
+    - A `data` change in the same task renders at the new offset.
+    - On a hidden or detached list, the call waits and scrolls when the list shows. Its promise resolves after that scroll. A newer call replaces the waiting call. Before, the call did nothing.
+  - `layoutComplete` resolves after the rendered items are measured. [#2410](https://github.com/IgniteUI/igniteui-webcomponents/pull/2410)
+  - A list larger than the maximum scroll size of the browser shows its last items, and its items move evenly during a scroll. [#2410](https://github.com/IgniteUI/igniteui-webcomponents/pull/2410)
+  - A new `data` array measures the new items at the rendered indices again. [#2412](https://github.com/IgniteUI/igniteui-webcomponents/pull/2412)
+  - A property change on a detached virtual scroll no longer throws an error. [#2597](https://github.com/IgniteUI/igniteui-webcomponents/pull/2597)
 
 ### Security
 - #### Tile manager
-  - `loadLayout` now copies only the serialized tile properties: the spans, the positions, the flags and `id`. A layout from storage or a server can no longer set `innerHTML` on a tile or replace its prototype through `__proto__`. The method ignores a value that is not an array and an entry that is not an object. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
+  - `loadLayout` copies only the serialized tile properties: the spans, the positions, the flags and `id`. So a layout from storage or a server can no longer set `innerHTML` on a tile or change its prototype through `__proto__`. The method ignores a value that is not an array, and an entry that is not an object. [#2409](https://github.com/IgniteUI/igniteui-webcomponents/pull/2409)
 
 ## [7.4.1] - 2026-09-25
 ### Added
@@ -1911,6 +2488,7 @@ Initial release of Ignite UI Web Components
 - Ripple component
 - Switch component
 
+[7.5.0]: https://github.com/IgniteUI/igniteui-webcomponents/compare/7.4.1...7.5.0
 [7.4.1]: https://github.com/IgniteUI/igniteui-webcomponents/compare/7.4.0...7.4.1
 [7.4.0]: https://github.com/IgniteUI/igniteui-webcomponents/compare/7.3.2...7.4.0
 [7.3.2]: https://github.com/IgniteUI/igniteui-webcomponents/compare/7.3.1...7.3.2

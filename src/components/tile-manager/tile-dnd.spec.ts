@@ -5,7 +5,9 @@ import { getActiveViewTransition } from '#animations/view-transition.js';
 import { escapeKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import {
+  allowMotion,
   expectCloseTo,
+  hasCSSZoom,
   viewTransitionComplete,
   withDocumentSheets,
 } from '#internals/testing/helpers.spec.js';
@@ -20,13 +22,19 @@ import { getCenterPoint } from '#internals/utils/dom.js';
 import { styles as bootstrap } from '../../styles/themes/light/bootstrap.css.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import IgcDialogComponent from '../dialog/dialog.js';
+import IgcRadioGroupComponent from '../radio-group/radio-group.js';
+import IgcRadioComponent from '../radio/radio.js';
 import type { TileManagerDragMode } from '../types.js';
 import IgcTileManagerComponent from './tile-manager.js';
 import IgcTileComponent from './tile.js';
 
 describe('Tile drag and drop', () => {
   before(() => {
-    defineComponents(IgcTileManagerComponent, IgcDialogComponent);
+    defineComponents(
+      IgcTileManagerComponent,
+      IgcDialogComponent,
+      IgcRadioGroupComponent
+    );
   });
 
   let tileManager: IgcTileManagerComponent;
@@ -104,7 +112,7 @@ describe('Tile drag and drop', () => {
     `;
   }
 
-  describe('Default', () => {
+  describe('Default drag mode', () => {
     beforeEach(async () => {
       tileManager = await fixture<IgcTileManagerComponent>(createTileManager());
     });
@@ -147,6 +155,8 @@ describe('Tile drag and drop', () => {
   });
 
   describe('Tile drag', () => {
+    allowMotion();
+
     beforeEach(async () => {
       tileManager = await fixture<IgcTileManagerComponent>(
         createTileManager('tile')
@@ -164,6 +174,107 @@ describe('Tile drag and drop', () => {
         detail: tile,
         cancelable: true,
       });
+    });
+
+    it('keeps the radio that the user checked in a dragged tile', async () => {
+      const tile = getTile(0);
+      tile.insertAdjacentHTML(
+        'beforeend',
+        '<input type="radio" name="plan"><input type="radio" name="plan" checked>'
+      );
+      const [, checked] = tile.querySelectorAll('input');
+
+      simulatePointerDown(tile);
+      await elementUpdated(tile);
+
+      expect(document.querySelector('[data-drag-ghost]')).to.exist;
+      expect(checked.checked).to.be.true;
+
+      simulateKeyboard(tileManager, escapeKey);
+    });
+
+    it('keeps the radio that the user checked in a radio group of a dragged tile', async () => {
+      const tile = getTile(0);
+      tile.insertAdjacentHTML(
+        'beforeend',
+        `<igc-radio-group name="plan">
+          <igc-radio value="a" checked>A</igc-radio>
+          <igc-radio value="b">B</igc-radio>
+        </igc-radio-group>`
+      );
+      const [first, second] = tile.querySelectorAll<IgcRadioComponent>(
+        IgcRadioComponent.tagName
+      );
+      await elementUpdated(second);
+
+      second.checked = true;
+      await elementUpdated(second);
+
+      simulatePointerDown(tile);
+      await elementUpdated(tile);
+
+      const copies = document.querySelectorAll<IgcRadioComponent>(
+        `[data-drag-ghost] ${IgcRadioComponent.tagName}, [data-drag-ghost] ${IgcRadioGroupComponent.tagName}`
+      );
+      expect(copies).lengthOf(3);
+      await Promise.all(Array.from(copies, (copy) => copy.updateComplete));
+
+      expect([first.checked, second.checked]).to.eql([false, true]);
+
+      simulateKeyboard(tileManager, escapeKey);
+    });
+
+    it('keeps the copy of a dragged tile out of forms, and does not load its frames or play its media', async () => {
+      const tile = getTile(0);
+      const form = document.createElement('form');
+
+      form.id = 'tile-form';
+      tileManager.after(form);
+      tile.insertAdjacentHTML(
+        'beforeend',
+        `<input name="note" form="tile-form">
+        <iframe src="about:blank"></iframe>
+        <video autoplay muted></video>`
+      );
+
+      simulatePointerDown(tile);
+      await elementUpdated(tile);
+
+      const ghost = document.querySelector('[data-drag-ghost]')!;
+      expect(Array.from(new FormData(form).keys())).to.eql(['note']);
+      expect(ghost.querySelector('iframe')!.hasAttribute('src')).to.be.false;
+      expect(ghost.querySelector('video')!.autoplay).to.be.false;
+
+      simulateKeyboard(tileManager, escapeKey);
+    });
+
+    it('keeps the copy of a dragged tile out of a form around its top layer', async () => {
+      const form = await fixture<HTMLFormElement>(html`
+        <form>
+          <div popover="manual">
+            <igc-tile-manager drag-mode="tile">
+              <igc-tile>
+                <input name="plain" />
+                <input name="note" form="missing-form" />
+              </igc-tile>
+            </igc-tile-manager>
+          </div>
+        </form>
+      `);
+      const layer = form.querySelector<HTMLElement>('[popover]')!;
+
+      layer.showPopover();
+      tileManager = form.querySelector(IgcTileManagerComponent.tagName)!;
+      await elementUpdated(tileManager);
+
+      simulatePointerDown(getTile(0));
+      await elementUpdated(tileManager);
+
+      expect(layer.querySelector(':scope > [data-drag-ghost]')).to.exist;
+      expect(Array.from(new FormData(form).keys())).to.eql(['plain']);
+
+      simulateKeyboard(tileManager, escapeKey);
+      layer.hidePopover();
     });
 
     it('should stop drag operation when `igcTileDragStart` is prevented', async () => {
@@ -281,6 +392,31 @@ describe('Tile drag and drop', () => {
       expect([dragged.position, target.position]).to.eql([0, 1]);
     });
 
+    it('swaps back toward the inline start of a CSS `direction: rtl` manager', async () => {
+      tileManager.style.direction = 'rtl';
+      const [dragged, target] = [getTile(0), getTile(1)];
+      const { x, y } = getCenterPoint(target);
+
+      simulatePointerDown(dragged);
+      simulateTileDragOver(dragged, { x, y });
+      await viewTransitionComplete();
+      await getActiveViewTransition()?.finished;
+      expect([dragged.position, target.position]).to.eql([1, 0]);
+
+      // The target is first, on the right. Its right quarter swaps back.
+      const { right, width } = target.getBoundingClientRect();
+      simulatePointerMove(dragged, { clientX: right - width / 2, clientY: y });
+      simulatePointerMove(dragged, {
+        clientX: right - width * 0.1,
+        clientY: y,
+      });
+      await viewTransitionComplete();
+      expect([dragged.position, target.position]).to.eql([0, 1]);
+
+      simulateLostPointerCapture(dragged);
+      await getActiveViewTransition()?.finished;
+    });
+
     it('keeps the positions whole when the dragged tile leaves after a swap', async () => {
       const [dragged, target] = [getTile(0), getTile(1)];
       const { x, y } = getCenterPoint(target);
@@ -350,6 +486,35 @@ describe('Tile drag and drop', () => {
       expect(tileManager.tiles.map(({ position }) => position)).to.eql([
         0, 1, 2, 3,
       ]);
+    });
+
+    it('names the tiles of the manager only while a swap or a restore runs', async () => {
+      const other = await fixture<IgcTileManagerComponent>(html`
+        <igc-tile-manager><igc-tile id="other"></igc-tile></igc-tile-manager>
+      `);
+      const [dragged, target] = [getTile(0), getTile(1)];
+      const tiles = [...tileManager.querySelectorAll(IgcTileComponent.tagName)];
+      const names = () => tiles.map(({ style }) => style.viewTransitionName);
+      const named = tiles.map(({ id }) => `tile-transition-${id}`);
+      const unnamed = tiles.map(() => '');
+
+      simulatePointerDown(dragged);
+      simulateTileDragOver(dragged, getCenterPoint(target));
+      const swapping = [names(), other.tiles[0].style.viewTransitionName];
+
+      await getActiveViewTransition()?.finished;
+      const swapped = names();
+
+      simulateKeyboard(tileManager, escapeKey);
+      const restoring = names();
+
+      await getActiveViewTransition()?.finished;
+
+      expect(swapping).to.eql([named, '']);
+      expect(swapped).to.eql(unnamed);
+      expect(restoring).to.eql(named);
+      expect(names()).to.eql(unnamed);
+      expect(dragged.position).to.equal(0);
     });
 
     it('fires `igcTileDragCancel` after the start positions are back', async () => {
@@ -443,7 +608,7 @@ describe('Tile drag and drop', () => {
       ]);
     });
 
-    it('keeps the start column that a smaller column count removes during a drag', async () => {
+    it('restores a start column after the last column of a smaller column count during a drag', async () => {
       const [dragged, target] = [getTile(0), getTile(1)];
 
       tileManager.columnCount = 4;
@@ -463,7 +628,8 @@ describe('Tile drag and drop', () => {
       await getActiveViewTransition()?.finished;
 
       expect([dragged.position, target.position]).to.eql([0, 1]);
-      expect([dragged.colStart, target.colStart]).to.eql([null, null]);
+      expect([dragged.colStart, target.colStart]).to.eql([3, null]);
+      expect(getComputedStyle(dragged).gridColumn).to.equal('2 / span 1');
       expect(dragged.getBoundingClientRect().width).to.be.greaterThan(0);
     });
 
@@ -498,30 +664,27 @@ describe('Tile drag and drop', () => {
       ]);
     });
 
-    it('keeps the drag ghost on the pointer in a swap with a theme style sheet', async () => {
+    it('keeps the drag ghost on the pointer in a swap', async () => {
       const [dragged, target] = [getTile(0), getTile(1)];
 
-      // The theme style sheets style the view transitions of the tiles.
-      await withDocumentSheets([bootstrap.styleSheet!], async () => {
-        simulatePointerDown(dragged);
-        simulateTileDragOver(dragged, getCenterPoint(target));
+      simulatePointerDown(dragged);
+      simulateTileDragOver(dragged, getCenterPoint(target));
 
-        const transition = getActiveViewTransition()!;
-        await transition.ready;
+      const transition = getActiveViewTransition()!;
+      await transition.ready;
 
-        const ghostAnimations = document
-          .getAnimations()
-          .filter((animation) =>
-            (animation.effect as KeyframeEffect).pseudoElement?.includes(
-              '(dragged-tile-ghost)'
-            )
-          );
+      const ghostAnimations = document
+        .getAnimations()
+        .filter((animation) =>
+          (animation.effect as KeyframeEffect).pseudoElement?.includes(
+            '(dragged-tile-ghost)'
+          )
+        );
 
-        simulateLostPointerCapture(dragged);
-        await transition.finished;
+      simulateLostPointerCapture(dragged);
+      await transition.finished;
 
-        expect(ghostAnimations).to.be.empty;
-      });
+      expect(ghostAnimations).to.be.empty;
     });
 
     it('cancels the drag when an `igcTileDragStart` listener moves the tile', async () => {
@@ -638,6 +801,51 @@ describe('Tile drag and drop', () => {
 
       expect(layer).to.equal(document.body);
       expectCloseTo([ghostRect.x, ghostRect.y], [tileRect.x, tileRect.y], 1);
+    });
+
+    it('draws the drag ghost at the zoom of the tile and moves it with the pointer', async function () {
+      if (!hasCSSZoom) {
+        this.skip();
+      }
+
+      const container = await fixture<HTMLElement>(
+        html`<div style="zoom: 2">${createTileManager('tile')}</div>`
+      );
+      tileManager = container.querySelector('igc-tile-manager')!;
+
+      const tile = getTile(0);
+      const tileRect = tile.getBoundingClientRect();
+      const titleRect = tile.querySelector('h3')!.getBoundingClientRect();
+      const start = getCenterPoint(tile);
+
+      simulatePointerDown(tile, { clientX: start.x, clientY: start.y });
+      await elementUpdated(tile);
+
+      const ghost = document.querySelector('[data-drag-ghost]')!;
+      const ghostRect = ghost.getBoundingClientRect();
+      const ghostTitleRect = ghost.querySelector('h3')!.getBoundingClientRect();
+
+      simulatePointerMove(tile, {
+        clientX: start.x + 40,
+        clientY: start.y + 30,
+      });
+      await elementUpdated(tile);
+
+      const movedRect = ghost.getBoundingClientRect();
+      simulateLostPointerCapture(tile);
+
+      expectCloseTo(
+        [ghostRect.x, ghostRect.y, ghostRect.width, ghostRect.height],
+        [tileRect.x, tileRect.y, tileRect.width, tileRect.height],
+        1
+      );
+      // The title line is as tall as in the tile, so the text has its zoom.
+      expect(ghostTitleRect.height).to.be.closeTo(titleRect.height, 1);
+      expectCloseTo(
+        [movedRect.x - ghostRect.x, movedRect.y - ghostRect.y],
+        [40, 30],
+        1
+      );
     });
 
     it('puts the drag ghost over the tile in an open modal dialog', async () => {
@@ -1121,7 +1329,7 @@ describe('Tile drag and drop', () => {
     });
   });
 
-  describe('Special scenarios', () => {
+  describe('Drag guards', () => {
     beforeEach(async () => {
       tileManager = await fixture<IgcTileManagerComponent>(
         createTileManager('tile')

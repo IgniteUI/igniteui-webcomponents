@@ -17,6 +17,7 @@
       - [Events and programmatic control](#events-and-programmatic-control)
       - [Silence timeout](#silence-timeout)
       - [Custom trigger content](#custom-trigger-content)
+      - [Another window](#another-window)
     - [Localization](#localization)
     - [Keyboard interactions](#keyboard-interactions)
   - [API](#api)
@@ -35,7 +36,11 @@
     - [Errors](#errors)
     - [Silence timeout](#silence-timeout-1)
     - [User interaction](#user-interaction)
+    - [Focus](#focus)
+    - [Focus before the first render](#focus-before-the-first-render)
+    - [In a popout](#in-a-popout)
     - [Host ARIA](#host-aria)
+    - [WebSpeechProvider](#webspeechprovider)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -48,6 +53,7 @@
 | Version | Date       | Notes                 |
 | ------: | ---------- | --------------------- |
 |       1 | 2026-10-13 | Initial specification |
+|       2 | 2026-12-17 | The strings come from `igniteui-i18n-core`. `focus()` and `blur()` move the focus to the button, also before the first render. A provider gets the component in `start()` and uses the browser APIs of its window. The WebSocket provider has its own entry point. The `WebSpeechProvider` suite has a scenario heading |
 
 ## Overview
 
@@ -64,8 +70,9 @@ component works with the Web Speech API of the browser or with a recognition ser
 
 - **One-button voice input**, which toggles a recognition session.
 - **Interim and final results**, through `igcInterim` and `igcResult`, and the full transcript in `igcEnd`.
-- **Pluggable providers**: the Web Speech API by default, a WebSocket provider in `igniteui-webcomponents/extras`,
-  and any object that implements `SpeechToTextProvider`.
+- **Pluggable providers**: the Web Speech API by default, a WebSocket provider in
+  `igniteui-webcomponents/extras/speech-to-text-websocket-provider`, and any object that implements
+  `SpeechToTextProvider`.
 - **A silence timeout**, which stops the session after a period without speech.
 - **Escape aborts** the active session.
 - **Status announcements** for assistive technology: listening, stopped, and a localized message for each error.
@@ -137,21 +144,22 @@ the speech service of Edge fails for a tag without a region. It always requests 
 recognizer, because they are the only sign of speech between the start of an utterance and its final result; when
 the component does not want them, the provider reports them as activity, which resets the silence timeout.
 
-`WebSocketSpeechToTextProvider` from `igniteui-webcomponents/extras` records the microphone with `MediaRecorder`
-and streams the audio to a WebSocket endpoint. The wire protocol is described in
-[speech-to-text-websocket-protocol.md](../../extras/speech-to-text-websocket-protocol.md). The provider checks the
-type of each field of a `result` frame, because the frames are untrusted.
+`WebSocketSpeechToTextProvider` from `igniteui-webcomponents/extras/speech-to-text-websocket-provider` records the
+microphone with `MediaRecorder` and streams the audio to a WebSocket endpoint. Its
+[README](../../extras/speech-to-text-websocket-provider/README.md) shows the options, and
+[protocol.md](../../extras/speech-to-text-websocket-provider/protocol.md) describes the wire protocol. The provider
+checks the type of each field of a `result` frame, because the frames are untrusted.
 
 ```ts
-import { WebSocketSpeechToTextProvider } from 'igniteui-webcomponents/extras';
+import { WebSocketSpeechToTextProvider } from 'igniteui-webcomponents/extras/speech-to-text-websocket-provider';
 
 stt.provider = new WebSocketSpeechToTextProvider({ url: 'wss://example.com/transcribe' });
 ```
 
 A custom provider implements `SpeechToTextProvider`:
 
-- `start(options, listener)` resolves once the provider listens, and rejects, preferably with a
-  `SpeechToTextProviderError`, when it cannot start. The component treats the session as listening when the
+- `start(options, listener, element)` resolves once the provider listens, and rejects, preferably with a
+  `SpeechToTextProviderError`, when it cannot start. `element` is the component. The component treats the session as listening when the
   provider calls `listener.onStart()` or when `start()` resolves, whichever comes first.
 - An `abort()` before the provider listens should make `start()` reject. The component waits in `stopping` until
   `start()` settles. If `start()` resolves after the abort, the component aborts the provider again.
@@ -213,11 +221,20 @@ The default slot replaces the microphone icon:
 </igc-speech-to-text>
 ```
 
+#### Another window
+
+The component can move into the document of another window, such as a popout. A provider then uses the browser
+APIs of that window when a session starts: `WebSpeechProvider` its `SpeechRecognition`, and
+`WebSocketSpeechToTextProvider` its `getUserMedia()`, `MediaRecorder` and `WebSocket`. Thus the microphone prompt
+opens in the window of the component, not in the hidden opener. The silence timeout and the end timeout of the
+WebSocket provider run on the timers of that window. A custom provider takes the window from the `element` argument
+of `start()`. The static `isSupported` getters test the library window.
+
 ### Localization
 
-`igniteui-i18n-core` has no strings for the component yet, so it declares its own: `SpeechToTextResourceStringsEN`
-and `ISpeechToTextResourceStrings`, exported from the package. Register a translation under the same keys with
-`registerI18n()`, or set `resourceStrings` on the component.
+The strings come from `igniteui-i18n-core`, and `igniteui-i18n-resources` has their translations.
+`SpeechToTextResourceStringsEN` and `ISpeechToTextResourceStrings` are exported from the package. Register a
+translation under the same keys with `registerI18n()`, or set `resourceStrings` on the component.
 
 | Key                                           | Default English value                         | Used for                                             |
 | --------------------------------------------- | --------------------------------------------- | ---------------------------------------------------- |
@@ -274,6 +291,8 @@ the browser, is available.
 | `stop()`   | `void`          | Stops the audio capture. The provider sends its remaining final results, then `igcEnd` is emitted. A session that is starting is aborted. |
 | `abort()`  | `void`          | Ends the session immediately and discards the results that the provider did not send yet. |
 | `toggle()` | `Promise<void>` | Starts a session when the component is idle. Stops an active session, or aborts a session that is starting. Does nothing while a session stops, so that a second stop does not discard the pending results. |
+| `focus()`  | `void`          | Sets focus on the button. A disabled component does not take the focus. |
+| `blur()`   | `void`          | Removes focus from the button. |
 
 ### Events
 
@@ -316,20 +335,15 @@ state, and `:state(unsupported)` when the provider cannot run.
 | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `Speech to text`                | [`speech-to-text.spec.ts`](./speech-to-text.spec.ts)                                                   |
 | `WebSpeechProvider`             | [`providers/web-speech.spec.ts`](./providers/web-speech.spec.ts)                                       |
-| `WebSocketSpeechToTextProvider` | [`speech-to-text-websocket-provider.spec.ts`](../../extras/speech-to-text-websocket-provider.spec.ts) |
+| `WebSocketSpeechToTextProvider` | [`speech-to-text-websocket-provider.spec.ts`](../../extras/speech-to-text-websocket-provider/speech-to-text-websocket-provider.spec.ts) |
 
-The provider suites test each provider on its own:
+The component suite runs against a fake provider, and the `WebSpeechProvider` suite against a mock recognizer. The
+groups below mirror their `describe` blocks.
 
-- [`web-speech.spec.ts`](./providers/web-speech.spec.ts) covers `WebSpeechProvider` against a mock recognizer:
-  support detection, the recognition options and the regional language tag, rejections before the start, error
-  mapping, final, interim and activity reports, interim results reported as activity when they are not wanted,
-  stop, abort and a restart.
-- [`speech-to-text-websocket-provider.spec.ts`](../../extras/speech-to-text-websocket-provider.spec.ts) covers
-  `WebSocketSpeechToTextProvider` against a mock socket and recorder: support detection, the `start` message, the
-  audio frames and the send buffer limit, the server messages and the type checks of `result` fields, the close and
-  error handling, stop, abort, rejections and a restart.
-
-The component suite runs against a fake provider. The groups below mirror its `describe` blocks.
+The `WebSocketSpeechToTextProvider` suite tests the provider against a mock socket and recorder: support detection,
+the `start` message, the audio frames and the send buffer limit, the server messages and the type checks of `result`
+fields, the close and error handling, stop, abort, rejections, a restart, the APIs and the timers of the window of
+the element, and a capture error of another window.
 
 ### Rendering and defaults
 
@@ -401,11 +415,48 @@ The component suite runs against a fake provider. The groups below mirror its `d
 39. A click while starting aborts the session, and a click while stopping does nothing.
 40. <kbd>Escape</kbd> aborts the session while starting and while listening, and does nothing while idle.
 
+### Focus
+
+41. `focus()` moves the focus to the button, and `blur()` moves it out.
+42. A disabled component does not take the focus.
+43. A host with `autofocus` focuses the button after the first render.
+
+### Focus before the first render
+
+The shared `runFocusBeforeRenderTests` suite checks that `focus()` before the first render moves focus to the
+button after the render.
+
+### In a popout
+
+44. In a popout, the component passes itself to the provider as the element of the session.
+45. In a popout, the silence timeout runs on the timers of the popout.
+
 ### Host ARIA
 
-41. The shared `runHostAriaTests` suite, on the native button, with the start label as the fallback name: the host
+46. The shared `runHostAriaTests` suite, on the native button, with the start label as the fallback name: the host
     `aria-label`, `aria-labelledby` and `aria-describedby` reach the native button and follow a change, and an axe
     audit passes with a host label.
+
+### WebSpeechProvider
+
+47. The provider is supported with the standard or the prefixed recognition constructor, and not supported
+    without one, where `start()` rejects with `not-supported`.
+48. `start()` configures the recognition with the options, always with interim results, and resolves at the
+    `start` event.
+49. A language tag without a region gets its likely region; an invalid tag passes through unchanged.
+50. `start()` rejects a second start while a session runs, an error or an end before the `start` event, and a throw
+    of the native `start()`.
+51. An error after the start goes to `onError()`, with `unknown` for a code the component does not know, and the
+    end follows.
+52. Final results report their confidence and alternatives, interim results join into one interim transcript, and
+    the finals and the pending interim of one event keep their order.
+53. Interim results are reported as activity when the component does not want them, and `speechstart` is activity.
+54. `stop()` and `abort()` reach the recognition; the `aborted` error of an abort is not reported, and both do
+    nothing while idle.
+55. A new session can start after a session ended, and the events of the finished session are ignored.
+56. The session uses the recognition of the window of the element, and rejects with `not-supported` in a window
+    without the API.
+57. An error of another window that the native `start()` throws keeps its message.
 
 ### Not covered by the suite
 

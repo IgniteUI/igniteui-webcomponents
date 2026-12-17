@@ -34,7 +34,10 @@ This directory hosts three public components: [`igc-nav-drawer`](#igc-nav-drawer
     - [API tests](#api-tests)
     - [Events and behaviors](#events-and-behaviors)
     - [Mini slot popover](#mini-slot-popover)
-    - [Invoker commands](#invoker-commands-1)
+    - [Exit and backdrop](#exit-and-backdrop)
+    - [Invoker Commands API](#invoker-commands-api)
+    - [Item motion](#item-motion)
+    - [First render motion](#first-render-motion)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
     - [ARIA roles and properties](#aria-roles-and-properties)
@@ -49,6 +52,15 @@ This directory hosts three public components: [`igc-nav-drawer`](#igc-nav-drawer
 |       2 | 2026-10-02 | Forward the host `aria-label`, `aria-labelledby` and `aria-describedby` |
 |       3 | 2026-10-05 | Return the focus to the mini variant; reopen a dialog closed early      |
 |       4 | 2026-10-06 | Keep the first opener when the dialog opens again                       |
+|       5 | 2026-10-21 | API descriptions aligned with the JSDoc.                                |
+|       6 | 2026-10-23 | A relative drawer makes a stacking context, so the z-index of the mini variant does not compete with the layers of the page; in the material theme an item makes a stacking context, so its highlight shows in front of the background of a relative drawer |
+|       7 | 2026-11-05 | The dialog stays modal until the exit ends, so the exit runs in all browsers; `hide()` and `igcClosed` come after the exit; fixed content of the shown drawer and mini variant is placed against the viewport; no motion with reduced motion |
+|       8 | 2026-11-20 | No item transitions with reduced motion |
+|       9 | 2026-11-20 | A drawer that is `open` on its first render shows at once, with no slide and no backdrop fade |
+|      10 | 2026-11-25 | An item gets the `mini` part from its content in the first render, also an item with no content and no icon |
+|      11 | 2026-12-02 | The `start` and `end` positions follow `dir` on any ancestor, also `dir="auto"` |
+|      12 | 2026-12-02 | The scrollbar is `thin`, and `--sb-width` on the drawer changes it |
+|      13 | 2026-12-17 | The invoker scenarios take the title of the shared suite; TOC entry for `Exit and backdrop` |
 
 ## Overview
 
@@ -110,9 +122,20 @@ As a developer, I expect to be able to:
 ### End-user experience
 
 For an edge position the drawer slides in over the page with a backdrop, and focus is trapped inside it until it is
-dismissed. Then the focus goes back to the element that had it before, also when that element is in the mini variant.
+dismissed. On a close, the drawer slides out and the backdrop fades out. The dialog stays modal until this exit ends.
+Then the focus goes back to the element that had it before, also when that element is in the mini variant. With reduced
+motion, the drawer, the mini variant and the backdrop change at once.
 For the relative position it takes its place in the layout and pushes the content next to it. When a mini variant is
 provided, the compact rail is shown whenever the drawer is closed.
+
+**First render.** A drawer that is `open` on its first render shows at once: it does not slide in, and the backdrop does
+not fade in. This also applies when a framework renders the drawer open after a user action. Examples are
+`{show && <IgrNavDrawer open />}` in React and an `@if` block in Angular. To slide such a drawer in, call `show()`, also
+in the task that renders it. Or set `open` after the first render, for example after `updateComplete`. After the first
+render, a change of `open` animates.
+
+**Motion of the items.** `active` is view state, as the `selected` of a tab: a change fades, also from code, and the
+first render shows at once. With `prefers-reduced-motion: reduce`, the items do not animate.
 
 ### Developer experience
 
@@ -148,6 +171,9 @@ provided, the compact rail is shown whenever the drawer is closed.
 | `top`      | Anchored to the block-start edge. Modal.                          |
 | `bottom`   | Anchored to the block-end edge. Modal.                            |
 | `relative` | Rendered inline within the page flow, with no modal backdrop.     |
+
+The drawer and the mini variant have a `thin` scrollbar. Set `--sb-width` to `auto`, `thin` or `none` on the
+drawer to change it.
 
 #### The mini variant
 
@@ -220,7 +246,7 @@ The components render no strings of their own; the item content and the label co
 | ---------------- | --------------------- | --------- | ----------------------- | ------- | ----------------------------------------------------------------- |
 | open             | open                  | Yes       | `boolean`               | false   | Whether the drawer is open.                                     |
 | position         | position              | Yes       | `NavDrawerPosition`     | `start` | The position of the drawer.                                     |
-| label            | label                 | No        | `string \| undefined`   | -       | An accessible label for the drawer.                             |
+| label            | label                 | No        | `string \| undefined`   | -       | The accessible label of the `<dialog>`, or of the `<nav>` landmark in the `relative` position, and of the mini variant. Give each navigation landmark on a page a distinct label. |
 | keepOpenOnEscape | keep-open-on-escape   | No        | `boolean`               | false   | Whether the drawer stays open when <kbd>Escape</kbd> is pressed. Only applies to the non-relative positions. |
 
 #### Methods
@@ -228,7 +254,7 @@ The components render no strings of their own; the item content and the label co
 | Name   | Type signature         | Description                                                         |
 | ------ | ---------------------- | --------------------------------------------------------------------- |
 | show   | `(): Promise<boolean>` | Opens the drawer. Resolves `false` when it was already open.        |
-| hide   | `(): Promise<boolean>` | Closes the drawer. Resolves `false` when it was already closed.     |
+| hide   | `(): Promise<boolean>` | Closes the drawer. Resolves `true` after the exit, or `false` when it was already closed or a reopen ends the exit. |
 | toggle | `(): Promise<boolean>` | Toggles the open state, delegating to `show` or `hide`.             |
 
 #### Events
@@ -236,7 +262,7 @@ The components render no strings of their own; the item content and the label co
 | Name       | Cancellable | Description                                                                                 |
 | ---------- | ----------- | --------------------------------------------------------------------------------------------- |
 | igcClosing | true        | Emitted just before the drawer is closed by a user interaction. Call `preventDefault()` to abort. |
-| igcClosed  | false       | Emitted just after the drawer is closed by a user interaction.                              |
+| igcClosed  | false       | Emitted after a user interaction closes the drawer and the exit ends.                       |
 
 #### Slots
 
@@ -252,6 +278,7 @@ The components render no strings of their own; the item content and the label co
 | `base` | The base wrapper of the drawer.              |
 | `main` | The main content container of the drawer.    |
 | `mini` | The mini variant container of the drawer.    |
+| `hidden` | Added to the mini part when the mini slot has no content. |
 
 ### igc-nav-drawer-item
 
@@ -259,8 +286,8 @@ Represents a navigation drawer item.
 
 | Property | Attribute | Reflected | Type      | Default | Description                                  |
 | -------- | --------- | --------- | --------- | ------- | ---------------------------------------------- |
-| active   | active    | Yes       | `boolean` | false   | Determines whether the drawer item is active. |
-| disabled | disabled  | Yes       | `boolean` | false   | Determines whether the drawer item is disabled. |
+| active   | active    | Yes       | `boolean` | false   | Whether the drawer item is active.           |
+| disabled | disabled  | Yes       | `boolean` | false   | Whether the drawer item is disabled.         |
 
 | Slot      | Description                              |
 | --------- | ---------------------------------------- |
@@ -272,6 +299,7 @@ Represents a navigation drawer item.
 | `base`    | The base wrapper of the drawer item. |
 | `icon`    | The icon container.                  |
 | `content` | The content container.               |
+| `mini`    | Added to the base part when the content slot is empty. |
 
 ### igc-nav-drawer-header-item
 
@@ -291,46 +319,75 @@ The suite lives in [`nav-drawer.spec.ts`](./nav-drawer.spec.ts) and runs in a re
 ### DOM
 
 2. The drawer renders as a native dialog for the edge positions, and as a `nav` landmark for the relative position.
-3. The items, the header items, the item slots and the mini variant render in their containers.
-4. The label names the dialog and the mini variant.
+3. The items, the header items, the item slots and the mini variant render in their containers. The mini variant of a
+   relative drawer is painted under an earlier page layer with `z-index: 1`. In the material theme, an item keeps its
+   highlight in front of the background of the drawer. Fixed content of an open edge drawer, and of the mini variant,
+   is placed against the viewport. An item gets the `mini` part from its content in the first render: an item with
+   only an icon gets it, an item with content does not.
+4. With `dir="rtl"` on the drawer or an ancestor, or `dir="auto"` on an ancestor with RTL text, a closed `start` or
+   `end` drawer slides out past its own edge, and a nested `dir="ltr"` keeps the LTR side.
+5. The label names the dialog and the mini variant.
 
 ### Host ARIA
 
-5. The host `aria-label` names the drawer without `label`, `label` wins over it, `aria-labelledby` wins over
+6. The host `aria-label` names the drawer without `label`, `label` wins over it, `aria-labelledby` wins over
    `label`, relative mode follows a change, an `aria-labelledby` target added later is followed, and only the main
    element gets the host description.
 
 ### API tests
 
-6. `show`, `hide` and `toggle` transition the open state and resolve with whether it changed.
+7. `show`, `hide` and `toggle` transition the open state and resolve with whether it changed.
 
 ### Events and behaviors
 
-7. An initially open drawer opens its dialog, and a change of the position while open opens or closes the dialog.
-8. <kbd>Escape</kbd> and a click on the backdrop close a modal drawer and emit `igcClosing` and `igcClosed`. A click
+8. An initially open drawer opens its dialog, and a change of the position while open opens or closes the dialog.
+9. <kbd>Escape</kbd> and a click on the backdrop close a modal drawer and emit `igcClosing` and `igcClosed`. A click
    inside the dialog, and a click outside a relative drawer, do not close it.
-9. Canceling `igcClosing` keeps the drawer open, and with `keepOpenOnEscape` <kbd>Escape</kbd> does not close it.
-10. When the dialog closes while `open` stays `true`, the drawer opens the dialog again.
-11. `hide()` emits no events.
+10. Canceling `igcClosing` keeps the drawer open, and with `keepOpenOnEscape` <kbd>Escape</kbd> does not close it.
+11. When the dialog closes while `open` stays `true`, the drawer opens the dialog again.
+12. `hide()` emits no events.
+
+### Exit and backdrop
+
+13. The backdrop takes the overlay color. During the exit, the dialog stays modal and the backdrop fades out; `hide()`
+    resolves and the dialog closes after the exit. A change of `open` to `false` also runs the exit, and `igcClosed`
+    comes after it.
+14. A `show()` during the exit keeps the dialog and ends the `hide()` with `false`. A change of `open` to `true` also
+    ends it. A close after such a reopen runs its own exit, also when a style read ends the earlier one. With reduced motion, the backdrop does not animate, and an edge drawer with a mini variant and a relative
+    drawer with a mini variant open and close with no transitions.
 
 ### Mini slot popover
 
-12. The mini rail shows while the drawer is closed and hides while it is open, but only after the dialog opens. It
+15. The mini rail shows while the drawer is closed and hides while it is open, but only after the dialog opens. It
     follows a change of the position and the mini content that is added or removed, also in the same task, and it
     does not show without content.
-13. When the drawer closes, the focus goes back to the control in the mini rail that had it before the drawer opened,
+16. When the drawer closes, the focus goes back to the control in the mini rail that had it before the drawer opened,
     also after the dialog opens again and when the drawer is in a closed shadow root. A drawer that becomes relative
     while open does not move the focus there, and the drawer does not move a focus that the dialog already gave back.
 
-### Invoker commands
+### Invoker Commands API
 
-14. The shared suite checks that `--show`, `--hide` and `--toggle` call `show`, `hide` and `toggle`.
+17. The shared suite checks that `--show`, `--hide` and `--toggle` call `show`, `hide` and `toggle`.
+
+### Item motion
+
+In the Indigo theme, for an item in a relative drawer. The Material item does not fade its active background.
+
+18. A change of `active` from code starts transitions.
+19. With reduced motion, a hover starts none.
+
+### First render motion
+
+20. A drawer that is open on its first render starts no transitions and is modal.
+21. A `show()` in the task that renders the drawer slides the drawer in.
+22. A change of `open` to `true` after the first render slides the drawer in and fades the backdrop in.
 
 ## Assumptions and limitations
 
 - The drawer holds no routing logic: the `active` state of an item is set by the application.
 - The modal positions rely on the native dialog, so the backdrop, the focus trap and the top layer behavior come
-  from the platform.
+  from the platform. The dialog closes when the CSS transitions of the drawer and its backdrop end. A drawer that
+  closes before its entrance starts has no exit.
 - A relative drawer is not modal and is not dismissed by <kbd>Escape</kbd> or by an outside click.
 
 ## Accessibility
@@ -356,4 +413,5 @@ Already covered by the [relevant section of the specification](#keyboard-interac
 ### Right to Left support
 
 The components work in a Right-to-Left context without additional setup or configuration. The `start` and `end`
-positions follow the inline direction.
+positions follow the inline direction. The direction comes from `dir` on the drawer or on any ancestor, such as
+`<html>`.

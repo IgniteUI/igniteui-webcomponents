@@ -1,6 +1,9 @@
 ---
+license: MIT
 name: add-component-property
-description: Add a reactive property to an existing Lit web component with proper decorators, types, tests, specification updates, and documentation
+description: "Adds a reactive property to a component in this repository, from its declaration to the public API snapshot. WHEN TO USE: adding a public property or attribute to a component, or changing the type, default value or reflection of one. WHEN NOT TO USE: the properties of a new component (use create-new-component), or a CSS part or CSS custom property (use update-component-styles)."
+metadata:
+  internal: true
 ---
 
 # Add Component Property
@@ -61,6 +64,8 @@ public items: Array<Item> = [];
 - Objects and arrays get `attribute: false` and are never reflected.
 - Spell out the attribute for multi-word properties and HTML look-alikes
   (`readOnly` → `readonly`).
+- A property that writes its own attribute, without `reflect: true`, gets `@reflect` after
+  `@attr`. Then the manifest shows it as reflected.
 - A read-only value is a getter, not a `readonly @property`.
 
 ### 2. Write the description
@@ -80,7 +85,7 @@ If only the template uses the value, read it in `render()`. For other cases:
 | Need                                       | Use                                                    |
 | ------------------------------------------ | ------------------------------------------------------ |
 | Clamp, normalize or coerce incoming values | `@coercedProperty({ transform })` below `@property`    |
-| Side effect on every set (e.g. validation) | `@coercedProperty({ onChange })` below `@property`     |
+| Side effect on a change (e.g. validation)  | `@coercedProperty({ onChange })` below `@property`     |
 | Derived state before render                | `willUpdate()`, guarded by `changedProperties.has()`   |
 | Side effect that needs the DOM             | `update()`, guarded, and call `super.update()`         |
 
@@ -99,9 +104,14 @@ initializer, because `onChange` does not run for it. Keep hand-written accessors
 computed getter.
 
 In a form-associated control, a property that is part of constraint validation (`min`,
-`pattern`, `maxLength`, …) must re-validate on change. Reuse the static
-`_revalidate` config (`onChange: ({ host }) => host._validate()`) as
-`src/components/input/input.ts` does.
+`pattern`, `maxLength`, …) is a constraint. Each validator that reads it lists it in `reads`
+(see `src/internals/validators.ts`), and the change validates again at once. Do not call
+`_validate()` from its setter.
+
+The browser reads the `readonly` attribute of a form-associated control at once: a control
+with it is not validated. Declare `readOnly` with
+`@property({ type: Boolean, attribute: 'readonly' })` and `@coercedProperty(reflectReadOnly)`
+from `#internals/mixins/forms/associated.js`, not with `reflect: true`, and add `@reflect`.
 
 ### 4. Add tests
 
@@ -129,28 +139,27 @@ Use [Keeping it current](../../../.github/CODING_GUIDELINES.md#keeping-it-curren
 
 To deprecate a property, keep its row and mark it with the version and the replacement.
 
-### 6. Regenerate the story metadata
+### 6. Add the property to the playground story
 
-```bash
-npm run cem && npm run build:meta
-```
+Run `npm run cem`. Storybook reads the row of the property from `custom-elements.json`.
+Then edit the playground story in `stories/[name].stories.ts`:
 
-Do not edit the `// region default` block of `stories/[name].stories.ts`. If the control does
-not appear, the story was skipped: the filename does not match the tag, or the region fence is
-missing (this fails with no warning). Then use the property in the hand-written story
-templates.
+- Bind the property in the render with `.[name]=${orDefault(args.[name])}`. For a boolean, use
+  `?[attribute]=${args.[name]}`.
+- Add the property name to `controls.include`.
 
 ### 7. Update the public API snapshot
 
 A new property is an addition to the public API. `npm run check` lists additions that are not
-in the committed `public-api.json`, and fails on a removal or a type change. Record the
-property:
+in the committed `public-api.json`, and fails on a removal or a type change. It also fails
+when a page in `api-reference/` differs from the manifest, and the property changes the page
+of the component. Record the property:
 
 ```bash
 npm run public-api:update
 ```
 
-Commit `public-api.json` with the property.
+Commit `public-api.json` and `api-reference/` with the property.
 
 ### 8. Verify
 
@@ -166,8 +175,8 @@ npm run check && npm run test
 - [ ] Coercion and validation use `@coercedProperty`. Lifecycle hooks are guarded.
 - [ ] Tests cover the default, a change and, if the decorator allows, the attribute
 - [ ] `spec.md`: API row, test scenarios renumbered, revision history row
-- [ ] `cem` and `build:meta` run. The story template uses the property.
-- [ ] `public-api.json` updated with `npm run public-api:update`
+- [ ] The playground story binds the property and lists it in `controls.include`.
+- [ ] `public-api.json` and `api-reference/` updated with `npm run public-api:update`
 - [ ] `check` and `test` pass. CHANGELOG updated if the property is user-visible.
 
 ## Common Pitfalls
@@ -179,7 +188,7 @@ npm run check && npm run test
 | `'false'` behaves as `true`               | `{ type: Boolean }` is missing                                     |
 | Attribute is `propertyname`               | Set `attribute: 'property-name'` explicitly                        |
 | `onChange` skips the first real set       | The field initializer was removed. Keep `= undefined` or a default. |
-| Story control missing or description old  | `build:meta` did not run, the story was skipped, or the region was edited |
+| Story control missing or description old  | `cem` did not run, or the name is not in `controls.include`        |
 | Spec numbering jumps                      | Scenarios were added without renumbering                           |
 | `npm run check` fails on the public API   | A public member was renamed or retyped. Deprecate it instead.      |
 

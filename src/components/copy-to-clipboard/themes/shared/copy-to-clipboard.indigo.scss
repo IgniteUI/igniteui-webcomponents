@@ -1,0 +1,23 @@
+@use 'styles/utilities' as *;
+@use '../light/themes' as *;
+
+$theme: $indigo;
+
+[part~='button'] {
+    &::part(base) {
+        border-width: rem(2px);
+    }
+
+    &::part(base):hover,
+    &::part(base):active {
+        border-color: var-get($theme, 'foreground');
+    }
+}
+
+:host(:state(ig-success)) [part~='button']::part(base) {
+    border-color: var-get($theme, 'success-border-color');
+}
+
+:host(:state(ig-error)) [part~='button']::part(base) {
+    border-color: var-get($theme, 'error-border-color');
+}

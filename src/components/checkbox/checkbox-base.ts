@@ -1,5 +1,6 @@
 import { LitElement } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
 import {
   addSlotController,
@@ -7,13 +8,20 @@ import {
   setSlots,
 } from '#internals/controllers/slot.js';
 import { blazorDeepImport } from '#internals/decorators/blazorDeepImport.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { FormAssociatedCheckboxRequiredMixin } from '#internals/mixins/forms/associated-required.js';
 import { FormValueBooleanTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import type { ToggleLabelPosition } from '../types.js';
 import { checkBoxValidators } from './validators.js';
+
+const Slots = setSlots(
+  'helper-text',
+  'value-missing',
+  'custom-error',
+  'invalid'
+);
 
 export interface IgcCheckboxChangeEventArgs {
   checked: boolean;
@@ -31,51 +39,38 @@ export interface IgcCheckboxComponentEventMap {
 
 @blazorDeepImport
 export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixin(
-  EventEmitterMixin<IgcCheckboxComponentEventMap, Constructor<LitElement>>(
-    LitElement
-  )
+  EventEmitterMixin<IgcCheckboxComponentEventMap>(LitElement)
 ) {
   protected override get __validators() {
     return checkBoxValidators;
   }
 
-  protected readonly _slots = addSlotController(this, {
-    slots: setSlots('helper-text', 'value-missing', 'custom-error', 'invalid'),
-    onChange: this._handleSlotChange,
-  });
+  protected readonly _slots = addSlotController(this, { slots: Slots });
 
   protected readonly _focusRingManager = addKeyboardFocusRing(this);
   protected override readonly _formValue = createFormValueState(this, {
     initialValue: false,
     transformers: FormValueBooleanTransformers,
   });
-  protected _value!: string;
 
   @query('input', true)
   protected readonly _input!: HTMLInputElement;
 
-  @state()
-  protected _hideLabel = true;
+  /** Whether the label slot is empty. */
+  protected get _hideLabel(): boolean {
+    return !this._slots.hasAssignedNodes(DefaultSlot);
+  }
 
   /**
-   * The value of the control.
+   * The value of the control, submitted when the control is checked.
    * @attr
    */
   @property()
-  public set value(value: string) {
-    this._value = value;
-    if (this.checked) {
-      this._formValue.setValueAndFormState(this.checked);
-    }
-  }
-
-  public get value(): string {
-    return this._value;
-  }
+  public value!: string;
 
   /* @tsTwoWayProperty(true, "igcChange", "detail.checked", false) */
   /**
-   * The checked state of the control.
+   * Whether the control is checked.
    * @attr
    */
   @property({ type: Boolean })
@@ -94,6 +89,14 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
   @property({ reflect: true, attribute: 'label-position' })
   public labelPosition: ToggleLabelPosition = 'after';
 
+  constructor() {
+    super();
+    addChangeMotion(this, {
+      valueState: () => [this.checked],
+      settings: () => [this.disabled],
+    });
+  }
+
   /** Simulates a click on the control. */
   public override click(): void {
     this._input.click();
@@ -102,13 +105,15 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
   /* alternateName: focusComponent */
   /** Sets focus on the control. */
   public override focus(options?: FocusOptions): void {
-    this._input.focus(options);
+    this._input?.focus(options);
+    deferFocus(this, options);
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the control. */
   public override blur(): void {
-    this._input.blur();
+    cancelDeferredFocus(this);
+    this._input?.blur();
   }
 
   /** Focuses and toggles the control, as a native checkbox label does. */
@@ -117,15 +122,12 @@ export class IgcCheckboxBaseComponent extends FormAssociatedCheckboxRequiredMixi
     this._input.click();
   }
 
-  protected _handleSlotChange(): void {
-    this._hideLabel = !this._slots.hasAssignedNodes(DefaultSlot);
-  }
-
   protected _handleClick(event: PointerEvent): void {
     event.stopPropagation();
 
-    this._setTouchedState();
-    this.checked = !this.checked;
+    this._writeFrom('user', () => {
+      this.checked = !this.checked;
+    });
     this.emitEvent('igcChange', {
       detail: { checked: this.checked, value: this.value },
     });

@@ -18,11 +18,11 @@ $theme: $bootstrap;
         margin-block-start: pad-block(rem(4px));
     }
 
-    [part='prefix'] {
+    [part~='prefix'] {
         border-inline-start-width: 0;
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         border-inline-end-width: 0;
     }
 }
@@ -47,9 +47,13 @@ $theme: $bootstrap;
     box-shadow: none;
     z-index: 1;
     border: 1px solid var-get($theme, 'border-color');
-    transition:
-        box-shadow 0.15s ease-out,
-        border 0.15s ease-out;
+
+    @include with-motion() {
+        transition:
+            box-shadow 0.15s ease-out,
+            border 0.15s ease-out;
+    }
+
     grid-area: 1 / 2;
     background-clip: padding-box;
 }
@@ -83,6 +87,10 @@ $theme: $bootstrap;
     }
 }
 
+[part~='label']:has(+ [part~='filled']) {
+    color: var-get($theme, 'filled-secondary-color');
+}
+
 [name='prefix']::slotted(*),
 [name='suffix']::slotted(*) {
     display: inline-flex;
@@ -91,14 +99,18 @@ $theme: $bootstrap;
     height: 100%;
 }
 
-[part='prefix'],
-[part='suffix'] {
+[part~='prefix'],
+[part~='suffix'] {
     position: relative;
     border-radius: none;
     min-width: auto;
-    transition:
-        box-shadow 0.15s ease-out,
-        border 0.15s ease-out;
+
+    @include with-motion() {
+        transition:
+            box-shadow 0.15s ease-out,
+            border 0.15s ease-out;
+    }
+
     font-size: var(--font);
 
     ::slotted(*) {
@@ -106,7 +118,7 @@ $theme: $bootstrap;
     }
 }
 
-[part='prefix'] {
+[part~='prefix'] {
     border-start-start-radius: inherit;
     border-end-start-radius: inherit;
     grid-area: 1 / 1;
@@ -124,7 +136,7 @@ $theme: $bootstrap;
     }
 }
 
-[part='suffix'] {
+[part~='suffix'] {
     border-start-end-radius: inherit;
     border-end-end-radius: inherit;
     grid-area: 1 / 3;
@@ -149,16 +161,16 @@ $theme: $bootstrap;
     }
 }
 
-[part~='prefixed'] [part='prefix'],
-[part~='suffixed'] [part='suffix'] {
+[part~='prefixed'] [part~='prefix'],
+[part~='suffixed'] [part~='suffix'] {
     ::slotted(*) {
         color: inherit;
     }
 }
 
 :host(:not([data-haspopup='dialog'],[data-role='combobox'])[readonly]) {
-    [part='prefix'],
-    [part='suffix'],
+    [part~='prefix'],
+    [part~='suffix'],
     [part~='container'] {
         background: var-get($theme, 'border-disabled-background');
     }
@@ -191,19 +203,19 @@ $theme: $bootstrap;
 
 :host(:disabled),
 :host([disabled]) {
-    [part='prefix'],
-    [part='suffix'],
+    [part~='prefix'],
+    [part~='suffix'],
     [part~='input'] {
         color: var-get($theme, 'disabled-text-color');
         background: var-get($theme, 'border-disabled-background');
         border-block-color: var-get($theme, 'disabled-border-color');
     }
 
-    [part='prefix'] {
+    [part~='prefix'] {
         border-inline-start-color: var-get($theme, 'disabled-border-color');
     }
 
-    [part='suffix'] {
+    [part~='suffix'] {
         border-inline-end-color: var-get($theme, 'disabled-border-color');
     }
 
@@ -211,7 +223,7 @@ $theme: $bootstrap;
         border-color: var-get($theme, 'disabled-border-color');
     }
 
-    [part='label'],
+    [part~='label'],
     ::part(helper-text) {
         color: var-get($theme, 'disabled-text-color');
     }

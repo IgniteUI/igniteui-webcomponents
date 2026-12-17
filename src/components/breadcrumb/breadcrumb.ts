@@ -3,9 +3,8 @@ import { property } from 'lit/decorators.js';
 import { breadcrumbsContext } from '#internals/context.js';
 import { addAsyncContextConsumer } from '#internals/controllers/async-consumer.js';
 import { addInternalsController } from '#internals/controllers/internals.js';
-import { addSlotController, DefaultSlot } from '#internals/controllers/slot.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import { getTabbables, setOrRemoveAttribute } from '#internals/utils/dom.js';
+import { claimTabIndex, releaseTabIndex } from '#internals/utils/tab-index.js';
 import { all } from '#themes/breadcrumb/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -62,14 +61,6 @@ export default class IgcBreadcrumbComponent extends LitElement {
     breadcrumbsContext
   );
 
-  private readonly _slots = addSlotController(this, {
-    slots: [DefaultSlot],
-    onChange: this._syncTabbable,
-  });
-
-  /** Slotted tabbables taken out of the tab sequence, keyed to their original `tabindex`. */
-  private readonly _suppressedTabbables = new Map<HTMLElement, string | null>();
-
   private get _separator(): string {
     return this._separatorConsumer.value ?? 'tree_expand';
   }
@@ -84,8 +75,8 @@ export default class IgcBreadcrumbComponent extends LitElement {
   //#region Public properties
 
   /**
-   * Marks this breadcrumb as representing the current page.
-   * Sets `aria-current="page"` on the element when active.
+   * Whether the breadcrumb represents the current page.
+   * Sets `aria-current="page"` on the element when true.
    *
    * @attr current
    * @default false
@@ -94,9 +85,9 @@ export default class IgcBreadcrumbComponent extends LitElement {
   public current = false;
 
   /**
-   * Sets the disabled state of the breadcrumb.
+   * Whether the breadcrumb is disabled.
    * Sets `aria-disabled="true"` on the element and removes the slotted
-   * content from the tab sequence while active.
+   * content from the tab sequence while true.
    *
    * @attr disabled
    * @default false
@@ -117,7 +108,14 @@ export default class IgcBreadcrumbComponent extends LitElement {
       this._internals.setARIA({
         ariaDisabled: this.disabled ? 'true' : null,
       });
-      this._syncTabbable();
+
+      // A `-1` on the host also takes its shadow tree and slotted content out
+      // of the tab order.
+      if (this.disabled) {
+        claimTabIndex(this, '-1', this);
+      } else {
+        releaseTabIndex(this, this);
+      }
     }
 
     super.update(changedProperties);
@@ -136,39 +134,6 @@ export default class IgcBreadcrumbComponent extends LitElement {
         </slot>
       </span>
     `;
-  }
-
-  //#endregion
-
-  //#region Internal API
-
-  /**
-   * Keeps the slotted tabbables out of the tab sequence while disabled.
-   * `pointer-events: none` alone does not stop Tab.
-   */
-  private _syncTabbable(): void {
-    this._restoreTabbables();
-
-    if (this.disabled) {
-      this._suppressTabbables();
-    }
-  }
-
-  private _suppressTabbables(): void {
-    const assigned = this._slots.getAssignedElements<HTMLElement>(DefaultSlot);
-
-    for (const element of assigned.flatMap(getTabbables)) {
-      this._suppressedTabbables.set(element, element.getAttribute('tabindex'));
-      element.tabIndex = -1;
-    }
-  }
-
-  private _restoreTabbables(): void {
-    for (const [element, tabindex] of this._suppressedTabbables) {
-      setOrRemoveAttribute(element, 'tabindex', tabindex);
-    }
-
-    this._suppressedTabbables.clear();
   }
 
   //#endregion

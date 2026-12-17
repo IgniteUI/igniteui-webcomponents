@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, render } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { range } from 'lit/directives/range.js';
 import { ref } from 'lit/directives/ref.js';
 
@@ -27,10 +26,10 @@ import {
   today,
 } from './story-dates.js';
 import {
-  disableStoryControls,
   formSubmitHandler,
   scrollingPanel,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -40,354 +39,14 @@ defineComponents(
   IgcSelectComponent
 );
 
-// region default
 const metadata: Meta<IgcDatePickerComponent> = {
   title: 'DatePicker',
   component: 'igc-date-picker',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The date picker is a feature rich component used for entering a date through manual text input or\nchoosing date values from a calendar dialog that pops up.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-        'igcChange',
-        'igcInput',
-      ],
-    },
-  },
-  argTypes: {
-    value: {
-      type: 'date',
-      description:
-        'The value of the picker.\n\nOnly ever holds a committed value. While the user is typing in the input, the\nintermediate state stays in the editor and is committed - together with an\n`igcChange` event - when the edit is committed on blur. Use the `igcInput` event\nto observe the value as it is being typed.',
-      control: 'date',
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'When set, makes the component a required field for validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description: 'The disabled state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description: 'Sets the control into invalid state (visual state only).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    mode: {
-      type: { name: 'enum', value: ['dropdown', 'dialog'] },
-      description:
-        'Determines whether the calendar is opened in a dropdown or a modal dialog.',
-      options: ['dropdown', 'dialog'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'dropdown' } },
-    },
-    readOnly: {
-      type: 'boolean',
-      description: 'Makes the control a readonly field.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    nonEditable: {
-      type: 'boolean',
-      description: 'Whether to allow typing in the input.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control will have outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    label: {
-      type: 'string',
-      description: 'The label of the picker.',
-      control: 'text',
-    },
-    prompt: {
-      type: 'string',
-      description: 'The prompt symbol to use for unfilled parts of the mask.',
-      control: 'text',
-      table: { defaultValue: { summary: '_' } },
-    },
-    displayFormat: {
-      type: 'string',
-      description:
-        'Format to display the value in when not editing.\nDefaults to the locale format if not set.',
-      control: 'text',
-    },
-    inputFormat: {
-      type: 'string',
-      description:
-        'The date format to apply on the input.\nDefaults to the current locale Intl.DateTimeFormat',
-      control: 'text',
-    },
-    locale: {
-      type: 'string',
-      description:
-        "The locale used to format the display value and to resolve the\ncomponent's resource strings. Falls back to the global locale when not set.",
-      control: 'text',
-    },
-    min: {
-      type: 'date',
-      description: 'The minimum value required for the picker to remain valid.',
-      control: 'date',
-    },
-    max: {
-      type: 'date',
-      description: 'The maximum value required for the picker to remain valid.',
-      control: 'date',
-    },
-    activeDate: {
-      type: 'date',
-      description:
-        'Gets/Sets the date which is shown in the calendar picker and is highlighted.\nBy default it is the current date.',
-      control: 'date',
-    },
-    visibleMonths: {
-      type: 'number',
-      description: 'The number of months displayed in the calendar.',
-      control: 'number',
-      table: { defaultValue: { summary: '1' } },
-    },
-    headerOrientation: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description: 'The orientation of the calendar header.',
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    orientation: {
-      type: { name: 'enum', value: ['horizontal', 'vertical'] },
-      description:
-        "The orientation of the multiple months displayed in the calendar's days view.",
-      options: ['horizontal', 'vertical'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'horizontal' } },
-    },
-    hideHeader: {
-      type: 'boolean',
-      description: 'Determines whether the calendar hides its header.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideOutsideDays: {
-      type: 'boolean',
-      description:
-        'Controls the visibility of the dates that do not belong to the current month.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    showWeekNumbers: {
-      type: 'boolean',
-      description: 'Whether to show the number of the week in the calendar.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    weekStart: {
-      type: {
-        name: 'enum',
-        value: [
-          'sunday',
-          'monday',
-          'tuesday',
-          'wednesday',
-          'thursday',
-          'friday',
-          'saturday',
-        ],
-      },
-      description: 'Sets the start day of the week for the calendar.',
-      options: [
-        'sunday',
-        'monday',
-        'tuesday',
-        'wednesday',
-        'thursday',
-        'friday',
-        'saturday',
-      ],
-      control: { type: 'select' },
-    },
-    keepOpenOnSelect: {
-      type: 'boolean',
-      description:
-        'Keeps the dropdown of the component open after the user selects an item.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'Keeps the dropdown of the component open when the user clicks outside of\nit.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Sets the open state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'Sets the behavior of the component when the parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    required: false,
-    disabled: false,
-    invalid: false,
-    mode: 'dropdown',
-    readOnly: false,
-    nonEditable: false,
-    outlined: false,
-    prompt: '_',
-    visibleMonths: 1,
-    headerOrientation: 'horizontal',
-    orientation: 'horizontal',
-    hideHeader: false,
-    hideOutsideDays: false,
-    showWeekNumbers: false,
-    keepOpenOnSelect: false,
-    keepOpenOnOutsideClick: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
 };
 
 export default metadata;
 
-interface IgcDatePickerArgs {
-  /**
-   * The value of the picker.
-   *
-   * Only ever holds a committed value. While the user is typing in the input, the
-   * intermediate state stays in the editor and is committed - together with an
-   * `igcChange` event - when the edit is committed on blur. Use the `igcInput` event
-   * to observe the value as it is being typed.
-   */
-  value: Date;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** When set, makes the component a required field for validation. */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /** The disabled state of the component. */
-  disabled: boolean;
-  /** Sets the control into invalid state (visual state only). */
-  invalid: boolean;
-  /** Determines whether the calendar is opened in a dropdown or a modal dialog. */
-  mode: 'dropdown' | 'dialog';
-  /** Makes the control a readonly field. */
-  readOnly: boolean;
-  /** Whether to allow typing in the input. */
-  nonEditable: boolean;
-  /** Whether the control will have outlined appearance. */
-  outlined: boolean;
-  /** The label of the picker. */
-  label: string;
-  /** The prompt symbol to use for unfilled parts of the mask. */
-  prompt: string;
-  /**
-   * Format to display the value in when not editing.
-   * Defaults to the locale format if not set.
-   */
-  displayFormat: string;
-  /**
-   * The date format to apply on the input.
-   * Defaults to the current locale Intl.DateTimeFormat
-   */
-  inputFormat: string;
-  /**
-   * The locale used to format the display value and to resolve the
-   * component's resource strings. Falls back to the global locale when not set.
-   */
-  locale: string;
-  /** The minimum value required for the picker to remain valid. */
-  min: Date;
-  /** The maximum value required for the picker to remain valid. */
-  max: Date;
-  /**
-   * Gets/Sets the date which is shown in the calendar picker and is highlighted.
-   * By default it is the current date.
-   */
-  activeDate: Date;
-  /** The number of months displayed in the calendar. */
-  visibleMonths: number;
-  /** The orientation of the calendar header. */
-  headerOrientation: 'horizontal' | 'vertical';
-  /** The orientation of the multiple months displayed in the calendar's days view. */
-  orientation: 'horizontal' | 'vertical';
-  /** Determines whether the calendar hides its header. */
-  hideHeader: boolean;
-  /** Controls the visibility of the dates that do not belong to the current month. */
-  hideOutsideDays: boolean;
-  /** Whether to show the number of the week in the calendar. */
-  showWeekNumbers: boolean;
-  /** Sets the start day of the week for the calendar. */
-  weekStart:
-    | 'sunday'
-    | 'monday'
-    | 'tuesday'
-    | 'wednesday'
-    | 'thursday'
-    | 'friday'
-    | 'saturday';
-  /** Keeps the dropdown of the component open after the user selects an item. */
-  keepOpenOnSelect: boolean;
-  /**
-   * Keeps the dropdown of the component open when the user clicks outside of
-   * it.
-   */
-  keepOpenOnOutsideClick: boolean;
-  /** Sets the open state of the component. */
-  open: boolean;
-  /**
-   * Sets the behavior of the component when the parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcDatePickerArgs>;
-
-// endregion
+type Story = StoryObj<IgcDatePickerComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -427,6 +86,40 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'placeholder',
+        'locale',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'mode',
+        'readOnly',
+        'nonEditable',
+        'outlined',
+        'label',
+        'prompt',
+        'displayFormat',
+        'inputFormat',
+        'min',
+        'max',
+        'activeDate',
+        'visibleMonths',
+        'headerOrientation',
+        'orientation',
+        'hideHeader',
+        'hideOutsideDays',
+        'showWeekNumbers',
+        'weekStart',
+        'keepOpenOnSelect',
+        'keepOpenOnOutsideClick',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcDatePickerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -440,19 +133,19 @@ export const Default: Story = {
   render: (args) => html`
     <igc-date-picker
       style="max-width: 20rem"
-      label=${ifDefined(args.label)}
-      name=${ifDefined(args.name)}
-      placeholder=${ifDefined(args.placeholder)}
-      mode=${args.mode}
-      prompt=${args.prompt}
-      display-format=${ifDefined(args.displayFormat)}
-      input-format=${ifDefined(args.inputFormat)}
-      week-start=${ifDefined(args.weekStart)}
-      visible-months=${args.visibleMonths}
-      header-orientation=${args.headerOrientation}
-      orientation=${args.orientation}
-      .locale=${args.locale}
-      .scrollStrategy=${args.scrollStrategy}
+      label=${args.label}
+      .name=${orDefault(args.name)}
+      .placeholder=${orDefault(args.placeholder)}
+      .mode=${orDefault(args.mode)}
+      .prompt=${orDefault(args.prompt)}
+      .displayFormat=${orDefault(args.displayFormat)}
+      .inputFormat=${orDefault(args.inputFormat)}
+      .weekStart=${orDefault(args.weekStart)}
+      .visibleMonths=${orDefault(args.visibleMonths)}
+      .headerOrientation=${orDefault(args.headerOrientation)}
+      .orientation=${orDefault(args.orientation)}
+      .locale=${orDefault(args.locale)}
+      .scrollStrategy=${orDefault(args.scrollStrategy)}
       .value=${dateArg(args.value)}
       .min=${dateArg(args.min)}
       .max=${dateArg(args.max)}
@@ -476,7 +169,6 @@ export const Default: Story = {
 };
 
 export const Appointment: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -670,7 +362,6 @@ function dueText(date: Date | null): string {
 }
 
 export const DueDate: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -759,7 +450,6 @@ export const DueDate: Story = {
 };
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -864,6 +554,14 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'mode',
+        'label',
+        'scrollStrategy',
+      ] satisfies (keyof IgcDatePickerComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -879,7 +577,7 @@ export const InScrollingPanel: Story = {
       html`
         <igc-date-picker
           .label=${label}
-          .mode=${mode}
+          .mode=${orDefault(mode)}
           .scrollStrategy=${scrollStrategy}
         ></igc-date-picker>
       `

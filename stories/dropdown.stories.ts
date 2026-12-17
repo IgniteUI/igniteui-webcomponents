@@ -6,23 +6,29 @@ import { createRef, ref } from 'lit/directives/ref.js';
 import {
   IgcAvatarComponent,
   IgcButtonComponent,
+  IgcCheckboxComponent,
   IgcDropdownComponent,
   type IgcDropdownItemComponent,
   IgcIconButtonComponent,
   IgcIconComponent,
   IgcInputComponent,
+  IgcRadioComponent,
+  IgcRadioGroupComponent,
   defineComponents,
   registerIcon,
 } from 'igniteui-webcomponents';
-import { disableStoryControls, dollars } from './story.js';
+import { dollars, renderInto, orDefault } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
   IgcButtonComponent,
+  IgcCheckboxComponent,
   IgcDropdownComponent,
   IgcIconButtonComponent,
   IgcIconComponent,
-  IgcInputComponent
+  IgcInputComponent,
+  IgcRadioComponent,
+  IgcRadioGroupComponent
 );
 
 const materialIcons = 'https://unpkg.com/material-design-icons@3.0.1';
@@ -44,171 +50,14 @@ for (const [name, path] of [
   registerIcon(name, `${materialIcons}/${path}`);
 }
 
-// region default
 const metadata: Meta<IgcDropdownComponent> = {
   title: 'Dropdown',
   component: 'igc-dropdown',
-  parameters: {
-    docs: { description: { component: 'Represents a Dropdown component.' } },
-    actions: {
-      handles: [
-        'igcChange',
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-      ],
-    },
-  },
-  argTypes: {
-    placement: {
-      type: {
-        name: 'enum',
-        value: [
-          'bottom',
-          'top',
-          'top-start',
-          'top-end',
-          'bottom-start',
-          'bottom-end',
-          'left',
-          'right',
-          'right-start',
-          'right-end',
-          'left-start',
-          'left-end',
-        ],
-      },
-      description:
-        'The preferred placement of the component around the target element.',
-      options: [
-        'bottom',
-        'top',
-        'top-start',
-        'top-end',
-        'bottom-start',
-        'bottom-end',
-        'left',
-        'right',
-        'right-start',
-        'right-end',
-        'left-start',
-        'left-end',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'bottom-start' } },
-    },
-    flip: {
-      type: 'boolean',
-      description:
-        "Whether the component should be flipped to the opposite side of the target once it's about to overflow the visible area.\nWhen true, once enough space is detected on its preferred side, it will flip back.",
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    distance: {
-      type: 'number',
-      description: 'The distance from the target element.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    sameWidth: {
-      type: 'boolean',
-      description:
-        "Whether the dropdown's width should be the same as the target's one.",
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnSelect: {
-      type: 'boolean',
-      description:
-        'Keeps the dropdown of the component open after the user selects an item.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'Keeps the dropdown of the component open when the user clicks outside of\nit.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Sets the open state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'Sets the behavior of the component when the parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    placement: 'bottom-start',
-    flip: false,
-    distance: 0,
-    sameWidth: false,
-    keepOpenOnSelect: false,
-    keepOpenOnOutsideClick: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
 };
 
 export default metadata;
 
-interface IgcDropdownArgs {
-  /** The preferred placement of the component around the target element. */
-  placement:
-    | 'bottom'
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom-start'
-    | 'bottom-end'
-    | 'left'
-    | 'right'
-    | 'right-start'
-    | 'right-end'
-    | 'left-start'
-    | 'left-end';
-  /**
-   * Whether the component should be flipped to the opposite side of the target once it's about to overflow the visible area.
-   * When true, once enough space is detected on its preferred side, it will flip back.
-   */
-  flip: boolean;
-  /** The distance from the target element. */
-  distance: number;
-  /** Whether the dropdown's width should be the same as the target's one. */
-  sameWidth: boolean;
-  /** Keeps the dropdown of the component open after the user selects an item. */
-  keepOpenOnSelect: boolean;
-  /**
-   * Keeps the dropdown of the component open when the user clicks outside of
-   * it.
-   */
-  keepOpenOnOutsideClick: boolean;
-  /** Sets the open state of the component. */
-  open: boolean;
-  /**
-   * Sets the behavior of the component when the parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcDropdownArgs>;
-
-// endregion
+type Story = StoryObj<IgcDropdownComponent>;
 
 /** Shared styling for the application-like story scenarios. */
 const scenarioStyles = html`
@@ -321,6 +170,19 @@ const scenarioStyles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'placement',
+        'flip',
+        'distance',
+        'sameWidth',
+        'keepOpenOnSelect',
+        'keepOpenOnOutsideClick',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcDropdownComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -344,9 +206,9 @@ export const Default: Story = {
       ?keep-open-on-outside-click=${keepOpenOnOutsideClick}
       ?keep-open-on-select=${keepOpenOnSelect}
       ?same-width=${sameWidth}
-      .placement=${placement}
-      .distance=${distance}
-      .scrollStrategy=${scrollStrategy}
+      .placement=${orDefault(placement)}
+      .distance=${orDefault(distance)}
+      .scrollStrategy=${orDefault(scrollStrategy)}
     >
       <igc-button slot="target">Move to</igc-button>
 
@@ -460,7 +322,6 @@ function createTableController() {
 }
 
 export const TableActions: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -563,7 +424,6 @@ export const TableActions: Story = {
 };
 
 export const AccountMenu: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -641,7 +501,6 @@ const files = [
 ];
 
 export const ContextMenu: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -733,7 +592,6 @@ const languages = [
 const regions = [...new Set(languages.map(({ region }) => region))];
 
 export const LanguagePicker: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -799,6 +657,156 @@ export const LanguagePicker: Story = {
   },
 };
 
+const exportFormats = [
+  { value: 'pdf', label: 'PDF document', icon: 'file_pdf' },
+  { value: 'xlsx', label: 'Excel workbook', icon: 'file_xls' },
+  { value: 'csv', label: 'CSV file', icon: 'file_csv' },
+];
+
+export const ExportMenu: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The export menu of a dashboard. The items pick the file format, and `keep-open-on-select` keeps the menu open after the pick. The `header` slot holds the file name, and the `footer` slot holds the data range, a filter option and the Download button. This content is outside the list and keeps its own keys: the text field takes the typed text, Home, End and the arrow keys, the radio group takes the arrow keys, and the button takes Enter and Space. Tab moves from the Export button through the file name and the footer controls, and Tab past the last control closes the menu. Escape from any control in the menu, or a click outside, closes the menu without a download. When the menu closes with the focus in it, the focus goes back to the Export button. The `igcChange` events of the checkbox and the radios bubble through the dropdown, so the `igcChange` listener of the dropdown checks `event.target`.',
+      },
+    },
+  },
+  render: () => {
+    const menu = createRef<IgcDropdownComponent>();
+    const state = {
+      format: 'pdf',
+      fileName: 'Q3 sales dashboard',
+      message: '',
+    };
+
+    const exportFile = () => {
+      const host = story.host!;
+      const dataRange =
+        host.querySelector<IgcRadioGroupComponent>('#ex-range')!;
+      const filters = host.querySelector<IgcCheckboxComponent>('#ex-filters')!;
+      const name = state.fileName.trim() || 'Export';
+
+      state.message = `Exported "${name}.${state.format}": ${
+        dataRange.value === 'all' ? 'all data' : 'current view'
+      }, ${filters.checked ? 'with' : 'without'} the applied filters.`;
+      story.update();
+      menu.value?.hide();
+    };
+
+    const story = renderInto(
+      () => html`
+        <div class="scenario">
+          <div class="app-bar">
+            <strong>Q3 sales dashboard</strong>
+
+            <igc-dropdown
+              ${ref(menu)}
+              class="export-menu"
+              placement="bottom-end"
+              distance="4"
+              keep-open-on-select
+              @igcChange=${(event: CustomEvent<IgcDropdownItemComponent>) => {
+                // The checkbox and the radios in the footer send their own
+                // igcChange, which bubbles through the dropdown.
+                if (event.target === menu.value) {
+                  state.format = event.detail.value;
+                  story.update();
+                }
+              }}
+            >
+              <igc-button slot="target">
+                <igc-icon slot="prefix" name="download"></igc-icon>
+                Export
+              </igc-button>
+
+              <div slot="header" class="export-section">
+                <igc-input
+                  label="File name"
+                  .value=${state.fileName}
+                  @igcInput=${({ detail }: CustomEvent<string>) => {
+                    state.fileName = detail;
+                  }}
+                >
+                  <span slot="suffix">.${state.format}</span>
+                </igc-input>
+              </div>
+
+              <igc-dropdown-header>Format</igc-dropdown-header>
+              ${exportFormats.map(
+                ({ value, label, icon }) => html`
+                  <igc-dropdown-item
+                    value=${value}
+                    ?selected=${state.format === value}
+                  >
+                    <igc-icon
+                      slot="prefix"
+                      collection="internal"
+                      name=${icon}
+                    ></igc-icon>
+                    ${label}
+                  </igc-dropdown-item>
+                `
+              )}
+
+              <div slot="footer" class="export-section export-options">
+                <igc-radio-group
+                  id="ex-range"
+                  name="range"
+                  value="view"
+                  aria-labelledby="ex-range-label"
+                >
+                  <label id="ex-range-label">Data</label>
+                  <igc-radio value="view">Current view</igc-radio>
+                  <igc-radio value="all">All data</igc-radio>
+                </igc-radio-group>
+                <igc-checkbox id="ex-filters" checked
+                  >Include the applied filters</igc-checkbox
+                >
+                <div class="export-actions">
+                  <igc-button @click=${exportFile}>Download</igc-button>
+                </div>
+              </div>
+            </igc-dropdown>
+          </div>
+
+          <p class="log" role="status">${state.message}</p>
+        </div>
+      `
+    );
+
+    return html`
+      ${scenarioStyles}
+      <style>
+        .export-menu::part(base) {
+          min-width: 18rem;
+        }
+
+        .export-section {
+          display: grid;
+          gap: 0.75rem;
+          padding: 0.75rem 1rem;
+        }
+
+        .export-options {
+          border-block-start: 1px solid var(--ig-gray-300, #e0e0e0);
+        }
+
+        .export-options label {
+          font-weight: 600;
+        }
+
+        .export-actions {
+          display: flex;
+          justify-content: flex-end;
+          gap: 0.5rem;
+        }
+      </style>
+      <div ${story.mount}></div>
+    `;
+  },
+};
+
 const timeZones = Array.from(range(-11, 13)).flatMap((offset) =>
   ['00', '30'].map(
     (minutes) => html`
@@ -810,11 +818,18 @@ const timeZones = Array.from(range(-11, 13)).flatMap((offset) =>
 );
 
 export const InScrollingPanel: Story = {
-  args: {
-    sameWidth: false,
-    scrollStrategy: 'close',
-  },
+  args: { scrollStrategy: 'close' },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'placement',
+        'flip',
+        'distance',
+        'sameWidth',
+        'scrollStrategy',
+      ] satisfies (keyof IgcDropdownComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -841,8 +856,8 @@ export const InScrollingPanel: Story = {
           id="time-zones"
           ?same-width=${sameWidth}
           ?flip=${flip}
-          .placement=${placement}
-          .distance=${distance}
+          .placement=${orDefault(placement)}
+          .distance=${orDefault(distance)}
           .scrollStrategy=${scrollStrategy}
         >
           <igc-button slot="target">Time zone</igc-button>

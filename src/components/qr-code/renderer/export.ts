@@ -1,4 +1,8 @@
+import { startTimeout } from '#internals/timing.js';
+import { setOrRemoveAttribute } from '#internals/utils/dom.js';
+import { documentOf } from '#internals/utils/element-window.js';
 import type { QrCodeExportFormat } from '../types.js';
+import { snapToPixels } from './snap.js';
 
 type QrRasterFormat = Exclude<QrCodeExportFormat, 'svg'>;
 
@@ -54,27 +58,34 @@ async function fetchImageAsDataUrl(url: string): Promise<string | null> {
   try {
     const response = await fetch(url);
     const blob = response.ok ? await response.blob() : null;
-    return blob?.type.startsWith('image/') ? readBlobAsDataUrl(blob) : null;
+    // Await, so that a read error also gives `null`.
+    return blob?.type.startsWith('image/')
+      ? await readBlobAsDataUrl(blob)
+      : null;
   } catch {
     return null;
   }
 }
 
 /**
- * Copies the computed `fill` of each `part` element onto the clone and strips `part`,
- * so the clone renders the same outside the shadow root. The theme sets only `fill`;
- * extend this when `themes/shared/qr-code.common.scss` styles more.
+ * Copies the computed `fill` of each part and `stop-color` of each gradient stop onto the clone
+ * and strips `part`, so the clone renders the same outside the shadow root. Extend this when
+ * `themes/shared/qr-code.common.scss` styles more.
  */
 function resolveStyles(source: SVGSVGElement, clone: SVGSVGElement): void {
-  const liveParts = source.querySelectorAll<SVGElement>('[part]');
-  const cloneParts = clone.querySelectorAll<SVGElement>('[part]');
+  const selector = '[part], stop';
+  const liveElements = source.querySelectorAll<SVGElement>(selector);
+  const cloneElements = clone.querySelectorAll<SVGElement>(selector);
 
-  for (const [index, element] of liveParts.entries()) {
-    const target = cloneParts[index];
-    const { fill } = getComputedStyle(element);
+  for (const [index, element] of liveElements.entries()) {
+    const target = cloneElements[index];
+    const { fill, stopColor } = getComputedStyle(element);
 
-    if (fill) {
-      target.setAttribute('fill', fill);
+    if (element.localName === 'stop') {
+      target.setAttribute('stop-color', stopColor);
+    } else if (fill) {
+      // SVG 1.1 readers take `url(#id)` without quotes.
+      target.setAttribute('fill', fill.replace(/^url\("(.*)"\)$/, 'url($1)'));
     }
     target.removeAttribute('part');
   }
@@ -99,7 +110,9 @@ async function inlineLogo(clone: SVGSVGElement): Promise<void> {
   } else {
     image.remove();
     clone.querySelector('[mask]')?.removeAttribute('mask');
-    clone.querySelector('defs')?.remove();
+    for (const element of clone.querySelectorAll('mask, clipPath')) {
+      element.remove();
+    }
   }
 }
 
@@ -134,6 +147,23 @@ export async function createSvgSnapshot(
   return clone;
 }
 
+/**
+ * Puts the modules of a snapshot on whole pixels of an image of `pixels`: rewrites the transform
+ * of the code group and of the logo, which the component renders for its own size.
+ */
+export function snapSvg(
+  svg: SVGSVGElement,
+  pixels: number,
+  margin: number
+): void {
+  const side = Math.round(svg.viewBox.baseVal.width);
+  const transform = snapToPixels(pixels, side, margin)?.transform;
+
+  for (const element of svg.querySelectorAll(':scope > g, :scope > image')) {
+    setOrRemoveAttribute(element, 'transform', transform);
+  }
+}
+
 /** Serializes an SVG element into an `image/svg+xml` blob. */
 export function serializeSvg(svg: SVGSVGElement): Blob {
   const markup = new XMLSerializer().serializeToString(svg);
@@ -163,6 +193,7 @@ export async function rasterizeSvg(
 
   try {
     const image = await loadImage(url);
+    // oxlint-disable-next-line no-restricted-globals -- a detached canvas only draws
     const canvas = document.createElement('canvas');
     canvas.width = dimension;
     canvas.height = dimension;
@@ -193,14 +224,15 @@ export async function rasterizeSvg(
   }
 }
 
-/** Triggers the browser download dialog for the given file. */
-export function downloadFile(file: File): void {
+/** Triggers the browser download dialog for the given file, in the element window of `node`. */
+export function downloadFile(file: File, node: Node): void {
   const url = URL.createObjectURL(file);
-  const anchor = document.createElement('a');
+  const anchor = documentOf(node).createElement('a');
   anchor.href = url;
   anchor.download = file.name;
   anchor.click();
 
-  // Revoke after the current task so the navigation has captured the URL.
-  setTimeout(() => URL.revokeObjectURL(url));
+  // Revoke after this task, so the navigation has the URL. Use a timer of the
+  // library window, which made the URL: the element window can close first.
+  startTimeout(undefined, () => URL.revokeObjectURL(url));
 }

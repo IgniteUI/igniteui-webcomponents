@@ -1,54 +1,36 @@
 import { html, type TemplateResult } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import {
-  getActiveItems,
   getItems,
-  getNextActiveItem,
-  getPreviousActiveItem,
   IgcComboBoxBaseLikeComponent,
-  setInitialSelectionState,
 } from '#internals/bases/combo-box.js';
 import { addAriaProjector } from '#internals/controllers/aria-projection.js';
 import {
-  addKeybindings,
   altKey,
   arrowDown,
-  arrowLeft,
-  arrowRight,
   arrowUp,
-  endKey,
-  enterKey,
-  escapeKey,
-  homeKey,
   spaceBar,
-  tabKey,
 } from '#internals/controllers/key-bindings.js';
-import {
-  createMutationController,
-  type MutationControllerParams,
-} from '#internals/controllers/mutation-observer.js';
+import { addListboxPopup } from '#internals/controllers/listbox-popup.js';
 import { addSlotController, setSlots } from '#internals/controllers/slot.js';
 import { blazorAdditionalDependencies } from '#internals/decorators/blazorAdditionalDependencies.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import type { AbstractConstructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { FormAssociatedRequiredMixin } from '#internals/mixins/forms/associated-required.js';
 import { FormValueSelectTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { partMap } from '#internals/part-map.js';
 import { renderSlottedIcon } from '#internals/templates/slotted-icon.js';
-import { isEmpty } from '#internals/utils/arrays.js';
-import { isElement, normalizedTextContent } from '#internals/utils/dom.js';
+import { createTypeahead } from '#internals/typeahead.js';
+import { isAssignedTo, normalizedTextContent } from '#internals/utils/dom.js';
 import {
   addSafeEventListener,
   focusLeftHost,
-  getElementFromPath,
 } from '#internals/utils/events.js';
 import { bindIf } from '#internals/utils/lit.js';
-import { moveFlag } from '#internals/utils/objects.js';
-import { isString } from '#internals/utils/types.js';
 import { all } from '#themes/select/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
@@ -98,29 +80,36 @@ const Slots = setSlots(
  *
  * @slot - Renders the list of select items.
  * @slot prefix - Renders content before the input.
- * @slot suffix - Renders content after input.
+ * @slot suffix - Renders content after the input.
  * @slot header - Renders a container before the list of options.
  * @slot footer - Renders a container after the list of options.
  * @slot helper-text - Renders content below the input.
- * @slot toggle-icon - Renders content inside the suffix container.
+ * @slot toggle-icon - Renders content that replaces the default toggle icon.
  * @slot toggle-icon-expanded - Renders content for the toggle icon when the component is in open state.
  * @slot value-missing - Renders content when the required validation fails.
  * @slot custom-error - Renders content when setCustomValidity(message) is set.
  * @slot invalid - Renders content when the component is in invalid state (validity.valid = false).
  *
- * @fires igcChange - Emitted when the selection of the control changes.
- * @fires igcOpening - Emitted just before the list of options is opened.
- * @fires igcOpened - Emitted after the list of options is opened.
- * @fires igcClosing - Emitted just before the list of options is closed.
- * @fires igcClosed - Emitted after the list of options is closed.
+ * @fires igcChange - Emitted when the user selects a different item. The detail is the item.
+ * @fires igcOpening - Emitted before the user opens the list of options. Cancelable.
+ * @fires igcOpened - Emitted after the list of options opens on a user action.
+ * @fires igcClosing - Emitted before the user closes the list of options. Cancelable.
+ * @fires igcClosed - Emitted after the list of options closes on a user action.
  *
+ * @csspart base - The popup container of the list of options.
  * @csspart list - The list wrapping container for the items of the select.
  * @csspart input - The encapsulated input of the select.
+ * @csspart native-input - The native input element of the encapsulated input.
  * @csspart label - The encapsulated text label of the select.
  * @csspart prefix - The prefix wrapper of the input of the select.
  * @csspart suffix - The suffix wrapper of the input of the select.
  * @csspart toggle-icon - The toggle icon wrapper of the select.
+ * @csspart filled - Added to the toggle-icon part when the select has a value.
  * @csspart helper-text - The helper text wrapper of the select.
+ *
+ * @cssproperty --ig-helper-min-lines - The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`.
+ *
+ * @cssstate ig-invalid - Set while the control shows its invalid state, that is while `invalid` returns `true`.
  */
 @blazorAdditionalDependencies(
   'IgcIconComponent, IgcInputComponent, IgcSelectGroupComponent, IgcSelectHeaderComponent, IgcSelectItemComponent'
@@ -129,11 +118,11 @@ const Slots = setSlots(
 export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   EventEmitterMixin<
     IgcSelectComponentEventMap,
-    AbstractConstructor<IgcComboBoxBaseLikeComponent>
+    typeof IgcComboBoxBaseLikeComponent
   >(IgcComboBoxBaseLikeComponent)
 ) {
   public static readonly tagName = 'igc-select';
-  public static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -154,8 +143,9 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
     return selectValidators;
   }
 
-  private _searchTerm = '';
-  private _lastKeyTime = 0;
+  private readonly _typeahead = createTypeahead<IgcSelectItemComponent>({
+    items: () => this._listbox.activeItems,
+  });
 
   private readonly _slots = addSlotController(this, { slots: Slots });
 
@@ -164,30 +154,40 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
     transformers: FormValueSelectTransformers,
   });
 
-  @state()
-  protected _selectedItem: IgcSelectItemComponent | null = null;
-
-  /**
-   * The item keyboard navigation moves from. Mirrors {@link _selectedItem}
-   * unless the open list has been navigated without committing a selection.
-   * Only {@link _activateItem} may assign it.
-   */
-  @state()
-  protected _activeItem: IgcSelectItemComponent | null = null;
+  private readonly _listbox = addListboxPopup<IgcSelectItemComponent>(this, {
+    itemTag: IgcSelectItemComponent.tagName,
+    popup: () => this._popup,
+    anchor: () => this._input,
+    focusItems: true,
+    closedKeys: true,
+    disabled: () => this.disabled,
+    show: () => this._handleAnchorClick(),
+    hide: () => this._hide(true),
+    onCommit: (item, origin) =>
+      this._writeFrom(origin, () => this._updateValue(item.value)),
+    // An unmatched value is kept, not discarded - its item may still arrive.
+    resolveValue: (): IgcSelectItemComponent | undefined =>
+      this.value ? this._listbox.resolve(this.value) : undefined,
+    onInitialSelected: (item) => {
+      // A `selected` item wins over `value` and becomes the reset default.
+      // Assign the default while the control is pristine.
+      if (item.value !== this.value) {
+        this.defaultValue = item.value;
+      }
+    },
+  });
 
   @query(IgcInputComponent.tagName, true)
   protected _input!: IgcInputComponent;
 
   @query('#dropdown')
-  protected _list!: HTMLDivElement | null;
+  protected _list!: HTMLDivElement;
 
-  protected get _activeItems(): IgcSelectItemComponent[] {
-    return Array.from(
-      getActiveItems<IgcSelectItemComponent>(
-        this,
-        IgcSelectItemComponent.tagName
-      )
-    );
+  @query('[part~="base"]', true)
+  protected override readonly _popup!: HTMLDivElement | null;
+
+  protected override get _ownedEditors(): (IgcInputComponent | undefined)[] {
+    return [this._input];
   }
 
   //#endregion
@@ -202,11 +202,27 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   @property()
   public set value(value: string | undefined) {
     this._updateValue(value);
-    this._setSelectedItem(this._resolveItem(this._formValue.value!) ?? null);
+    this._listbox.setSelected(
+      this._listbox.resolve(this._formValue.value!) ?? null
+    );
   }
 
   public get value(): string | undefined {
     return this._formValue.value;
+  }
+
+  /* blazorCSSuppress */
+  /**
+   * The default value of the control. A form reset restores the value to it.
+   * While the value is unchanged since the start or the last form reset, a
+   * new default also sets the value. The `value` attribute also sets it.
+   */
+  public override set defaultValue(value: string | undefined) {
+    super.defaultValue = value;
+  }
+
+  public override get defaultValue(): string | undefined {
+    return this._formValue.defaultValue;
   }
 
   /**
@@ -217,7 +233,7 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   public outlined = false;
 
   /**
-   * Whether the control should receive focus automatically.
+   * Whether the control takes the focus after its first render.
    * @attr
    */
   @property({ type: Boolean })
@@ -252,21 +268,20 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
 
   /** Returns the items of the select component. */
   public get items(): IgcSelectItemComponent[] {
-    return Array.from(
-      getItems<IgcSelectItemComponent>(this, IgcSelectItemComponent.tagName)
-    );
+    return this._listbox.items;
   }
 
   /** Returns the groups of the select component. */
   public get groups(): IgcSelectGroupComponent[] {
-    return Array.from(
-      getItems<IgcSelectGroupComponent>(this, IgcSelectGroupComponent.tagName)
+    return getItems<IgcSelectGroupComponent>(
+      this,
+      IgcSelectGroupComponent.tagName
     );
   }
 
   /** Returns the selected item from the dropdown or null.  */
   public get selectedItem(): IgcSelectItemComponent | null {
-    return this._selectedItem;
+    return this._listbox.selected;
   }
 
   //#endregion
@@ -286,89 +301,22 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
         role: 'combobox',
         hasPopup: 'listbox',
         expanded: `${this.open}`,
-        controls: this._list ? [this._list] : null,
+        controls: [this._list],
       }),
     });
 
-    addKeybindings(this, {
-      skip: () => this.disabled,
-      bindingDefaults: { preventDefault: true, repeat: true },
-    })
+    this._listbox.keys
       .set([altKey, arrowDown], this._handleAltArrowDown)
-      .set([altKey, arrowUp], this._handleAltArrowUp)
-      .set(arrowDown, this._handleArrowDown)
-      .set(arrowUp, this._handleArrowUp)
-      .set(arrowLeft, this._handleArrowUp)
-      .set(arrowRight, this._handleArrowDown)
-      .set(tabKey, this._handleTab, { preventDefault: false })
-      .set(escapeKey, this._handleEscape)
-      .set(homeKey, this._handleHome)
-      .set(endKey, this._handleEnd)
-      .set(spaceBar, this._handleSpace)
-      .set(enterKey, this._handleEnter);
-
-    createMutationController(this, {
-      callback: this._handleItemsChange,
-      filter: [IgcSelectItemComponent.tagName],
-      config: { childList: true, subtree: true },
-    });
+      .set([altKey, arrowUp], this._listbox.close)
+      .set(spaceBar, this._handleSpace);
 
     addSafeEventListener(this, 'keydown', this._handleSearch);
     addSafeEventListener(this, 'focusin', this._setTouchedState);
     addSafeEventListener(this, 'focusout', this._handleFocusOut);
   }
 
-  /**
-   * Resolves the selection again when items are added or removed. Frameworks
-   * often render the items after the first paint.
-   */
-  private _handleItemsChange({
-    changes: { added, removed },
-  }: MutationControllerParams<IgcSelectItemComponent>): void {
-    if (!this.hasUpdated || (isEmpty(added) && isEmpty(removed))) {
-      return;
-    }
-
-    const match = this.value ? this._resolveItem(this.value) : undefined;
-
-    if (match) {
-      if (match !== this._selectedItem) {
-        this._setSelectedItem(match);
-      }
-      return;
-    }
-
-    // Nothing resolves the value anymore - drop the stale element references
-    // but hold on to the value itself.
-    const items = this.items;
-
-    if (this._selectedItem && !items.includes(this._selectedItem)) {
-      this._setSelectedItem(null);
-    } else if (this._activeItem && !items.includes(this._activeItem)) {
-      this._activateItem(this._selectedItem);
-    }
-  }
-
   protected override async firstUpdated(): Promise<void> {
     await this.updateComplete;
-    const selected = setInitialSelectionState(this.items);
-
-    if (selected) {
-      // A `selected` item wins over `value` and becomes the reset default.
-      // Assign the default while the control is pristine.
-      if (selected.value !== this.value) {
-        this.defaultValue = selected.value;
-      }
-
-      this._selectItem(selected, false);
-    } else if (this.value) {
-      const item = this._resolveItem(this.value);
-
-      // An unmatched value is kept, not discarded - its item may still arrive.
-      if (item) {
-        this._selectItem(item, false);
-      }
-    }
 
     if (this.autofocus) {
       this.focus();
@@ -377,41 +325,26 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
     this._validate();
   }
 
+  protected override _returnFocus(): void {
+    this._input.focus({ preventScroll: true });
+  }
+
   //#endregion
 
   //#region Keyboard event handlers
 
   private _handleSearch(event: KeyboardEvent): void {
-    // A printable key held with a modifier is a shortcut, not type-ahead.
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-
-    if (!/^.$/u.test(event.key)) {
+    if (
+      !this._typeahead.accepts(event) ||
+      this._listbox.isContentEvent(event)
+    ) {
       return;
     }
 
     event.preventDefault();
-    const now = Date.now();
-
-    if (now - this._lastKeyTime > 500) {
-      this._searchTerm = '';
-    }
-
-    this._lastKeyTime = now;
-    this._searchTerm += event.key.toLocaleLowerCase();
-
-    const item = this._activeItems.find((item) =>
-      item.textContent?.trim().toLocaleLowerCase().startsWith(this._searchTerm)
+    this._listbox.moveTo(
+      this._typeahead.search(event.key, this._listbox.active)
     );
-
-    this._navigateTo(item);
-  }
-
-  private _handleEnter(): void {
-    this.open && this._activeItem
-      ? this._selectItem(this._activeItem)
-      : this._handleAnchorClick();
   }
 
   private _handleSpace(): void {
@@ -420,57 +353,11 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
     }
   }
 
-  private _handleArrowDown(): void {
-    this._navigateTo(getNextActiveItem(this.items, this._activeItem));
-  }
-
-  private _handleArrowUp(): void {
-    this._navigateTo(getPreviousActiveItem(this.items, this._activeItem));
-  }
-
-  /**
-   * Moves to `item`. While closed, the move also selects it. A missing item
-   * does not clear the selection.
-   */
-  private _navigateTo(item?: IgcSelectItemComponent): void {
-    if (item) {
-      this.open ? this._navigateToActiveItem(item) : this._selectItem(item);
-    }
-  }
-
   private _handleAltArrowDown(): void {
     if (!this.open) {
       this._show(true);
       this._focusItemOnOpen();
     }
-  }
-
-  private async _handleAltArrowUp(): Promise<void> {
-    if (this.open && (await this._hide(true))) {
-      this._input.focus();
-    }
-  }
-
-  private async _handleEscape(): Promise<void> {
-    if (await this._hide(true)) {
-      this._input.focus();
-    }
-  }
-
-  private _handleTab(event: KeyboardEvent): void {
-    if (this.open) {
-      event.preventDefault();
-      this._selectItem(this._activeItem ?? this._selectedItem);
-      this._hide(true);
-    }
-  }
-
-  private _handleHome(): void {
-    this._navigateTo(this._activeItems.at(0));
-  }
-
-  private _handleEnd(): void {
-    this._navigateTo(this._activeItems.at(-1));
   }
 
   //#endregion
@@ -483,13 +370,6 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
     }
   }
 
-  private _handleClick(event: PointerEvent): void {
-    const item = getElementFromPath(IgcSelectItemComponent.tagName, event);
-    if (item && this._activeItems.includes(item)) {
-      this._selectItem(item);
-    }
-  }
-
   protected override _handleAnchorClick(): void {
     super._handleAnchorClick();
     this._focusItemOnOpen();
@@ -499,64 +379,10 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
 
   //#region Internal API
 
-  private _activateItem(item: IgcSelectItemComponent | null): void {
-    moveFlag(this._activeItem, item, 'active');
-    this._activeItem = item;
-  }
-
-  private _setSelectedItem(item: IgcSelectItemComponent | null): void {
-    moveFlag(this._selectedItem, item, 'selected');
-    this._selectedItem = item;
-    this._activateItem(item);
-  }
-
-  private _selectItem(
-    item?: IgcSelectItemComponent | null,
-    emit = true
-  ): IgcSelectItemComponent | null {
-    if (!item) {
-      this._setSelectedItem(null);
-      this._updateValue();
-      return null;
-    }
-
-    const shouldFocus = emit && this.open;
-    const shouldHide = emit && !this.keepOpenOnSelect;
-    // Selecting the current item again is not a change, but the list still
-    // closes and the input takes the focus.
-    const changed = this._selectedItem !== item;
-
-    if (changed) {
-      this._setSelectedItem(item);
-      this._updateValue(item.value);
-      if (emit) this._emitTouchedEvent('igcChange', { detail: item });
-    } else {
-      this._activateItem(item);
-    }
-
-    if (shouldFocus) this._input.focus();
-    if (shouldHide) this._hide(true);
-
-    return this._selectedItem;
-  }
-
-  /** Highlights `item` and, while the list is open, brings it into view. */
-  private _navigateToActiveItem(item?: IgcSelectItemComponent | null): void {
-    if (!item) {
-      return;
-    }
-
-    this._activateItem(item);
-
-    // Closed, the list is inert: focusing and scrolling it is pointless.
-    if (this.open) {
-      item.focus({ preventScroll: true });
-      item.scrollIntoView({ behavior: 'auto', block: 'nearest' });
-    }
-  }
-
   private _updateValue(value?: string): void {
     this._formValue.setValueAndFormState(value!);
+    // The form value state, not a reactive property, holds the value.
+    this.requestUpdate();
   }
 
   private async _focusItemOnOpen(): Promise<void> {
@@ -564,17 +390,8 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
 
     // On open, navigation starts again from the selection.
     if (this.open) {
-      this._navigateToActiveItem(this._selectedItem ?? this._activeItem);
+      this._listbox.navigate(this._listbox.selected ?? this._listbox.active);
     }
-  }
-
-  /** Resolves an item by its `value`, or by its index in {@link items}. */
-  private _resolveItem(
-    value: string | number
-  ): IgcSelectItemComponent | undefined {
-    return isString(value)
-      ? this.items.find((item) => item.value === value)
-      : this.items[value];
   }
 
   /**
@@ -582,16 +399,14 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
    * suffix and without template marker comments.
    */
   private get _displayValue(): string | undefined {
-    if (!this._selectedItem) {
+    const selected = this._listbox.selected;
+
+    if (!selected) {
       return undefined;
     }
 
     return normalizedTextContent(
-      Array.from(this._selectedItem.childNodes).filter((node) =>
-        isElement(node)
-          ? !node.hasAttribute('slot')
-          : node.nodeType === Node.TEXT_NODE
-      )
+      Array.from(selected.childNodes).filter((node) => isAssignedTo(node, ''))
     );
   }
 
@@ -602,13 +417,15 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   /* alternateName: focusComponent */
   /** Sets focus on the component. */
   public override focus(options?: FocusOptions): void {
-    this._input.focus(options);
+    this._input?.focus(options);
+    deferFocus(this, options);
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the component. */
   public override blur(): void {
-    this._input.blur();
+    cancelDeferredFocus(this);
+    this._input?.blur();
   }
 
   /* blazorSuppress */
@@ -620,9 +437,7 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   /* blazorSuppress */
   /** Navigates to the specified item. If it exists, returns the found item, otherwise - null. */
   public navigateTo(value: string | number): IgcSelectItemComponent | null {
-    const item = this._resolveItem(value);
-    this._navigateToActiveItem(item);
-    return item ?? null;
+    return this._listbox.navigateTo(value);
   }
 
   /* blazorSuppress */
@@ -634,14 +449,13 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   /* blazorSuppress */
   /** Selects the specified item. If it exists, returns the found item, otherwise - null. */
   public select(value: string | number): IgcSelectItemComponent | null {
-    const item = this._resolveItem(value);
-    return item ? this._selectItem(item, false) : null;
+    return this._listbox.select(value);
   }
 
   /**  Resets the current value and selection of the component. */
   public clearSelection(): void {
     this._updateValue();
-    this._setSelectedItem(null);
+    this._listbox.clear();
   }
 
   //#endregion
@@ -697,7 +511,6 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
         label=${ifDefined(this.label)}
         .disabled=${this.disabled}
         .required=${this.required}
-        .invalid=${this.invalid}
         .outlined=${this.outlined}
         @click=${this._handleAnchorClick}
       >
@@ -711,17 +524,17 @@ export default class IgcSelectComponent extends FormAssociatedRequiredMixin(
   protected _renderDropdown() {
     return html`
       <div part="base" .inert=${!this.open}>
+        <slot name="header"></slot>
         <div
           id="dropdown"
           role="listbox"
           part="list"
           aria-labelledby="input"
-          @click=${this._handleClick}
+          @click=${this._listbox.handleClick}
         >
-          <slot name="header"></slot>
           <slot></slot>
-          <slot name="footer"></slot>
         </div>
+        <slot name="footer"></slot>
       </div>
     `;
   }

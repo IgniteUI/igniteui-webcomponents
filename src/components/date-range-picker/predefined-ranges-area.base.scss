@@ -7,7 +7,7 @@
     padding: pad(rem(8px));
 }
 
-[part='ranges'] {
+[part~='ranges'] {
     display: flex;
     flex-flow: wrap;
     padding: pad(rem(4px));

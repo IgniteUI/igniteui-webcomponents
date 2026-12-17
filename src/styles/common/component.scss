@@ -1,19 +1,13 @@
-@use '../utilities/mixins' as *;
 @use 'igniteui-theming/sass/themes/mixins' as *;
 @use 'igniteui-theming/sass/color/functions' as *;
 @use 'igniteui-theming/sass/typography/functions' as *;
+@use 'hidden';
 
 :host {
     @include sizable();
 
     position: relative;
     box-sizing: border-box;
-
-    @include ig-scrollbar(
-        var(--ig-scrollbar-size, var(--sb-size)),
-        var(--ig-scrollbar-track-background, var(--sb-track-bg-color)),
-        var(--ig-scrollbar-thumb-background, var(--sb-thumb-bg-color))
-    );
 
     *,
     *::before,
@@ -22,7 +16,22 @@
     }
 }
 
-:host([hidden]),
-[hidden] {
-    display: none !important;
+// A form control inside a component reserves no message lines. The outer
+// component renders its own, if it has any.
+:is(
+    igc-checkbox,
+    igc-color-picker,
+    igc-combo,
+    igc-date-picker,
+    igc-date-range-input,
+    igc-date-range-picker,
+    igc-date-time-input,
+    igc-file-input,
+    igc-input,
+    igc-mask-input,
+    igc-radio,
+    igc-select,
+    igc-textarea
+) {
+    --ig-helper-min-lines: 0;
 }

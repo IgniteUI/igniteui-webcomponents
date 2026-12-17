@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, render } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 
 import {
@@ -11,7 +10,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -31,151 +30,14 @@ registerMaterialIcons(
   'play-arrow'
 );
 
-// region default
 const metadata: Meta<IgcCarouselComponent> = {
   title: 'Carousel',
   component: 'igc-carousel',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The carousel presents a set of slides by sequentially displaying a subset of one or more.',
-      },
-    },
-    actions: { handles: ['igcSlideChanged', 'igcPlaying', 'igcPaused'] },
-  },
-  argTypes: {
-    disableLoop: {
-      type: 'boolean',
-      description:
-        'Whether the carousel should skip rotating to the first slide after it reaches the last.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    disablePauseOnInteraction: {
-      type: 'boolean',
-      description:
-        'Whether the carousel should ignore user interactions and not pause on them.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideNavigation: {
-      type: 'boolean',
-      description:
-        'Whether the carousel should skip rendering of the default navigation buttons.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    hideIndicators: {
-      type: 'boolean',
-      description:
-        'Whether the carousel should render the indicator controls (dots).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    vertical: {
-      type: 'boolean',
-      description: 'Whether the carousel has vertical alignment.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    indicatorsOrientation: {
-      type: { name: 'enum', value: ['start', 'end'] },
-      description: 'The orientation of the indicator controls (dots).',
-      options: ['start', 'end'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'end' } },
-    },
-    indicatorsLabelFormat: {
-      type: 'string',
-      description:
-        "The format used to set the aria-label on the carousel indicators.\nInstances of '{0}' will be replaced with the index of the corresponding slide.",
-      control: 'text',
-    },
-    slidesLabelFormat: {
-      type: 'string',
-      description:
-        "The format used to set the aria-label on the carousel slides and the text displayed\nwhen the number of indicators is greater than the maximum indicator count.\nInstances of '{0}' will be replaced with the index of the corresponding slide.\nInstances of '{1}' will be replaced with the total amount of slides.",
-      control: 'text',
-    },
-    interval: {
-      type: 'number',
-      description:
-        'The duration in milliseconds between changing the active slide.',
-      control: 'number',
-    },
-    maximumIndicatorsCount: {
-      type: 'number',
-      description:
-        'The maximum number of indicator controls (dots) that can be shown. Default value is `10`.',
-      control: 'number',
-      table: { defaultValue: { summary: '10' } },
-    },
-    animationType: {
-      type: { name: 'enum', value: ['slide', 'fade', 'none'] },
-      description: 'The animation type.',
-      options: ['slide', 'fade', 'none'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'slide' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        'The locale for the resource strings. Falls back to the global locale.',
-      control: 'text',
-    },
-  },
-  args: {
-    disableLoop: false,
-    disablePauseOnInteraction: false,
-    hideNavigation: false,
-    hideIndicators: false,
-    vertical: false,
-    indicatorsOrientation: 'end',
-    maximumIndicatorsCount: 10,
-    animationType: 'slide',
-  },
 };
 
 export default metadata;
 
-interface IgcCarouselArgs {
-  /** Whether the carousel should skip rotating to the first slide after it reaches the last. */
-  disableLoop: boolean;
-  /** Whether the carousel should ignore user interactions and not pause on them. */
-  disablePauseOnInteraction: boolean;
-  /** Whether the carousel should skip rendering of the default navigation buttons. */
-  hideNavigation: boolean;
-  /** Whether the carousel should render the indicator controls (dots). */
-  hideIndicators: boolean;
-  /** Whether the carousel has vertical alignment. */
-  vertical: boolean;
-  /** The orientation of the indicator controls (dots). */
-  indicatorsOrientation: 'start' | 'end';
-  /**
-   * The format used to set the aria-label on the carousel indicators.
-   * Instances of '{0}' will be replaced with the index of the corresponding slide.
-   */
-  indicatorsLabelFormat: string;
-  /**
-   * The format used to set the aria-label on the carousel slides and the text displayed
-   * when the number of indicators is greater than the maximum indicator count.
-   * Instances of '{0}' will be replaced with the index of the corresponding slide.
-   * Instances of '{1}' will be replaced with the total amount of slides.
-   */
-  slidesLabelFormat: string;
-  /** The duration in milliseconds between changing the active slide. */
-  interval: number;
-  /** The maximum number of indicator controls (dots) that can be shown. Default value is `10`. */
-  maximumIndicatorsCount: number;
-  /** The animation type. */
-  animationType: 'slide' | 'fade' | 'none';
-  /** The locale for the resource strings. Falls back to the global locale. */
-  locale: string;
-}
-type Story = StoryObj<IgcCarouselArgs>;
-
-// endregion
+type Story = StoryObj<IgcCarouselComponent>;
 
 const images = 'https://www.infragistics.com/angular-demos-lob/assets/images';
 
@@ -265,6 +127,23 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'disableLoop',
+        'disablePauseOnInteraction',
+        'hideNavigation',
+        'hideIndicators',
+        'vertical',
+        'indicatorsOrientation',
+        'indicatorsLabelFormat',
+        'slidesLabelFormat',
+        'interval',
+        'maximumIndicatorsCount',
+        'animationType',
+        'locale',
+      ] satisfies (keyof IgcCarouselComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -281,13 +160,13 @@ export const Default: Story = {
       ?hide-navigation=${args.hideNavigation}
       ?hide-indicators=${args.hideIndicators}
       ?vertical=${args.vertical}
-      .interval=${args.interval}
-      .animationType=${args.animationType}
-      .indicatorsOrientation=${args.indicatorsOrientation}
-      .maximumIndicatorsCount=${args.maximumIndicatorsCount}
-      .indicatorsLabelFormat=${args.indicatorsLabelFormat}
-      .slidesLabelFormat=${args.slidesLabelFormat}
-      locale=${ifDefined(args.locale)}
+      .interval=${orDefault(args.interval)}
+      .animationType=${orDefault(args.animationType)}
+      .indicatorsOrientation=${orDefault(args.indicatorsOrientation)}
+      .maximumIndicatorsCount=${orDefault(args.maximumIndicatorsCount)}
+      .indicatorsLabelFormat=${orDefault(args.indicatorsLabelFormat)}
+      .slidesLabelFormat=${orDefault(args.slidesLabelFormat)}
+      .locale=${orDefault(args.locale)}
     >
       ${photos.map(
         ({ src, alt }) => html`
@@ -301,7 +180,6 @@ export const Default: Story = {
 };
 
 export const Hero: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -368,7 +246,7 @@ export const Hero: Story = {
           inset-inline-end: 1rem;
           z-index: 11;
           border-radius: 50%;
-          background: var(--ig-surface-500);
+          background: var(--ig-surface-base);
         }
 
         .cr-hero-caption {
@@ -433,7 +311,6 @@ export const Hero: Story = {
 };
 
 export const Gallery: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -575,7 +452,6 @@ const steps = [
 ];
 
 export const Onboarding: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -751,7 +627,6 @@ const announcements = [
 ];
 
 export const Announcements: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -855,7 +730,6 @@ const deck = [
 ];
 
 export const SlideDeck: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

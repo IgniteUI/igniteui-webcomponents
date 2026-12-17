@@ -17,7 +17,7 @@ import {
   setIconRef,
 } from 'igniteui-webcomponents';
 import { registerExtendedIcons, registerMaterialIcons } from './story-icons.js';
-import { disableStoryControls, renderInto, storyStyles } from './story.js';
+import { renderInto, storyStyles, orDefault } from './story.js';
 
 defineComponents(
   IgcButtonComponent,
@@ -30,65 +30,16 @@ defineComponents(
 
 const icons = registerExtendedIcons();
 
-// region default
 const metadata: Meta<IgcIconComponent> = {
   title: 'Icon',
   component: 'igc-icon',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'The icon component allows visualizing collections of pre-registered SVG icons.',
-      },
-    },
-  },
-  argTypes: {
-    name: {
-      type: 'string',
-      description: 'The name of the icon glyph to draw.',
-      control: 'text',
-      table: { defaultValue: { summary: '' } },
-    },
-    collection: {
-      type: 'string',
-      description:
-        'The name of the registered collection for look up of icons.',
-      control: 'text',
-      table: { defaultValue: { summary: 'default' } },
-    },
-    mirrored: {
-      type: 'boolean',
-      description:
-        'Whether to flip the icon horizontally. Useful for RTL (right-to-left) layouts.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { name: '', collection: 'default', mirrored: false },
+  argTypes: { name: { control: 'select', options: icons } },
+  args: { name: 'biking' },
 };
 
 export default metadata;
 
-interface IgcIconArgs {
-  /** The name of the icon glyph to draw. */
-  name: string;
-  /** The name of the registered collection for look up of icons. */
-  collection: string;
-  /** Whether to flip the icon horizontally. Useful for RTL (right-to-left) layouts. */
-  mirrored: boolean;
-}
-type Story = StoryObj<IgcIconArgs>;
-
-// endregion
-
-Object.assign(metadata.argTypes!.name!, {
-  control: 'select',
-  options: icons,
-});
-
-Object.assign(metadata.args!, {
-  name: 'biking',
-});
+type Story = StoryObj<IgcIconComponent>;
 
 registerMaterialIcons(
   'archive',
@@ -199,6 +150,14 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'name',
+        'collection',
+        'mirrored',
+      ] satisfies (keyof IgcIconComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -209,8 +168,8 @@ export const Default: Story = {
   render: ({ name, collection, mirrored }) => html`
     <igc-icon
       .name=${name}
-      .collection=${collection}
-      .mirrored=${mirrored}
+      .collection=${orDefault(collection)}
+      .mirrored=${orDefault(mirrored)}
     ></igc-icon>
   `,
 };
@@ -265,7 +224,6 @@ const services: { name: string; status: Status; label: string }[] = [
 ];
 
 export const Status: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -395,7 +353,6 @@ export const Status: Story = {
 };
 
 export const IconStyles: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -449,17 +406,17 @@ export const IconStyles: Story = {
               <igc-button-group
                 selection="single-required"
                 aria-labelledby="ic-style-label"
-                @igcSelect=${({ detail }: CustomEvent<IconStyle>) =>
-                  setIconStyle(detail)}
+                @igcChange=${({ detail }: CustomEvent<IconStyle[]>) =>
+                  setIconStyle(detail[0])}
               >
                 ${Object.entries(iconStyles).map(
                   ([style, label]) => html`
-                    <igc-toggle-button
+                    <igc-button
                       value=${style}
                       ?selected=${style === 'outlined'}
                     >
                       ${label}
-                    </igc-toggle-button>
+                    </igc-button>
                   `
                 )}
               </igc-button-group>
@@ -524,6 +481,7 @@ export const IconStyles: Story = {
         }
 
         .ic-settings {
+          box-sizing: border-box;
           display: grid;
           align-content: start;
           gap: 0.75rem;
@@ -579,7 +537,6 @@ const readerStrings = {
 };
 
 export const RightToLeft: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -678,7 +635,6 @@ const categoryIcons: Record<string, string> = {
 };
 
 export const CategoryPicker: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

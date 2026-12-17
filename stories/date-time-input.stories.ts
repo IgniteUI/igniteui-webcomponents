@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 
 import {
@@ -14,10 +13,10 @@ import {
 } from 'igniteui-webcomponents';
 import { dateArg, formatDate, isWeekend, longDate } from './story-dates.js';
 import {
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -29,174 +28,14 @@ defineComponents(
   IgcSwitchComponent
 );
 
-// region default
 const metadata: Meta<IgcDateTimeInputComponent> = {
   title: 'DateTimeInput',
   component: 'igc-date-time-input',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A date time input is an input field that lets you set and edit the date and time in a chosen input element\nusing customizable display and input formats.',
-      },
-    },
-    actions: { handles: ['igcInput', 'igcChange'] },
-  },
-  argTypes: {
-    readOnly: {
-      type: 'boolean',
-      description: 'Makes the control a readonly field.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    mask: {
-      type: 'string',
-      description: 'The mask pattern of the component.',
-      control: 'text',
-    },
-    prompt: {
-      type: 'string',
-      description:
-        'The prompt symbol for the unfilled parts of the mask pattern.',
-      control: 'text',
-      table: { defaultValue: { summary: '_' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'When set, makes the component a required field for validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description: 'The disabled state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description: 'Sets the control into invalid state (visual state only).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control will have outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    label: {
-      type: 'string',
-      description: 'The label for the control.',
-      control: 'text',
-    },
-    inputFormat: {
-      type: 'string',
-      description: 'The date format to apply on the input.',
-      control: 'text',
-    },
-    min: {
-      type: 'date',
-      description: 'The minimum value required for the input to remain valid.',
-      control: 'date',
-    },
-    max: {
-      type: 'date',
-      description: 'The maximum value required for the input to remain valid.',
-      control: 'date',
-    },
-    displayFormat: {
-      type: 'string',
-      description:
-        'Format to display the value in when not editing.\nDefaults to the locale format if not set.',
-      control: 'text',
-    },
-    spinLoop: {
-      type: 'boolean',
-      description: 'Sets whether to loop over the currently spun segment.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'true' } },
-    },
-    locale: {
-      type: 'string',
-      description:
-        "The locale used to format the display value and to resolve the\ncomponent's resource strings. Falls back to the global locale when not set.",
-      control: 'text',
-    },
-  },
-  args: {
-    readOnly: false,
-    prompt: '_',
-    required: false,
-    disabled: false,
-    invalid: false,
-    outlined: false,
-    spinLoop: true,
-  },
 };
 
 export default metadata;
 
-interface IgcDateTimeInputArgs {
-  /** Makes the control a readonly field. */
-  readOnly: boolean;
-  /** The mask pattern of the component. */
-  mask: string;
-  /** The prompt symbol for the unfilled parts of the mask pattern. */
-  prompt: string;
-  /** When set, makes the component a required field for validation. */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /** The disabled state of the component. */
-  disabled: boolean;
-  /** Sets the control into invalid state (visual state only). */
-  invalid: boolean;
-  /** Whether the control will have outlined appearance. */
-  outlined: boolean;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The label for the control. */
-  label: string;
-  /** The date format to apply on the input. */
-  inputFormat: string;
-  /** The minimum value required for the input to remain valid. */
-  min: Date;
-  /** The maximum value required for the input to remain valid. */
-  max: Date;
-  /**
-   * Format to display the value in when not editing.
-   * Defaults to the locale format if not set.
-   */
-  displayFormat: string;
-  /** Sets whether to loop over the currently spun segment. */
-  spinLoop: boolean;
-  /**
-   * The locale used to format the display value and to resolve the
-   * component's resource strings. Falls back to the global locale when not set.
-   */
-  locale: string;
-}
-type Story = StoryObj<IgcDateTimeInputArgs>;
-
-// endregion
-
-/**
- * `value` comes from a generic base component, and the analyzer records its type as
- * the bare type parameter `T`, so it is left out of the generated args.
- */
-type DateTimeInputStory = StoryObj<IgcDateTimeInputArgs & { value: Date }>;
+type Story = StoryObj<IgcDateTimeInputComponent>;
 
 const MINUTE = 60 * 1000;
 
@@ -279,8 +118,29 @@ const styles = html`
   </style>
 `;
 
-export const Default: DateTimeInputStory = {
+export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'readOnly',
+        'prompt',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'outlined',
+        'placeholder',
+        'label',
+        'inputFormat',
+        'min',
+        'max',
+        'displayFormat',
+        'spinLoop',
+        'locale',
+      ] satisfies (keyof IgcDateTimeInputComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -296,13 +156,13 @@ export const Default: DateTimeInputStory = {
   render: (args) => html`
     <igc-date-time-input
       style="max-width: 20rem"
-      label=${ifDefined(args.label)}
-      name=${ifDefined(args.name)}
-      placeholder=${ifDefined(args.placeholder)}
-      input-format=${ifDefined(args.inputFormat)}
-      display-format=${ifDefined(args.displayFormat)}
-      prompt=${args.prompt}
-      .locale=${args.locale}
+      label=${args.label}
+      .name=${orDefault(args.name)}
+      .placeholder=${orDefault(args.placeholder)}
+      input-format=${args.inputFormat}
+      .displayFormat=${orDefault(args.displayFormat)}
+      .prompt=${orDefault(args.prompt)}
+      .locale=${orDefault(args.locale)}
       .value=${dateArg(args.value)}
       .min=${dateArg(args.min)}
       .max=${dateArg(args.max)}
@@ -319,7 +179,6 @@ export const Default: DateTimeInputStory = {
 };
 
 export const Meeting: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -459,7 +318,6 @@ const week = [
 ];
 
 export const OpeningHours: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -622,7 +480,6 @@ function formatMonths(start: Date, end: Date): string {
 }
 
 export const WorkHistory: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -728,7 +585,6 @@ const locales = [
 ];
 
 export const Locales: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -768,7 +624,6 @@ export const Locales: Story = {
 };
 
 export const Form: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

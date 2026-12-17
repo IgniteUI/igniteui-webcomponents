@@ -1,5 +1,6 @@
-import { html, LitElement, type PropertyValues } from 'lit';
+import { html, LitElement } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { addChangeMotion } from '#animations/change-motion.js';
 import { helperText } from '#internals/controllers/aria-projection.js';
 import { addKeyboardFocusRing } from '#internals/controllers/focus-ring.js';
 import { addRovingFocusController } from '#internals/controllers/roving-focus.js';
@@ -8,25 +9,37 @@ import {
   DefaultSlot,
   setSlots,
 } from '#internals/controllers/slot.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { FormAssociatedCheckboxRequiredMixin } from '#internals/mixins/forms/associated-required.js';
 import { FormValueBooleanTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { partMap } from '#internals/part-map.js';
 import { renderToggleShell } from '#internals/templates/toggle-shell.js';
+import { isUserChange, markUserChange } from '#internals/user-change.js';
 import { createIdGenerator } from '#internals/utils/strings.js';
-import { isString } from '#internals/utils/types.js';
 import { all } from '#themes/radio/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import type { ToggleLabelPosition } from '../types.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
-import { addRadioGroupController, getGroupMembers } from './controller.js';
+import {
+  addRadioGroupController,
+  getGroupMembers,
+  type RadioGroupState,
+} from './controller.js';
 import { styles } from './themes/radio.base.css.js';
 import { styles as shared } from './themes/shared/radio.common.css.js';
-import { radioValidators } from './validators.js';
+import { isGroupValueMissing, radioValidators } from './validators.js';
+
+const Slots = setSlots(
+  'helper-text',
+  'value-missing',
+  'custom-error',
+  'invalid'
+);
 
 export interface IgcRadioChangeEventArgs {
   checked: boolean;
@@ -44,8 +57,17 @@ export interface IgcRadioComponentEventMap {
 
 const nextId = createIdGenerator('radio');
 
+/** The properties that the group of a radio depends on. */
+const groupProperties = new Set<PropertyKey>([
+  'name',
+  'checked',
+  'required',
+  'disabled',
+]);
+
 /**
- * The radio component allows the user to select a single option from an available set of options that are listed side by side.
+ * Lets the user select one option from a set. Radios with the same `name`
+ * form a group, and only one radio of the group is checked.
  *
  * @element igc-radio
  *
@@ -55,24 +77,31 @@ const nextId = createIdGenerator('radio');
  * @slot custom-error - Renders content when setCustomValidity(message) is set.
  * @slot invalid - Renders content when the component is in invalid state (validity.valid = false).
  *
- * @fires igcChange - Emitted when the control's checked state changes.
+ * @fires igcChange - Emitted when the checked state of the control changes by user interaction.
  *
  * @csspart base - The radio control base wrapper.
- * @csspart control - The radio input control.
+ * @csspart control - The circle of the radio.
  * @csspart label - The radio control label.
+ * @csspart ripple - The highlight around the circle on hover and focus. A disabled radio hides it.
+ * @csspart checked - Added to the base, control, label and ripple parts when the radio is checked.
+ * @csspart focused - Added to the base part when the radio has keyboard focus.
+ *
+ * @cssproperty --ig-helper-min-lines - The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. In a radio group, only the last radio keeps the space. Default is `0`.
+ *
+ * @cssstate ig-invalid - Set while the control shows its invalid state, that is while `invalid` returns `true`.
  */
 export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMixin(
-  EventEmitterMixin<IgcRadioComponentEventMap, Constructor<LitElement>>(
-    LitElement
-  )
+  EventEmitterMixin<IgcRadioComponentEventMap>(LitElement)
 ) {
   public static readonly tagName = 'igc-radio';
-  protected static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
     registerComponent(IgcRadioComponent, IgcValidationContainerComponent);
   }
+
+  //#region Internal state and properties
 
   protected override get __validators() {
     return radioValidators;
@@ -82,31 +111,42 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
   private readonly _labelId = `radio-label-${this._inputId}`;
   private readonly _focusRingManager = addKeyboardFocusRing(this);
 
-  /**
-   * Keeps the roving tab index of the group. The checked radio is the only tab
-   * stop. If the group has no selection, each radio is a tab stop.
-   */
-  private readonly _group = addRadioGroupController(this, (hasCheckedRadio) => {
-    this._tabIndex = !hasCheckedRadio || this.checked ? 0 : -1;
+  /** The state of the group from its last sync. The required validator reads it. */
+  private _groupState?: RadioGroupState;
+
+  private readonly _group = addRadioGroupController(this, {
+    onSync: (state) => {
+      const previous = this._groupState;
+      this._groupState = state;
+
+      // The checked radio is the only tab stop. Without an enabled checked
+      // radio, each radio is a tab stop.
+      this._tabIndex = !state.hasEnabledCheckedRadio || this.checked ? 0 : -1;
+
+      if (
+        !previous ||
+        isGroupValueMissing(state) !== isGroupValueMissing(previous)
+      ) {
+        this._validate();
+      }
+    },
+    // As for a native radio, a checked radio that joins a group clears the rest.
+    onJoin: () => {
+      if (this.checked) {
+        this._uncheckOthers();
+      }
+    },
   });
 
-  private readonly _slots = addSlotController(this, {
-    slots: setSlots('helper-text', 'value-missing', 'custom-error', 'invalid'),
-    onChange: this._handleSlotChange,
-  });
+  private readonly _slots = addSlotController(this, { slots: Slots });
 
   protected override readonly _formValue = createFormValueState(this, {
     initialValue: false,
     transformers: FormValueBooleanTransformers,
   });
 
-  protected _value!: string;
-
   @query('input', true)
   protected readonly _input!: HTMLInputElement;
-
-  @state()
-  protected _hideLabel = true;
 
   @state()
   private _tabIndex = 0;
@@ -120,28 +160,21 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
     return this._radios.filter((radio) => !radio.disabled);
   }
 
-  /** All radios of the group except this one. Yields, so it copies nothing. */
-  private *_siblings(): Generator<IgcRadioComponent> {
-    for (const radio of this._radios) {
-      if (radio !== this) {
-        yield radio;
-      }
-    }
-  }
+  //#endregion
 
-  private _isLastChecked(): boolean {
-    return this._radios.findLast((radio) => radio.checked) === this;
-  }
+  //#region Public attributes and properties
 
+  /**
+   * Whether the group of the radio is required. A required group fails
+   * validation while none of its radios is checked.
+   * @attr
+   * @default false
+   */
   @property({ type: Boolean, reflect: true })
   public override set required(value: boolean) {
+    // The override gives the description of the group rule. The group follows
+    // the change in `requestUpdate`.
     super.required = value;
-
-    if (this.hasUpdated) {
-      for (const radio of this._siblings()) {
-        radio._validate();
-      }
-    }
   }
 
   public override get required(): boolean {
@@ -149,39 +182,21 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
   }
 
   /**
-   * The value of the control.
+   * The value of the control, submitted when the control is checked.
    * @attr
    */
   @property()
-  public set value(value: string) {
-    this._value = value;
-    if (this.checked) {
-      this._formValue.setValueAndFormState(this.checked);
-    }
-  }
-
-  public get value(): string {
-    return this._value;
-  }
+  public value!: string;
 
   /* @tsTwoWayProperty(true, "igcChange", "detail.checked", false) */
   /**
-   * The checked state of the control.
+   * Whether the control is checked. A checked radio clears the other radios
+   * of its group.
    * @attr
    */
   @property({ type: Boolean })
   public set checked(value: boolean) {
-    const previous = this.checked;
-
     this._formValue.setValueAndFormState(value);
-    if (this.hasUpdated && this.checked) {
-      this._updateCheckedState();
-    }
-
-    // A change of the selection moves the tab stop of the group.
-    if (this.checked !== previous) {
-      this._group.sync();
-    }
   }
 
   public get checked(): boolean {
@@ -195,10 +210,16 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
   @property({ reflect: true, attribute: 'label-position' })
   public labelPosition: ToggleLabelPosition = 'after';
 
+  //#endregion
+
   constructor() {
     super();
 
     addThemingController(this, all);
+    addChangeMotion(this, {
+      valueState: () => [this.checked],
+      settings: () => [this.disabled],
+    });
 
     addRovingFocusController(this, {
       keybindings: {
@@ -213,34 +234,40 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
     });
   }
 
-  protected override willUpdate(properties: PropertyValues<this>): void {
-    // A new name moves this radio to another group.
-    if (properties.has('name')) {
+  //#region Lit lifecycle methods
+
+  /** @internal */
+  public override requestUpdate(
+    ...args: Parameters<LitElement['requestUpdate']>
+  ): void {
+    super.requestUpdate(...args);
+    const [name, previous] = args;
+
+    // Lit calls this from the setter, at once, so the group follows each
+    // write, as a native radio group does.
+    if (
+      name === undefined ||
+      !groupProperties.has(name) ||
+      Object.is(this[name as keyof this], previous)
+    ) {
+      return;
+    }
+
+    if (name === 'name') {
       this._group.updateMembership();
+      return;
     }
 
-    // The tab stop of the group depends on which of its radios are disabled.
-    if (properties.has('disabled')) {
-      this._group.sync();
+    // A radio that becomes checked clears the other radios of its group.
+    if (name === 'checked' && this.checked) {
+      this._uncheckOthers();
     }
+    this._group.sync();
   }
 
-  protected override async firstUpdated(): Promise<void> {
-    await this.updateComplete;
+  //#endregion
 
-    if (this.checked && this._isLastChecked()) {
-      for (const radio of this._siblings()) {
-        radio.checked = false;
-        radio.defaultChecked = false;
-      }
-    } else {
-      this._validate();
-    }
-  }
-
-  protected _handleSlotChange(): void {
-    this._hideLabel = !this._slots.hasAssignedNodes(DefaultSlot, true);
-  }
+  //#region Event handlers
 
   /** Focuses and checks the radio, as a native radio label does. */
   protected override _handleLabelActivation(): void {
@@ -248,24 +275,97 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
     this._input.click();
   }
 
-  protected override _setDefaultValue(current: string | null): void {
-    // The value is null when the `checked` attribute is removed. `isDefined`
-    // accepts null, which checks the radio again on a form reset.
-    this._formValue.defaultValue = isString(current);
-    for (const radio of this._siblings()) {
-      radio.defaultChecked = false;
+  protected _handleClick(event: PointerEvent) {
+    event.stopPropagation();
+
+    if (this.checked) {
+      this._setTouchedState();
+      return;
     }
+
+    this._writeFrom('user', () => {
+      this.checked = true;
+    });
+    this._input.focus();
+    this._emitChange(this);
+  }
+
+  //#endregion
+
+  //#region Form integration
+
+  protected override formAssociatedCallback(form: HTMLFormElement): void {
+    super.formAssociatedCallback(form);
+
+    // A new form owner moves this radio to another group.
+    this._group.updateMembership();
+  }
+
+  private _checkValidity(): boolean {
+    return super.checkValidity();
   }
 
   /**
-   * Skips the `checked` setter, which unchecks the siblings that the same
-   * `form.reset()` pass already restored.
+   * Runs `check` on this radio and on the other radios of its group, in DOM
+   * order. Returns the result of this radio.
    */
-  protected override _restoreDefaultValue(): void {
-    const checked = this.checked;
-    this._formValue.setValueAndFormState(this.defaultChecked);
-    this.requestUpdate('checked', checked);
+  private _checkWithGroup(
+    check: (radio: IgcRadioComponent) => boolean
+  ): boolean {
+    let valid = true;
+
+    for (const radio of this._radios) {
+      const result = check(radio);
+      if (radio === this) {
+        valid = result;
+      }
+    }
+
+    return valid;
   }
+
+  //#endregion
+
+  //#region Internal API
+
+  /**
+   * Unchecks the other radios of the group, as a native radio does. They stay
+   * pristine, so a new default still applies to them. A radio that the user
+   * checks animates them too.
+   */
+  private _uncheckOthers(): void {
+    const byUser = isUserChange(this);
+
+    for (const radio of getGroupMembers(this, false)) {
+      if (radio !== this && radio.checked) {
+        if (byUser) {
+          markUserChange(radio);
+        }
+        radio._writeFrom('normalize', () => {
+          radio.checked = false;
+        });
+      }
+    }
+  }
+
+  protected _navigate(radio: IgcRadioComponent): void {
+    this._setTouchedState();
+    radio.focus();
+    radio._writeFrom('user', () => {
+      radio.checked = true;
+    });
+    this._emitChange(radio);
+  }
+
+  private _emitChange(radio: IgcRadioComponent): void {
+    radio.emitEvent('igcChange', {
+      detail: { checked: radio.checked, value: radio.value },
+    });
+  }
+
+  //#endregion
+
+  //#region Public API
 
   /** Simulates a click on the radio control. */
   public override click(): void {
@@ -275,96 +375,53 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
   /* alternateName: focusComponent */
   /** Sets focus on the radio control. */
   public override focus(options?: FocusOptions): void {
-    this._input.focus(options);
+    this._input?.focus(options);
+    deferFocus(this, options);
   }
 
   /* alternateName: blurComponent */
   /** Removes focus from the radio control. */
   public override blur(): void {
-    this._input.blur();
-  }
-
-  private _checkValidity(): boolean {
-    return super.checkValidity();
-  }
-
-  /** Checks for validity of the control and emits the invalid event if it's invalid. */
-  public override checkValidity(): boolean {
-    for (const radio of this._siblings()) {
-      radio._checkValidity();
-    }
-
-    return this._checkValidity();
+    cancelDeferredFocus(this);
+    this._input?.blur();
   }
 
   /**
-   * Checks the validity of the group. An invalid radio emits `invalid` and
-   * takes the focus. It shows its own validation messages, not the message of
-   * the browser.
+   * Checks the validity of the whole group. Each invalid radio of the group
+   * emits `invalid`, in DOM order.
+   */
+  public override checkValidity(): boolean {
+    return this._checkWithGroup((radio) => radio._checkValidity());
+  }
+
+  /**
+   * Checks the validity of the whole group. Each invalid radio of the group
+   * emits `invalid`, in DOM order. When this radio is invalid, it takes the
+   * focus. It shows its own validation messages, not the message of the
+   * browser.
    */
   public override reportValidity(): boolean {
-    for (const radio of this._siblings()) {
-      radio._reportValidity();
+    const valid = this._checkWithGroup((radio) => radio._reportValidity());
+
+    if (!valid) {
+      this.focus();
     }
 
-    return super.reportValidity();
+    return valid;
   }
 
   /**
-   * Sets a custom validation message for the control.
-   * As long as `message` is not empty, the control is considered invalid.
+   * Sets a custom validation message on every radio that is in the group at
+   * the time of the call. The radios are invalid while `message` is not empty.
    */
   public override setCustomValidity(message: string): void {
-    for (const radio of this._radios) {
+    for (const radio of getGroupMembers(this, false)) {
       radio._validate(message);
       radio.requestUpdate();
     }
   }
 
-  private _updateCheckedState(): void {
-    for (const radio of this._siblings()) {
-      radio.checked = false;
-    }
-  }
-
-  protected override formResetCallback(): void {
-    super.formResetCallback();
-    this._group.sync();
-    this.updateComplete.then(() => this._validate());
-  }
-
-  protected override formAssociatedCallback(form: HTMLFormElement): void {
-    super.formAssociatedCallback(form);
-
-    // A new form owner moves this radio to another group.
-    this._group.updateMembership();
-  }
-
-  protected _handleClick(event: PointerEvent) {
-    event.stopPropagation();
-    this._setTouchedState();
-
-    if (this.checked) {
-      return;
-    }
-
-    this.checked = true;
-    this._input.focus();
-    this._emitChange(this);
-  }
-
-  protected _navigate(radio: IgcRadioComponent): void {
-    this._setTouchedState();
-    radio.focus();
-    radio.checked = true;
-    this._emitChange(radio);
-  }
-
-  private _emitChange(radio: IgcRadioComponent): void {
-    radio.emitEvent('igcChange', {
-      detail: { checked: radio.checked, value: radio.value },
-    });
-  }
+  //#endregion
 
   protected override render() {
     const checked = this.checked;
@@ -387,11 +444,11 @@ export default class IgcRadioComponent extends FormAssociatedCheckboxRequiredMix
             ?hidden=${this.disabled}
           ></span>
         `,
-        hideLabel: this._hideLabel,
+        hideLabel: !this._slots.hasAssignedNodes(DefaultSlot, true),
         tabindex: this._tabIndex,
         description: helperText(this, this._slots),
         onClick: this._handleClick,
-        onKeyDown: this._handleEnterKeydown,
+        onEnterKey: this._handleEnterKey,
       })}
       ${IgcValidationContainerComponent.create(this)}
     `;

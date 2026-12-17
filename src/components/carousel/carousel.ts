@@ -1,12 +1,8 @@
-import {
-  CarouselResourceStringsEN,
-  type ICarouselResourceStrings,
-} from 'igniteui-i18n-core';
+import { CarouselResourceStringsEN } from 'igniteui-i18n-core';
 import { html, LitElement, nothing, type PropertyValues } from 'lit';
 import { property, queryAll, state } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { createRef, ref } from 'lit/directives/ref.js';
-import { styleMap } from 'lit/directives/style-map.js';
 import { carouselContext } from '#internals/context.js';
 import { addContextProvider } from '#internals/controllers/context-provider.js';
 import {
@@ -33,13 +29,13 @@ import {
   type SlotChangeCallbackParameters,
 } from '#internals/controllers/slot.js';
 import { shadowOptions } from '#internals/decorators/shadow-options.js';
+import { cancelDeferredFocus, deferFocus } from '#internals/deferred-focus.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import type { I18nControllerConfig } from '#internals/i18n/i18n-controller.js';
-import type { Constructor } from '#internals/mixins/constructor.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { I18nMixin } from '#internals/mixins/i18n.js';
 import { partMap } from '#internals/part-map.js';
 import { renderSlottedIcon } from '#internals/templates/slotted-icon.js';
+import { type CancelTimer, startInterval } from '#internals/timing.js';
 import { firstOf, isEmpty, lastOf } from '#internals/utils/arrays.js';
 import { isLTR, setOrRemoveAttribute } from '#internals/utils/dom.js';
 import {
@@ -48,6 +44,7 @@ import {
   getElementFromPath,
 } from '#internals/utils/events.js';
 import { asNumber, wrap } from '#internals/utils/math.js';
+import { moveFlag } from '#internals/utils/objects.js';
 import { createIdGenerator, formatString } from '#internals/utils/strings.js';
 import { all } from '#themes/carousel/themes/container.js';
 import { addThemingController } from '#theming/theming-controller.js';
@@ -73,7 +70,7 @@ export interface IgcCarouselComponentEventMap {
 const nextId = createIdGenerator('igc-carousel');
 const Slots = setSlots('indicator', 'previous-button', 'next-button');
 
-const i18n: I18nControllerConfig<ICarouselResourceStrings> = {
+const i18n = {
   defaultEN: CarouselResourceStringsEN,
 };
 
@@ -82,7 +79,7 @@ const i18n: I18nControllerConfig<ICarouselResourceStrings> = {
  *
  * @element igc-carousel
  *
- * @slot - Default slot for the carousel. Any carousel slides should be projected here.
+ * @slot - The slides of the carousel.
  * @slot indicator - Renders the custom indicators of the carousel. An indicator element sets this slot itself.
  * @slot previous-button - Renders content inside the previous button.
  * @slot next-button - Renders content inside the next button.
@@ -97,16 +94,17 @@ const i18n: I18nControllerConfig<ICarouselResourceStrings> = {
  * @csspart dot - The carousel dot indicator container.
  * @csspart active - The carousel active dot indicator container.
  * @csspart label - The label container of the carousel indicators.
+ * @csspart indicators - The wrapper of the indicators, or of the label that replaces them.
  * @csspart start - The wrapping container of all carousel indicators when indicators-orientation is set to start.
+ * @csspart indicator - Added to the two state wrappers of each default dot indicator, with `active` or `inactive`.
+ * @csspart inactive - The wrapper of the inactive state of each default dot indicator.
  */
 @shadowOptions({ delegatesFocus: true })
 export default class IgcCarouselComponent extends I18nMixin(
-  EventEmitterMixin<IgcCarouselComponentEventMap, Constructor<LitElement>>(
-    LitElement
-  ),
+  EventEmitterMixin<IgcCarouselComponentEventMap>(LitElement),
   i18n
 ) {
-  public static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, styles, shared];
   public static readonly tagName = 'igc-carousel';
 
   /* blazorSuppress */
@@ -125,7 +123,7 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   private readonly _carouselId = nextId();
   private _paused = false;
-  private _lastInterval: ReturnType<typeof setInterval> | null = null;
+  private _stopInterval: CancelTimer | null = null;
   private _hasKeyboardInteractionOnIndicators = false;
   private _hasPointerInteraction = false;
   private _hasInnerFocus = false;
@@ -145,7 +143,6 @@ export default class IgcCarouselComponent extends I18nMixin(
   private readonly _slots = addSlotController(this, {
     slots: Slots,
     onChange: this._handleSlotChange,
-    initial: true,
   });
 
   private readonly _context = addContextProvider(this, {
@@ -189,7 +186,7 @@ export default class IgcCarouselComponent extends I18nMixin(
   //#region Public attributes and properties
 
   /**
-   * Whether the carousel should skip rotating to the first slide after it reaches the last.
+   * Whether the carousel stops at the first and the last slide instead of looping.
    *
    * @attr disable-loop
    * @default false
@@ -198,7 +195,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   public disableLoop = false;
 
   /**
-   * Whether the carousel should ignore user interactions and not pause on them.
+   * Whether the carousel keeps playing when the user hovers over it or moves the
+   * focus into it.
    *
    * @attr disable-pause-on-interaction
    * @default false
@@ -211,7 +209,7 @@ export default class IgcCarouselComponent extends I18nMixin(
   public disablePauseOnInteraction = false;
 
   /**
-   * Whether the carousel should skip rendering of the default navigation buttons.
+   * Whether the navigation buttons are hidden.
    *
    * @attr hide-navigation
    * @default false
@@ -220,7 +218,7 @@ export default class IgcCarouselComponent extends I18nMixin(
   public hideNavigation = false;
 
   /**
-   * Whether the carousel should render the indicator controls (dots).
+   * Whether the indicator controls (dots) are hidden.
    *
    * @attr hide-indicators
    * @default false
@@ -238,7 +236,7 @@ export default class IgcCarouselComponent extends I18nMixin(
   public vertical = false;
 
   /**
-   * The orientation of the indicator controls (dots).
+   * The position of the indicator controls (dots).
    *
    * @attr indicators-orientation
    * @default end
@@ -247,8 +245,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   public indicatorsOrientation: CarouselIndicatorsOrientation = 'end';
 
   /**
-   * The format used to set the aria-label on the carousel indicators.
-   * Instances of '{0}' will be replaced with the index of the corresponding slide.
+   * The format of the `aria-label` of the carousel indicators.
+   * Each `{0}` changes to the number of the corresponding slide.
    *
    * @attr indicators-label-format
    */
@@ -257,7 +255,7 @@ export default class IgcCarouselComponent extends I18nMixin(
     this._indicatorsLabelFormat = value;
   }
 
-  public get indicatorsLabelFormat() {
+  public get indicatorsLabelFormat(): string {
     return (
       this._indicatorsLabelFormat ??
       `${this.resourceStrings.carousel_slide} {0}`
@@ -266,10 +264,9 @@ export default class IgcCarouselComponent extends I18nMixin(
   private _indicatorsLabelFormat: string | undefined;
 
   /**
-   * The format used to set the aria-label on the carousel slides and the text displayed
-   * when the number of indicators is greater than the maximum indicator count.
-   * Instances of '{0}' will be replaced with the index of the corresponding slide.
-   * Instances of '{1}' will be replaced with the total amount of slides.
+   * The format of the `aria-label` of the carousel slides, and of the label that
+   * shows when the number of slides is greater than `maximumIndicatorsCount`.
+   * Each `{0}` changes to the number of the slide, and each `{1}` to the total number of slides.
    *
    * @attr slides-label-format
    */
@@ -278,7 +275,7 @@ export default class IgcCarouselComponent extends I18nMixin(
     this._slidesLabelFormat = value;
   }
 
-  public get slidesLabelFormat() {
+  public get slidesLabelFormat(): string {
     return (
       this._slidesLabelFormat ?? `{0} ${this.resourceStrings.carousel_of} {1}`
     );
@@ -288,13 +285,15 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   /**
    * The duration in milliseconds between changing the active slide.
+   * A positive value starts the automatic rotation.
    * @attr interval
    */
   @property({ type: Number })
   public interval: number | undefined;
 
   /**
-   * The maximum number of indicator controls (dots) that can be shown. Default value is `10`.
+   * The maximum number of indicator controls (dots) that can be shown. With more slides,
+   * a label shows instead of the dots.
    *
    * @attr maximum-indicators-count
    * @default 10
@@ -347,10 +346,10 @@ export default class IgcCarouselComponent extends I18nMixin(
     super();
 
     addInternalsController(this, {
-      initialARIA: {
-        role: 'region',
-        ariaRoleDescription: 'carousel',
-      },
+      initialARIA: { role: 'region' },
+      aria: () => ({
+        ariaRoleDescription: this.resourceStrings.carousel_role_description,
+      }),
     });
 
     addThemingController(this, all);
@@ -444,8 +443,6 @@ export default class IgcCarouselComponent extends I18nMixin(
     await this.updateComplete;
     // Republish for consumers created after their own first render (Blazor timing).
     this._context.publish();
-
-    this._activateInitialSlide();
   }
 
   protected override updated(): void {
@@ -482,29 +479,26 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   //#region Event listeners
 
-  private _handleSlotChange(
-    params: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>
-  ): void {
-    if (params.isDefault || params.isInitial) {
+  private _handleSlotChange({
+    slot,
+    isDefault,
+  }: SlotChangeCallbackParameters<InferSlotNames<typeof Slots>>): void {
+    if (isDefault) {
       const previousSlide = this._activeSlide;
       const previousIndex = this.current;
 
-      this._slides = this._slots.getAssignedElements(DefaultSlot, {
-        selector: IgcCarouselSlideComponent.tagName,
-      });
+      this._slides = this._querySlides();
 
       if (previousSlide && !this._slides.includes(previousSlide)) {
         this._reactivateSlide(previousSlide, previousIndex);
-      } else if (this.hasUpdated && !this._activeSlide) {
-        // Slides came into an empty carousel after the first render, so activate one.
+      } else if (!this._activeSlide) {
+        // No slide is active yet, so activate one.
         this._activateInitialSlide();
       }
     }
 
-    if (params.slot === 'indicator') {
-      this._projectedIndicators = this._slots.getAssignedElements('indicator', {
-        selector: IgcCarouselIndicatorComponent.tagName,
-      });
+    if (slot === 'indicator') {
+      this._projectedIndicators = this._queryProjectedIndicators();
     }
   }
 
@@ -567,6 +561,18 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   //#region Internal API
 
+  private _querySlides(): IgcCarouselSlideComponent[] {
+    return this._slots.getAssignedElements(DefaultSlot, {
+      selector: IgcCarouselSlideComponent.tagName,
+    });
+  }
+
+  private _queryProjectedIndicators(): IgcCarouselIndicatorComponent[] {
+    return this._slots.getAssignedElements('indicator', {
+      selector: IgcCarouselIndicatorComponent.tagName,
+    });
+  }
+
   private _handleNavigationInteractionNext(): void {
     this._handleInteraction(this.next);
   }
@@ -614,12 +620,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   }
 
   private _activateSlide(slide: IgcCarouselSlideComponent): void {
-    if (this._activeSlide) {
-      this._activeSlide.active = false;
-    }
-
+    moveFlag(this._activeSlide, slide, 'active');
     this._activeSlide = slide;
-    this._activeSlide.active = true;
 
     if (this._hasKeyboardInteractionOnIndicators) {
       this._indicators[this.current]?.focus();
@@ -680,10 +682,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   }
 
   private _resetInterval(): void {
-    if (this._lastInterval) {
-      clearInterval(this._lastInterval);
-      this._lastInterval = null;
-    }
+    this._stopInterval?.();
+    this._stopInterval = null;
   }
 
   private _restartInterval(): void {
@@ -694,18 +694,22 @@ export default class IgcCarouselComponent extends I18nMixin(
       return;
     }
 
-    this._lastInterval = setInterval(() => {
-      if (
-        this.isPlaying &&
-        this.total &&
-        !(this.disableLoop && this._nextIndex === 0)
-      ) {
-        this.select(this._slides[this._nextIndex], 'next');
-        this.emitEvent('igcSlideChanged', { detail: this.current });
-      } else {
-        this._pause();
-      }
-    }, this.interval);
+    this._stopInterval = startInterval(
+      this,
+      () => {
+        if (
+          this.isPlaying &&
+          this.total &&
+          !(this.disableLoop && this._nextIndex === 0)
+        ) {
+          this.select(this._slides[this._nextIndex], 'next');
+          this.emitEvent('igcSlideChanged', { detail: this.current });
+        } else {
+          this._pause();
+        }
+      },
+      asNumber(this.interval)
+    );
   }
 
   private async _animateSlides(
@@ -727,6 +731,20 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   //#region Public API
 
+  /* alternateName: focusComponent */
+  /** Sets focus on the carousel. */
+  public override focus(options?: FocusOptions): void {
+    super.focus(options);
+    deferFocus(this, options);
+  }
+
+  /* alternateName: blurComponent */
+  /** Removes focus from the carousel. */
+  public override blur(): void {
+    cancelDeferredFocus(this);
+    super.blur();
+  }
+
   /**
    * Resumes playing of the carousel slides.
    */
@@ -745,7 +763,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   }
 
   /**
-   * Switches to the next slide, runs any animations, and returns if the operation was successful.
+   * Switches to the next slide, runs any animations, and returns whether the operation
+   * was successful.
    */
   public async next(): Promise<boolean> {
     if (this.disableLoop && this._nextIndex === 0) {
@@ -757,7 +776,8 @@ export default class IgcCarouselComponent extends I18nMixin(
   }
 
   /**
-   * Switches to the previous slide, runs any animations, and returns if the operation was successful.
+   * Switches to the previous slide, runs any animations, and returns whether the operation
+   * was successful.
    */
   public async prev(): Promise<boolean> {
     if (this.disableLoop && this._previousIndex === this.total - 1) {
@@ -770,19 +790,25 @@ export default class IgcCarouselComponent extends I18nMixin(
 
   /* blazorSuppress */
   /**
-   * Switches to the passed-in slide, runs any animations, and returns if the operation was successful.
+   * Switches to the passed-in slide, runs any animations, and returns whether the operation
+   * was successful.
    */
   public async select(
     slide: IgcCarouselSlideComponent,
     animationDirection?: 'next' | 'prev'
   ): Promise<boolean>;
   /**
-   * Switches to slide by index, runs any animations, and returns if the operation was successful.
+   * Switches to slide by index, runs any animations, and returns whether the operation
+   * was successful.
    */
   public async select(
     index: number,
     animationDirection?: 'next' | 'prev'
   ): Promise<boolean>;
+  /**
+   * Switches to the passed-in slide or to the slide at the given index, runs any animations,
+   * and returns whether the operation was successful.
+   */
   public async select(
     slideOrIndex: IgcCarouselSlideComponent | number,
     animationDirection?: 'next' | 'prev'
@@ -798,16 +824,16 @@ export default class IgcCarouselComponent extends I18nMixin(
       index = this._slides.indexOf(slide);
     }
 
-    if (index === this.current || index === -1 || !slide) {
+    if (
+      index === this.current ||
+      index === -1 ||
+      !slide ||
+      !this._activeSlide
+    ) {
       return false;
     }
 
     const dir = animationDirection ?? (index > this.current ? 'next' : 'prev');
-
-    if (!this._activeSlide) {
-      this._activateSlide(slide);
-      return true;
-    }
 
     await this._animateSlides(slide, this._activeSlide, dir);
     return true;
@@ -846,25 +872,18 @@ export default class IgcCarouselComponent extends I18nMixin(
   }
 
   private _renderIndicators() {
-    return this._slides.map((slide, i) => {
-      const forward = slide.active ? 'visible' : 'hidden';
-      const backward = slide.active ? 'hidden' : 'visible';
-
-      return html`
+    return this._slides.map(
+      (slide, i) => html`
         <igc-carousel-indicator
           exportparts="indicator, active, inactive"
           .active=${slide.active}
           .index=${i}
         >
-          <div part="dot" style=${styleMap({ visibility: backward })}></div>
-          <div
-            part="dot active"
-            slot="active"
-            style=${styleMap({ visibility: forward })}
-          ></div>
+          <div part="dot"></div>
+          <div part="dot active" slot="active"></div>
         </igc-carousel-indicator>
-      `;
-    });
+      `
+    );
   }
 
   private _renderIndicatorContainer() {

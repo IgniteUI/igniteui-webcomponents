@@ -1,13 +1,13 @@
 import {
   createDatePart,
   type DatePart,
-  DatePartType,
   type IDatePart,
-  type SpinOptions,
 } from '../date-time-input/date-part.js';
 import {
   DateFormatMaskParser,
   DateTimeMaskParser,
+  type SpinRequest,
+  type SpunText,
 } from '../date-time-input/datetime-mask-parser.js';
 import {
   escapeMaskFlags,
@@ -26,7 +26,7 @@ export interface DateRangePart {
 }
 
 /**
- * Position of a date part within the date range
+ * The end of the range that a date part belongs to.
  * @hidden
  */
 export enum DateRangePosition {
@@ -35,7 +35,6 @@ export enum DateRangePosition {
 }
 
 /**
- * Extended date part with range position information
  * @hidden
  */
 export interface IDateRangePart extends IDatePart {
@@ -76,21 +75,28 @@ function offsetParts(
   );
 }
 
-/**
- * A mask parser for date range inputs. A single date format (e.g. 'MM/dd/yyyy') creates
- * two internal DateTimeMaskParser instances, one for each end of the range.
- */
-export class DateRangeMaskParser extends DateFormatMaskParser<IDateRangePart> {
-  private _startParser: DateTimeMaskParser;
-  private _endParser: DateTimeMaskParser;
+/** A date range mask: one date format on each side of the separator. */
+export class DateRangeMaskParser extends DateFormatMaskParser<
+  IDateRangePart,
+  DateRangeValue,
+  DateRangePart
+> {
+  /** One parser per end: each end fits its year runs to its own year. */
+  private readonly _ends: Record<DateRangePosition, DateTimeMaskParser>;
 
   private _separator: string;
 
-  private _separatorStart!: number;
+  /** The fitted range format of the last parse. */
+  private _fittedFormat!: string;
 
-  private _separatorEnd!: number;
+  private get _separatorStart(): number {
+    return this._ends.start.fittedFormat.length;
+  }
 
-  /** The separator between start and end dates. */
+  private get _separatorEnd(): number {
+    return this._separatorStart + this._separator.length;
+  }
+
   public get separator(): string {
     return this._separator;
   }
@@ -98,67 +104,77 @@ export class DateRangeMaskParser extends DateFormatMaskParser<IDateRangePart> {
   constructor(options?: DateRangeMaskOptions) {
     const separator = options?.separator || DEFAULT_SEPARATOR;
     const promptCharacter = options?.promptCharacter;
-    const startParser = new DateTimeMaskParser({
-      format: options?.format,
-      promptCharacter,
-    });
-    const format = startParser.mask;
+    const createEnd = () =>
+      new DateTimeMaskParser({ format: options?.format, promptCharacter });
+    const ends = { start: createEnd(), end: createEnd() };
+    const format = ends.start.mask;
 
     super({ format: `${format}${separator}${format}`, promptCharacter });
 
-    this._startParser = startParser;
-    this._endParser = new DateTimeMaskParser({ format, promptCharacter });
+    this._ends = ends;
     this._separator = separator;
-    this._setSeparatorBounds();
-
-    // Parse again. The base constructor ran before the separator was set.
-    this._parseMaskLiterals();
+    this._parseFittedFormat();
   }
 
-  private _setSeparatorBounds(): void {
-    this._separatorStart = this._startParser.mask.length;
-    this._separatorEnd = this._separatorStart + this._separator.length;
+  /** The fitted formats of the ends around the separator. */
+  private get _endsFormat(): string {
+    const { start, end } = this._ends;
+    return `${start.fittedFormat}${this._separator}${end.fittedFormat}`;
+  }
+
+  /** Parses again when the year width of an end changed. */
+  private _parseFittedFormat(): void {
+    const format = this._endsFormat;
+
+    if (format !== this._fittedFormat) {
+      this._fittedFormat = format;
+      this._parseMaskLiterals();
+    }
+  }
+
+  private _endTexts(masked: string): Record<DateRangePosition, string> {
+    return {
+      start: masked.substring(0, this._separatorStart),
+      end: masked.substring(this._separatorEnd),
+    };
   }
 
   /**
-   * Converts each date as a single date format and escapes the separator letters.
-   * Returns an empty pattern while the base constructor runs.
+   * Converts the fitted format of each end and escapes the separator. The ends hold
+   * the year widths, so the range format is not read. Empty while the base
+   * constructor runs.
    */
-  protected override _toMaskFormat(format: string): string {
+  protected override _toMaskFormat(): string {
     if (this._separator === undefined) {
       return '';
     }
 
+    const { start, end } = this._ends;
+
     return (
-      super._toMaskFormat(format.slice(0, this._separatorStart)) +
+      super._toMaskFormat(start.fittedFormat) +
       escapeMaskFlags(this._separator) +
-      super._toMaskFormat(format.slice(this._separatorEnd))
+      super._toMaskFormat(end.fittedFormat)
     );
   }
 
   protected override _buildParts(): IDateRangePart[] {
+    const { start, end } = this._ends;
+
     return [
-      ...offsetParts(this._startParser.parts, 0, DateRangePosition.Start),
-      ...offsetParts(
-        this._endParser.parts,
-        this._separatorEnd,
-        DateRangePosition.End
-      ),
+      ...offsetParts(start.parts, 0, DateRangePosition.Start),
+      ...offsetParts(end.parts, this._separatorEnd, DateRangePosition.End),
     ];
   }
 
-  /**
-   * Sets a new date format and updates both parsers.
-   *
-   * @remarks
-   * Takes the format of a *single* date; the getter returns the combined range format.
-   */
+  /** Takes the format of one date; the getter returns the range format. */
   public override set mask(value: string) {
-    this._startParser.mask = value;
-    this._endParser.mask = value;
-    this._setSeparatorBounds();
+    for (const end of Object.values(this._ends)) {
+      end.mask = value;
+    }
 
-    const format = this._startParser.mask;
+    const format = this._ends.start.mask;
+    this._fittedFormat = this._endsFormat;
     super.mask = `${format}${this._separator}${format}`;
   }
 
@@ -166,18 +182,13 @@ export class DateRangeMaskParser extends DateFormatMaskParser<IDateRangePart> {
     return super.mask;
   }
 
-  /**
-   * Sets the prompt character and updates both parsers.
-   *
-   * @remarks
-   * All three parsers must agree on the prompt. It is read back through `super`, because
-   * the base setter normalizes the value.
-   */
+  /** The date parsers read the prompt back through `super`, which normalizes it. */
   public override set prompt(value: string) {
     super.prompt = value;
 
-    this._startParser.prompt = this.prompt;
-    this._endParser.prompt = this.prompt;
+    for (const end of Object.values(this._ends)) {
+      end.prompt = this.prompt;
+    }
   }
 
   public override get prompt(): string {
@@ -186,88 +197,143 @@ export class DateRangeMaskParser extends DateFormatMaskParser<IDateRangePart> {
 
   //#region Date Range Parsing
 
-  /** Parses a masked string into a DateRangeValue. Returns null if parsing fails. */
+  /** Parses each end leniently. Gives `null` only for an empty mask. */
   public parseDateRange(masked: string): DateRangeValue | null {
     if (!masked || masked === this.emptyMask) {
       return null;
     }
 
-    const start = this._startParser.parseDate(
-      masked.substring(0, this._separatorStart)
-    );
-    const end = this._endParser.parseDate(masked.substring(this._separatorEnd));
+    const text = this._endTexts(masked);
 
-    return { start, end };
+    return {
+      start: this._ends.start.parseDate(text.start),
+      end: this._ends.end.parseDate(text.end),
+    };
+  }
+
+  /**
+   * A strict parse needs both ends complete. When neither end is a valid date, the
+   * result is `null`.
+   */
+  public override parseValue(
+    masked: string,
+    strict: boolean
+  ): DateRangeValue | null {
+    if (strict && !this.isComplete(masked)) {
+      return null;
+    }
+
+    const parsed = this.parseDateRange(masked);
+    return parsed?.start || parsed?.end ? parsed : null;
+  }
+
+  /** Parses each end alone, so an incomplete end keeps the end of `previous`. */
+  public override parseEdit(
+    masked: string,
+    previous: DateRangeValue | null
+  ): DateRangeValue | null {
+    const text = this._endTexts(masked);
+    const start = this._ends.start.parseEdit(
+      text.start,
+      previous?.start ?? null
+    );
+    const end = this._ends.end.parseEdit(text.end, previous?.end ?? null);
+
+    return start || end ? { start, end } : null;
   }
 
   //#endregion
 
   //#region Date Range Formatting
 
-  /**
-   * Formats a DateRangeValue into a masked string using the two internal parsers.
-   */
-  public formatDateRange(range: DateRangeValue | null): string {
-    const start = this._startParser.formatDate(range?.start ?? null);
-    const end = this._endParser.formatDate(range?.end ?? null);
+  /** Fits the year runs of each end to its date first, so the parts match the text. */
+  public override formatValue(range: DateRangeValue | null): string {
+    const { start, end } = this._ends;
+    const text =
+      start.formatValue(range?.start ?? null) +
+      this._separator +
+      end.formatValue(range?.end ?? null);
 
-    return start + this._separator + end;
+    this._parseFittedFormat();
+    return text;
+  }
+
+  /** Splits the text at the first separator after the start format and fits each end. */
+  public override fitToText(masked: string): void {
+    const { start, end } = this._ends;
+    const at = masked.indexOf(this._separator, start.mask.length);
+
+    if (at >= 0) {
+      start.fitToText(masked.slice(0, at));
+      end.fitToText(masked.slice(at + this._separator.length));
+      this._parseFittedFormat();
+    }
   }
 
   //#endregion
 
-  //#region Part Queries
+  //#region Part editing
 
-  /**
-   * Gets a specific part type for a position.
-   */
-  public getPartByTypeAndPosition(
-    type: DatePartType,
-    position: DateRangePosition
-  ): IDateRangePart | undefined {
-    return this.parts.find((p) => p.type === type && p.position === position);
+  public override partAt(position: number): DateRangePart | undefined {
+    const part = this.getPartForCursor(position);
+
+    return part
+      ? { part: part.type as DatePart, position: part.position }
+      : undefined;
   }
 
-  /**
-   * Gets the first non-literal date part for a position.
-   */
-  public getFirstDatePartForPosition(
-    position: DateRangePosition
-  ): IDateRangePart | undefined {
-    return this.parts.find(
-      (p) => p.position === position && p.type !== DatePartType.Literal
-    );
+  public override defaultPart(): DateRangePart | undefined {
+    const part = this._ends.start.defaultPart();
+    return part ? { part, position: DateRangePosition.Start } : undefined;
   }
 
-  //#endregion
-
-  //#region Spinning Support
-
-  /** Spins a date part within the range, for stepUp/stepDown. */
-  public spinDateRangePart(
-    part: IDateRangePart,
-    delta: number,
-    currentValue: DateRangeValue | null,
-    spinLoop: boolean,
-    amPmValue?: string
+  /** An empty range takes the seed at both ends. */
+  public override spin(
+    value: DateRangeValue | null,
+    { part, position }: DateRangePart,
+    request: SpinRequest
   ): DateRangeValue {
-    const value = currentValue || { start: null, end: null };
-    const isStart = part.position === DateRangePosition.Start;
+    if (!value?.start && !value?.end) {
+      return this.seeded(request.seed);
+    }
 
-    // Spin a copy of the targeted date, defaulting to today when the range has no value.
-    const originalDate = (isStart ? value.start : value.end) ?? new Date();
-    const date = new Date(originalDate.getTime());
-
-    const spinOptions: SpinOptions = {
-      date,
-      spinLoop,
-      originalDate,
-      amPmValue,
+    return {
+      ...value,
+      [position]: this._ends[position].spin(value[position], part, request),
     };
+  }
 
-    part.spin(delta, spinOptions);
+  /** Keeps the text of the other end. A blank mask takes the seed at both ends. */
+  public override spinText(
+    masked: string,
+    { part, position }: DateRangePart,
+    request: SpinRequest
+  ): SpunText<DateRangeValue> {
+    if (this.isBlank(masked)) {
+      const value = this.seeded(request.seed);
+      return { masked: this.formatValue(value), value };
+    }
 
-    return isStart ? { ...value, start: date } : { ...value, end: date };
+    const text = this._endTexts(masked);
+    const spun = this._ends[position].spinText(text[position], part, request);
+    text[position] = spun.masked;
+    this._parseFittedFormat();
+
+    return {
+      masked: text.start + this._separator + text.end,
+      value: {
+        start: this._ends.start.parseValue(text.start, true),
+        end: this._ends.end.parseValue(text.end, true),
+        [position]: spun.value,
+      },
+    };
+  }
+
+  public override seeded(seed: Date): DateRangeValue {
+    return {
+      start: this._ends.start.seeded(seed),
+      end: this._ends.end.seeded(seed),
+    };
   }
 
   //#endregion

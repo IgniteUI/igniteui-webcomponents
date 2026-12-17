@@ -11,7 +11,7 @@ $theme: $material;
 }
 
 :host,
-[part='base'] {
+[part~='base'] {
     gap: rem(4px);
 }
 
@@ -45,7 +45,7 @@ $theme: $material;
     }
 
     [part~='value-label'] {
-        color: var-get($theme, 'disabled-label-color');
+        color: var-get($theme, 'disabled-value-label');
     }
 
     [part~='symbols'] {

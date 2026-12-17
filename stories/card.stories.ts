@@ -14,12 +14,7 @@ import {
   defineComponents,
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
-import {
-  disableStoryControls,
-  renderInto,
-  storyStyles,
-  wholeDollars,
-} from './story.js';
+import { renderInto, storyStyles, wholeDollars } from './story.js';
 
 defineComponents(
   IgcAvatarComponent,
@@ -46,42 +41,14 @@ registerMaterialIcons(
   'share'
 );
 
-// region default
 const metadata: Meta<IgcCardComponent> = {
   title: 'Card',
   component: 'igc-card',
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A container component that wraps different elements related to a single subject.\nThe card component provides a flexible container for organizing content such as headers,\nmedia, text content, and actions.',
-      },
-    },
-  },
-  argTypes: {
-    elevated: {
-      type: 'boolean',
-      description:
-        'Sets the card to have an elevated appearance with shadow.\nWhen false, the card uses an outlined style with a border.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-  },
-  args: { elevated: false },
 };
 
 export default metadata;
 
-interface IgcCardArgs {
-  /**
-   * Sets the card to have an elevated appearance with shadow.
-   * When false, the card uses an outlined style with a border.
-   */
-  elevated: boolean;
-}
-type Story = StoryObj<IgcCardArgs>;
-
-// endregion
+type Story = StoryObj<IgcCardComponent>;
 
 const images = 'https://www.infragistics.com/angular-demos-lob/assets/images';
 const people = 'https://www.infragistics.com/angular-demos/assets/images';
@@ -127,6 +94,10 @@ const styles = html`
 
 export const Default: Story = {
   parameters: {
+    controls: {
+      disable: false,
+      include: ['elevated'] satisfies (keyof IgcCardComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -240,7 +211,6 @@ const tours = [
 ];
 
 export const Tours: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -369,7 +339,7 @@ export const Tours: Story = {
           inset-inline-end: 0.5rem;
           z-index: 2;
           border-radius: 50%;
-          background: var(--ig-surface-500);
+          background: var(--ig-surface-base);
         }
       </style>
       <section class="cd-stack" aria-label="Tours" ${mount}></section>
@@ -416,7 +386,6 @@ const plans = [
 ];
 
 export const Pricing: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -482,10 +451,8 @@ export const Pricing: Story = {
       `
     );
 
-    const setPeriod = ({ currentTarget }: Event) => {
-      yearly =
-        (currentTarget as IgcButtonGroupComponent).selectedItems[0] ===
-        'yearly';
+    const setPeriod = ({ detail }: CustomEvent<string[]>) => {
+      yearly = detail[0] === 'yearly';
       update();
     };
 
@@ -522,12 +489,10 @@ export const Pricing: Story = {
           <igc-button-group
             selection="single-required"
             aria-label="Billing period"
-            @igcSelect=${setPeriod}
+            @igcChange=${setPeriod}
           >
-            <igc-toggle-button value="monthly" selected
-              >Monthly</igc-toggle-button
-            >
-            <igc-toggle-button value="yearly">Yearly</igc-toggle-button>
+            <igc-button value="monthly" selected>Monthly</igc-button>
+            <igc-button value="yearly">Yearly</igc-button>
           </igc-button-group>
           <p class="muted">Pay yearly and get two months for free.</p>
         </div>
@@ -579,7 +544,6 @@ const statusTone: Record<string, string> = {
 };
 
 export const Directory: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -702,7 +666,6 @@ export const Directory: Story = {
 };
 
 export const Post: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {

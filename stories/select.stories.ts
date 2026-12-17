@@ -12,11 +12,11 @@ import {
 } from 'igniteui-webcomponents';
 import { registerMaterialIcons } from './story-icons.js';
 import {
-  disableStoryControls,
   formSubmitHandler,
   renderInto,
   scrollingPanel,
   storyStyles,
+  orDefault,
 } from './story.js';
 
 defineComponents(
@@ -28,226 +28,14 @@ defineComponents(
 );
 registerMaterialIcons('language', 'person');
 
-// region default
 const metadata: Meta<IgcSelectComponent> = {
   title: 'Select',
   component: 'igc-select',
-  parameters: {
-    docs: {
-      description: {
-        component: 'Represents a control that provides a menu of options.',
-      },
-    },
-    actions: {
-      handles: [
-        'igcChange',
-        'igcOpening',
-        'igcOpened',
-        'igcClosing',
-        'igcClosed',
-      ],
-    },
-  },
-  argTypes: {
-    value: {
-      type: 'string',
-      description: 'The value of the control.',
-      control: 'text',
-    },
-    outlined: {
-      type: 'boolean',
-      description: 'Whether the control has an outlined appearance.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    autofocus: {
-      type: 'boolean',
-      description: 'Whether the control should receive focus automatically.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    distance: {
-      type: 'number',
-      description: 'The distance of the select dropdown from its input.',
-      control: 'number',
-      table: { defaultValue: { summary: '0' } },
-    },
-    label: {
-      type: 'string',
-      description: 'The label of the control.',
-      control: 'text',
-    },
-    placeholder: {
-      type: 'string',
-      description: 'The placeholder text of the control.',
-      control: 'text',
-    },
-    placement: {
-      type: {
-        name: 'enum',
-        value: [
-          'bottom',
-          'top',
-          'top-start',
-          'top-end',
-          'bottom-start',
-          'bottom-end',
-          'left',
-          'right',
-          'right-start',
-          'right-end',
-          'left-start',
-          'left-end',
-        ],
-      },
-      description:
-        'The preferred placement of the select dropdown around its input.',
-      options: [
-        'bottom',
-        'top',
-        'top-start',
-        'top-end',
-        'bottom-start',
-        'bottom-end',
-        'left',
-        'right',
-        'right-start',
-        'right-end',
-        'left-start',
-        'left-end',
-      ],
-      control: { type: 'select' },
-      table: { defaultValue: { summary: 'bottom-start' } },
-    },
-    required: {
-      type: 'boolean',
-      description:
-        'When set, makes the component a required field for validation.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    name: {
-      type: 'string',
-      description: 'The name of the control, submitted with the form data.',
-      control: 'text',
-    },
-    disabled: {
-      type: 'boolean',
-      description: 'The disabled state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    invalid: {
-      type: 'boolean',
-      description: 'Sets the control into invalid state (visual state only).',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnSelect: {
-      type: 'boolean',
-      description:
-        'Keeps the dropdown of the component open after the user selects an item.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    keepOpenOnOutsideClick: {
-      type: 'boolean',
-      description:
-        'Keeps the dropdown of the component open when the user clicks outside of\nit.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    open: {
-      type: 'boolean',
-      description: 'Sets the open state of the component.',
-      control: 'boolean',
-      table: { defaultValue: { summary: 'false' } },
-    },
-    scrollStrategy: {
-      type: { name: 'enum', value: ['scroll', 'hide', 'close'] },
-      description:
-        'Sets the behavior of the component when the parent container scrolls.\n\nIf the value is `hide`, the component hides while the anchor is fully out\nof view. `hide` is the default value.\n\nIf the value is `scroll`, the component stays visible and anchored.\n\nIf the value is `close`, the component closes on each scroll.',
-      options: ['scroll', 'hide', 'close'],
-      control: { type: 'inline-radio' },
-      table: { defaultValue: { summary: 'hide' } },
-    },
-  },
-  args: {
-    outlined: false,
-    autofocus: false,
-    distance: 0,
-    placement: 'bottom-start',
-    required: false,
-    disabled: false,
-    invalid: false,
-    keepOpenOnSelect: false,
-    keepOpenOnOutsideClick: false,
-    open: false,
-    scrollStrategy: 'hide',
-  },
 };
 
 export default metadata;
 
-interface IgcSelectArgs {
-  /** The value of the control. */
-  value: string;
-  /** Whether the control has an outlined appearance. */
-  outlined: boolean;
-  /** Whether the control should receive focus automatically. */
-  autofocus: boolean;
-  /** The distance of the select dropdown from its input. */
-  distance: number;
-  /** The label of the control. */
-  label: string;
-  /** The placeholder text of the control. */
-  placeholder: string;
-  /** The preferred placement of the select dropdown around its input. */
-  placement:
-    | 'bottom'
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom-start'
-    | 'bottom-end'
-    | 'left'
-    | 'right'
-    | 'right-start'
-    | 'right-end'
-    | 'left-start'
-    | 'left-end';
-  /** When set, makes the component a required field for validation. */
-  required: boolean;
-  /** The name of the control, submitted with the form data. */
-  name: string;
-  /** The disabled state of the component. */
-  disabled: boolean;
-  /** Sets the control into invalid state (visual state only). */
-  invalid: boolean;
-  /** Keeps the dropdown of the component open after the user selects an item. */
-  keepOpenOnSelect: boolean;
-  /**
-   * Keeps the dropdown of the component open when the user clicks outside of
-   * it.
-   */
-  keepOpenOnOutsideClick: boolean;
-  /** Sets the open state of the component. */
-  open: boolean;
-  /**
-   * Sets the behavior of the component when the parent container scrolls.
-   *
-   * If the value is `hide`, the component hides while the anchor is fully out
-   * of view. `hide` is the default value.
-   *
-   * If the value is `scroll`, the component stays visible and anchored.
-   *
-   * If the value is `close`, the component closes on each scroll.
-   */
-  scrollStrategy: 'scroll' | 'hide' | 'close';
-}
-type Story = StoryObj<IgcSelectArgs>;
-
-// endregion
+type Story = StoryObj<IgcSelectComponent>;
 
 const styles = html`
   ${storyStyles}
@@ -287,6 +75,26 @@ export const Default: Story = {
     value: 'featured',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'value',
+        'outlined',
+        'autofocus',
+        'distance',
+        'label',
+        'placeholder',
+        'placement',
+        'required',
+        'name',
+        'disabled',
+        'invalid',
+        'keepOpenOnSelect',
+        'keepOpenOnOutsideClick',
+        'open',
+        'scrollStrategy',
+      ] satisfies (keyof IgcSelectComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -299,11 +107,11 @@ export const Default: Story = {
       style="max-width: 20rem"
       .value=${args.value}
       .label=${args.label}
-      .name=${args.name}
-      .placeholder=${args.placeholder}
-      .placement=${args.placement}
-      .scrollStrategy=${args.scrollStrategy}
-      .distance=${args.distance}
+      .name=${orDefault(args.name)}
+      .placeholder=${orDefault(args.placeholder)}
+      .placement=${orDefault(args.placement)}
+      .scrollStrategy=${orDefault(args.scrollStrategy)}
+      .distance=${orDefault(args.distance)}
       ?open=${args.open}
       ?keep-open-on-outside-click=${args.keepOpenOnOutsideClick}
       ?keep-open-on-select=${args.keepOpenOnSelect}
@@ -371,7 +179,6 @@ const subdivisions: Record<string, { label: string; names: string[] }> = {
 const defaultCountry = 'US';
 
 export const ShippingAddress: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -497,7 +304,6 @@ const agentName = (id?: string) =>
   agents.find((agent) => agent.id === id)?.name;
 
 export const AssignTicket: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -617,6 +423,109 @@ export const AssignTicket: Story = {
   },
 };
 
+const expenseCategories = [
+  'Travel',
+  'Meals',
+  'Lodging',
+  'Office supplies',
+  'Software',
+];
+
+export const ExpenseCategory: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The category of an expense. A category that is not in the list can be added from the `footer` slot of the select. The footer content is outside the list and keeps its own keys: the text field takes the typed text, Space and the arrow keys, so typing does not jump to an option, and the Add button takes Enter and Space. Tab moves from the select through the field and the Add button. The field and the button belong to a separate form through their `form` attribute, so Enter in the field adds the category and does not submit the expense. The new category is selected with `select()`, and `hide()` closes the list. The list closes with the focus in it, so the focus goes back to the select. Escape from the field also closes the list.',
+      },
+    },
+  },
+  render: () => {
+    const categories = [...expenseCategories];
+
+    const addCategory = (event: SubmitEvent) => {
+      event.preventDefault();
+
+      const form = event.target as HTMLFormElement;
+      const name = String(new FormData(form).get('name') ?? '').trim();
+
+      if (!name) {
+        return;
+      }
+
+      const existing = categories.find(
+        (category) => category.toLocaleLowerCase() === name.toLocaleLowerCase()
+      );
+
+      if (!existing) {
+        categories.push(name);
+        story.update();
+      }
+
+      form.reset();
+
+      const select =
+        story.host!.querySelector<IgcSelectComponent>('#se-category')!;
+      select.select(existing ?? name);
+      select.hide();
+    };
+
+    const story = renderInto(
+      () => html`
+        <form id="se-category-form" @submit=${addCategory}></form>
+        <form class="se-panel" @submit=${formSubmitHandler}>
+          <h3>New expense</h3>
+          <igc-input name="description" label="Description" required>
+          </igc-input>
+          <igc-input name="amount" label="Amount (USD)" required></igc-input>
+          <igc-select
+            id="se-category"
+            name="category"
+            label="Category"
+            required
+          >
+            ${categories.map(
+              (category) =>
+                html`<igc-select-item value=${category}
+                  >${category}</igc-select-item
+                >`
+            )}
+            <div slot="footer" class="se-new-category">
+              <igc-input
+                form="se-category-form"
+                name="name"
+                label="New category"
+              ></igc-input>
+              <igc-button type="submit" form="se-category-form">Add</igc-button>
+            </div>
+          </igc-select>
+          <div class="se-actions">
+            <igc-button type="submit">Save expense</igc-button>
+          </div>
+        </form>
+      `
+    );
+
+    return html`
+      ${styles}
+      <style>
+        .se-new-category {
+          display: flex;
+          align-items: flex-end;
+          gap: 0.5rem;
+          padding: 0.75rem 1rem;
+          border-block-start: 1px solid var(--ig-gray-300);
+        }
+
+        .se-new-category igc-input {
+          flex: 1;
+        }
+      </style>
+      <div ${story.mount}></div>
+    `;
+  },
+};
+
 const languages = [
   { code: 'en', name: 'English', greeting: 'Welcome back, Alex' },
   { code: 'de', name: 'Deutsch', greeting: 'Willkommen zurück, Alex' },
@@ -627,7 +536,6 @@ const languages = [
 ];
 
 export const LanguagePicker: Story = {
-  argTypes: disableStoryControls(metadata),
   parameters: {
     docs: {
       description: {
@@ -721,6 +629,15 @@ export const InScrollingPanel: Story = {
     scrollStrategy: 'close',
   },
   parameters: {
+    controls: {
+      disable: false,
+      include: [
+        'distance',
+        'label',
+        'placement',
+        'scrollStrategy',
+      ] satisfies (keyof IgcSelectComponent)[],
+    },
     docs: {
       description: {
         story:
@@ -736,8 +653,8 @@ export const InScrollingPanel: Story = {
       html`
         <igc-select
           .label=${label}
-          .placement=${placement}
-          .distance=${distance}
+          .placement=${orDefault(placement)}
+          .distance=${orDefault(distance)}
           .scrollStrategy=${scrollStrategy}
         >
           ${timeZones.map(

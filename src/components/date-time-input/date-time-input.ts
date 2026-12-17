@@ -1,27 +1,19 @@
 import { property } from 'lit/decorators.js';
 import { convertToDate, isValidDate } from '#internals/date/converters.js';
 import { registerComponent } from '#internals/definitions/register.js';
-import { formatDisplayDate } from '#internals/i18n/i18n-controller.js';
-import type { AbstractConstructor } from '#internals/mixins/constructor.js';
+import { formatDisplayDate } from '#internals/i18n/date-formats.js';
 import { EventEmitterMixin } from '#internals/mixins/event-emitter.js';
 import { FormValueDateTimeTransformers } from '#internals/mixins/forms/form-transformers.js';
 import { createFormValueState } from '#internals/mixins/forms/form-value.js';
 import { all } from '#themes/input/themes/themes.js';
 import { addThemingController } from '#theming/theming-controller.js';
 import { styles as componentBase } from '../../styles/common/component.css.js';
+import { styles as instant } from '../../styles/common/instant.css.js';
 import { styles } from '../input/themes/input.base.css.js';
 import { styles as shared } from '../input/themes/shared/input.common.css.js';
 import IgcValidationContainerComponent from '../validation-container/validation-container.js';
-import {
-  createDatePart,
-  DatePart,
-  type DatePartDeltas,
-  DatePartType,
-} from './date-part.js';
-import {
-  IgcDateTimeInputBaseComponent,
-  type PartDirection,
-} from './date-time-input.base.js';
+import type { DatePart } from './date-part.js';
+import { IgcDateTimeInputBaseComponent } from './date-time-input.base.js';
 import { DateTimeMaskParser } from './datetime-mask-parser.js';
 
 export interface IgcDateTimeInputComponentEventMap {
@@ -38,18 +30,17 @@ export interface IgcDateTimeInputComponentEventMap {
 /* blazorIndirectRender */
 /* blazorSupportsVisualChildren */
 /**
- * A date time input is an input field that lets you set and edit the date and time in a chosen input element
- * using customizable display and input formats.
+ * An input field to enter and edit a date and time value, with configurable input and display formats.
  *
  * @element igc-date-time-input
  *
  * @slot prefix - Renders content before the input.
- * @slot suffix - Renders content after input.
+ * @slot suffix - Renders content after the input.
  * @slot helper-text - Renders content below the input.
  * @slot value-missing - Renders content when the required validation fails.
  * @slot range-overflow - Renders content when the max validation fails.
  * @slot range-underflow - Renders content when the min validation fails.
- * @slot custom-error - Renders content when setCustomValidity(message) is set.
+ * @slot custom-error - Renders content when a custom message is set with `setCustomValidity()`.
  * @slot invalid - Renders content when the component is in invalid state (validity.valid = false).
  *
  * @fires igcInput - Emitted when the control input receives user input.
@@ -61,13 +52,25 @@ export interface IgcDateTimeInputComponentEventMap {
  * @csspart prefix - The prefix wrapper.
  * @csspart suffix - The suffix wrapper.
  * @csspart helper-text - The helper text wrapper.
+ * @csspart prefixed - Added to the container and the input when an element that is not hidden is in the prefix slot.
+ * @csspart suffixed - Added to the container and the input when an element that is not hidden is in the suffix slot.
+ * @csspart filled - Added to the container and the input unless the focused input shows only the empty mask.
+ * @csspart labelled - Added to the container in the material theme when the control has a label.
+ * @csspart start - The wrapper of the prefix in the material theme.
+ * @csspart notch - The wrapper of the label in the material theme.
+ * @csspart filler - The outline segment between the notch and the end in the material theme.
+ * @csspart end - The wrapper of the suffix in the material theme.
+ *
+ * @cssproperty --ig-helper-min-lines - The minimum number of lines below the control for the helper text and the validation messages: `1`, `2` or `3`. A message that shows then uses space that is already there, so the content below does not move. Set it on a container, such as a form, to apply it to all the controls in it. Default is `0`.
+ *
+ * @cssstate ig-invalid - Set while the control shows its invalid state, that is while `invalid` returns `true`.
  */
 export default class IgcDateTimeInputComponent extends EventEmitterMixin<
   IgcDateTimeInputComponentEventMap,
-  AbstractConstructor<IgcDateTimeInputBaseComponent<Date, DatePart>>
+  typeof IgcDateTimeInputBaseComponent<Date, DatePart>
 >(IgcDateTimeInputBaseComponent) {
   public static readonly tagName = 'igc-date-time-input';
-  public static styles = [componentBase, styles, shared];
+  public static override styles = [componentBase, instant, styles, shared];
 
   /* blazorSuppress */
   public static register(): void {
@@ -110,63 +113,23 @@ export default class IgcDateTimeInputComponent extends EventEmitterMixin<
     return this._formValue.value;
   }
 
-  //#endregion
+  /* blazorCSSuppress */
+  /**
+   * The default value of the control. A form reset restores the value to it.
+   * While the value is unchanged since the start or the last form reset, a
+   * new default also sets the value. The `value` attribute also sets it.
+   */
+  public override set defaultValue(value: Date | string | null | undefined) {
+    super.defaultValue = value;
+  }
 
-  //#region Navigation
-
-  /** The cursor position for part navigation. */
-  protected override _calculatePartNavigationPosition(
-    inputValue: string,
-    direction: PartDirection
-  ): number {
-    const cursorPos = this._maskSelection.start;
-    const dateParts = this._parser.parts;
-
-    if (direction === 'back') {
-      const part = dateParts.findLast(
-        (part) => part.type === DatePartType.Literal && part.end < cursorPos
-      );
-      return part?.end ?? 0;
-    }
-
-    const part = dateParts.find(
-      (part) => part.type === DatePartType.Literal && part.start > cursorPos
-    );
-    return part?.start ?? inputValue.length;
+  public override get defaultValue(): Date | null {
+    return this._formValue.defaultValue;
   }
 
   //#endregion
 
   //#region Internal API
-
-  /** The date part at the cursor, or undefined outside any date part. */
-  protected override _getDatePartAtCursor(): DatePart | undefined {
-    return this._parser.getPartForCursor(this._inputSelection.start)?.type as
-      | DatePart
-      | undefined;
-  }
-
-  /** The part to target when the input is not focused: Date, then Hours, then the first part. */
-  protected override _getDefaultDatePart(): DatePart | undefined {
-    return (this._parser.getPartByType(DatePartType.Date)?.type ??
-      this._parser.getPartByType(DatePartType.Hours)?.type ??
-      this._parser.getFirstPart()?.type) as DatePart | undefined;
-  }
-
-  protected override _parseMask(strict: boolean): Date | null {
-    if (
-      strict ? !this._isMaskComplete() : this._parser.isBlank(this._maskedValue)
-    ) {
-      return null;
-    }
-
-    const parsed = this._parser.parseDate(this._maskedValue);
-    return isValidDate(parsed) ? parsed : null;
-  }
-
-  protected override _formatValue(value: Date | null): string {
-    return this._parser.formatDate(value);
-  }
 
   /** The formatted value shown when the input is not focused. */
   protected override _buildDisplayValue(): string {
@@ -175,9 +138,8 @@ export default class IgcDateTimeInputComponent extends EventEmitterMixin<
       : '';
   }
 
-  protected override _setCurrentDateTime(): void {
-    this._setDraftValue(new Date());
-    this._emitInputEvent();
+  protected override _typedDate(): Date | null {
+    return this._uncommittedValue;
   }
 
   /** The `igcInput` detail is the parsed value as an ISO string (the legacy contract). */
@@ -187,58 +149,24 @@ export default class IgcDateTimeInputComponent extends EventEmitterMixin<
     });
   }
 
-  protected override _calculateSpunValue(
-    datePart: DatePart,
-    delta: number | undefined,
-    sign: 1 | -1
-  ): Date {
-    const effectiveDelta =
-      delta || this._datePartDeltas[datePart as keyof DatePartDeltas] || 1;
-
-    return this._spinDatePart(datePart, sign * Math.abs(effectiveDelta));
-  }
-
-  protected _spinDatePart(datePart: DatePart, delta: number): Date {
-    const current = this._uncommittedValue;
-
-    if (!isValidDate(current)) {
-      return new Date();
-    }
-
-    const newDate = new Date(current.getTime());
-    const partType = datePart as unknown as DatePartType;
-
-    let part = this._parser.getPartByType(partType);
-    if (!part) {
-      // An explicit spin, e.g. stepDown(DatePart.Minutes), can target a part not in the format.
-      part = createDatePart(partType, { start: 0, end: 0, format: '' });
-    }
-
-    const amPmValue =
-      datePart === DatePart.AmPm
-        ? this._readAmPmFromMask(this._parser.getPartByType(DatePartType.AmPm))
-        : undefined;
-
-    part.spin(delta, {
-      date: newDate,
-      spinLoop: this.spinLoop,
-      amPmValue,
-      originalDate: current,
-    });
-
-    return newDate;
-  }
-
   //#endregion
 
   //#region Public API
 
-  /** Increments a date/time portion. */
+  /**
+   * Increments a date or time part by `delta`, or by its `spinDelta` value.
+   * Without `datePart`, it changes the part at the cursor or a default part.
+   * The `value` updates at once.
+   */
   public override stepUp(datePart?: DatePart, delta?: number): void {
     super.stepUp(datePart, delta);
   }
 
-  /** Decrements a date/time portion. */
+  /**
+   * Decrements a date or time part by `delta`, or by its `spinDelta` value.
+   * Without `datePart`, it changes the part at the cursor or a default part.
+   * The `value` updates at once.
+   */
   public override stepDown(datePart?: DatePart, delta?: number): void {
     super.stepDown(datePart, delta);
   }
