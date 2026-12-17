@@ -1674,7 +1674,7 @@ describe('Masked input', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const testParameters: ValidationContainerTestsParams<IgcMaskInputComponent>[] =
         [
           { slots: ['valueMissing'], props: { required: true } },

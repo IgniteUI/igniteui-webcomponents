@@ -461,7 +461,7 @@ describe('Combo', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const testParameters: ValidationContainerTestsParams<IgcComboComponent>[] =
         [
           { slots: ['valueMissing'], props: { required: true } },

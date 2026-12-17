@@ -114,7 +114,8 @@
       "rules": {
         "no-restricted-globals": "off",
         "no-restricted-properties": "off",
-        "spec-assertions/assertion": "error"
+        "spec-assertions/assertion": "error",
+        "spec-assertions/empty-title": "error"
       }
     }
   ]

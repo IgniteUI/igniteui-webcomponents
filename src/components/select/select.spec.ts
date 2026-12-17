@@ -2111,7 +2111,7 @@ describe('Select', () => {
         `);
       });
 
-      it('', async () => {
+      it('selects an item when a click lands on its content', async () => {
         await openSelect();
 
         const inner = document.getElementById('click-target')!;
@@ -2290,7 +2290,7 @@ describe('Select', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const testParameters: ValidationContainerTestsParams<IgcSelectComponent>[] =
         [
           { slots: ['valueMissing'], props: { required: true } },

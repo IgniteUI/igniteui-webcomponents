@@ -751,7 +751,7 @@ describe('Textarea component', () => {
   });
 
   describe('Validation message slots', () => {
-    it('', async () => {
+    it('shows the slotted message of each failed constraint', async () => {
       const testParameters: ValidationContainerTestsParams<IgcTextareaComponent>[] =
         [
           { slots: ['valueMissing'], props: { required: true } },
