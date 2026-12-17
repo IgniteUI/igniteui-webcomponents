@@ -301,6 +301,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - `stepUp()`, `stepDown()` and `setRangeText()` no longer clear the value when you call them before the first render.
 - #### List
   - The `hidden` attribute hides a list item and a list header. Before, they still rendered.
+  - `--ig-avatar-icon-color` sets the icon color of an avatar in the `start` slot of an item, in every state of the item. Before, the item color won, so a themed avatar could get the new background with the old icon color. [#2723](https://github.com/IgniteUI/igniteui-webcomponents/issues/2723)
 - #### Mask input
   - The submitted value is `value`. A change of `valueMode`, `mask` or `prompt` updates it and the validity at once, also when the `value` attribute comes before `value-mode` or `mask`. Before, the form kept the old text, `badInput` could stay set for a valid value, and the attribute order could submit the raw text in `withFormatting` mode.
   - A formatted value that you empty submits nothing. Before, the form submitted the empty mask, such as `__-__`.

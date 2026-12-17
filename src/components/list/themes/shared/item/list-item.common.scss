@@ -27,8 +27,9 @@ $theme: $material;
 [part~='start'] {
     color: var-get($theme, 'item-thumbnail-color');
 
+    // The avatar token, set on the avatar or an ancestor, wins over the item color.
     ::slotted(igc-avatar) {
-        --icon-color: #{var-get($theme, 'item-thumbnail-color')};
+        --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color')});
     }
 }
 
@@ -53,7 +54,7 @@ $theme: $material;
         color: var-get($theme, 'item-thumbnail-color-hover');
 
         ::slotted(igc-avatar) {
-            --icon-color: #{var-get($theme, 'item-thumbnail-color-hover')};
+            --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color-hover')});
         }
     }
 
@@ -78,7 +79,7 @@ $theme: $material;
         color: var-get($theme, 'item-thumbnail-color-active');
 
         ::slotted(igc-avatar) {
-            --icon-color: #{var-get($theme, 'item-thumbnail-color-active')};
+            --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color-active')});
         }
     }
 
@@ -103,7 +104,7 @@ $theme: $material;
         color: var-get($theme, 'item-thumbnail-color-selected');
 
         ::slotted(igc-avatar) {
-            --icon-color: #{var-get($theme, 'item-thumbnail-color-selected')};
+            --icon-color: var(--ig-avatar-icon-color, #{var-get($theme, 'item-thumbnail-color-selected')});
         }
     }
 
