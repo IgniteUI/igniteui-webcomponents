@@ -15,6 +15,7 @@
       - [Selection modes](#selection-modes)
       - [Resolving the initial selection](#resolving-the-initial-selection)
       - [Selection reconciliation](#selection-reconciliation)
+      - [Pending value](#pending-value)
       - [Form integration](#form-integration)
       - [Change events](#change-events)
       - [Disabled state](#disabled-state)
@@ -48,6 +49,7 @@
     - [Form data](#form-data)
     - [Reset](#reset)
     - [Value](#value)
+    - [Pending value](#pending-value-1)
     - [Change event](#change-event)
     - [Labels](#labels)
     - [Disabled styles](#disabled-styles)
@@ -92,6 +94,7 @@
 |      16 | 2026-12-15 | In the multiple mode, a `tabindex` that the app sets on a button applies |
 |      17 | 2026-12-15 | A change of `disabled` on a member during a selection by the user joins its animation; a join or a leave of the group shows at once; scenarios 60-62 |
 |      18 | 2026-12-17 | After a hydration, the group keeps its selection, value and tab stop |
+|      19 | 2026-12-17 | A value that no button has stays pending and selects a button that is added later with it; the default of the first render keeps it; a write from code makes the group dirty, also one that keeps the value; scenarios 46-54, later scenarios renumbered |
 
 ## Overview
 
@@ -120,7 +123,8 @@ the look of the group. The deprecated `igc-toggle-button` is a member too, until
 - **One change event**, `igcChange`, for each user change.
 - **Keyboard navigation** with a roving tab index that follows the selection.
 - **A group-wide disabled state** that leaves the own state of each button intact.
-- **Runtime changes**: buttons added, removed or moved are reconciled into the selection and the tab order.
+- **Runtime changes**: buttons added, removed or moved are reconciled into the selection and the tab order, and a
+  value that waits for its button selects the button when it is added.
 - **`igc-button` members** with the look of the group, which ignore the variant and the form action of the button.
 
 ### Acceptance criteria
@@ -129,6 +133,8 @@ the look of the group. The deprecated `igc-toggle-button` is a member too, until
 - It must lay its buttons out horizontally and vertically.
 - The selection must be settable from code without emitting events, and from the UI with events.
 - A `selected` attribute on a button must take priority over `value` on the first render.
+- A value that no button has must select a button with that value that is added later, until a user change or a
+  change of the selection mode.
 - The group must send its value under its name and restore the value of the first render on a form reset.
 - In the single modes only the last selected button must survive the first render.
 - In single-required mode the selected button must not be deselectable through the UI.
@@ -210,6 +216,26 @@ Buttons added at runtime are folded into the selection and the tab order. The se
 buttons that have no `value` and between buttons sharing the same one, buttons with an empty value still appear in
 `value`, and a button that is not a direct child of the group is ignored.
 
+#### Pending value
+
+A value that no button has stays pending, as in the radio group. When a button with a pending value is added, the
+group selects it as a change from code: there are no events, and the button shows at once. Thus a group can render
+before its buttons load.
+
+```js
+group.value = ['md'];
+group.append(small, medium, large); // The button with the value "md" becomes selected.
+```
+
+In the multiple mode, `['a', 'c']` with only `a` in the group selects `a`, and `c` waits. A single selection mode
+needs one match: the first added button in document order with one of the values takes it, and then nothing waits.
+Each value applies once, so a later button with the same value stays unselected.
+
+While a value waits, `value`, `selectedItems` and the form report only the selected buttons. A new write replaces
+the pending values. A user change, also a click on a button without a value, and a change of `selection` drop them.
+In a single selection mode, a button selected from code, or an added button with `selected`, is a newer selection,
+so it drops them too. A write that waits is a write from code, so a new default does not replace it.
+
 #### Form integration
 
 The group is a form-associated custom element. Under its `name`, the form gets one entry for each selected value, as
@@ -225,10 +251,12 @@ attribute is a JSON array.
 </form>
 ```
 
-A form reset restores the value of the first render, also when a `selected` button set it. A `defaultValue` write or
-a change of the `value` attribute after the first render sets a new default, and while the value is unchanged since
-the start or the last reset, it also sets the value. A `<label for>` names the group, and a click on the label focuses
-the tab stop without a change of the selection. `setCustomValidity()` makes the group invalid.
+A form reset restores the value of the first render, also when a `selected` button set it, and also the values
+that wait for their buttons. A reset before those buttons are added makes the values pending again. A
+`defaultValue` write or a change of the `value` attribute after the first render sets a new default, and while the
+value is unchanged since the start or the last reset, it also sets the value. A write of `value` from code ends that
+state, also when it keeps the value. A `<label for>` names the group, and a click on the label focuses the tab stop
+without a change of the selection. `setCustomValidity()` makes the group invalid.
 
 #### Change events
 
@@ -305,7 +333,7 @@ system highlight color, because forced colors remove the background and shadow f
 | `alignment`     | `alignment`     | yes       | `"horizontal" \| "vertical"`                         | `horizontal` | The orientation of the buttons.                   |
 | `disabled`      | `disabled`      | yes       | `boolean`                                            | `false`      | Whether the control is disabled. A disabled control is not validated, and the form does not submit its value. |
 | `name`          | `name`          | yes       | `string`                                             | Not set      | The name of the control, submitted with the form data. |
-| `value`         | `value`         | no        | `string[]`                                           | `[]`         | The values of the selected buttons. A button without a value is not in the list. The form gets one entry for each value under the name of the group. When set, selects the buttons with these values. A single selection mode selects only the first matching button. |
+| `value`         | `value`         | no        | `string[]`                                           | `[]`         | The values of the selected buttons. A button without a value is not in the list. The form gets one entry for each value under the name of the group. When set, selects the buttons with these values. A single selection mode selects only the first matching button. A value that no button has selects a button with that value that is added later, until a user change or a change of the selection mode. |
 | `defaultValue`  | None            | no        | `string[]`                                           | `[]`         | The default value of the group, which a form reset restores. Until set, it is the value of the first render. While the value is unchanged since the start or the last form reset, a new default also sets the value. The `value` attribute also sets it. |
 | `selectedItems` | `selected-items` | no       | `string[]`                                           | `[]`         | Deprecated since 7.6.0. Use the `value` property instead. The values of the selected buttons, as `value`. When both are set before the first render, `value` takes priority. |
 | `invalid`       | `invalid`       | no        | `boolean`                                            | `false`      | Whether the control shows the invalid state. It changes only the visual state, not the validity. |
@@ -505,68 +533,89 @@ Generated by `runValueStateMotionTests` in the Material theme.
 45. `value` wins over `selected-items` in either attribute order, `selectedItems` mirrors `value` in both directions,
     and a value set before the first render selects its button.
 
+### Pending value
+
+46. A value set after the first render, through `value` or `selectedItems`, selects a button that is added later
+    with that value, also an `igc-button`. Until then, `value` and the form data are empty.
+47. A pending value applies with no events and no transitions, and it selects a disabled button.
+48. In the multiple mode, the values that no button took wait. Each button with such a value that is added in one
+    slot change is selected, and a later button with the same value is not.
+49. In a single selection mode, the first added button with one of the values is selected, and nothing waits after
+    that.
+50. A user change, also a click on a button without a value or the arrow keys, a change of `selection` and a form
+    reset drop the pending values of a write. A new write replaces them.
+51. A write that waits is a write from code, so a new default replaces it neither before nor after its button
+    arrives.
+52. In a single selection mode, a button selected from code, and an added button with `selected`, also one before the
+    match, win over a pending value. The value does not apply again when that button leaves. A selected button that
+    wins the first render leaves nothing pending.
+53. A button of the group that gets a pending value through its own `value` stays unselected, and a removed button
+    does not make its value pending.
+54. A value of the first render that waits for its buttons is the default. A form reset restores it, also before its
+    buttons are added, and the group stays pristine when the value applies.
+
 ### Change event
 
-46. `igcChange` comes once for each user change, after the change: a click, a switch, a toggle-off, the arrow keys
+55. `igcChange` comes once for each user change, after the change: a click, a switch, a toggle-off, the arrow keys
     and the multiple mode. It comes after the deprecated `igcSelect` and `igcDeselect` of the same change, and not when
     the value stays or for a change from code.
 
 ### Labels
 
-47. A `<label for>` names the group, and a click on the label focuses the tab stop without a selection.
+56. A `<label for>` names the group, and a click on the label focuses the tab stop without a selection.
 
 ### Disabled styles
 
-48. The buttons of a disabled group and of a group in a disabled fieldset look like a disabled button and have the
+57. The buttons of a disabled group and of a group in a disabled fieldset look like a disabled button and have the
     `ig-group-disabled` state, but keep their own `disabled`. A click in a disabled fieldset selects nothing, and the
     buttons are enabled again with the fieldset. A selected button there has the look of a selected disabled button.
     `focus()` right after the group or the fieldset is enabled, in the same task, focuses the button.
 
 ### Validity
 
-49. `setCustomValidity()` makes the group invalid and stops the submit, and an empty message makes it valid again.
+58. `setCustomValidity()` makes the group invalid and stops the submit, and an empty message makes it valid again.
 
 ### Member registration
 
-50. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` and `igc-toggle-button`.
+59. `defineComponents(IgcButtonGroupComponent)` defines `igc-button` and `igc-toggle-button`.
 
 ### Membership
 
-51. A button that moves into a group, or that code adds to it, is a member. A button deeper in the group is not.
+60. A button that moves into a group, or that code adds to it, is a member. A button deeper in the group is not.
 
 ### Member selection
 
-52. The members follow each selection mode. In each mode, `igcChange` comes once for each change, and `value`
+61. The members follow each selection mode. In each mode, `igcChange` comes once for each change, and `value`
     selects the members. A selected member sets the value on the first render, and a member selected from code is
     reconciled.
 
 ### Member ARIA
 
-53. The group passes the accessibility audit in each mode. A member is a radio with `aria-checked` in the single
+62. The group passes the accessibility audit in each mode. A member is a radio with `aria-checked` in the single
     modes, and has `aria-pressed` in the multiple mode. Its host `aria-pressed` is ignored in each mode, and its host
     `aria-label` names it.
 
 ### Member keyboard navigation
 
-54. Each single mode has one tab stop, which follows the selection, and the multiple mode makes each member a tab
+63. Each single mode has one tab stop, which follows the selection, and the multiple mode makes each member a tab
     stop. In each single mode, the arrow keys move the focus and the selection, with `igcChange`. `click()` selects.
 
 ### Member type and href
 
-55. In a group, a `submit` or `reset` member neither submits nor resets its form, is not the default button for
+64. In a group, a `submit` or `reset` member neither submits nor resets its form, is not the default button for
     <kbd>Enter</kbd>, and a member with `href` renders a button. After it leaves the group, it submits and links
     again.
 
 ### Member look
 
-56. In the Material theme, members look as toggle buttons at rest, selected and disabled. Content in the `prefix` and
+65. In the Material theme, members look as toggle buttons at rest, selected and disabled. Content in the `prefix` and
     `suffix` slots renders in order, and a slotted icon has the look of an icon in a toggle button. A member ignores
     its `variant`, and gets the look of its variant back after it leaves the group. In forced colors mode, a keyboard
     focused member shows the outline of a toggle button.
 
 ### Member disabled state
 
-57. The members of a disabled group and of a group in a disabled fieldset look as a disabled member, have the
+66. The members of a disabled group and of a group in a disabled fieldset look as a disabled member, have the
     `ig-group-disabled` state and a disabled native button, and get no `disabled` attribute. In the fieldset,
     `disabled` reads `true`. The groups pass the accessibility audit. A click in a disabled group selects nothing,
     and the members are enabled again with the fieldset. A selected member there has the look of a selected disabled
@@ -574,27 +623,27 @@ Generated by `runValueStateMotionTests` in the Material theme.
 
 ### Mixed groups
 
-58. In a group with both kinds of member, the selection, the tab stop and the focus move across both kinds, and the
+67. In a group with both kinds of member, the selection, the tab stop and the focus move across both kinds, and the
     group passes the accessibility audit.
 
 ### Member motion
 
 Generated by `runValueStateMotionTests` in the Material theme, with `igc-button` members.
 
-59. A click on a member starts transitions, a change from code and a first render in the changed state start none,
+68. A click on a member starts transitions, a change from code and a first render in the changed state start none,
     and with reduced motion a click starts none.
 
 #### Settings and membership
 
 Of an `igc-button` member, in the Material theme.
 
-60. A change of `disabled` from code starts no transitions.
-61. A change of `disabled` in the `igcChange` handler of a click joins the transitions of the selection.
-62. A button that joins the group, and a member that leaves it, start no transitions.
+69. A change of `disabled` from code starts no transitions.
+70. A change of `disabled` in the `igcChange` handler of a click joins the transitions of the selection.
+71. A button that joins the group, and a member that leaves it, start no transitions.
 
 ### Forced colors
 
-63. In forced colors mode, a keyboard focused toggle button shows a 2px solid outline in the system highlight
+72. In forced colors mode, a keyboard focused toggle button shows a 2px solid outline in the system highlight
     color, 1px into the button.
 
 ### Not covered by the suite
@@ -620,6 +669,10 @@ Of an `igc-button` member, in the Material theme.
 - In single-required mode a selection, once made, cannot be cleared through the UI.
 - The arrow keys do not navigate in multiple selection mode.
 - The selection is driven through `value` or through the buttons.
+- A pending value applies only to an added button. A button of the group that gets the value through its own `value`
+  stays unselected.
+- A selected button that leaves the group takes its value out of `value`. A button with that value that is added
+  later is not selected, as in the radio group and a native `<select>`.
 - The `value` attribute is a JSON array.
 - The group has no `required`. A failed submit does not move the focus into an invalid group.
 - Only the group, and a disabled fieldset around it, disable a member. Another disabled ancestor does not.

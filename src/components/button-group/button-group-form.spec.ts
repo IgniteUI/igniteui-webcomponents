@@ -8,12 +8,18 @@ import {
   captureSubmit,
   createFormAssociatedTestBed,
 } from '#internals/testing/form-testbed.spec.js';
-import { emittedEvents, isFocused } from '#internals/testing/helpers.spec.js';
+import {
+  allowMotion,
+  emittedEvents,
+  isFocused,
+} from '#internals/testing/helpers.spec.js';
 import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
+import { transitionsAfter } from '#internals/testing/value-state.spec.js';
+import IgcButtonComponent from '../button/button.js';
 import IgcButtonGroupComponent from './button-group.js';
 import IgcToggleButtonComponent from './toggle-button.js';
 
@@ -51,6 +57,11 @@ describe('Button group form', () => {
   async function click(button: IgcToggleButtonComponent): Promise<void> {
     simulateClick(button);
     await elementUpdated(group);
+  }
+
+  /** The values that a submit of the form sends under `name`. */
+  function submittedValues(name: string): FormDataEntryValue[] | undefined {
+    return captureSubmit(form, () => form.requestSubmit())?.data.getAll(name);
   }
 
   describe('Form data', () => {
@@ -137,9 +148,7 @@ describe('Button group form', () => {
 
       form.reset();
       expect(group.value).to.eql(['right']);
-      expect(
-        captureSubmit(form, () => form.requestSubmit())?.data.getAll('align')
-      ).to.eql(['right']);
+      expect(submittedValues('align')).to.eql(['right']);
     });
 
     it('restores a selected button that won over the group value', async () => {
@@ -233,6 +242,290 @@ describe('Button group form', () => {
       await setup(html`${created}`);
       expect(group.value).to.eql(['right']);
       expect(buttons[1].selected).to.be.true;
+    });
+  });
+
+  describe('Pending value', () => {
+    /** Creates a toggle button with `value`. */
+    function createButton(value: string): IgcToggleButtonComponent {
+      const button = document.createElement(IgcToggleButtonComponent.tagName);
+      button.value = value;
+      button.textContent = value;
+      return button;
+    }
+
+    /** Appends a button for each value in one slot change. */
+    async function addButtons(
+      ...values: string[]
+    ): Promise<IgcToggleButtonComponent[]> {
+      const added = values.map(createButton);
+      group.append(...added);
+      await elementUpdated(group);
+      return added;
+    }
+
+    it('selects a button added after the value is set', async () => {
+      for (const property of ['value', 'selectedItems'] as const) {
+        await setup('<igc-button-group name="size"></igc-button-group>');
+
+        group[property] = ['md'];
+
+        // The value waits for its button.
+        expect(group.value, property).to.be.empty;
+        expect(submittedValues('size'), property).to.be.empty;
+
+        await addButtons('sm', 'md', 'lg');
+        expect(group.value, property).to.eql(['md']);
+        expect(submittedValues('size'), property).to.eql(['md']);
+      }
+    });
+
+    it('selects an added `igc-button`', async () => {
+      await setup('<igc-button-group></igc-button-group>');
+      group.value = ['md'];
+
+      const md = document.createElement(IgcButtonComponent.tagName);
+      md.value = 'md';
+      group.append(md);
+      await elementUpdated(group);
+
+      expect(group.value).to.eql(['md']);
+    });
+
+    it('selects a disabled button with no events', async () => {
+      await setup('<igc-button-group></igc-button-group>');
+      const eventSpy = spy(group, 'emitEvent');
+      group.value = ['md'];
+
+      const md = createButton('md');
+      md.disabled = true;
+      group.append(md);
+      await elementUpdated(group);
+
+      expect(group.value).to.eql(['md']);
+      expect(eventSpy.called).to.be.false;
+    });
+
+    it('keeps the unmatched values of a write in the multiple mode', async () => {
+      await setup(
+        `<igc-button-group selection="multiple">${LEFT_RIGHT}</igc-button-group>`
+      );
+
+      group.value = ['left', 'center'];
+      expect(group.value).to.eql(['left']);
+
+      // Each button that arrives in one slot change takes the value.
+      await addButtons('center', 'center');
+      expect(group.value).to.eql(['left', 'center', 'center']);
+
+      // The value applies once.
+      const [late] = await addButtons('center');
+      expect(late.selected).to.be.false;
+    });
+
+    it('selects the first added match in a single selection mode', async () => {
+      await setup('<igc-button-group></igc-button-group>');
+
+      group.value = ['md', 'lg'];
+      const [lg] = await addButtons('lg', 'md');
+      expect(group.value).to.eql(['lg']);
+
+      // Nothing waits after a match.
+      lg.remove();
+      await addButtons('md');
+      expect(group.value).to.be.empty;
+    });
+
+    it('is cleared by a user change', async () => {
+      await setup(`
+        <igc-button-group selection="multiple">
+          ${LEFT_RIGHT}
+          <igc-toggle-button>None</igc-toggle-button>
+        </igc-button-group>
+      `);
+
+      group.value = ['left', 'center'];
+      await click(buttons[1]);
+      await addButtons('center');
+      expect(group.value).to.eql(['left', 'right']);
+
+      // Also by a click on a button without a value, which emits no `igcChange`.
+      group.value = ['top'];
+      await click(buttons[2]);
+
+      const [top] = await addButtons('top');
+      expect(top.selected).to.be.false;
+    });
+
+    it('is cleared by a change of the selection mode', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      group.value = ['center'];
+      group.selection = 'multiple';
+      await elementUpdated(group);
+
+      await addButtons('center');
+      expect(group.value).to.be.empty;
+    });
+
+    it('is cleared by the arrow keys', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      group.value = ['center'];
+      buttons[0].focus();
+      simulateKeyboard(buttons[0], arrowRight);
+      await elementUpdated(group);
+      await addButtons('center');
+
+      expect(group.value).to.eql(['right']);
+    });
+
+    it('is replaced by the default on a form reset', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      group.value = ['center'];
+      form.reset();
+      await addButtons('center');
+
+      expect(group.value).to.be.empty;
+    });
+
+    it('is replaced by a new write', async () => {
+      await setup(
+        `<igc-button-group selection="multiple">${LEFT_RIGHT}</igc-button-group>`
+      );
+
+      group.value = ['top'];
+      group.selectedItems = ['bottom'];
+
+      await addButtons('top', 'bottom');
+      expect(group.value).to.eql(['bottom']);
+    });
+
+    it('counts as a write from code, which a new default does not replace', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      group.value = ['center'];
+      group.defaultValue = ['left'];
+      await addButtons('center');
+      expect(group.value).to.eql(['center']);
+
+      group.defaultValue = ['right'];
+      expect(group.value).to.eql(['center']);
+    });
+
+    it('gives way to a newer selection in a single selection mode', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      // A button selected from code.
+      group.value = ['center'];
+      buttons[0].selected = true;
+      await elementUpdated(buttons[0]);
+
+      await addButtons('center');
+      expect(group.value).to.eql(['left']);
+
+      // A selected button that arrives with the match, also before it.
+      group.value = ['md'];
+      const sm = createButton('sm');
+      sm.selected = true;
+      group.append(sm, createButton('md'));
+      await elementUpdated(group);
+      expect(group.value).to.eql(['sm']);
+
+      // The value does not apply again when the selection leaves.
+      sm.remove();
+      await addButtons('md');
+      expect(group.value).to.be.empty;
+    });
+
+    it('leaves nothing pending when a selected button wins the first render', async () => {
+      await setup(`
+        <igc-button-group value='["md"]'>
+          <igc-toggle-button value="sm" selected>Small</igc-toggle-button>
+        </igc-button-group>
+      `);
+
+      expect(group.defaultValue).to.eql(['sm']);
+
+      await addButtons('md');
+      expect(group.value).to.eql(['sm']);
+    });
+
+    it('does not apply to a button of the group that gets the value', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      group.value = ['center'];
+      buttons[0].value = 'center';
+      await elementUpdated(buttons[0]);
+      await addButtons('top');
+
+      expect(group.value).to.be.empty;
+    });
+
+    it('does not keep the value of a removed button', async () => {
+      await setup(`<igc-button-group>${LEFT_RIGHT}</igc-button-group>`);
+
+      group.value = ['right'];
+      buttons[1].remove();
+      await elementUpdated(group);
+      expect(group.value).to.be.empty;
+
+      await addButtons('right');
+      expect(group.value).to.be.empty;
+    });
+
+    it('keeps the value of the first render as the default', async () => {
+      await setup(
+        `<igc-button-group name="size" value='["md"]'></igc-button-group>`
+      );
+
+      expect(group.value).to.be.empty;
+      expect(group.defaultValue).to.eql(['md']);
+
+      const [sm] = await addButtons('sm', 'md');
+      expect(group.value).to.eql(['md']);
+
+      await click(sm);
+      form.reset();
+      expect(group.value).to.eql(['md']);
+      expect(submittedValues('size')).to.eql(['md']);
+    });
+
+    it('waits again after a form reset and keeps the group pristine', async () => {
+      await setup(
+        `<igc-button-group name="size" value='["md"]'></igc-button-group>`
+      );
+
+      group.value = [];
+      form.reset();
+
+      await addButtons('sm', 'md');
+      expect(group.value).to.eql(['md']);
+
+      // A pristine group takes a new default as its value.
+      group.defaultValue = ['sm'];
+      expect(group.value).to.eql(['sm']);
+    });
+
+    describe('Motion', () => {
+      allowMotion();
+
+      it('shows a button that a pending value selects at once', async () => {
+        let target!: IgcButtonGroupComponent;
+        const transitions = await transitionsAfter<IgcButtonGroupComponent>(
+          'material',
+          html`<igc-button-group></igc-button-group>`,
+          (created) => {
+            target = created;
+            created.value = ['md'];
+            created.append(createButton('md'));
+          }
+        );
+
+        expect(target.value).to.eql(['md']);
+        expect(transitions).to.eql([]);
+      });
     });
   });
 
