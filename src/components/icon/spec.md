@@ -36,6 +36,7 @@
       - [ARIA tests](#aria-tests)
       - [Multi-theme support](#multi-theme-support)
       - [Integration with theme-provider](#integration-with-theme-provider)
+      - [Fill](#fill)
     - [Not covered by the suite](#not-covered-by-the-suite)
   - [Assumptions and limitations](#assumptions-and-limitations)
   - [Accessibility](#accessibility)
@@ -51,6 +52,7 @@
 |       2 | 2026-10-02 | Hide the SVG from assistive technologies, and follow a change of the author label |
 |       3 | 2026-10-21 | API descriptions aligned with the JSDoc. |
 |       4 | 2026-11-27 | Test scenarios mirror the `Icon BFCache` and `Broadcast payload serialization` blocks; nested groups are subsections |
+|       5 | 2026-12-17 | An outline icon keeps no fill ([#2724](https://github.com/IgniteUI/igniteui-webcomponents/issues/2724)) |
 
 ## Overview
 
@@ -113,6 +115,9 @@ As a developer, I expect to be able to:
 
 The component renders the registered SVG, sized by the styles applied to it. The wiki page of the component
 carries a design hand-off placeholder with no real link.
+
+A shape with no fill of its own fills with the text color, unless the SVG root has `fill="none"`, as in outline
+icons.
 
 ### Developer experience
 
@@ -268,7 +273,7 @@ None applicable.
 
 ### Internal icons library
 
-15. Every internal icon is well-formed and scales with its box.
+15. Every internal icon is well-formed and scales with its box, and paints a shape in the component.
 
 ### Icon component tests
 
@@ -298,6 +303,13 @@ None applicable.
 26. Two theme providers resolve different icons for the same name, an icon updates when the application sets a new
     reference, and aliased and non-aliased icons coexist across themes.
 
+#### Fill
+
+27. An outline icon keeps no fill, and its `currentColor` stroke takes the text color.
+28. A solid icon with no fill takes the text color.
+29. A solid icon takes the text color, not the fill color of its root.
+30. An icon with `fill="none"` on its root and no stroke paints nothing.
+
 ### Not covered by the suite
 
 - The sizing of the icon is not covered; it is governed by the styles applied to the component.
@@ -310,6 +322,9 @@ None applicable.
 - `mirrored` is not direction-aware. A mirrored icon is flipped regardless of the writing direction.
 - The icon has no size property; its dimensions come from the styles applied to it.
 - Theme-based aliases apply to the default collection only.
+- A fill color on the SVG root gives way to the text color. Only `fill="none"` on the root keeps its effect.
+- An SVG with `fill="none"` on its root and no fill or stroke on its shapes shows nothing, as it does outside the
+  component.
 
 ## Accessibility
 

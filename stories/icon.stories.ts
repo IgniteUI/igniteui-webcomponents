@@ -481,6 +481,7 @@ export const IconStyles: Story = {
         }
 
         .ic-settings {
+          box-sizing: border-box;
           display: grid;
           align-content: start;
           gap: 0.75rem;

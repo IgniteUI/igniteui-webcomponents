@@ -10,6 +10,10 @@ $theme: $material;
 }
 
 svg {
-    fill: currentcolor;
     font-size: var-get($theme, 'size');
+}
+
+// A CSS fill overrides the `fill="none"` of outline icons, so they skip it.
+svg:not([fill='none']) {
+    fill: currentcolor;
 }
