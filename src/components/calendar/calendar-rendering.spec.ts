@@ -686,6 +686,32 @@ describe('Calendar Rendering', () => {
 
       expect(lastWeekNumber.innerText).to.equal('1');
     });
+
+    it('issue #2722 - numbers each row with the ISO week that holds most of its days', async () => {
+      const cases = [
+        [new CalendarDay({ year: 2025, month: 0, date: 2 }), ['1', '2']],
+        [new CalendarDay({ year: 2023, month: 4, date: 1 }), ['18', '19']],
+      ] as const;
+      const weekStarts = ['friday', 'saturday', 'sunday', 'monday'] as const;
+
+      calendar.showWeekNumbers = true;
+      const daysView = getDayViewDOM(getCalendarDOM(calendar).views.days);
+
+      for (const [date, expected] of cases) {
+        for (const weekStart of weekStarts) {
+          calendar.weekStart = weekStart;
+          calendar.activeDate = date.native;
+          await elementUpdated(calendar);
+
+          // [0] is the header cell.
+          const rows = daysView.weekNumbers.slice(1, 3);
+          expect(
+            rows.map((c) => c.innerText),
+            weekStart
+          ).to.eql(expected);
+        }
+      }
+    });
   });
 
   describe('Change detection', () => {

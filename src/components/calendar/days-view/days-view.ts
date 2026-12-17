@@ -414,11 +414,12 @@ export default class IgcDaysViewComponent extends EventEmitterMixin<
     `;
   }
 
-  protected _renderWeekNumber(start: CalendarDay, last: boolean) {
+  protected _renderWeekNumber(week: CalendarDay[], last: boolean) {
+    // The middle day of a row is in the ISO week that holds most of its days.
     return html`
       <span role="rowheader" part=${partMap({ 'week-number': true, last })}>
         <span part=${partMap({ 'week-number-inner': true, last })}>
-          ${start.week}
+          ${week[3].week}
         </span>
       </span>
     `;
@@ -479,7 +480,7 @@ export default class IgcDaysViewComponent extends EventEmitterMixin<
         >
           ${
             this.showWeekNumbers
-              ? this._renderWeekNumber(week[0], isLast)
+              ? this._renderWeekNumber(week, isLast)
               : nothing
           }
           ${week.map((day, i) =>

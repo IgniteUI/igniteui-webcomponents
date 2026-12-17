@@ -75,6 +75,7 @@
 |      10 | 2026-12-02 | The navigation buttons follow `dir` on any ancestor, also `dir="auto"`, in all browsers |
 |      11 | 2026-12-08 | Test scenarios for an unknown active view, a disabled first date of the year range, `disabledDates` set to `undefined` and the `hasChanged` helpers |
 |      12 | 2026-12-17 | TOC entry for the `Calendar Rendering - RTL` scenarios |
+|      13 | 2026-12-17 | Each row of week numbers shows the ISO week that holds most of its days, for every `weekStart` (#2722) |
 
 ## Overview
 
@@ -218,6 +219,7 @@ the whole set of months.
 ```
 
 The first week of the year is determined according to [ISO 8601](https://en.wikipedia.org/wiki/ISO_week_date#First_week).
+Each row shows the ISO week that holds most of its days, for every `weekStart`.
 
 #### Disabled and special dates
 
@@ -470,7 +472,8 @@ The groups below mirror the `describe` blocks of those suites, file by file in t
 8. Exposes a single live region for the active period, and a single tab stop with more than one visible month.
 9. Renders the correct active view, and no view for an unknown one.
 10. Renders the header container based on the selection mode.
-11. Renders the week numbers, including issue #2035 - correct ISO 8601 week numbering.
+11. Renders the week numbers, including issue #2035 - correct ISO 8601 week numbering, and issue #2722 - a week that
+    starts on Friday, Saturday or Sunday, with the same numbers as before for a Monday start.
 12. Renders the weekday labels based on `weekStart`, and aligns the days grid with the initial `week-start` and when
     `weekStart` changes at run time.
 13. Reacts to `weekDayFormat` and `monthFormat`.
