@@ -135,7 +135,7 @@ $calendar-theme: calendar-theme.$material;
 
 igc-icon,
 ::slotted(igc-icon) {
-    --component-size: var(--input-size);
+    --ig-size: var(--input-size);
 }
 
 ::slotted([slot|='suffix']),

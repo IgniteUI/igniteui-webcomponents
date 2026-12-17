@@ -95,6 +95,7 @@
 |      17 | 2026-12-15 | A change of `disabled` on a member during a selection by the user joins its animation; a join or a leave of the group shows at once; scenarios 60-62 |
 |      18 | 2026-12-17 | After a hydration, the group keeps its selection, value and tab stop |
 |      19 | 2026-12-17 | A value that no button has stays pending and selects a button that is added later with it; the default of the first render keeps it; a write from code makes the group dirty, also one that keeps the value; scenarios 46-54, later scenarios renumbered |
+|      20 | 2026-12-17 | `--ig-icon-size` on a slotted icon has priority over the icon size of the group |
 
 ## Overview
 
@@ -678,6 +679,8 @@ Of an `igc-button` member, in the Material theme.
 - Only the group, and a disabled fieldset around it, disable a member. Another disabled ancestor does not.
 - A click on a button without a value emits no `igcChange`, because the value does not change.
 - The browser does not restore the selection on back navigation.
+- An `igc-icon` in a toggle button gets the icon size of the group. `--ig-icon-size` on the icon has priority over
+  this size. On an ancestor, it does not.
 
 ## Accessibility
 

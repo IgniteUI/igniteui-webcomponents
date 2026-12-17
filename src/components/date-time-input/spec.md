@@ -106,6 +106,7 @@
 |      32 | 2026-12-16 | A blur commits and reports a date that the user typed before `readOnly` was set, as a native input does |
 |      33 | 2026-12-16 | The editor alone keeps the edit and gives its owner picker the edit selection, the typed date and an end of the edit |
 |      34 | 2026-12-16 | A change of `inputFormat` or `mask` updates the `min` and `max` validity at once; scenario 84 |
+|      35 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the input |
 
 ## Overview
 
@@ -1041,6 +1042,8 @@ No theme fades a read-only field, so no case checks that a change of `readOnly` 
   set before the first render, `inputFormat` takes priority, and after it the last write wins.
 - Only one date and time value is edited per component; ranges are covered by
   [`igc-date-range-picker`](../date-range-picker/spec.md).
+- An `igc-icon` in the `prefix` or `suffix` slot gets the size of the input. `--ig-icon-size` and `--ig-size` on
+  the icon have priority over this size. On an ancestor, they do not.
 
 ## Accessibility
 

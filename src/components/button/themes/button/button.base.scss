@@ -15,7 +15,7 @@
     }
 
     ::slotted(igc-icon) {
-        --component-size: var(--ig-size-small, 1) !important;
+        --ig-size: var(--ig-size-small, 1);
     }
 }
 

@@ -68,6 +68,7 @@
 |      17 | 2026-12-09 | `igc-button` gets `selected` and is an item of a button group; a button whose first render is in a disabled fieldset is enabled again with the fieldset |
 |      18 | 2026-12-15 | A change of `disabled` or `variant` from code shows at once, also on the icon button; scenarios 35 and 36 |
 |      19 | 2026-12-15 | In a group, a change of `disabled` during a selection by the user joins its animation; a join or a leave of the group shows at once |
+|      20 | 2026-12-17 | `--ig-size` on a slotted icon has priority over the icon size of the button |
 
 ## Overview
 
@@ -475,6 +476,8 @@ button in a group are scenarios 60-62 of the [button group](../button-group/spec
 - An icon button that shows only an icon needs an `aria-label` of its own.
 - The host `aria-controls`, `aria-labelledby` and `aria-describedby` resolve when the button renders. A referenced
   element that is added after the host attribute takes effect at the next render.
+- An `igc-icon` in a slot of the button gets the small size, or the medium size in Indigo. `--ig-size` on the icon
+  has priority over this size. On an ancestor, it does not.
 
 ## Accessibility
 

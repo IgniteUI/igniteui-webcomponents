@@ -27,7 +27,7 @@
 }
 
 ::slotted(igc-icon) {
-    --component-size: var(--input-size) !important;
+    --ig-size: var(--input-size);
 }
 
 [part~='label'] {

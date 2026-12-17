@@ -76,6 +76,7 @@
 |      17 | 2026-12-10 | `focus()` right after a change that enables the control, such as `disabled = false`, in the same task, moves the focus, also from slotted content |
 |      18 | 2026-12-15 | The first render and a hydrated textarea take the value from the projected text |
 |      19 | 2026-12-15 | A change of `readOnly` from code shows at once; scenario 53 |
+|      20 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the textarea |
 
 ## Overview
 
@@ -593,6 +594,8 @@ The following documented behaviors have no dedicated case yet: the `validateOnly
   run in those frames either. The transitions turn on again in the first frame with no change from code.
 - `wrap="hard"` wraps the text as the native element does, but does not add line breaks to the submitted value. The
   browser computes those line breaks from the layout, and only when it submits a native `textarea`.
+- An `igc-icon` in the `prefix` or `suffix` slot gets the size of the textarea. `--ig-icon-size` and `--ig-size` on
+  the icon have priority over this size. On an ancestor, they do not.
 
 ## Accessibility
 

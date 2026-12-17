@@ -44,6 +44,7 @@
 |       4 | 2026-10-21 | API descriptions aligned with the JSDoc.                 |
 |       5 | 2026-11-25 | The first render sets the `icon` part                    |
 |       6 | 2026-11-27 | The `Default` test scenarios are `Defaults and appearance`, as their `describe` block |
+|       7 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the badge |
 
 ## Overview
 
@@ -238,6 +239,8 @@ None applicable.
 - The badge does not position itself; the application positions it, usually against a wrapper that also holds
   the element it marks.
 - The badge is not interactive and emits no events.
+- An `igc-icon` in the badge gets the icon size of the badge. `--ig-icon-size` and `--ig-size` on the icon have
+  priority over this size. On an ancestor, they do not.
 
 ## Accessibility
 

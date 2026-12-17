@@ -131,6 +131,7 @@
 |      45 | 2026-12-16 | Code that sets `selectedRange` to `null`, or to a key that waits for `customRanges`, ends a dialog draft and keeps its dates, as another key does, and without a draft changes only the key, so the picker stays pristine; another key ends the wait of a key for good, also when Cancel brings it back; `igcChange` carries the value that an `igcSelectedRangeChange` handler sets |
 |      46 | 2026-12-16 | A change of `inputFormat` updates the `min` and `max` validity at once; scenario 68 |
 |      47 | 2026-12-17 | The mask parser headings carry the root titles of their suites |
+|      48 | 2026-12-17 | A size token on a slotted icon has priority over the icon size of the picker |
 
 ## Overview
 
@@ -1127,6 +1128,8 @@ The groups run in each layout:
   range itself, through `value`. The selected range stays unconfirmed: after a new open, Done reports it and Cancel or
   <kbd>Escape</kbd> restores the range from before it.
 - `clear()` acts like the clear icon: the picker reports the clear with `igcChange`, although it is a method call.
+- An `igc-icon` in a `prefix` or `suffix` slot gets the size of the picker. `--ig-icon-size` and `--ig-size` on the
+  icon have priority over this size. On an ancestor, they do not.
 
 ## Accessibility
 

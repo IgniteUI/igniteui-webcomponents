@@ -10,7 +10,7 @@ $theme: $indigo;
     --item-icon: #{sizable(rem(14px), rem(16px), rem(16px))};
 
     ::slotted(igc-icon) {
-        --size: var(--item-icon) !important;
+        --ig-icon-size: var(--item-icon);
     }
 }
 

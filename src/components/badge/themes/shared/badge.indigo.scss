@@ -9,7 +9,7 @@ $theme: $indigo;
 
     igc-icon,
     ::slotted(igc-icon) {
-        --size: #{sizable(rem(8px), rem(10px), rem(12px))};
+        --ig-icon-size: #{sizable(rem(8px), rem(10px), rem(12px))};
     }
 }
 
