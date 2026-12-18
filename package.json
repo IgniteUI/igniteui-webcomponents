@@ -10,7 +10,8 @@
     "./extras": "./src/extras/index.js",
     "./extras/chat-assistant": "./src/extras/chat-assistant/chat-assistant.js",
     "./extras/combo-data-source": "./src/extras/combo-data-source/combo-data-source.js",
-    "./extras/qr-payloads": "./src/extras/qr-payloads/qr-payloads.js"
+    "./extras/qr-payloads": "./src/extras/qr-payloads/qr-payloads.js",
+    "./extras/speech-to-text-websocket-provider": "./src/extras/speech-to-text-websocket-provider/speech-to-text-websocket-provider.js"
   },
   "imports": {
     "#internals/*.js": "./src/internals/*.ts",

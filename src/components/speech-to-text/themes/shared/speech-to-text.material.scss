@@ -1,0 +1,4 @@
+// A Material contained button has a light tint, so the ring takes the icon color.
+:host([variant='contained']) igc-icon-button::part(base) {
+    --_indicator-default: var(--foreground);
+}

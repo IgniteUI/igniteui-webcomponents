@@ -10,6 +10,9 @@ export default /** @type {import("@web/test-runner").TestRunnerConfig} */ ({
   files: [
     'src/components/button-group/button-group-form.spec.ts',
     'src/components/button-group/button-group-member.spec.ts',
+    // The listening indicator animates a `::part()` pseudo-element with the
+    // keyframes of the outer shadow root.
+    'src/components/speech-to-text/speech-to-text.spec.ts',
   ],
   browsers: [launcher('firefox'), launcher('webkit')],
 });

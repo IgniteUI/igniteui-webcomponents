@@ -196,6 +196,7 @@ The extras are opt-in add-ons that build on the public API of the components. A 
 | [Chat Markdown renderer](./src/extras/chat-markdown-renderer/README.md) | `igniteui-webcomponents/extras` | Renders the chat messages from Markdown, with syntax highlighting. |
 | [Combo data source](./src/extras/combo-data-source/README.md) | `igniteui-webcomponents/extras/combo-data-source` | Binds a combo to a server that searches and pages. |
 | [QR payloads](./src/extras/qr-payloads/README.md) | `igniteui-webcomponents/extras/qr-payloads` | Builds QR code values for a Wi-Fi login, a contact card, a SEPA payment and a calendar event. |
+| [Speech-to-text WebSocket provider](./src/extras/speech-to-text-websocket-provider/README.md) | `igniteui-webcomponents/extras/speech-to-text-websocket-provider` | Streams the microphone of a speech-to-text component to a recognition service over a WebSocket. |
 
 ## Browser support
 

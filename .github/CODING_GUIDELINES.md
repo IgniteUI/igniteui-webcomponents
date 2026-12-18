@@ -728,7 +728,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | Module                        | Provides                                                                                                          |
   | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
   | `simulate.spec.js`            | `simulateClick`, `simulateKeyboard`, `simulatePointerDown`, `simulateInput`, …                                    |
-  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout` and `axeHiddenLabelOptions`              |
+  | `helpers.spec.js`             | Animation, focus, scroll and style helpers, `frameFixture`, `openPopout`, `axeHiddenLabelOptions`, `expectRejection` and `systemColor` |
   | `motion.spec.js`              | `transitionsIn` and `withTheme`                                                                                   |
   | `form-testbed.spec.js`        | `createFormAssociatedTestBed`, `captureSubmit` and the shared label and ARIA projection suites                    |
   | `validity-helpers.spec.js`    | Validity assertions and `runValidationContainerTests`. Await it.                                                  |
@@ -754,6 +754,7 @@ Each component has tests in `[component].spec.ts`. They cover:
   | `date-arbitraries.spec.js` | Date arbitraries, wall clocks and `assumeWallClock` for date properties                                         |
   | `qr-decoder.spec.js`       | `prepareQrDecoder`, `readQr` for an image and `readQrMatrix` for a QR matrix                                    |
   | `qr-ec-blocks.spec.js`     | `EC_BLOCKS_FIXTURE`, the ISO/IEC 18004 block table that the QR model specs compare with                         |
+  | `speech-to-text.spec.js`   | `createListener` and `expectProviderRejection`, for the speech-to-text provider specs                           |
   | `streams.spec.js`          | `createFeed`, a `ReadableStream` that the spec feeds and that records a cancel                                  |
 
   Test-page setup. `testRunnerHtml` in `web-test-runner.config.mjs` loads these modules for

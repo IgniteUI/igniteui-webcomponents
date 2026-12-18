@@ -1,0 +1,51 @@
+@use 'styles/utilities' as *;
+
+// The ring of the design hand-off. While it pulses, it grows by 20% of the button size past each edge.
+$ring-width: rem(2px);
+$ring-gap-reduced-motion: rem(3px);
+$pulse-duration: 1.5s;
+$pulse-scale: 1.4;
+
+:host {
+    display: inline-flex;
+    vertical-align: middle;
+}
+
+// On the button, so the ring takes its shape and its variables. Some themes use its `::after`.
+igc-icon-button::part(base)::before {
+    position: absolute;
+    content: '';
+    inset: 0;
+    border-radius: inherit;
+    outline: $ring-width solid var(--indicator-color, var(--_indicator-default, currentcolor));
+    opacity: 0;
+    pointer-events: none;
+}
+
+:host(:state(listening)) igc-icon-button::part(base)::before {
+    opacity: 1;
+
+    @include with-motion() {
+        animation: pulse $pulse-duration ease-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        outline-offset: $ring-gap-reduced-motion;
+    }
+
+    @media (forced-colors: active) {
+        outline-color: Highlight;
+    }
+}
+
+@keyframes pulse {
+    from {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    to {
+        transform: scale($pulse-scale);
+        opacity: 0;
+    }
+}

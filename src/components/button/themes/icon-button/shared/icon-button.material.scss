@@ -84,3 +84,23 @@ $outlined-theme: $material-outlined;
         }
     }
 }
+
+// The outlined border is a shadow, which forced colors drop, so it becomes a border there.
+@media (forced-colors: active) {
+    :host([variant='outlined']) [part~='base'] {
+        &::after {
+            border: rem(1px) solid ButtonText;
+        }
+
+        &:hover::after {
+            border-color: Highlight;
+        }
+    }
+
+    :host([disabled][variant='outlined']),
+    :host(:disabled[variant='outlined']) {
+        [part~='base']::after {
+            border-color: GrayText;
+        }
+    }
+}

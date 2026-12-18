@@ -4,6 +4,7 @@ import type { ReactiveElement } from 'lit';
 import { type SinonSpy, stub } from 'sinon';
 import { tabKey } from '../controllers/key-bindings.js';
 import { type CalendarDay, toCalendarDay } from '../date/model.js';
+import type { Constructor } from '../mixins/constructor.js';
 import { getCenterPoint } from '../utils/dom.js';
 import type { ElementWindow } from '../utils/element-window.js';
 import { toKebabCase } from '../utils/strings.js';
@@ -63,6 +64,16 @@ export function allowMotion(): void {
   after(() => emulateMedia({ reducedMotion: 'reduce' }));
 }
 
+/** The value of the system color `name`, as the page resolves it now. */
+export function systemColor(name: string): string {
+  const probe = document.createElement('div');
+  probe.style.color = name;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
 /**
  * Runs `fn` in forced colors mode, then turns the mode off. `fn` gets the
  * system `Highlight` color as the page resolves it.
@@ -70,15 +81,10 @@ export function allowMotion(): void {
 export async function withForcedColors<R>(
   fn: (highlight: string) => R | Promise<R>
 ): Promise<R> {
-  const probe = document.createElement('div');
-  probe.style.color = 'Highlight';
-  document.body.append(probe);
-
   try {
     await emulateMedia({ forcedColors: 'active' });
-    return await fn(getComputedStyle(probe).color);
+    return await fn(systemColor('Highlight'));
   } finally {
-    probe.remove();
     await emulateMedia({ forcedColors: 'none' });
   }
 }
@@ -453,3 +459,20 @@ export const axeHiddenLabelOptions = {
 export const axeTitleOnlyNameOptions = {
   ignoredRules: ['label-content-name-mismatch'],
 };
+
+/**
+ * Awaits a promise that must reject and returns the rejection, asserting
+ * that it is an instance of `type`.
+ */
+export async function expectRejection<T extends Error>(
+  promise: Promise<unknown>,
+  type: Constructor<T>
+): Promise<T> {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).to.be.instanceOf(type);
+    return error as T;
+  }
+  throw new Error('Expected the promise to reject');
+}

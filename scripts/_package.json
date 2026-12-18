@@ -26,6 +26,10 @@
     "./extras/qr-payloads": {
       "types": "./extras/qr-payloads/qr-payloads.d.ts",
       "default": "./extras/qr-payloads/qr-payloads.js"
+    },
+    "./extras/speech-to-text-websocket-provider": {
+      "types": "./extras/speech-to-text-websocket-provider/speech-to-text-websocket-provider.d.ts",
+      "default": "./extras/speech-to-text-websocket-provider/speech-to-text-websocket-provider.js"
     }
   },
   "imports": {

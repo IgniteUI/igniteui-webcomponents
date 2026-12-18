@@ -72,6 +72,9 @@ export { default as IgcSwitchComponent } from './components/checkbox/switch.js';
 export { default as IgcTextareaComponent } from './components/textarea/textarea.js';
 export { default as IgcTreeComponent } from './components/tree/tree.js';
 export { default as IgcTreeItemComponent } from './components/tree/tree-item.js';
+export { default as IgcSpeechToTextComponent } from './components/speech-to-text/speech-to-text.js';
+export { WebSpeechProvider } from './components/speech-to-text/providers/web-speech.js';
+export { SpeechToTextProviderError } from './components/speech-to-text/provider-error.js';
 export { default as IgcSplitterComponent } from './components/splitter/splitter.js';
 export { default as IgcStepperComponent } from './components/stepper/stepper.js';
 export { default as IgcStepComponent } from './components/stepper/step.js';
@@ -133,6 +136,7 @@ export {
   type IDateRangePickerResourceStrings,
   type IDialogResourceStrings,
   type IFileInputResourceStrings,
+  type ISpeechToTextResourceStrings,
   type ISplitterResourceStrings,
   type ITileResourceStrings,
   type ITooltipResourceStrings,
@@ -148,6 +152,7 @@ export {
   DateRangePickerResourceStringsEN,
   DialogResourceStringsEN,
   FileInputResourceStringsEN,
+  SpeechToTextResourceStringsEN,
   SplitterResourceStringsEN,
   TileResourceStringsEN,
   TooltipResourceStringsEN,
@@ -185,6 +190,7 @@ export type { IgcSelectComponentEventMap } from './components/select/select.js';
 export type { IgcSliderComponentEventMap } from './components/slider/slider.js';
 export type { IgcRangeSliderComponentEventMap } from './components/slider/range-slider.js';
 export type { IgcSnackbarComponentEventMap } from './components/snackbar/snackbar.js';
+export type { IgcSpeechToTextComponentEventMap } from './components/speech-to-text/speech-to-text.js';
 export type { IgcSplitterComponentEventMap } from './components/splitter/splitter.js';
 export type { IgcStepperComponentEventMap } from './components/stepper/common/types.js';
 export type { IgcTabComponentEventMap } from './components/tabs/tab.js';
@@ -247,6 +253,7 @@ export type {
   RegisterIconOptions,
 } from './components/icon/registry/types.js';
 export type * from './components/chat/types.js';
+export type * from './components/speech-to-text/types.js';
 export type {
   QrCodeCopyFormat,
   QrCodeCopyOptions,

@@ -99,6 +99,9 @@ class ElementWindowTimer {
   }
 }
 
+/** The longest delay `setTimeout` accepts. It runs a longer delay at once. */
+const MAX_DELAY = 2 ** 31 - 1;
+
 /** Arms `callback` once, `delay` milliseconds from now. See {@link startTimeout}. */
 function armTimeout(
   target: Node | Window | undefined,
@@ -113,10 +116,13 @@ function armTimeout(
       since === undefined ? delay : Math.max(0, delay - (Date.now() - since));
     since ??= Date.now();
 
-    const id = view.setTimeout(() => {
-      settle();
-      callback();
-    }, wait);
+    const id = view.setTimeout(
+      () => {
+        settle();
+        callback();
+      },
+      Math.min(wait, MAX_DELAY)
+    );
     return () => view.clearTimeout(id);
   });
 }
@@ -211,7 +217,8 @@ function createRestartable<Args extends unknown[]>(
 /**
  * Creates a restartable timeout around `callback`. The callback runs one time
  * at most, `delay` milliseconds after the most recent `start` call, on the
- * timers of the element window of `node` at that call.
+ * timers of the element window of `node` at that call. A delay longer than
+ * `setTimeout` accepts is capped.
  */
 export function createTimer(
   callback: () => void,
