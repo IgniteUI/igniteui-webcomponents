@@ -3806,7 +3806,6 @@
         "resourceStrings": "Required<ISpeechToTextResourceStrings>",
         "silenceTimeout": "number",
         "state": "readonly SpeechToTextState ('idle' | 'listening' | 'starting' | 'stopping')",
-        "static isSupported": "readonly boolean",
         "static tagName": "readonly string",
         "supported": "readonly boolean",
         "transcript": "readonly string",
@@ -3830,11 +3829,12 @@
         "igcStateChange": "unknown"
       },
       "slots": [
-        ""
+        "error-icon",
+        "start-icon",
+        "stop-icon"
       ],
       "cssParts": [
-        "button",
-        "indicator"
+        "button"
       ],
       "cssProperties": [
         "--indicator-color"

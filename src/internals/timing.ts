@@ -102,10 +102,7 @@ class ElementWindowTimer {
 /** The longest delay `setTimeout` accepts. It runs a longer delay at once. */
 const MAX_DELAY = 2 ** 31 - 1;
 
-/**
- * Arms `callback` once, `delay` milliseconds from now. A delay longer than
- * `setTimeout` accepts is capped. See {@link startTimeout}.
- */
+/** Arms `callback` once, `delay` milliseconds from now. See {@link startTimeout}. */
 function armTimeout(
   target: Node | Window | undefined,
   callback: () => void,

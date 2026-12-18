@@ -186,11 +186,11 @@ export type { IgcNavDrawerComponentEventMap } from './components/nav-drawer/nav-
 export type { IgcFileInputComponentEventMap } from './components/file-input/file-input.js';
 export type { IgcRadioComponentEventMap } from './components/radio/radio.js';
 export type { IgcRatingComponentEventMap } from './components/rating/rating.js';
-export type { IgcSpeechToTextComponentEventMap } from './components/speech-to-text/speech-to-text.js';
 export type { IgcSelectComponentEventMap } from './components/select/select.js';
 export type { IgcSliderComponentEventMap } from './components/slider/slider.js';
 export type { IgcRangeSliderComponentEventMap } from './components/slider/range-slider.js';
 export type { IgcSnackbarComponentEventMap } from './components/snackbar/snackbar.js';
+export type { IgcSpeechToTextComponentEventMap } from './components/speech-to-text/speech-to-text.js';
 export type { IgcSplitterComponentEventMap } from './components/splitter/splitter.js';
 export type { IgcStepperComponentEventMap } from './components/stepper/common/types.js';
 export type { IgcTabComponentEventMap } from './components/tabs/tab.js';

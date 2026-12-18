@@ -1,24 +1,33 @@
+import type { ISpeechToTextResourceStrings } from 'igniteui-i18n-core';
 import { isString } from '#internals/utils/types.js';
 import type { SpeechToTextErrorCode } from './types.js';
 
-// `satisfies` makes a missing or an extra code a type error.
-const ERROR_CODES = {
-  'not-supported': true,
-  'not-allowed': true,
-  'no-speech': true,
-  'audio-capture': true,
-  network: true,
-  aborted: true,
-  'language-not-supported': true,
-  'service-not-allowed': true,
-  unknown: true,
-} satisfies Record<SpeechToTextErrorCode, true>;
+/** The announcement of each error code. Also the list of the codes. */
+export const ERROR_STRINGS = {
+  'not-allowed': 'speech_to_text_error_not_allowed',
+  'service-not-allowed': 'speech_to_text_error_not_allowed',
+  'no-speech': 'speech_to_text_error_no_speech',
+  'audio-capture': 'speech_to_text_error_audio_capture',
+  network: 'speech_to_text_error_network',
+  'language-not-supported': 'speech_to_text_error_language_not_supported',
+  'not-supported': 'speech_to_text_error',
+  aborted: 'speech_to_text_error',
+  unknown: 'speech_to_text_error',
+} satisfies Record<SpeechToTextErrorCode, keyof ISpeechToTextResourceStrings>;
 
-/** Whether `value` is an error code of the speech-to-text component. */
-export function isSpeechToTextErrorCode(
-  value: unknown
-): value is SpeechToTextErrorCode {
-  return isString(value) && Object.hasOwn(ERROR_CODES, value);
+/** Returns `value` if it is an error code of the component, otherwise `unknown`. */
+export function toSpeechToTextErrorCode(value: unknown): SpeechToTextErrorCode {
+  return isString(value) && Object.hasOwn(ERROR_STRINGS, value)
+    ? (value as SpeechToTextErrorCode)
+    : 'unknown';
+}
+
+/** The rejection of a `start()` while a session runs. */
+export function sessionRunningError(): SpeechToTextProviderError {
+  return new SpeechToTextProviderError(
+    'unknown',
+    'A recognition session is already running.'
+  );
 }
 
 /* blazorSuppress */

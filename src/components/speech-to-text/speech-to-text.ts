@@ -5,6 +5,7 @@ import {
 import {
   html,
   LitElement,
+  nothing,
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
@@ -35,7 +36,7 @@ import IgcIconButtonComponent from '../button/icon-button.js';
 import IgcIconComponent from '../icon/icon.js';
 import type { IconButtonVariant } from '../types.js';
 import IgcVisuallyHiddenComponent from '../visually-hidden/visually-hidden.js';
-import { SpeechToTextProviderError } from './provider-error.js';
+import { ERROR_STRINGS, SpeechToTextProviderError } from './provider-error.js';
 import { WebSpeechProvider } from './providers/web-speech.js';
 import { styles as shared } from './themes/shared/speech-to-text.common.css.js';
 import { styles } from './themes/speech-to-text.base.css.js';
@@ -62,38 +63,46 @@ export interface IgcSpeechToTextComponentEventMap {
 /** One recognition session. Its identity separates late provider callbacks from the current session. */
 interface Session {
   provider: SpeechToTextProvider;
-  /** Whether the provider listens. `onStart()` or the resolved `start()` sets it. */
+  /** Whether the provider listens, from `onStart()` or the resolved `start()`. */
   listening?: boolean;
   /** Whether the session stopped before the provider listened. */
   aborted?: boolean;
-  /** Whether the provider reported an error and sent no result after it. */
-  failed?: boolean;
+  /** The last error of the provider. A result after it clears it. */
+  error?: SpeechToTextErrorCode;
   /** Why the component stopped the session. */
   endReason?: SpeechToTextEndReason;
 }
 
-type EndOptions = {
-  /** Whether to discard the results that the provider did not send yet. */
-  abort?: boolean;
-  /** Whether to emit `igcStateChange`. Only user interaction and the timer emit it. */
+type EmitOptions = {
+  /** Whether to emit `igcStateChange`. Only user interaction, the provider and the timer emit it. */
   emit?: boolean;
 };
 
-const i18n: I18nControllerConfig<ISpeechToTextResourceStrings> = {
-  defaultEN: SpeechToTextResourceStringsEN,
+type EndOptions = EmitOptions & {
+  /** Whether to discard the results that the provider did not send yet. */
+  abort?: boolean;
 };
 
-const ERROR_STRINGS = {
-  'not-allowed': 'speech_to_text_error_not_allowed',
-  'service-not-allowed': 'speech_to_text_error_not_allowed',
-  'no-speech': 'speech_to_text_error_no_speech',
-  'audio-capture': 'speech_to_text_error_audio_capture',
-  network: 'speech_to_text_error_network',
-  'language-not-supported': 'speech_to_text_error_language_not_supported',
-  'not-supported': 'speech_to_text_error',
-  aborted: 'speech_to_text_error',
-  unknown: 'speech_to_text_error',
-} satisfies Record<SpeechToTextErrorCode, keyof ISpeechToTextResourceStrings>;
+/** `igniteui-i18n-core` has no retry label yet. Remove this when it ships `speech_to_text_retry`. */
+type RetryResourceStrings = { speech_to_text_retry?: string };
+
+const i18n: I18nControllerConfig<ISpeechToTextResourceStrings> = {
+  defaultEN: {
+    ...SpeechToTextResourceStringsEN,
+    speech_to_text_retry: 'Retry voice input',
+  } as ISpeechToTextResourceStrings,
+};
+
+/** The default icon of each `*-icon` slot. */
+const TRIGGER_ICONS = { start: 'mic', stop: 'stop', error: 'mic_off' } as const;
+
+type TriggerIcon = keyof typeof TRIGGER_ICONS;
+
+/** The error codes that end a session without the error status. */
+const NO_ERROR_STATUS: ReadonlySet<SpeechToTextErrorCode> = new Set([
+  'no-speech',
+  'aborted',
+]);
 
 /**
  * A button that changes speech into text.
@@ -104,6 +113,9 @@ const ERROR_STRINGS = {
  * `provider`, the component uses the Web Speech API of the browser, and it is disabled where the
  * API is not available.
  *
+ * After a failed session, the button shows an error icon and a retry label until a new session starts. A session
+ * that heard no speech does not fail.
+ *
  * @example
  * ```html
  * <igc-speech-to-text locale="en-US" interim-results></igc-speech-to-text>
@@ -111,15 +123,18 @@ const ERROR_STRINGS = {
  *
  * @example
  * ```html
- * <!-- Custom trigger content -->
+ * <!-- Custom icons -->
  * <igc-speech-to-text>
- *   <igc-icon name="record_voice_over"></igc-icon>
+ *   <igc-icon slot="start-icon" name="record_voice_over"></igc-icon>
+ *   <igc-icon slot="stop-icon" name="stop_circle"></igc-icon>
  * </igc-speech-to-text>
  * ```
  *
  * @element igc-speech-to-text
  *
- * @slot - Custom content of the trigger button. Replaces the default microphone icon.
+ * @slot start-icon - Replaces the default microphone icon, which shows while the component is idle or disabled.
+ * @slot stop-icon - Replaces the default stop icon, which shows while a session is active.
+ * @slot error-icon - Replaces the default error icon, which shows with the error status.
  *
  * @fires igcStart - Emitted when the provider starts to listen.
  * @fires igcInterim - Emitted with an interim result while the user speaks. Requires `interimResults`.
@@ -133,11 +148,11 @@ const ERROR_STRINGS = {
  * @cssstate listening - Set while the provider captures and transcribes audio.
  * @cssstate stopping - Set while the provider sends its last results, or an aborted start settles.
  * @cssstate unsupported - Set while the provider cannot run in the current environment.
+ * @cssstate error - Set while the button shows the error status of a failed session, with the `idle` state. A failed start sets it before its `igcError`, while the `starting` state is still set.
  *
  * @csspart button - The trigger button.
- * @csspart indicator - The ring that pulses around the button while the component listens.
  *
- * @cssproperty --indicator-color - The color of the listening indicator.
+ * @cssproperty --indicator-color - The color of the ring that pulses around the button while listening. Defaults to the icon color, or to the background of a contained button outside the Material theme.
  */
 export default class IgcSpeechToTextComponent extends I18nMixin(
   EventEmitterMixin<IgcSpeechToTextComponentEventMap>(
@@ -158,12 +173,6 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     );
   }
 
-  /* blazorSuppress */
-  /** Whether the default provider, the Web Speech API of the browser, is available. */
-  public static get isSupported(): boolean {
-    return WebSpeechProvider.isSupported;
-  }
-
   //#region Internal state and properties
 
   private readonly _internals = addInternalsController(this);
@@ -176,6 +185,9 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   @query('igc-icon-button')
   private readonly _button?: IgcIconButtonComponent;
 
+  @query('#error-description')
+  private readonly _errorDescription?: HTMLElement;
+
   private _defaultProvider?: WebSpeechProvider;
   private _session?: Session;
   private _segments: string[] = [];
@@ -187,6 +199,9 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   /** Changes with each announcement, so that the live region also announces a repeated message. */
   @state()
   private _announcementId = 0;
+
+  @state()
+  private _errorStatus?: SpeechToTextErrorCode;
 
   private get _resolvedProvider(): SpeechToTextProvider {
     return this.provider ?? (this._defaultProvider ??= new WebSpeechProvider());
@@ -237,7 +252,8 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   public silenceTimeout = 0;
 
   /**
-   * Whether the component is disabled. A change to `true` aborts the active session.
+   * Whether the component is disabled. A change to `true` aborts the active session and clears
+   * the error status.
    * @attr disabled
    * @default false
    */
@@ -245,6 +261,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   @coercedProperty<boolean, IgcSpeechToTextComponent>({
     onChange: ({ value, host }) => {
       if (value) {
+        host._setErrorStatus(undefined);
         host.abort();
       }
     },
@@ -262,14 +279,17 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   /* blazorSuppress */
   /**
    * The recognition provider. The default provider uses the Web Speech API.
-   * A change of the provider aborts the active session.
+   * A change of the provider aborts the active session and clears the error status.
    */
   @property({ attribute: false })
   @coercedProperty<SpeechToTextProvider | undefined, IgcSpeechToTextComponent>({
-    onChange: ({ host }) => {
-      const session = host._session;
+    onChange: ({ value, previous, host }) => {
+      // A React wrapper sets the same provider on each render.
+      if (value !== previous) {
+        host._setErrorStatus(undefined);
+      }
 
-      if (session && session.provider !== host._resolvedProvider) {
+      if (host._session?.provider !== host._resolvedProvider) {
         host.abort();
       }
     },
@@ -319,6 +339,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   }
 
   protected override update(changedProperties: PropertyValues<this>): void {
+    // Not a property: `isSupported` of the provider can change without a change of `provider`.
     this._internals.setState('unsupported', !this.supported);
     super.update(changedProperties);
   }
@@ -328,11 +349,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   //#region Event handlers
 
   private _handleClick(): void {
-    if (this._state === 'idle') {
-      this._start(true);
-    } else {
-      this._end('manual', { emit: true });
-    }
+    this._toggle({ emit: true });
   }
 
   //#endregion
@@ -358,7 +375,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
         this._handleProviderResult(session, result)
       ),
       onError: guard((error: SpeechToTextErrorEventArgs) => {
-        session.failed = true;
+        session.error = error.code;
         this._emitError(error);
       }),
       onEnd: () => {
@@ -371,13 +388,12 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   }
 
   private _handleProviderStart(session: Session): void {
-    // `onStart()` and the resolved `start()` both call this.
     if (session.listening) {
       return;
     }
 
     session.listening = true;
-    this._setState('listening', true);
+    this._setState('listening', { emit: true });
 
     // A handler of `igcStateChange` can end the session.
     if (this._session !== session) {
@@ -393,8 +409,8 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     session: Session,
     result: SpeechToTextResultEventArgs
   ): void {
-    // A result after an error shows that the provider recovered.
-    session.failed = false;
+    // The provider recovered.
+    session.error = undefined;
 
     if (result.isFinal) {
       const transcript = result.transcript.trim();
@@ -412,7 +428,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   }
 
   private _handleProviderEnd(session: Session): void {
-    const reason = session.endReason ?? (session.failed ? 'error' : 'provider');
+    const reason = session.endReason ?? (session.error ? 'error' : 'provider');
     // Read the transcript first. A handler of `igcStateChange` can start a new
     // session, which clears it.
     const detail: SpeechToTextEndEventArgs = {
@@ -424,8 +440,11 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
       this._announce(this.resourceStrings.speech_to_text_stopped);
     }
 
-    this._clearSession();
-    this._setState('idle', true);
+    if (reason === 'error') {
+      this._setErrorStatus(session.error);
+    }
+
+    this._endSession();
 
     if (session.listening) {
       this.emitEvent('igcEnd', { detail });
@@ -436,7 +455,10 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
 
   //#region Internal API
 
-  private _setState(value: SpeechToTextState, emit: boolean): void {
+  private _setState(
+    value: SpeechToTextState,
+    { emit = false }: EmitOptions = {}
+  ): void {
     if (this._state === value) {
       return;
     }
@@ -455,6 +477,19 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     this._session = undefined;
   }
 
+  private _endSession(): void {
+    this._clearSession();
+    this._setState('idle', { emit: true });
+  }
+
+  /** Shows the error status for `code`, or clears it. */
+  private _setErrorStatus(code: SpeechToTextErrorCode | undefined): void {
+    const value = code && !NO_ERROR_STATUS.has(code) ? code : undefined;
+
+    this._errorStatus = value;
+    this._internals.setState('error', value !== undefined);
+  }
+
   private _armSilenceTimer(): void {
     if (this.silenceTimeout > 0 && this._state === 'listening') {
       this._silenceTimer.start(this.silenceTimeout);
@@ -463,7 +498,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     }
   }
 
-  private async _start(emit: boolean): Promise<void> {
+  private async _start(options: EmitOptions = {}): Promise<void> {
     if (this.disabled || this._state !== 'idle') {
       return;
     }
@@ -478,12 +513,12 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
 
     this._segments = [];
     this._session = session;
-    this._setState('starting', emit);
+    this._setErrorStatus(undefined);
+    this._setState('starting', options);
 
     // A handler of `igcStateChange` can abort the session.
     if (session.aborted) {
-      this._clearSession();
-      this._setState('idle', true);
+      this._endSession();
       return;
     }
 
@@ -497,14 +532,18 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
       );
     } catch (error) {
       if (this._session === session) {
+        // Before `igcError`, so that its handler finds no session to end.
         this._clearSession();
 
         if (!session.aborted) {
           const { code, message } = SpeechToTextProviderError.from(error);
+          // Before `igcError`, so that a handler that disables the component
+          // or changes the provider clears it.
+          this._setErrorStatus(code);
           this._emitError({ code, message });
         }
 
-        this._setState('idle', true);
+        this._setState('idle', { emit: true });
       }
       return;
     }
@@ -514,8 +553,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
     }
 
     if (session.aborted) {
-      // The provider started after the abort. Abort it again. Its `onEnd()`
-      // ends the session.
+      // The provider started after the abort. Its `onEnd()` ends the session.
       provider.abort();
     } else {
       this._handleProviderStart(session);
@@ -524,7 +562,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
 
   private _end(
     reason: 'manual' | 'silence',
-    { abort = false, emit = false }: EndOptions = {}
+    { abort = false, emit }: EndOptions = {}
   ): void {
     const session = this._session;
 
@@ -544,12 +582,20 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
 
     session.endReason = reason;
     this._silenceTimer.stop();
-    this._setState('stopping', emit);
+    this._setState('stopping', { emit });
 
     if (abort || starting) {
       session.provider.abort();
     } else {
       session.provider.stop();
+    }
+  }
+
+  private async _toggle(options: EmitOptions): Promise<void> {
+    if (this._state === 'idle') {
+      await this._start(options);
+    } else {
+      this._end('manual', options);
     }
   }
 
@@ -572,7 +618,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
    * disabled, or when the provider cannot run in the current environment.
    */
   public async start(): Promise<void> {
-    await this._start(false);
+    await this._start();
   }
 
   /**
@@ -594,11 +640,7 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
    * the pending results.
    */
   public async toggle(): Promise<void> {
-    if (this._state === 'idle') {
-      await this.start();
-    } else {
-      this.stop();
-    }
+    await this._toggle({});
   }
 
   /* alternateName: focusComponent */
@@ -620,12 +662,21 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
   //#endregion
 
   protected override render(): TemplateResult {
-    const { supported, resourceStrings: strings } = this;
+    const { supported, disabled, _errorStatus: error } = this;
+    const strings = this.resourceStrings as Required<
+      ISpeechToTextResourceStrings & RetryResourceStrings
+    >;
+    const idle = this._state === 'idle';
     let label = strings.speech_to_text_stop;
+    let icon: TriggerIcon = idle || disabled ? 'start' : 'stop';
 
     if (!supported) {
       label = strings.speech_to_text_unsupported;
-    } else if (this._state === 'idle') {
+      icon = 'start';
+    } else if (error) {
+      label = strings.speech_to_text_retry;
+      icon = 'error';
+    } else if (idle) {
       label = strings.speech_to_text_start;
     }
 
@@ -633,19 +684,30 @@ export default class IgcSpeechToTextComponent extends I18nMixin(
       <igc-icon-button
         part="button"
         variant=${this.variant}
-        ${ariaBindings(hostAria(this, { fallback: label }))}
-        ?disabled=${this.disabled || !supported}
+        ${ariaBindings(
+          hostAria(this, {
+            fallback: label,
+            description: (error && this._errorDescription) || null,
+          })
+        )}
+        ?disabled=${disabled || !supported}
         @click=${this._handleClick}
       >
-        <slot>
-          <igc-icon
-            name="mic"
-            collection="default"
-            aria-hidden="true"
-          ></igc-icon>
-        </slot>
+        ${Object.entries(TRIGGER_ICONS).map(
+          ([slot, name]) => html`
+            <slot name="${slot}-icon" ?hidden=${slot !== icon}>
+              <igc-icon
+                name=${name}
+                collection="default"
+                aria-hidden="true"
+              ></igc-icon>
+            </slot>
+          `
+        )}
       </igc-icon-button>
-      <span part="indicator" aria-hidden="true"></span>
+      <span id="error-description" hidden>
+        ${error ? strings[ERROR_STRINGS[error]] : nothing}
+      </span>
       <igc-visually-hidden role="status" aria-live="polite">
         ${keyed(this._announcementId, this._announcement)}
       </igc-visually-hidden>

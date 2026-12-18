@@ -7,8 +7,9 @@ import {
 import { numberInRangeInclusive } from '#internals/utils/math.js';
 import { isFunction, isString } from '#internals/utils/types.js';
 import {
-  isSpeechToTextErrorCode,
   SpeechToTextProviderError,
+  sessionRunningError,
+  toSpeechToTextErrorCode,
 } from '../../components/speech-to-text/provider-error.js';
 import type {
   SpeechToTextErrorCode,
@@ -202,13 +203,9 @@ export class WebSocketSpeechToTextProvider implements SpeechToTextProvider {
     element?: Node
   ): Promise<void> {
     if (this._listener) {
-      throw new SpeechToTextProviderError(
-        'unknown',
-        'A recognition session is already running.'
-      );
+      throw sessionRunningError();
     }
 
-    // The microphone prompt opens in the window of the component.
     const view = windowOf(element);
 
     if (!supports(view)) {
@@ -421,9 +418,7 @@ export class WebSocketSpeechToTextProvider implements SpeechToTextProvider {
         break;
       case 'error':
         listener.onError({
-          code: isSpeechToTextErrorCode(message.code)
-            ? message.code
-            : 'unknown',
+          code: toSpeechToTextErrorCode(message.code),
           message: isString(message.message)
             ? message.message
             : 'The speech service reported an error.',

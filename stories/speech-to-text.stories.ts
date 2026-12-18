@@ -5,24 +5,23 @@ import {
   IgcIconComponent,
   IgcSpeechToTextComponent,
   IgcTextareaComponent,
+  IgcTooltipComponent,
   type SpeechToTextEndEventArgs,
   type SpeechToTextErrorEventArgs,
   type SpeechToTextResultEventArgs,
   defineComponents,
-  registerIconFromText,
 } from 'igniteui-webcomponents';
+import { registerMaterialIcons } from './story-icons.js';
 import { orDefault } from './story.js';
 
 defineComponents(
   IgcSpeechToTextComponent,
   IgcTextareaComponent,
-  IgcIconComponent
+  IgcIconComponent,
+  IgcTooltipComponent
 );
 
-registerIconFromText(
-  'record_voice',
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M360-400q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM40-160v-112q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v112H40Zm80-80h480v-32q0-11-5.5-20T580-306q-54-27-109-40.5T360-360q-56 0-111 13.5T140-306q-9 5-14.5 14t-5.5 20v32Zm240-240q33 0 56.5-23.5T440-560q0-33-23.5-56.5T360-640q-33 0-56.5 23.5T280-560q0 33 23.5 56.5T360-480Zm400 80q0-66-32-120t-88-90l52-56q72 48 116 120t44 146q0 74-44 146t-116 120l-52-56q56-36 88-90t32-120Zm-20-360 32-32-32-32 32-32q40 40 63 93t23 111q0 58-23 111t-63 93l-32-32 32-32-32-32q30-30 47-69t17-83q0-44-17-83t-47-69Z"/></svg>`
-);
+registerMaterialIcons('record-voice');
 
 const metadata: Meta<IgcSpeechToTextComponent> = {
   title: 'SpeechToText',
@@ -141,14 +140,33 @@ export const Basic: Story = {
     ),
 };
 
-export const CustomContent: Story = {
+export const CustomIcons: Story = {
   render: () =>
     demo(
       html`
         <igc-speech-to-text interim-results variant="contained">
-          <igc-icon name="record_voice"></igc-icon>
+          <igc-icon slot="start-icon" name="record-voice"></igc-icon>
         </igc-speech-to-text>
       `,
-      'The slotted icon replaces the default microphone.'
+      'The icon in the start-icon slot replaces the default microphone. The stop and error icons stay the defaults.'
+    ),
+};
+
+export const WithTooltip: Story = {
+  render: () =>
+    demo(
+      html`
+        <igc-speech-to-text
+          id="stt-dictate"
+          interim-results
+          continuous
+        ></igc-speech-to-text>
+        <igc-tooltip anchor="stt-dictate">Dictate a message</igc-tooltip>
+        <igc-speech-to-text id="stt-off" disabled></igc-speech-to-text>
+        <igc-tooltip anchor="stt-off">
+          Voice input is turned off for this chat
+        </igc-tooltip>
+      `,
+      'The button has no visible label, so a tooltip names it. The tooltips anchor to the component, not to its button, so the disabled one also shows its tooltip on hover.'
     ),
 };

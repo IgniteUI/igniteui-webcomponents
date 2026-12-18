@@ -51,10 +51,9 @@ Client                                    Server
    `endTimeout` milliseconds (5000 by default) after `stop`, the provider ends the
    session locally and closes the connection.
 
-If the connection fails, or if the server closes it before it sends `end`, the provider
-reports a `network` error and ends the session. When the user aborts, the provider closes
-the connection without sending `stop`; treat a connection closed before `stop` as an
-aborted session.
+If the connection fails, or the server closes it before `end`, the provider reports a
+`network` error and ends the session. When the user aborts, the provider closes the
+connection without sending `stop`.
 
 ## Client messages
 
@@ -86,9 +85,8 @@ MIME type of the audio frames that follow.
 ### Audio frames
 
 Binary frames contain the output of `MediaRecorder` in the announced `mimeType`. The
-provider tries, in order, the `mimeType` from its options, then `audio/webm;codecs=opus`,
-`audio/webm`, `audio/ogg;codecs=opus` and `audio/mp4`, and uses the first one the browser
-supports.
+[README](./README.md#options) lists the types that the provider tries when its `mimeType`
+option is not set, or the browser cannot record it.
 
 The frames form one continuous container stream, not independent files. The container
 header is in the first frame only, and a frame boundary does not align with a codec

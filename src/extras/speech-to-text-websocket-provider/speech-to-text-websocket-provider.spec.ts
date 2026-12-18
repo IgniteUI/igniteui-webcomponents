@@ -1,12 +1,11 @@
-import { aTimeout, expect, nextFrame } from '@open-wc/testing';
-import { type SinonStub, spy, stub } from 'sinon';
+import { expect } from '@open-wc/testing';
+import { type SinonStub, spy, stub, useFakeTimers } from 'sinon';
+import { frameFixture } from '#internals/testing/helpers.spec.js';
 import {
-  expectRejection,
-  frameFixture,
-} from '#internals/testing/helpers.spec.js';
+  createListener,
+  expectProviderRejection,
+} from '#internals/testing/speech-to-text.spec.js';
 import type { ElementWindow } from '#internals/utils/element-window.js';
-import { SpeechToTextProviderError } from '../../components/speech-to-text/provider-error.js';
-import { createListener } from '../../components/speech-to-text/testing.spec.js';
 import type { SpeechToTextProviderOptions } from '../../components/speech-to-text/types.js';
 import { WebSocketSpeechToTextProvider } from './speech-to-text-websocket-provider.js';
 
@@ -52,6 +51,11 @@ class MockSocket extends EventTarget {
 
   public message(data: unknown): void {
     this.dispatchEvent(new MessageEvent('message', { data }));
+  }
+
+  /** Receives `message` as a JSON text frame. */
+  public receive(message: object): void {
+    this.message(JSON.stringify(message));
   }
 
   public get frames(): Blob[] {
@@ -130,12 +134,22 @@ describe('WebSocketSpeechToTextProvider', () => {
   const socket = () => MockSocket.instances.at(-1)!;
   const recorder = () => MockRecorder.instances.at(-1)!;
 
+  /** Waits until the microphone resolves and the provider creates the socket. */
+  async function socketCreated(media = getUserMedia) {
+    await media.lastCall.returnValue;
+  }
+
   async function startProvider(
-    options: Partial<SpeechToTextProviderOptions> = {}
+    options: Partial<SpeechToTextProviderOptions> = {},
+    element?: Node,
+    media = getUserMedia
   ) {
-    const pending = provider.start({ ...OPTIONS, ...options }, listener);
-    // Wait until `getUserMedia` resolves and the provider creates the socket.
-    await nextFrame();
+    const pending = provider.start(
+      { ...OPTIONS, ...options },
+      listener,
+      element
+    );
+    await socketCreated(media);
     socket().open();
     await pending;
   }
@@ -175,11 +189,9 @@ describe('WebSocketSpeechToTextProvider', () => {
 
     expect(provider.isSupported).to.be.false;
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('not-supported');
+    expect(
+      (await expectProviderRejection(provider.start(OPTIONS, listener))).code
+    ).to.equal('not-supported');
   });
 
   it('captures the microphone, connects and announces the session', async () => {
@@ -288,18 +300,14 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('maps server results', async () => {
     await startProvider();
 
-    socket().message(
-      JSON.stringify({ type: 'result', transcript: 'hel', isFinal: false })
-    );
-    socket().message(
-      JSON.stringify({
-        type: 'result',
-        transcript: 'hello',
-        isFinal: true,
-        confidence: 0.8,
-        alternatives: ['hallo'],
-      })
-    );
+    socket().receive({ type: 'result', transcript: 'hel', isFinal: false });
+    socket().receive({
+      type: 'result',
+      transcript: 'hello',
+      isFinal: true,
+      confidence: 0.8,
+      alternatives: ['hallo'],
+    });
 
     expect(listener.onResult).calledTwice;
     expect(listener.onResult.firstCall.args[0]).to.deep.equal({
@@ -319,24 +327,20 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('drops result fields of the wrong type', async () => {
     await startProvider();
 
-    socket().message(
-      JSON.stringify({
-        type: 'result',
-        transcript: 'hi',
-        isFinal: 'false',
-        confidence: 5,
-        alternatives: ['hey', 1, null, 'high'],
-      })
-    );
-    socket().message(
-      JSON.stringify({
-        type: 'result',
-        transcript: 'hello',
-        isFinal: true,
-        confidence: '0.5',
-        alternatives: 'hallo',
-      })
-    );
+    socket().receive({
+      type: 'result',
+      transcript: 'hi',
+      isFinal: 'false',
+      confidence: 5,
+      alternatives: ['hey', 1, null, 'high'],
+    });
+    socket().receive({
+      type: 'result',
+      transcript: 'hello',
+      isFinal: true,
+      confidence: '0.5',
+      alternatives: 'hallo',
+    });
 
     expect(listener.onResult.firstCall.args[0]).to.deep.equal({
       transcript: 'hi',
@@ -355,8 +359,8 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('ignores results without a string transcript', async () => {
     await startProvider();
 
-    socket().message(JSON.stringify({ type: 'result', transcript: 42 }));
-    socket().message(JSON.stringify({ type: 'result' }));
+    socket().receive({ type: 'result', transcript: 42 });
+    socket().receive({ type: 'result' });
 
     expect(listener.onResult).not.called;
   });
@@ -364,7 +368,7 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('forwards activity messages', async () => {
     await startProvider();
 
-    socket().message(JSON.stringify({ type: 'activity' }));
+    socket().receive({ type: 'activity' });
 
     expect(listener.onActivity).calledOnce;
   });
@@ -373,10 +377,8 @@ describe('WebSocketSpeechToTextProvider', () => {
     await startProvider();
 
     socket().message('not json');
-    socket().message(JSON.stringify({ type: 'error', code: 'no-speech' }));
-    socket().message(
-      JSON.stringify({ type: 'error', code: 'bogus', message: 'Oops' })
-    );
+    socket().receive({ type: 'error', code: 'no-speech' });
+    socket().receive({ type: 'error', code: 'bogus', message: 'Oops' });
     socket().message(new ArrayBuffer(4));
 
     expect(listener.onError).calledTwice;
@@ -394,9 +396,7 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('replaces a non-string error message with the default one', async () => {
     await startProvider();
 
-    socket().message(
-      JSON.stringify({ type: 'error', code: 'network', message: 42 })
-    );
+    socket().receive({ type: 'error', code: 'network', message: 42 });
 
     expect(listener.onError).calledOnceWith({
       code: 'network',
@@ -407,23 +407,14 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('ends the session on the `end` message and releases the microphone', async () => {
     await startProvider();
 
-    socket().message(JSON.stringify({ type: 'end' }));
+    socket().receive({ type: 'end' });
 
     expect(listener.onEnd).calledOnce;
     expect(tracks[0].stop).calledOnce;
     expect(socket().readyState).to.equal(MockSocket.CLOSED);
   });
 
-  it('ends the session when the socket closes', async () => {
-    await startProvider();
-
-    socket().close();
-
-    expect(listener.onEnd).calledOnce;
-    expect(tracks[0].stop).calledOnce;
-  });
-
-  it('reports a close without `end` as `network`', async () => {
+  it('reports a close without `end` as `network`, ends and releases the microphone', async () => {
     await startProvider();
 
     socket().close();
@@ -433,22 +424,15 @@ describe('WebSocketSpeechToTextProvider', () => {
       message: 'The connection to the speech service closed unexpectedly.',
     });
     expect(listener.onError).calledBefore(listener.onEnd);
+    expect(listener.onEnd).calledOnce;
+    expect(tracks[0].stop).calledOnce;
   });
 
-  it('does not report the close that follows a socket error', async () => {
+  it('reports a socket error as `network`, ends, and ignores the close that follows', async () => {
     await startProvider();
 
     socket().fail();
     socket().close();
-
-    expect(listener.onError).calledOnce;
-    expect(listener.onEnd).calledOnce;
-  });
-
-  it('reports a socket error as `network` and ends', async () => {
-    await startProvider();
-
-    socket().fail();
 
     expect(listener.onError).calledOnceWith({
       code: 'network',
@@ -467,10 +451,8 @@ describe('WebSocketSpeechToTextProvider', () => {
     expect(socket().json.at(-1)).to.deep.equal({ type: 'stop' });
     expect(listener.onEnd).not.called;
 
-    socket().message(
-      JSON.stringify({ type: 'result', transcript: 'bye', isFinal: true })
-    );
-    socket().message(JSON.stringify({ type: 'end' }));
+    socket().receive({ type: 'result', transcript: 'bye', isFinal: true });
+    socket().receive({ type: 'end' });
 
     expect(listener.onResult).calledOnce;
     expect(listener.onEnd).calledOnce;
@@ -482,10 +464,15 @@ describe('WebSocketSpeechToTextProvider', () => {
       endTimeout: 20,
     });
     await startProvider();
+    const clock = useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    provider.stop();
-    provider.stop();
-    await aTimeout(40);
+    try {
+      provider.stop();
+      provider.stop();
+      clock.tick(20);
+    } finally {
+      clock.restore();
+    }
 
     expect(listener.onEnd).calledOnce;
     expect(socket().readyState).to.equal(MockSocket.CLOSED);
@@ -505,39 +492,28 @@ describe('WebSocketSpeechToTextProvider', () => {
     ]);
   });
 
-  it('rejects when microphone access is denied', async () => {
-    getUserMedia.rejects(
-      new DOMException('Permission denied', 'NotAllowedError')
-    );
+  it('rejects when microphone access is denied or no microphone is available', async () => {
+    for (const [name, code] of [
+      ['NotAllowedError', 'not-allowed'],
+      ['NotFoundError', 'audio-capture'],
+    ]) {
+      getUserMedia.rejects(new DOMException('Failed', name));
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
+      expect(
+        await expectProviderRejection(provider.start(OPTIONS, listener))
+      ).to.include({ code, message: 'Failed' });
+    }
 
-    expect(error.code).to.equal('not-allowed');
-    expect(error.message).to.equal('Permission denied');
     expect(MockSocket.instances).to.be.empty;
     expect(listener.onStart).not.called;
   });
 
-  it('rejects when no microphone is available', async () => {
-    getUserMedia.rejects(new DOMException('No device', 'NotFoundError'));
-
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('audio-capture');
-  });
-
   it('rejects when the connection fails and releases the microphone', async () => {
     const pending = provider.start(OPTIONS, listener);
-    await nextFrame();
+    await socketCreated();
     socket().fail();
 
-    const error = await expectRejection(pending, SpeechToTextProviderError);
-    expect(error.code).to.equal('network');
+    expect((await expectProviderRejection(pending)).code).to.equal('network');
     expect(tracks[0].stop).calledOnce;
     expect(MockRecorder.instances).to.be.empty;
   });
@@ -545,11 +521,9 @@ describe('WebSocketSpeechToTextProvider', () => {
   it('rejects a second start while running', async () => {
     await startProvider();
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('unknown');
+    expect(
+      (await expectProviderRejection(provider.start(OPTIONS, listener))).code
+    ).to.equal('unknown');
   });
 
   it('can start again after a session ended', async () => {
@@ -584,10 +558,7 @@ describe('WebSocketSpeechToTextProvider', () => {
     ).resolves({ getTracks: () => tracks } as unknown as MediaStream);
     const frameTimeout = spy(view, 'setTimeout');
 
-    const pending = provider.start(OPTIONS, listener, view.document.body);
-    await nextFrame();
-    socket().open();
-    await pending;
+    await startProvider({}, view.document.body, frameGetUserMedia);
 
     expect(frameGetUserMedia).calledOnce;
     expect(getUserMedia).not.called;
@@ -604,11 +575,10 @@ describe('WebSocketSpeechToTextProvider', () => {
       new view.DOMException('Denied', 'NotAllowedError')
     );
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener, view.document.body),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('not-allowed');
-    expect(error.message).to.equal('Denied');
+    expect(
+      await expectProviderRejection(
+        provider.start(OPTIONS, listener, view.document.body)
+      )
+    ).to.include({ code: 'not-allowed', message: 'Denied' });
   });
 });

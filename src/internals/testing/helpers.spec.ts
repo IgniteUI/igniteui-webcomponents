@@ -64,6 +64,16 @@ export function allowMotion(): void {
   after(() => emulateMedia({ reducedMotion: 'reduce' }));
 }
 
+/** The value of the system color `name`, as the page resolves it now. */
+export function systemColor(name: string): string {
+  const probe = document.createElement('div');
+  probe.style.color = name;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
 /**
  * Runs `fn` in forced colors mode, then turns the mode off. `fn` gets the
  * system `Highlight` color as the page resolves it.
@@ -71,15 +81,10 @@ export function allowMotion(): void {
 export async function withForcedColors<R>(
   fn: (highlight: string) => R | Promise<R>
 ): Promise<R> {
-  const probe = document.createElement('div');
-  probe.style.color = 'Highlight';
-  document.body.append(probe);
-
   try {
     await emulateMedia({ forcedColors: 'active' });
-    return await fn(getComputedStyle(probe).color);
+    return await fn(systemColor('Highlight'));
   } finally {
-    probe.remove();
     await emulateMedia({ forcedColors: 'none' });
   }
 }

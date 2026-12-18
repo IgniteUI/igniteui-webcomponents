@@ -16,7 +16,8 @@
       - [Session lifecycle](#session-lifecycle)
       - [Events and programmatic control](#events-and-programmatic-control)
       - [Silence timeout](#silence-timeout)
-      - [Custom trigger content](#custom-trigger-content)
+      - [Error status](#error-status)
+      - [Custom icons](#custom-icons)
       - [Another window](#another-window)
     - [Localization](#localization)
     - [Keyboard interactions](#keyboard-interactions)
@@ -34,6 +35,9 @@
     - [Session lifecycle](#session-lifecycle-1)
     - [Results](#results)
     - [Errors](#errors)
+    - [Icons](#icons)
+    - [Error status](#error-status-1)
+    - [Listening indicator](#listening-indicator)
     - [Silence timeout](#silence-timeout-1)
     - [User interaction](#user-interaction)
     - [Focus](#focus)
@@ -54,6 +58,7 @@
 | ------: | ---------- | --------------------- |
 |       1 | 2026-10-13 | Initial specification |
 |       2 | 2026-12-17 | The strings come from `igniteui-i18n-core`. `focus()` and `blur()` move the focus to the button, also before the first render. A provider gets the component in `start()` and uses the browser APIs of its window. The WebSocket provider has its own entry point. The `WebSpeechProvider` suite has a scenario heading |
+|       3 | 2026-12-18 | From the design hand-off: an icon for each state, with the `start-icon`, `stop-icon` and `error-icon` slots in place of the default slot; the error status after a failed session, with `:state(error)`, a retry label and the error as the description; the listening indicator is drawn on the button, with its shape and colors, a 3px gap with reduced motion, and the highlight color in forced colors; the `indicator` part is removed; the static `isSupported` getter is removed (`WebSpeechProvider.isSupported` gives the same answer); the WebSocket provider scenarios move to its own specification |
 
 ## Overview
 
@@ -76,7 +81,9 @@ component works with the Web Speech API of the browser or with a recognition ser
 - **A silence timeout**, which stops the session after a period without speech.
 - **Escape aborts** the active session.
 - **Status announcements** for assistive technology: listening, stopped, and a localized message for each error.
-- **Custom trigger content** through the default slot.
+- **An icon for each state**: a microphone while idle, a stop icon while a session is active, and an error icon with
+  the error status. A slot replaces each icon.
+- **An error status** after a failed session, which offers a retry.
 
 ### Acceptance criteria
 
@@ -115,9 +122,18 @@ As a developer, I expect to be able to:
 
 ### End-user experience
 
-The component is an icon button with a microphone icon. While it listens, a ring pulses around the button; with
-reduced motion the ring stays visible without the animation. Where the provider cannot run, the button is disabled
-and its label explains why. There is no design hand-off link for the component.
+The component is an icon button. It shows a microphone while idle or disabled, and a stop icon while a session
+starts, listens or stops. While it listens, a ring pulses around the button. The ring has the shape of the button
+and the color of its icon, or of its background when the button is contained (except in Material). With reduced
+motion, the ring stays visible without the animation, 3px away from the button. Where the provider cannot run, the
+button is disabled and its label explains why.
+
+After a failed session, the button shows the error status: an error icon and the label "Retry voice input". A press
+starts a new session. A session that heard no speech is not a failure, so the button goes back to the microphone.
+
+> [Design hand-off](https://www.figma.com/design/RMpycL2WHlySr0yCcAJ6lX/Speech-to-Text)
+
+> [Prototype](https://www.figma.com/proto/RMpycL2WHlySr0yCcAJ6lX/Speech-to-Text?page-id=2191%3A41768&node-id=2191-42195&scaling=min-zoom)
 
 ### Developer experience
 
@@ -147,8 +163,7 @@ the component does not want them, the provider reports them as activity, which r
 `WebSocketSpeechToTextProvider` from `igniteui-webcomponents/extras/speech-to-text-websocket-provider` records the
 microphone with `MediaRecorder` and streams the audio to a WebSocket endpoint. Its
 [README](../../extras/speech-to-text-websocket-provider/README.md) shows the options, and
-[protocol.md](../../extras/speech-to-text-websocket-provider/protocol.md) describes the wire protocol. The provider
-checks the type of each field of a `result` frame, because the frames are untrusted.
+[protocol.md](../../extras/speech-to-text-websocket-provider/protocol.md) describes the wire protocol.
 
 ```ts
 import { WebSocketSpeechToTextProvider } from 'igniteui-webcomponents/extras/speech-to-text-websocket-provider';
@@ -209,15 +224,38 @@ emit an event for the state that it sets itself:
 `silenceTimeout` stops the session gracefully after the given number of milliseconds without speech activity.
 Results and the activity reports of the provider restart the timeout. Zero, a negative value, or a value that is not
 a finite number disables it. A value above 2147483647, the longest delay `setTimeout` accepts, is capped to that
-value. `maxAlternatives` is at least 1.
+value.
 
-#### Custom trigger content
+#### Error status
 
-The default slot replaces the microphone icon:
+A session fails when the provider cannot start, or when it ends because of an error with no result after it. After
+a failed session, the button shows the error status while the lifecycle state is `idle`: the host matches
+`:state(error)` as well as `:state(idle)`, the button shows the error icon and the retry label, and the localized
+message of the error describes the button. The error status is not a lifecycle state: `state` returns `idle`, and no
+`igcStateChange` reports it.
+
+- The codes `no-speech` and `aborted` show no error status. A session that the user ends, and a session in which a
+  result follows the error, did not fail.
+- The error status is set before the `igcError` of a failed start, while the host still matches `:state(starting)`,
+  and before the `idle` state change of a session that ended with an error, so their handlers see it. A handler of
+  that `igcError` that disables the component or changes the provider clears it.
+- A new session clears it: a press of the button (a retry), `start()` or `toggle()`. A change of `disabled` to
+  `true` and a change of `provider` also clear it.
+- A change of `locale`, <kbd>Escape</kbd> and a move in the DOM keep it.
+
+#### Custom icons
+
+A slot replaces each default icon. An icon that has no slotted content keeps its default:
+
+| Slot         | Default icon | Shows                                             |
+| ------------ | ------------ | ------------------------------------------------- |
+| `start-icon` | `mic`        | While idle, disabled, or the provider cannot run. |
+| `stop-icon`  | `stop`       | While a session starts, listens or stops.         |
+| `error-icon` | `mic_off`    | With the error status.                            |
 
 ```html
 <igc-speech-to-text>
-  <igc-icon name="record_voice_over"></igc-icon>
+  <igc-icon slot="start-icon" name="record_voice_over"></igc-icon>
 </igc-speech-to-text>
 ```
 
@@ -241,6 +279,7 @@ translation under the same keys with `registerI18n()`, or set `resourceStrings` 
 | `speech_to_text_start`                        | Start voice input                             | The label of the button while idle.                  |
 | `speech_to_text_stop`                         | Stop voice input                              | The label of the button while a session is active.   |
 | `speech_to_text_unsupported`                  | Voice input is not supported in this browser  | The label of the button when the provider cannot run. |
+| `speech_to_text_retry`                        | Retry voice input                             | The label of the button with the error status.       |
 | `speech_to_text_listening`                    | Listening                                     | Announced when listening starts.                     |
 | `speech_to_text_stopped`                      | Voice input stopped                           | Announced when listening stops.                      |
 | `speech_to_text_error`                        | Voice input failed                            | Announced for `not-supported`, `aborted` and `unknown`. |
@@ -250,15 +289,18 @@ translation under the same keys with `registerI18n()`, or set `resourceStrings` 
 | `speech_to_text_error_network`                | The speech service is not reachable           | Announced for `network`.                             |
 | `speech_to_text_error_language_not_supported` | The language of the speech is not supported   | Announced for `language-not-supported`.              |
 
-The `message` of an `igcError` comes from the provider and is not localized; the announcement uses the string of
-the error code instead.
+The `message` of an `igcError` comes from the provider and is not localized; the announcement and the description of
+the error status use the string of the error code instead.
+
+`igniteui-i18n-core` does not have `speech_to_text_retry` yet, so the component gives its English default, and
+`ISpeechToTextResourceStrings` does not type it.
 
 ### Keyboard interactions
 
 | Keys                                | Context                   | Description                                         |
 | ----------------------------------- | ------------------------- | --------------------------------------------------- |
 | <kbd>Tab</kbd>                      | anywhere                  | Moves the focus to the button.                      |
-| <kbd>Enter</kbd> / <kbd>Space</kbd> | button                    | Starts a session, or stops the active one.          |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | button                    | Starts a session, or stops the active one. With the error status, starts a new session. |
 | <kbd>Escape</kbd>                   | a session is active       | Aborts the session and discards pending results.    |
 
 ## API
@@ -271,17 +313,16 @@ the error code instead.
 | `interimResults`  | `interim-results`  | yes       | `boolean`                               | `false`  | Whether `igcInterim` reports interim results while the user speaks. |
 | `maxAlternatives` | `max-alternatives` | no        | `number`                                | `1`      | The maximum number of alternative transcripts in a final result. The minimum is 1. |
 | `silenceTimeout`  | `silence-timeout`  | no        | `number`                                | `0`      | The time in milliseconds without speech after which the session stops. Zero, a negative value, or a value that is not a finite number disables the timeout. |
-| `disabled`        | `disabled`         | yes       | `boolean`                               | `false`  | Whether the component is disabled. A change to `true` aborts the active session. |
+| `disabled`        | `disabled`         | yes       | `boolean`                               | `false`  | Whether the component is disabled. A change to `true` aborts the active session and clears the error status. |
 | `variant`         | `variant`          | yes       | `"contained" \| "flat" \| "outlined"`   | `"flat"` | The variant of the trigger button. |
-| `provider`        | —                  | —         | `SpeechToTextProvider \| undefined`     | —        | The recognition provider. The default provider uses the Web Speech API. A change of the provider aborts the active session. |
-| `locale`          | `locale`           | no        | `string`                                | —        | The locale for the resource strings. Falls back to the global locale. |
-| `resourceStrings` | —                  | —         | `ISpeechToTextResourceStrings`          | —        | The resource strings of the component. |
-| `state`           | —                  | —         | `SpeechToTextState`                     | `"idle"` | Read-only. The lifecycle state of the component. |
-| `transcript`      | —                  | —         | `string`                                | `""`     | Read-only. The final transcript of the current or the last session. |
-| `supported`       | —                  | —         | `boolean`                               | —        | Read-only. Whether the active provider can run in the current environment. |
+| `provider`        | None               | no        | `SpeechToTextProvider \| undefined`     | Not set  | The recognition provider. The default provider uses the Web Speech API. A change of the provider aborts the active session and clears the error status. |
+| `locale`          | `locale`           | no        | `string`                                | Not set  | The locale of the component. Without it, the component takes its own `lang`, else the locale of the nearest ancestor that has a `locale` (a component) or a `lang`, and then the global locale. |
+| `resourceStrings` | None               | no        | `ISpeechToTextResourceStrings`          | Not set  | The texts of the component. The strings that you set replace the strings of the current locale. Reading returns all the strings, with your strings over the locale strings. |
+| `state`           | None               | no        | `SpeechToTextState`                     | `"idle"` | Read-only. The lifecycle state of the component. |
+| `transcript`      | None               | no        | `string`                                | `""`     | Read-only. The final transcript of the current or the last session. |
+| `supported`       | None               | no        | `boolean`                               | Not set  | Read-only. Whether the active provider can run in the current environment. |
 
-The static `IgcSpeechToTextComponent.isSupported` getter tells whether the default provider, the Web Speech API of
-the browser, is available.
+`WebSpeechProvider.isSupported` tells whether the Web Speech API of the browser is available.
 
 ### Methods
 
@@ -298,7 +339,7 @@ the browser, is available.
 
 | Event            | Detail                        | Cancelable | Description |
 | ---------------- | ----------------------------- | ---------- | ----------- |
-| `igcStart`       | —                             | no         | Emitted when the provider starts to listen. |
+| `igcStart`       | None                          | no         | Emitted when the provider starts to listen. |
 | `igcInterim`     | `SpeechToTextResultEventArgs` | no         | Emitted with an interim result while the user speaks. Requires `interimResults`. |
 | `igcResult`      | `SpeechToTextResultEventArgs` | no         | Emitted with each final result. |
 | `igcEnd`         | `SpeechToTextEndEventArgs`    | no         | Emitted when a session that listened ends. Contains the full transcript and the reason. |
@@ -307,27 +348,28 @@ the browser, is available.
 
 ### Slots
 
-| Name    | Description                                                                 |
-| ------- | --------------------------------------------------------------------------- |
-| default | Custom content of the trigger button. Replaces the default microphone icon. |
+| Name         | Description                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `start-icon` | Replaces the default microphone icon, which shows while the component is idle or disabled. |
+| `stop-icon`  | Replaces the default stop icon, which shows while a session is active.                     |
+| `error-icon` | Replaces the default error icon, which shows with the error status.                        |
 
 ### CSS Shadow parts
 
-| Part        | Description                                                   |
-| ----------- | ------------------------------------------------------------- |
-| `button`    | The trigger button.                                           |
-| `indicator` | The ring that pulses around the button while the component listens. |
+| Part     | Description         |
+| -------- | ------------------- |
+| `button` | The trigger button. |
 
 ### CSS custom properties
 
-| Property            | Description                          |
-| ------------------- | ------------------------------------ |
-| `--indicator-color` | The color of the listening indicator. |
+| Property            | Description |
+| ------------------- | ----------- |
+| `--indicator-color` | The color of the ring that pulses around the button while listening. Defaults to the icon color, or to the background of a contained button outside the Material theme. |
 
 ### Custom states
 
 The host matches `:state(idle)`, `:state(starting)`, `:state(listening)` and `:state(stopping)` for the lifecycle
-state, and `:state(unsupported)` when the provider cannot run.
+state, `:state(unsupported)` when the provider cannot run, and `:state(error)` with the error status.
 
 ## Test scenarios
 
@@ -340,10 +382,8 @@ state, and `:state(unsupported)` when the provider cannot run.
 The component suite runs against a fake provider, and the `WebSpeechProvider` suite against a mock recognizer. The
 groups below mirror their `describe` blocks.
 
-The `WebSocketSpeechToTextProvider` suite tests the provider against a mock socket and recorder: support detection,
-the `start` message, the audio frames and the send buffer limit, the server messages and the type checks of `result`
-fields, the close and error handling, stop, abort, rejections, a restart, the APIs and the timers of the window of
-the element, and a capture error of another window.
+The [WebSocket provider specification](../../extras/speech-to-text-websocket-provider/spec.md) has the scenarios of
+the `WebSocketSpeechToTextProvider` suite.
 
 ### Rendering and defaults
 
@@ -351,7 +391,7 @@ the element, and a capture error of another window.
 2. The component is initialized with its default values and the `idle` state.
 3. The button renders the default microphone icon, hidden from assistive technology, and the start label.
 4. `variant` is forwarded to the button, and `disabled` disables it.
-5. Slotted content replaces the default icon.
+5. The content of each icon slot replaces its default icon.
 6. Custom resource strings change the label of the button.
 
 ### Unsupported provider
@@ -402,24 +442,60 @@ the element, and a capture error of another window.
 33. A failed start emits `igcError` before the `idle` state change and no `igcEnd`, and an unknown failure maps to
     code `unknown`.
 
+### Icons
+
+34. The button shows the stop icon while a session starts, listens and stops, and the microphone icon again at idle.
+35. The button shows the microphone icon while disabled, also while an aborted start settles, and while the provider
+    cannot run.
+36. The slotted icon of the state replaces its default icon.
+
+### Error status
+
+37. The component passes the accessibility audit with the error status.
+38. A failed start shows the error status: the `idle` and `error` states, the error icon, the retry label, and the
+    localized message of the error as the description of the native button.
+39. A session that ends with an error shows the error status.
+40. `no-speech`, and `aborted` from outside the component, show no error status, after a session or a failed start.
+41. A result after the error, and a stop by the user, show no error status.
+42. The error status is set before the `igcError` of a failed start and before the `idle` state change of a failed
+    session.
+43. A new session clears the error status.
+44. A click retries.
+45. Disabling the component and a change of the provider clear the error status; the same provider set again keeps
+    it.
+46. A change of `locale`, <kbd>Escape</kbd> and a move in the DOM keep the error status.
+47. The description follows custom resource strings, and the host `aria-describedby` follows it.
+
+### Listening indicator
+
+48. The ring shows only while listening.
+49. In each theme, the ring is a 2px solid outline with the shape and the icon color of the button.
+50. A contained button gives the ring its background, except in Material.
+51. In dark mode, the ring takes the dark icon color.
+52. Without the theme variables of the button, the ring keeps the icon color.
+53. `--indicator-color` sets the color of the ring.
+54. With reduced motion, the ring does not animate and stays 3px away from the button.
+55. In forced colors, the ring uses the system highlight color, also with `--indicator-color`.
+56. With motion, the ring pulses while listening, and the animation ends with the session.
+
 ### Silence timeout
 
-34. The session stops after the timeout with reason `silence`, and results and activity restart the timeout.
-35. Zero, and a value that is not a finite number, arm no timeout.
-36. A timeout above the limit of `setTimeout` is capped to the limit.
-37. A change of the timeout applies while listening, and a manual stop cancels it.
+57. The session stops after the timeout with reason `silence`, and results and activity restart the timeout.
+58. Zero, and a value that is not a finite number, arm no timeout.
+59. A timeout above the limit of `setTimeout` is capped to the limit.
+60. A change of the timeout applies while listening, and a manual stop cancels it.
 
 ### User interaction
 
-38. A click toggles the session, and emits every state change, `igcStart` and `igcEnd`.
-39. A click while starting aborts the session, and a click while stopping does nothing.
-40. <kbd>Escape</kbd> aborts the session while starting and while listening, and does nothing while idle.
+61. A click toggles the session, and emits every state change, `igcStart` and `igcEnd`.
+62. A click while starting aborts the session, and a click while stopping does nothing.
+63. <kbd>Escape</kbd> aborts the session while starting and while listening, and does nothing while idle.
 
 ### Focus
 
-41. `focus()` moves the focus to the button, and `blur()` moves it out.
-42. A disabled component does not take the focus.
-43. A host with `autofocus` focuses the button after the first render.
+64. `focus()` moves the focus to the button, and `blur()` moves it out.
+65. A disabled component does not take the focus.
+66. A host with `autofocus` focuses the button after the first render.
 
 ### Focus before the first render
 
@@ -428,41 +504,39 @@ button after the render.
 
 ### In a popout
 
-44. In a popout, the component passes itself to the provider as the element of the session.
-45. In a popout, the silence timeout runs on the timers of the popout.
+67. In a popout, the component passes itself to the provider as the element of the session.
+68. In a popout, the silence timeout runs on the timers of the popout.
 
 ### Host ARIA
 
-46. The shared `runHostAriaTests` suite, on the native button, with the start label as the fallback name: the host
+69. The shared `runHostAriaTests` suite, on the native button, with the start label as the fallback name: the host
     `aria-label`, `aria-labelledby` and `aria-describedby` reach the native button and follow a change, and an axe
     audit passes with a host label.
 
 ### WebSpeechProvider
 
-47. The provider is supported with the standard or the prefixed recognition constructor, and not supported
+70. The provider is supported with the standard or the prefixed recognition constructor, and not supported
     without one, where `start()` rejects with `not-supported`.
-48. `start()` configures the recognition with the options, always with interim results, and resolves at the
+71. `start()` configures the recognition with the options, always with interim results, and resolves at the
     `start` event.
-49. A language tag without a region gets its likely region; an invalid tag passes through unchanged.
-50. `start()` rejects a second start while a session runs, an error or an end before the `start` event, and a throw
+72. A language tag without a region gets its likely region; an invalid tag passes through unchanged.
+73. `start()` rejects a second start while a session runs, an error or an end before the `start` event, and a throw
     of the native `start()`.
-51. An error after the start goes to `onError()`, with `unknown` for a code the component does not know, and the
+74. An error after the start goes to `onError()`, with `unknown` for a code the component does not know, and the
     end follows.
-52. Final results report their confidence and alternatives, interim results join into one interim transcript, and
+75. Final results report their confidence and alternatives, interim results join into one interim transcript, and
     the finals and the pending interim of one event keep their order.
-53. Interim results are reported as activity when the component does not want them, and `speechstart` is activity.
-54. `stop()` and `abort()` reach the recognition; the `aborted` error of an abort is not reported, and both do
+76. Interim results are reported as activity when the component does not want them, and `speechstart` is activity.
+77. `stop()` and `abort()` reach the recognition; the `aborted` error of an abort is not reported, and both do
     nothing while idle.
-55. A new session can start after a session ended, and the events of the finished session are ignored.
-56. The session uses the recognition of the window of the element, and rejects with `not-supported` in a window
+78. A new session can start after a session ended, and the events of the finished session are ignored.
+79. The session uses the recognition of the window of the element, and rejects with `not-supported` in a window
     without the API.
-57. An error of another window that the native `start()` throws keeps its message.
+80. An error of another window that the native `start()` throws keeps its message.
 
 ### Not covered by the suite
 
 - Recognition in a real browser: the suites use a fake provider, a mock recognizer and a mock socket.
-- The static `isSupported` getter of the component.
-- The indicator animation, the reduced motion and the forced colors styles.
 - What a screen reader speaks; the suite checks the live region, not the speech output.
 
 ## Assumptions and limitations
@@ -476,16 +550,22 @@ button after the render.
 - A provider whose `start()` never settles keeps the component in `starting`, or in `stopping` after an abort.
 - With a host `aria-label` or `aria-labelledby`, the button keeps that name in every state; the live region reports
   the state changes.
-- `igniteui-theming` has no schema for the component yet. `--indicator-color` defaults to the primary color, and the
-  button follows the theme of the icon button.
+- `igniteui-theming` has no schema for the component yet. The ring takes the colors of the icon button, and the
+  error status has no error colors yet: it shows the error icon in the icon color.
+- The ring grows past each edge of the button by 20% of its size while it pulses, 5px to 10px by theme and size.
+  Keep that space free around the component, and do not clip it with `overflow: hidden`.
 
 ## Accessibility
 
 ### ARIA roles and properties
 
-- The trigger is a native button inside the icon button. Its name is the start, stop or unsupported label, or the
-  host `aria-labelledby` or `aria-label` when set. The host `aria-describedby` describes it.
-- The default microphone icon and the indicator are hidden from assistive technology.
+- The trigger is a native button inside the icon button. Its name is the start, stop, retry or unsupported label, or
+  the host `aria-labelledby` or `aria-label` when set. With the error status, the localized message of the error
+  describes it, followed by the host `aria-describedby`.
+- The default icons are hidden from assistive technology, and the ring is a pseudo-element of the button.
+- The button has no visible label, so a tooltip that names it is recommended. Anchor the tooltip to the component,
+  not to its button: a disabled button gets no hover.
+- In forced colors, the ring uses the system highlight color, and the icon of each state tells the states apart.
 - A visually hidden element with `role="status"` and `aria-live="polite"` announces when listening starts and
   stops, and a localized message for each error. A repeated message is announced again.
 - The button is disabled while the component is disabled or its provider cannot run.

@@ -50,4 +50,21 @@ $icon-size: rem(18px);
     pointer-events: none;
 }
 
+// Forced colors drop the fills and the shadows that the themes draw the states with. The theme sheets
+// come after this sheet, with more specific selectors, so the rules are important. At rest, the forced
+// colors already draw the icon in ButtonText (GrayText while disabled) and a ButtonText border.
+@media (forced-colors: active) {
+    [part~='base']:hover,
+    [part~='base']:hover [part~='icon'] {
+        color: Highlight !important;
+        border-color: Highlight !important;
+    }
+
+    [part~='base']:active,
+    [part~='base']:active [part~='icon'] {
+        background: Highlight !important;
+        color: HighlightText !important;
+    }
+}
+
 @include forced-colors-focus-outline();

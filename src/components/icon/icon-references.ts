@@ -33,6 +33,8 @@ const ICON_ALIASES: Record<string, Partial<Record<IconThemeKey, string>>> = {
   auto_suggest: { default: 'auto_suggest' },
   send_message: { default: 'send' },
   mic: { default: 'mic' },
+  mic_off: { default: 'mic_off' },
+  stop: { default: 'stop' },
   image_thumbnail: { default: 'image' },
   table_thumbnail: { default: 'table' },
   layout_thumbnail: { default: 'layout' },

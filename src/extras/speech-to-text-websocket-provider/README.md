@@ -17,19 +17,7 @@ const speech = document.querySelector('igc-speech-to-text');
 speech.provider = new WebSocketSpeechToTextProvider({ url: 'wss://example.com/transcribe' });
 ```
 
-For each session, the provider:
-
-- asks for the microphone with `getUserMedia()`, in the window of the component;
-- opens one WebSocket connection, and sends a `start` message with the recognition options of the component and the
-  MIME type of the audio;
-- sends the audio as binary frames, one chunk every `timeslice` milliseconds;
-- reports each `result`, `activity` and `error` message of the server to the component;
-- sends `stop` when the session stops, and waits for the `end` message of the server, at most `endTimeout`
-  milliseconds;
-- ends the session with a `network` error when the connection closes before `end`, or when the send buffer grows
-  above `maxBufferedAmount`.
-
-The provider checks the type of each field of a `result` message, because the frames are not trusted.
+Each session opens one socket, sends `start`, streams the audio as binary frames, and sends `stop` at the end.
 [protocol.md](./protocol.md) describes the messages, and what a server must do.
 
 ## Options
@@ -38,7 +26,7 @@ The provider checks the type of each field of a `result` message, because the fr
 | ------------------- | ----------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `url`               | `string \| URL`         | Required                                                                                  | The WebSocket endpoint.                                                                           |
 | `protocols`         | `string \| string[]`    | Not set                                                                                   | The WebSocket sub-protocols to request.                                                           |
-| `mimeType`          | `string`                | The first that the browser records of `audio/webm;codecs=opus`, `audio/webm`, `audio/ogg;codecs=opus` and `audio/mp4` | The MIME type of the recorded audio.                                                              |
+| `mimeType`          | `string`                | The first that the browser records of `audio/webm;codecs=opus`, `audio/webm`, `audio/ogg;codecs=opus` and `audio/mp4` | The MIME type of the recorded audio. If the browser cannot record it, the provider uses the default. |
 | `timeslice`         | `number`                | `250`                                                                                     | The time in milliseconds between two audio chunks.                                                |
 | `audio`             | `MediaTrackConstraints` | `{ channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }` | The constraints of the microphone track.                                                          |
 | `endTimeout`        | `number`                | `5000`                                                                                    | The time in milliseconds that the provider waits for `end` after the audio stops.                |
@@ -47,4 +35,5 @@ The provider checks the type of each field of a `result` message, because the fr
 `isSupported` is `false` in a browser without `WebSocket`, `MediaRecorder` or `getUserMedia()`. The component then
 renders disabled.
 
-See [Providers](../../components/speech-to-text/spec.md#providers) in the speech-to-text specification.
+See [Providers](../../components/speech-to-text/spec.md#providers) in the speech-to-text specification, and the
+[specification](./spec.md) of the provider.

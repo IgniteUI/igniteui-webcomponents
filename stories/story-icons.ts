@@ -99,6 +99,7 @@ const materialIcons = {
   photo: 'image/svg/production/ic_photo_24px.svg',
   'play-arrow': 'av/svg/production/ic_play_arrow_24px.svg',
   plus: 'content/svg/production/ic_add_24px.svg',
+  'record-voice': 'action/svg/production/ic_record_voice_over_24px.svg',
   redo: 'content/svg/production/ic_redo_24px.svg',
   refresh: 'navigation/svg/production/ic_refresh_24px.svg',
   'replay-10': 'av/svg/production/ic_replay_10_24px.svg',

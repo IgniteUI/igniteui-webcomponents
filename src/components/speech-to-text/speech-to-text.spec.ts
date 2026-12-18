@@ -14,13 +14,24 @@ import { type SinonFakeTimers, spy, useFakeTimers } from 'sinon';
 import { escapeKey } from '#internals/controllers/key-bindings.js';
 import { defineComponents } from '#internals/definitions/defineComponents.js';
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
-import { openPopout } from '#internals/testing/helpers.spec.js';
+import {
+  allowMotion,
+  emittedEvents,
+  openPopout,
+  withDocumentSheets,
+  withForcedColors,
+} from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import {
   simulateClick,
   simulateKeyboard,
 } from '#internals/testing/simulate.spec.js';
+import { isText } from '#internals/utils/dom.js';
 import type { ElementWindow } from '#internals/utils/element-window.js';
+import { configureTheme } from '#theming/config.js';
+import { THEMES } from '#theming/types.js';
+import { styles as fluentDark } from '../../styles/themes/dark/fluent.css.js';
 import IgcIconButtonComponent from '../button/icon-button.js';
 import { SpeechToTextProviderError } from './provider-error.js';
 import IgcSpeechToTextComponent from './speech-to-text.js';
@@ -150,9 +161,19 @@ describe('Speech to text', () => {
     getButton(host).renderRoot.querySelector('[part~="base"]')!;
   const getStatus = () => el.renderRoot.querySelector('igc-visually-hidden')!;
   const getStates = () =>
-    ['idle', 'starting', 'listening', 'stopping', 'unsupported'].filter(
-      (name) => el.matches(`:state(${name})`)
-    );
+    [
+      'idle',
+      'starting',
+      'listening',
+      'stopping',
+      'unsupported',
+      'error',
+    ].filter((name) => el.matches(`:state(${name})`));
+  /** The slot of the icon that the button shows. */
+  const getIconSlot = () =>
+    getButton().querySelector<HTMLSlotElement>('slot:not([hidden])')!;
+  const getIconName = () =>
+    getIconSlot().querySelector('igc-icon')?.getAttribute('name');
 
   async function createFixture(
     template = html`<igc-speech-to-text></igc-speech-to-text>`
@@ -163,26 +184,30 @@ describe('Speech to text', () => {
     await elementUpdated(el);
   }
 
+  beforeEach(() => createFixture());
+
+  const getLabel = () => getButton().getAttribute('aria-label');
+  const getAnnouncement = () => getStatus().textContent?.trim();
+
+  async function expectAccessible() {
+    await expect(el).shadowDom.to.be.accessible();
+    await expect(el).to.be.accessible();
+  }
+
   async function startListening() {
     await el.start();
     await elementUpdated(el);
   }
 
   describe('Rendering and defaults', () => {
-    beforeEach(async () => {
-      await createFixture();
-    });
-
     it('passes the a11y audit while idle', async () => {
-      await expect(el).shadowDom.to.be.accessible();
-      await expect(el).to.be.accessible();
+      await expectAccessible();
     });
 
     it('passes the a11y audit while listening', async () => {
       await startListening();
 
-      await expect(el).shadowDom.to.be.accessible();
-      await expect(el).to.be.accessible();
+      await expectAccessible();
     });
 
     it('is initialized with the proper default values', () => {
@@ -200,8 +225,9 @@ describe('Speech to text', () => {
 
     it('renders the default microphone icon button', () => {
       const button = getButton();
-      const icon = button.querySelector('slot > igc-icon')!;
+      const icon = getIconSlot().querySelector('igc-icon')!;
 
+      expect(getIconSlot().name).to.equal('start-icon');
       expect(icon.getAttribute('name')).to.equal('mic');
       expect(icon.getAttribute('aria-hidden')).to.equal('true');
       expect(button.variant).to.equal('flat');
@@ -218,15 +244,24 @@ describe('Speech to text', () => {
       expect(getButton().variant).to.equal('outlined');
     });
 
-    it('replaces the default icon with slotted content', async () => {
+    it('replaces each default icon with the content of its slot', async () => {
       await createFixture(
-        html`<igc-speech-to-text><span>Talk</span></igc-speech-to-text>`
+        html`<igc-speech-to-text>
+          <span slot="start-icon">Talk</span>
+          <span slot="stop-icon">Stop</span>
+          <span slot="error-icon">Retry</span>
+        </igc-speech-to-text>`
       );
-      const slot = getButton().querySelector('slot')!;
 
-      expect(slot.assignedElements({ flatten: true })).to.deep.equal([
-        el.querySelector('span'),
-      ]);
+      for (const name of ['start-icon', 'stop-icon', 'error-icon']) {
+        const slot = getButton().querySelector<HTMLSlotElement>(
+          `slot[name="${name}"]`
+        )!;
+
+        expect(slot.assignedElements()).to.deep.equal([
+          el.querySelector(`[slot="${name}"]`),
+        ]);
+      }
     });
 
     it('disables the button when disabled', async () => {
@@ -240,13 +275,12 @@ describe('Speech to text', () => {
       el.resourceStrings = { ...strings, speech_to_text_start: 'Talk to me' };
       await elementUpdated(el);
 
-      expect(getButton().getAttribute('aria-label')).to.equal('Talk to me');
+      expect(getLabel()).to.equal('Talk to me');
     });
   });
 
   describe('Unsupported provider', () => {
     beforeEach(async () => {
-      await createFixture();
       provider.isSupported = false;
       el.requestUpdate();
       await elementUpdated(el);
@@ -255,9 +289,7 @@ describe('Speech to text', () => {
     it('renders a disabled button with an explanation', () => {
       expect(el.supported).to.be.false;
       expect(getButton().disabled).to.be.true;
-      expect(getButton().getAttribute('aria-label')).to.equal(
-        strings.speech_to_text_unsupported
-      );
+      expect(getLabel()).to.equal(strings.speech_to_text_unsupported);
     });
 
     it('ignores start() without emitting events', async () => {
@@ -271,10 +303,6 @@ describe('Speech to text', () => {
   });
 
   describe('Session lifecycle', () => {
-    beforeEach(async () => {
-      await createFixture();
-    });
-
     it('starts a session and reports the state transitions of the provider', async () => {
       const eventSpy = spy(el, 'emitEvent');
       await startListening();
@@ -283,9 +311,9 @@ describe('Speech to text', () => {
       expect(el.state).to.equal('listening');
       expect(getStates()).to.deep.equal(['listening']);
       // start() does not emit the `starting` state that it sets itself.
-      expect(eventSpy.getCalls().map((call) => call.args)).to.deep.equal([
-        ['igcStateChange', { detail: 'listening' }],
-        ['igcStart'],
+      expect(emittedEvents(eventSpy)).to.deep.equal([
+        ['igcStateChange', 'listening'],
+        ['igcStart', undefined],
       ]);
     });
 
@@ -298,20 +326,14 @@ describe('Speech to text', () => {
       await pending;
 
       expect(el.state).to.equal('listening');
-      expect(
-        eventSpy.getCalls().filter((call) => call.args[0] === 'igcStart')
-      ).to.have.lengthOf(1);
+      expect(emittedEvents(eventSpy, ['igcStart'])).to.have.lengthOf(1);
     });
 
     it('swaps the button label and announces while listening', async () => {
       await startListening();
 
-      expect(getButton().getAttribute('aria-label')).to.equal(
-        strings.speech_to_text_stop
-      );
-      expect(getStatus().textContent?.trim()).to.equal(
-        strings.speech_to_text_listening
-      );
+      expect(getLabel()).to.equal(strings.speech_to_text_stop);
+      expect(getAnnouncement()).to.equal(strings.speech_to_text_listening);
     });
 
     it('updates the accessible name of the native button', async () => {
@@ -387,13 +409,11 @@ describe('Speech to text', () => {
       expect(el.state).to.equal('idle');
       expect(el.transcript).to.equal('hello world');
       // stop() does not emit the `stopping` state that it sets itself.
-      expect(eventSpy.getCalls().map((call) => call.args)).to.deep.equal([
-        ['igcStateChange', { detail: 'idle' }],
-        ['igcEnd', { detail: { transcript: 'hello world', reason: 'manual' } }],
+      expect(emittedEvents(eventSpy)).to.deep.equal([
+        ['igcStateChange', 'idle'],
+        ['igcEnd', { transcript: 'hello world', reason: 'manual' }],
       ]);
-      expect(getStatus().textContent?.trim()).to.equal(
-        strings.speech_to_text_stopped
-      );
+      expect(getAnnouncement()).to.equal(strings.speech_to_text_stopped);
     });
 
     it('stays in `stopping` until the provider ends', async () => {
@@ -645,10 +665,6 @@ describe('Speech to text', () => {
   });
 
   describe('Results', () => {
-    beforeEach(async () => {
-      await createFixture();
-    });
-
     it('emits `igcResult` for final results only', async () => {
       await startListening();
       const eventSpy = spy(el, 'emitEvent');
@@ -691,10 +707,6 @@ describe('Speech to text', () => {
   });
 
   describe('Errors', () => {
-    beforeEach(async () => {
-      await createFixture();
-    });
-
     it('reports provider errors and ends with reason `error`', async () => {
       await startListening();
       const eventSpy = spy(el, 'emitEvent');
@@ -712,9 +724,7 @@ describe('Speech to text', () => {
       expect(eventSpy).calledWith('igcEnd', {
         detail: { transcript: '', reason: 'error' },
       });
-      expect(getStatus().textContent?.trim()).to.equal(
-        strings.speech_to_text_error_network
-      );
+      expect(getAnnouncement()).to.equal(strings.speech_to_text_error_network);
     });
 
     it('announces the localized message of the error code', async () => {
@@ -739,14 +749,14 @@ describe('Speech to text', () => {
         provider.error(code, 'Untranslated provider text');
         await elementUpdated(el);
 
-        expect(getStatus().textContent?.trim()).to.equal(expected);
+        expect(getAnnouncement()).to.equal(expected);
       }
     });
 
     it('announces a repeated error again', async () => {
       const getText = () =>
         Array.from(getStatus().childNodes).find(
-          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+          (node) => isText(node) && node.textContent?.trim()
         );
 
       await startListening();
@@ -775,9 +785,7 @@ describe('Speech to text', () => {
       expect(eventSpy).calledWith('igcEnd', {
         detail: { transcript: 'recovered', reason: 'provider' },
       });
-      expect(getStatus().textContent?.trim()).to.equal(
-        strings.speech_to_text_stopped
-      );
+      expect(getAnnouncement()).to.equal(strings.speech_to_text_stopped);
     });
 
     it('reports a failed start without emitting `igcEnd`', async () => {
@@ -829,11 +837,367 @@ describe('Speech to text', () => {
     });
   });
 
+  describe('Icons', () => {
+    it('shows the stop icon while a session is active', async () => {
+      provider.autoStart = false;
+      provider.endOnStop = false;
+
+      el.start();
+      await elementUpdated(el);
+      expect(el.state).to.equal('starting');
+      expect(getIconName()).to.equal('stop');
+
+      provider.resolveStart();
+      await elementUpdated(el);
+      expect(el.state).to.equal('listening');
+      expect(getIconName()).to.equal('stop');
+
+      el.stop();
+      await elementUpdated(el);
+      expect(el.state).to.equal('stopping');
+      expect(getIconName()).to.equal('stop');
+
+      provider.end();
+      await elementUpdated(el);
+      expect(getIconName()).to.equal('mic');
+    });
+
+    it('shows the microphone icon while disabled or unsupported', async () => {
+      provider.autoStart = false;
+      provider.rejectOnAbort = false;
+      el.start();
+      el.disabled = true;
+      await elementUpdated(el);
+
+      // The aborted start waits in `stopping` until the provider settles.
+      expect(el.state).to.equal('stopping');
+      expect(getIconName()).to.equal('mic');
+
+      provider.rejectStart(new SpeechToTextProviderError('aborted'));
+      el.disabled = false;
+      provider.isSupported = false;
+      el.requestUpdate();
+      await elementUpdated(el);
+
+      expect(getIconName()).to.equal('mic');
+    });
+
+    it('shows the slotted icon of the state', async () => {
+      await createFixture(
+        html`<igc-speech-to-text>
+          <span slot="stop-icon">Stop</span>
+        </igc-speech-to-text>`
+      );
+      await startListening();
+
+      expect(getIconSlot().name).to.equal('stop-icon');
+      expect(getIconSlot().assignedElements()).to.deep.equal([
+        el.querySelector('span'),
+      ]);
+    });
+  });
+
+  describe('Error status', () => {
+    const getDescription = () => getNative().ariaDescribedByElements;
+
+    async function failStart(code: SpeechToTextErrorCode = 'not-allowed') {
+      provider.startError = new SpeechToTextProviderError(code, 'Failed');
+      await startListening();
+      provider.startError = undefined;
+    }
+
+    async function failSession(code: SpeechToTextErrorCode = 'network') {
+      await startListening();
+      provider.error(code, 'Failed');
+      provider.end();
+      await elementUpdated(el);
+    }
+
+    async function expectErrorStatus(text: string | undefined) {
+      await elementUpdated(getButton());
+
+      expect(el.state).to.equal('idle');
+      expect(getStates()).to.deep.equal(['idle', 'error']);
+      expect(getIconName()).to.equal('mic_off');
+      expect(getLabel()).to.equal('Retry voice input');
+      expect(getDescription()?.map((node) => node.textContent?.trim())).to.eql([
+        text,
+      ]);
+    }
+
+    async function expectNoErrorStatus() {
+      await elementUpdated(getButton());
+
+      expect(el.matches(':state(error)')).to.be.false;
+      expect(getIconName()).to.not.equal('mic_off');
+      expect(getDescription() ?? []).to.be.empty;
+    }
+
+    it('passes the a11y audit with the error status', async () => {
+      await failStart();
+
+      await expectAccessible();
+    });
+
+    it('shows the error status after a failed start', async () => {
+      await failStart('not-allowed');
+      await expectErrorStatus(strings.speech_to_text_error_not_allowed);
+    });
+
+    it('shows the error status after a session that ended with an error', async () => {
+      await failSession('network');
+      await expectErrorStatus(strings.speech_to_text_error_network);
+    });
+
+    it('shows no error status when no speech was heard or the session was aborted from outside', async () => {
+      await failSession('no-speech');
+      await expectNoErrorStatus();
+
+      await failSession('aborted');
+      await expectNoErrorStatus();
+
+      await failStart('aborted');
+      await expectNoErrorStatus();
+    });
+
+    it('shows no error status when results follow the error or the user ends the session', async () => {
+      await startListening();
+      provider.error('network', 'Failed');
+      provider.final('recovered');
+      provider.end();
+      await expectNoErrorStatus();
+
+      await startListening();
+      provider.error('network', 'Failed');
+      el.stop();
+      await expectNoErrorStatus();
+    });
+
+    it('sets the error status before the events of the failed session', async () => {
+      const seen: string[][] = [];
+      el.addEventListener('igcError', () => seen.push(getStates()));
+      el.addEventListener('igcStateChange', () => seen.push(getStates()));
+
+      await failStart();
+      await failSession();
+
+      expect(seen).to.deep.equal([
+        // The failed start: `igcError`, then the `idle` state change.
+        ['starting', 'error'],
+        ['idle', 'error'],
+        // The session that ends with an error: the `listening` state change,
+        // `igcError` while it listens, then the `idle` state change.
+        ['listening'],
+        ['listening'],
+        ['idle', 'error'],
+      ]);
+    });
+
+    it('clears the error status when a new session starts', async () => {
+      await failStart();
+      await startListening();
+
+      expect(el.state).to.equal('listening');
+      await expectNoErrorStatus();
+    });
+
+    it('retries on click', async () => {
+      await failStart();
+
+      simulateClick(getNative());
+      await elementUpdated(el);
+
+      expect(provider.startCalls).to.equal(2);
+      expect(el.state).to.equal('listening');
+      await expectNoErrorStatus();
+    });
+
+    it('clears the error status when disabled or when the provider changes', async () => {
+      await failStart();
+      el.disabled = true;
+      await elementUpdated(el);
+      el.disabled = false;
+      await expectNoErrorStatus();
+
+      await failStart();
+      el.provider = new FakeProvider();
+      await expectNoErrorStatus();
+    });
+
+    it('keeps the error status when the same provider is set again', async () => {
+      await failStart();
+      // A React wrapper sets every property on each render.
+      el.provider = provider;
+      await elementUpdated(el);
+
+      expect(el.matches(':state(error)')).to.be.true;
+    });
+
+    it('keeps the error status on a locale change, Escape and a move in the DOM', async () => {
+      await failStart('network');
+
+      el.locale = 'de';
+      simulateKeyboard(el, escapeKey);
+      el.parentElement!.append(el);
+      await elementUpdated(el);
+
+      await expectErrorStatus(strings.speech_to_text_error_network);
+    });
+
+    it('localizes the description and joins it with the host description', async () => {
+      const hint = document.createElement('span');
+      hint.id = 'stt-hint';
+      hint.textContent = 'Hint';
+      el.before(hint);
+      el.setAttribute('aria-describedby', 'stt-hint');
+
+      await failStart('network');
+      el.resourceStrings = { speech_to_text_error_network: 'Kein Netz' };
+      await elementUpdated(el);
+      await elementUpdated(getButton());
+
+      expect(getDescription()?.map((node) => node.textContent?.trim())).to.eql([
+        'Kein Netz',
+        'Hint',
+      ]);
+      hint.remove();
+    });
+  });
+
+  describe('Listening indicator', () => {
+    const getRing = () => getComputedStyle(getNative(), '::before');
+    const getRingAnimations = () =>
+      getNative()
+        .getAnimations({ subtree: true })
+        .filter(
+          ({ effect }) =>
+            (effect as KeyframeEffect).pseudoElement === '::before'
+        );
+
+    it('shows the ring only while listening', async () => {
+      expect(getRing().opacity).to.equal('0');
+
+      await startListening();
+      expect(getRing().opacity).to.equal('1');
+    });
+
+    it('draws the ring with the shape and the icon color of the button', async () => {
+      await startListening();
+
+      for (const theme of THEMES) {
+        await withTheme(theme, async () => {
+          await elementUpdated(getButton());
+          const button = getComputedStyle(getNative());
+
+          expect(getRing().outlineStyle).to.equal('solid');
+          expect(getRing().outlineWidth).to.equal('2px');
+          expect(getRing().outlineColor, theme).to.equal(button.color);
+          expect(getRing().borderTopLeftRadius, theme).to.equal(
+            button.borderTopLeftRadius
+          );
+        });
+      }
+    });
+
+    it('takes the background of a contained button, except in Material', async () => {
+      el.variant = 'contained';
+      await startListening();
+
+      for (const theme of THEMES.filter((name) => name !== 'material')) {
+        await withTheme(theme, async () => {
+          await elementUpdated(getButton());
+
+          expect(getRing().outlineColor, theme).to.equal(
+            getComputedStyle(getNative()).backgroundColor
+          );
+        });
+      }
+
+      await withTheme('material', async () => {
+        await elementUpdated(getButton());
+
+        expect(getRing().outlineColor).to.equal(
+          getComputedStyle(getNative()).color
+        );
+      });
+    });
+
+    it('takes the dark icon color in dark mode', async () => {
+      await startListening();
+      const light = await withTheme('fluent', async () => {
+        await elementUpdated(getButton());
+        return getRing().outlineColor;
+      });
+
+      configureTheme('fluent', 'dark');
+
+      try {
+        await withDocumentSheets([fluentDark.styleSheet!], async () => {
+          await elementUpdated(getButton());
+
+          expect(getRing().outlineColor).to.equal(
+            getComputedStyle(getNative()).color
+          );
+          expect(getRing().outlineColor).to.not.equal(light);
+        });
+      } finally {
+        configureTheme('bootstrap');
+      }
+    });
+
+    it('keeps the icon color without the theme variables of the button', async () => {
+      await startListening();
+
+      expect(getRing().outlineStyle).to.equal('solid');
+      expect(getRing().outlineColor).to.equal(
+        getComputedStyle(getNative()).color
+      );
+    });
+
+    it('takes `--indicator-color`', async () => {
+      el.style.setProperty('--indicator-color', 'rgb(1, 2, 3)');
+      await startListening();
+
+      expect(getRing().outlineColor).to.equal('rgb(1, 2, 3)');
+    });
+
+    it('stays static and away from the button with reduced motion', async () => {
+      await startListening();
+
+      expect(getRing().animationName).to.equal('none');
+      expect(getRing().outlineOffset).to.equal('3px');
+    });
+
+    it('draws the ring in the system highlight color in forced colors', async () => {
+      el.style.setProperty('--indicator-color', 'rgb(1, 2, 3)');
+      await startListening();
+
+      await withForcedColors((highlight) => {
+        expect(getRing().outlineColor).to.equal(highlight);
+      });
+    });
+
+    describe('Motion', () => {
+      allowMotion();
+
+      it('pulses while listening', async () => {
+        await startListening();
+
+        expect(getRing().animationName).to.equal('pulse');
+        expect(getRing().outlineOffset).to.equal('0px');
+        expect(getRingAnimations()).to.have.lengthOf(1);
+
+        el.abort();
+        await elementUpdated(el);
+        expect(getRingAnimations()).to.be.empty;
+      });
+    });
+  });
+
   describe('Silence timeout', () => {
     let clock: SinonFakeTimers;
 
-    beforeEach(async () => {
-      await createFixture();
+    beforeEach(() => {
       clock = useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     });
 
@@ -871,19 +1235,15 @@ describe('Speech to text', () => {
       expect(el.state).to.equal('idle');
     });
 
-    it('does not arm a timeout when zero', async () => {
-      await startListening();
+    it('does not arm a timeout when zero or not a finite number', async () => {
+      for (const timeout of [0, Number.POSITIVE_INFINITY]) {
+        el.silenceTimeout = timeout;
+        await startListening();
 
-      clock.tick(60_000);
-      expect(el.state).to.equal('listening');
-    });
-
-    it('does not arm a timeout that is not a finite number', async () => {
-      el.silenceTimeout = Number.POSITIVE_INFINITY;
-      await startListening();
-
-      clock.tick(60_000);
-      expect(el.state).to.equal('listening');
+        clock.tick(60_000);
+        expect(el.state).to.equal('listening');
+        el.abort();
+      }
     });
 
     it('caps a timeout above the limit of setTimeout', async () => {
@@ -924,10 +1284,6 @@ describe('Speech to text', () => {
   });
 
   describe('User interaction', () => {
-    beforeEach(async () => {
-      await createFixture();
-    });
-
     it('toggles the session on click', async () => {
       simulateClick(getButton());
       await nextFrame();
@@ -946,13 +1302,13 @@ describe('Speech to text', () => {
       simulateClick(getButton());
       await nextFrame();
 
-      expect(eventSpy.getCalls().map((call) => call.args)).to.deep.equal([
-        ['igcStateChange', { detail: 'starting' }],
-        ['igcStateChange', { detail: 'listening' }],
-        ['igcStart'],
-        ['igcStateChange', { detail: 'stopping' }],
-        ['igcStateChange', { detail: 'idle' }],
-        ['igcEnd', { detail: { transcript: '', reason: 'manual' } }],
+      expect(emittedEvents(eventSpy)).to.deep.equal([
+        ['igcStateChange', 'starting'],
+        ['igcStateChange', 'listening'],
+        ['igcStart', undefined],
+        ['igcStateChange', 'stopping'],
+        ['igcStateChange', 'idle'],
+        ['igcEnd', { transcript: '', reason: 'manual' }],
       ]);
     });
 
@@ -1008,10 +1364,6 @@ describe('Speech to text', () => {
   });
 
   describe('Focus', () => {
-    beforeEach(async () => {
-      await createFixture();
-    });
-
     it('moves the focus to the button on focus() and out on blur()', () => {
       el.focus();
       expect(el.shadowRoot!.activeElement).to.equal(getButton());
@@ -1051,7 +1403,6 @@ describe('Speech to text', () => {
     let popout: ElementWindow;
 
     beforeEach(async () => {
-      await createFixture();
       popout = openPopout();
       popout.document.body.append(el);
       await elementUpdated(el);

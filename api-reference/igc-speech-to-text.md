@@ -8,6 +8,9 @@ the component sets the language of the speech. A provider does the recognition. 
 `provider`, the component uses the Web Speech API of the browser, and it is disabled where the
 API is not available.
 
+After a failed session, the button shows an error icon and a retry label until a new session starts. A session
+that heard no speech does not fail.
+
 ```ts
 import { defineComponents, IgcSpeechToTextComponent } from 'igniteui-webcomponents';
 
@@ -26,12 +29,13 @@ defineComponents(IgcSpeechToTextComponent);
   The time in milliseconds without speech after which the session stops.
   Zero, a negative value, or a value that is not a finite number disables the timeout.
 - `disabled`: `boolean`. Default: `false`. Attribute: `disabled`, reflected.
-  Whether the component is disabled. A change to `true` aborts the active session.
+  Whether the component is disabled. A change to `true` aborts the active session and clears
+  the error status.
 - `variant`: `'contained' | 'flat' | 'outlined'`. Default: `'flat'`. Attribute: `variant`, reflected.
   The variant of the trigger button.
 - `provider`: `SpeechToTextProvider | undefined`. No attribute.
   The recognition provider. The default provider uses the Web Speech API.
-  A change of the provider aborts the active session.
+  A change of the provider aborts the active session and clears the error status.
 - `state`: `'idle' | 'starting' | 'listening' | 'stopping'`. Read-only. No attribute.
   The lifecycle state of the component.
 - `transcript`: `string`. Read-only. No attribute.
@@ -83,16 +87,17 @@ defineComponents(IgcSpeechToTextComponent);
 
 ## Slots
 
-- default: Custom content of the trigger button. Replaces the default microphone icon.
+- `start-icon`: Replaces the default microphone icon, which shows while the component is idle or disabled.
+- `stop-icon`: Replaces the default stop icon, which shows while a session is active.
+- `error-icon`: Replaces the default error icon, which shows with the error status.
 
 ## CSS parts
 
 - `button`: The trigger button.
-- `indicator`: The ring that pulses around the button while the component listens.
 
 ## CSS custom properties
 
-- `--indicator-color`: The color of the listening indicator.
+- `--indicator-color`: The color of the ring that pulses around the button while listening. Defaults to the icon color, or to the background of a contained button outside the Material theme.
 
 ## CSS custom states
 
@@ -101,3 +106,4 @@ defineComponents(IgcSpeechToTextComponent);
 - `listening`: Set while the provider captures and transcribes audio.
 - `stopping`: Set while the provider sends its last results, or an aborted start settles.
 - `unsupported`: Set while the provider cannot run in the current environment.
+- `error`: Set while the button shows the error status of a failed session, with the `idle` state. A failed start sets it before its `igcError`, while the `starting` state is still set.

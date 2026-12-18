@@ -5,14 +5,19 @@ import {
   html,
   unsafeStatic,
 } from '@open-wc/testing';
+import { resetMouse, sendMouse } from '@web/test-runner-commands';
 
 import { runFocusBeforeRenderTests } from '#internals/testing/focus-before-render.spec.js';
 import { captureSubmit } from '#internals/testing/form-testbed.spec.js';
 import {
   expectForcedColorsFocusOutline,
+  finishAnimationsFor,
   hoverWithMouse,
+  systemColor,
+  withForcedColors,
 } from '#internals/testing/helpers.spec.js';
 import { runHostAriaTests } from '#internals/testing/host-aria.spec.js';
+import { withTheme } from '#internals/testing/motion.spec.js';
 import { simulateClick } from '#internals/testing/simulate.spec.js';
 import { runSettingMotionTests } from '#internals/testing/value-state.spec.js';
 import { defineComponents, IgcIconButtonComponent } from '../../index.js';
@@ -282,9 +287,98 @@ describe('IconButton component', () => {
   };
 
   describe('Forced colors', () => {
+    const getBase = () =>
+      el.renderRoot.querySelector<HTMLElement>('[part~="base"]')!;
+    const getIcon = () =>
+      el.renderRoot.querySelector<HTMLElement>('[part~="icon"]')!;
+
+    async function createOutlined(): Promise<void> {
+      el = await createIconButtonComponent(
+        '<igc-icon-button aria-label="Icon button" name="mic" collection="default" variant="outlined"></igc-icon-button>'
+      );
+    }
+
+    afterEach(() => resetMouse());
+
     it('outlines the keyboard focused icon button in the system highlight color', async () => {
       el = await createIconButtonComponent();
       await expectForcedColorsFocusOutline(el, 'base');
+    });
+
+    it('draws the icon and the border of a hovered icon button in the system highlight color', async () => {
+      await createOutlined();
+
+      await withForcedColors(async (highlight) => {
+        await hoverWithMouse(el);
+        // Some themes transition the color, also with reduced motion.
+        finishAnimationsFor(getBase());
+        const style = getComputedStyle(getBase());
+
+        expect(style.color).to.equal(highlight);
+        expect(style.borderTopColor).to.equal(highlight);
+        expect(getComputedStyle(getIcon()).color).to.equal(highlight);
+      });
+    });
+
+    it('fills a pressed icon button with the system highlight color', async () => {
+      await createOutlined();
+
+      await withForcedColors(async (highlight) => {
+        await hoverWithMouse(el);
+        await sendMouse({ type: 'down' });
+        finishAnimationsFor(getBase());
+        const style = getComputedStyle(getBase());
+
+        expect(style.backgroundColor).to.equal(highlight);
+        expect(getComputedStyle(getIcon()).color).to.equal(
+          systemColor('HighlightText')
+        );
+      });
+    });
+
+    it('draws the icon in the button text color, and in the gray text color while disabled', async () => {
+      await createOutlined();
+
+      await withForcedColors(async () => {
+        expect(getComputedStyle(getIcon()).color).to.equal(
+          systemColor('ButtonText')
+        );
+
+        el.disabled = true;
+        await elementUpdated(el);
+
+        expect(getComputedStyle(getIcon()).color).to.equal(
+          systemColor('GrayText')
+        );
+      });
+    });
+
+    it('draws a 1px border in the button text color on a contained icon button', async () => {
+      el = await createIconButtonComponent(
+        '<igc-icon-button aria-label="Icon button" name="mic" collection="default" variant="contained"></igc-icon-button>'
+      );
+
+      await withForcedColors(() => {
+        const style = getComputedStyle(getBase());
+
+        expect(
+          `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`
+        ).to.equal(`1px solid ${systemColor('ButtonText')}`);
+      });
+    });
+
+    it('keeps the border of an outlined icon button in Material', async () => {
+      await withTheme('material', async () => {
+        await createOutlined();
+
+        await withForcedColors(() => {
+          const after = getComputedStyle(getBase(), '::after');
+
+          expect(
+            `${after.borderTopWidth} ${after.borderTopStyle} ${after.borderTopColor}`
+          ).to.equal(`1px solid ${systemColor('ButtonText')}`);
+        });
+      });
     });
   });
 

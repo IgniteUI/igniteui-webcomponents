@@ -1,12 +1,11 @@
 import { expect } from '@open-wc/testing';
 import { spy } from 'sinon';
+import { frameFixture } from '#internals/testing/helpers.spec.js';
 import {
-  expectRejection,
-  frameFixture,
-} from '#internals/testing/helpers.spec.js';
+  createListener,
+  expectProviderRejection,
+} from '#internals/testing/speech-to-text.spec.js';
 import type { ElementWindow } from '#internals/utils/element-window.js';
-import { SpeechToTextProviderError } from '../provider-error.js';
-import { createListener } from '../testing.spec.js';
 import type { SpeechToTextProviderOptions } from '../types.js';
 import { WebSpeechProvider } from './web-speech.js';
 
@@ -50,6 +49,21 @@ class MockRecognition extends EventTarget {
   }
 }
 
+/** A recognition whose native `start()` throws `createError()`. */
+function throwingRecognition(createError: () => Error) {
+  return class extends MockRecognition {
+    public override start = spy(() => {
+      throw createError();
+    });
+  };
+}
+
+/** The window of a new frame, where a test sets or removes the API. */
+async function frameView(): Promise<ElementWindow & RecognitionScope> {
+  return (await frameFixture()).contentWindow as ElementWindow &
+    RecognitionScope;
+}
+
 const OPTIONS: SpeechToTextProviderOptions = {
   lang: 'en-GB',
   continuous: true,
@@ -68,9 +82,14 @@ describe('WebSpeechProvider', () => {
   const latest = () => MockRecognition.instances.at(-1)!;
 
   async function startProvider(
-    options: Partial<SpeechToTextProviderOptions> = {}
+    options: Partial<SpeechToTextProviderOptions> = {},
+    element?: Node
   ) {
-    const pending = provider.start({ ...OPTIONS, ...options }, listener);
+    const pending = provider.start(
+      { ...OPTIONS, ...options },
+      listener,
+      element
+    );
     latest().emit('start');
     await pending;
   }
@@ -107,12 +126,9 @@ describe('WebSpeechProvider', () => {
     scope.webkitSpeechRecognition = undefined;
 
     expect(provider.isSupported).to.be.false;
-
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('not-supported');
+    expect(
+      (await expectProviderRejection(provider.start(OPTIONS, listener))).code
+    ).to.equal('not-supported');
   });
 
   it('configures the recognition and resolves once it starts', async () => {
@@ -149,11 +165,9 @@ describe('WebSpeechProvider', () => {
   it('rejects a second start while running', async () => {
     await startProvider();
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('unknown');
+    expect(
+      (await expectProviderRejection(provider.start(OPTIONS, listener))).code
+    ).to.equal('unknown');
     expect(MockRecognition.instances).to.have.lengthOf(1);
   });
 
@@ -161,9 +175,10 @@ describe('WebSpeechProvider', () => {
     const pending = provider.start(OPTIONS, listener);
     latest().emit('error', { error: 'not-allowed', message: 'Denied' });
 
-    const error = await expectRejection(pending, SpeechToTextProviderError);
-    expect(error.code).to.equal('not-allowed');
-    expect(error.message).to.equal('Denied');
+    expect(await expectProviderRejection(pending)).to.include({
+      code: 'not-allowed',
+      message: 'Denied',
+    });
     expect(listener.onStart).not.called;
 
     // The provider ignores the `end` event that follows.
@@ -175,24 +190,18 @@ describe('WebSpeechProvider', () => {
     const pending = provider.start(OPTIONS, listener);
     latest().emit('end');
 
-    const error = await expectRejection(pending, SpeechToTextProviderError);
-    expect(error.code).to.equal('aborted');
+    expect((await expectProviderRejection(pending)).code).to.equal('aborted');
   });
 
   it('rejects when the native start throws', async () => {
-    class ThrowingRecognition extends MockRecognition {
-      public override start = spy(() => {
-        throw new Error('busy');
-      });
-    }
-    scope.SpeechRecognition = ThrowingRecognition;
+    scope.SpeechRecognition = throwingRecognition(() => new Error('busy'));
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('unknown');
-    expect(error.message).to.equal('busy');
+    expect(
+      await expectProviderRejection(provider.start(OPTIONS, listener))
+    ).to.include({
+      code: 'unknown',
+      message: 'busy',
+    });
   });
 
   it('maps unknown error codes to `unknown`', async () => {
@@ -356,46 +365,39 @@ describe('WebSpeechProvider', () => {
   });
 
   it('uses the recognition of the window of the element', async () => {
-    const view = (await frameFixture()).contentWindow as ElementWindow &
-      RecognitionScope;
+    const view = await frameView();
     class FrameRecognition extends MockRecognition {}
     view.SpeechRecognition = FrameRecognition;
 
-    const pending = provider.start(OPTIONS, listener, view.document.body);
-    latest().emit('start');
-    await pending;
+    await startProvider({}, view.document.body);
 
     expect(latest()).to.be.instanceOf(FrameRecognition);
   });
 
   it('rejects with `not-supported` in a window of the element without the API', async () => {
-    const view = (await frameFixture()).contentWindow as ElementWindow &
-      RecognitionScope;
+    const view = await frameView();
     view.SpeechRecognition = undefined;
     view.webkitSpeechRecognition = undefined;
 
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener, view.document.body),
-      SpeechToTextProviderError
-    );
-    expect(error.code).to.equal('not-supported');
+    expect(
+      (
+        await expectProviderRejection(
+          provider.start(OPTIONS, listener, view.document.body)
+        )
+      ).code
+    ).to.equal('not-supported');
   });
 
   it('keeps the message of an error of another window that the native start throws', async () => {
-    const view = (await frameFixture()).contentWindow as ElementWindow &
-      RecognitionScope;
-    class ThrowingRecognition extends MockRecognition {
-      public override start = spy(() => {
-        throw new view.DOMException('busy', 'InvalidStateError');
-      });
-    }
-    view.SpeechRecognition = ThrowingRecognition;
-
-    const error = await expectRejection(
-      provider.start(OPTIONS, listener, view.document.body),
-      SpeechToTextProviderError
+    const view = await frameView();
+    view.SpeechRecognition = throwingRecognition(
+      () => new view.DOMException('busy', 'InvalidStateError')
     );
-    expect(error.code).to.equal('unknown');
-    expect(error.message).to.equal('busy');
+
+    expect(
+      await expectProviderRejection(
+        provider.start(OPTIONS, listener, view.document.body)
+      )
+    ).to.include({ code: 'unknown', message: 'busy' });
   });
 });

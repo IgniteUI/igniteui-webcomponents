@@ -69,6 +69,7 @@
 |      18 | 2026-12-15 | A change of `disabled` or `variant` from code shows at once, also on the icon button; scenarios 35 and 36 |
 |      19 | 2026-12-15 | In a group, a change of `disabled` during a selection by the user joins its animation; a join or a leave of the group shows at once |
 |      20 | 2026-12-17 | `--ig-size` on a slotted icon has priority over the icon size of the button |
+|      21 | 2026-12-18 | In forced colors mode, a hovered icon button shows its icon and border in the system highlight color, a pressed one a highlight background, and an outlined icon button in Material keeps its border; scenario 33 also checks the icon and the contained border at rest. Scenario 20 covers a change of the host `aria-label` on the native button |
 
 ## Overview
 
@@ -259,7 +260,8 @@ The behavior is the native one of the rendered `<button>` or `<a>`.
 
 A keyboard focus shows the focus look of the theme. In forced colors mode, such as Windows High Contrast, the
 focused button shows a 2px outline in the system highlight color, because forced colors remove the background and
-shadow focus looks.
+shadow focus looks. For the same reason, a hovered icon button shows its icon and its border in the highlight
+color, and a pressed icon button a highlight background with its icon in the highlight text color.
 
 ## API
 
@@ -388,7 +390,7 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 18. The component renders a native button, and an anchor when `href` is set.
 19. It is created with its default values.
 20. The `name`, `collection`, `mirrored`, `href`, `rel`, `target`, `download` and `disabled` properties are
-    applied, and a change of the host `aria-label` reaches the link.
+    applied, and a change of the host `aria-label` reaches the native button and the link.
 21. Every anchor-specific property is applied to the wrapped base element.
 22. A disabled link renders a disabled `<button>` with `role="link"`, cannot take focus, and passes the
     accessibility audit.
@@ -430,7 +432,10 @@ button has no `name` and no `mirrored`. Slotted content takes the size of the ic
 ### Forced colors
 
 33. In forced colors mode, a keyboard focused button, link and icon button show a 2px solid outline in the system
-    highlight color, 1px into the button.
+    highlight color, 1px into the button. An icon button draws its icon in the button text color, and in the gray
+    text color while disabled, and a contained icon button has a 1px border in the button text color. A hovered
+    icon button shows its icon and its border in the highlight color, a pressed icon button a highlight background
+    with its icon in the highlight text color, and an outlined icon button in Material keeps its 1px border.
 
 ### Button group
 

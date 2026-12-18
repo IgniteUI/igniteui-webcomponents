@@ -1,7 +1,8 @@
-:host {
-    --indicator-color: var(--ig-primary-500);
+// The ring color: a variable of the icon button, which the button part inherits.
+igc-icon-button::part(base) {
+    --_indicator-default: var(--foreground);
+}
 
-    @media (forced-colors: active) {
-        --indicator-color: Highlight;
-    }
+:host([variant='contained']) igc-icon-button::part(base) {
+    --_indicator-default: var(--background);
 }
