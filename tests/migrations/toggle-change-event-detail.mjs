@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ts from 'typescript';
-import toggleChangeEventDetail from '../../migrations/5.0.0/toggle-change-event-detail.js';
+import toggleChangeEventDetail from '../../migrations/7.0.0/toggle-change-event-detail.js';
 
 /** Asserts the migration turns the `before` files into `after`, then changes nothing more */
 function migrates(before, after) {

@@ -25,6 +25,21 @@
       "description": "PoC only, synthetic: renames show() calls on igc-combo to toggle()",
       "factory": "./7.5.0-poc.4/combo-method-rename.js"
     },
+    "toggle-change-event-detail": {
+      "version": "7.0.0",
+      "description": "PoC only, real 5.0.0 change: reads checked from the igcChange detail of igc-checkbox, igc-switch and igc-radio, now an object",
+      "factory": "./7.0.0/toggle-change-event-detail.js"
+    },
+    "native-focus-blur-events": {
+      "version": "7.0.0",
+      "description": "PoC only, real 5.0.0 change: replaces the removed igcFocus and igcBlur events by the native focus and blur",
+      "factory": "./7.0.0/native-focus-blur-events.js"
+    },
+    "tabs-panel-to-tab-content": {
+      "version": "7.0.0",
+      "description": "PoC only, real 6.0.0 change: moves igc-tab-panel content into its igc-tab and the tab header into its label",
+      "factory": "./7.0.0/tabs-panel-to-tab-content.js"
+    },
     "theme-css-variable-prefixes": {
       "version": "7.0.0",
       "description": "PoC only, real 7.0.0 change: renames theme CSS custom properties whose prefix changed one to one; warns about some split or merged ones",
@@ -34,21 +49,6 @@
       "version": "7.0.0",
       "description": "PoC only, real 7.0.0 change: replaces the removed disableArrow of igc-tooltip by the inverted withArrow",
       "factory": "./7.0.0/tooltip-with-arrow.js"
-    },
-    "toggle-change-event-detail": {
-      "version": "5.0.0",
-      "description": "PoC only, real 5.0.0 change: reads checked from the igcChange detail of igc-checkbox, igc-switch and igc-radio, now an object",
-      "factory": "./5.0.0/toggle-change-event-detail.js"
-    },
-    "tabs-panel-to-tab-content": {
-      "version": "6.0.0",
-      "description": "PoC only, real 6.0.0 change: moves igc-tab-panel content into its igc-tab and the tab header into its label",
-      "factory": "./6.0.0/tabs-panel-to-tab-content.js"
-    },
-    "native-focus-blur-events": {
-      "version": "5.0.0",
-      "description": "PoC only, real 5.0.0 change: replaces the removed igcFocus and igcBlur events by the native focus and blur",
-      "factory": "./5.0.0/native-focus-blur-events.js"
     }
   }
 }

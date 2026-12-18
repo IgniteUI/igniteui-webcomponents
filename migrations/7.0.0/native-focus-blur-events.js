@@ -11,7 +11,7 @@ const CONTROLS = `igc-button igc-checkbox igc-combo igc-date-time-input
   igc-icon-button igc-input igc-mask-input igc-radio igc-switch
   igc-textarea`.split(/\s+/);
 const SELECT = 'igc-select';
-// copied from migrations/5.0.0/toggle-change-event-detail.js#OPENING_TAG
+// copied from migrations/7.0.0/toggle-change-event-detail.js#OPENING_TAG
 const OPENING_TAG =
   /<!--[\s\S]*?(?:-->|$)|<(script|style|textarea)(?=[\s/>])[\s\S]*?(?:<\/\1\s*>|$)|<([a-z][\w-]*)(?=[\s/>])/gi;
 
@@ -20,7 +20,7 @@ export default function nativeFocusBlurEvents(host) {
   migrateScripts(host, /igc(?:Focus|Blur)/, (script) => {
     const { ts, source, text, symbolOf, references, isElement } = script;
     const warn = warner(source.fileName, text);
-    // copied from migrations/5.0.0/toggle-change-event-detail.js#elements
+    // copied from migrations/7.0.0/toggle-change-event-detail.js#elements
     const elements = (tags) => {
       const checks = tags.map((tag) =>
         isElement(
@@ -33,7 +33,7 @@ export default function nativeFocusBlurEvents(host) {
     const isControl = elements(CONTROLS);
     const isSelect = elements([SELECT]);
 
-    // copied from migrations/5.0.0/toggle-change-event-detail.js#resolve
+    // copied from migrations/7.0.0/toggle-change-event-detail.js#resolve
     const resolve = (expression) => {
       if (!expression) {
         return undefined;
@@ -77,10 +77,10 @@ export default function nativeFocusBlurEvents(host) {
         : undefined;
     };
 
-    // copied from migrations/5.0.0/toggle-change-event-detail.js#eventOf
+    // copied from migrations/7.0.0/toggle-change-event-detail.js#eventOf
     const eventOf = (fn) =>
       fn.parameters.find((p) => p.name.getText(source) !== 'this');
-    // copied from migrations/5.0.0/toggle-change-event-detail.js#events
+    // copied from migrations/7.0.0/toggle-change-event-detail.js#events
     const events = (fn) => {
       const event = eventOf(fn);
       return event && ts.isIdentifier(event.name) ? references(event.name) : [];
@@ -138,7 +138,7 @@ export default function nativeFocusBlurEvents(host) {
       }
     };
 
-    // copied from migrations/5.0.0/toggle-change-event-detail.js#templateBindings (changed: migrates the igcFocus and igcBlur bindings, and skips tags inside the attributes of another)
+    // copied from migrations/7.0.0/toggle-change-event-detail.js#templateBindings (changed: migrates the igcFocus and igcBlur bindings, and skips tags inside the attributes of another)
     const templateBindings = (template) => {
       const start = template.getStart(source);
       let markup = text.slice(start, template.end);
@@ -211,11 +211,11 @@ function warner(file, text) {
   return (index, message) => {
     const line = text.slice(0, index).split('\n').length;
     // oxlint-disable-next-line no-console -- the CLI shows a migration's console output
-    console.warn(`${file}:${line}: ${message}`);
+    console.warn(`    ${file}:${line}: ${message}`);
   };
 }
 
-// copied from migrations/5.0.0/toggle-change-event-detail.js#readAttributes
+// copied from migrations/7.0.0/toggle-change-event-detail.js#readAttributes
 /** `base`: the name without a Lit `?`/`.` prefix, lower-cased unless a `.` property */
 function readAttributes(markup, index) {
   const attributes = [];

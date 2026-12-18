@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ts from 'typescript';
-import nativeFocusBlurEvents from '../../migrations/5.0.0/native-focus-blur-events.js';
+import nativeFocusBlurEvents from '../../migrations/7.0.0/native-focus-blur-events.js';
 
 function migrates(before, after) {
   const files = { 'src/main.ts': before };

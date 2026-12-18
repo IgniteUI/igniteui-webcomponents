@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ts from 'typescript';
-import tabsPanelToTabContent from '../../migrations/6.0.0/tabs-panel-to-tab-content.js';
+import tabsPanelToTabContent from '../../migrations/7.0.0/tabs-panel-to-tab-content.js';
 
 /** Asserts the migration turns the `before` files into `after`, then changes nothing more */
 function migrates(before, after) {
