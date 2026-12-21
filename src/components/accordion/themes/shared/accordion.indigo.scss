@@ -1,0 +1,15 @@
+@use 'styles/utilities' as *;
+
+:host {
+    ::slotted(igc-expansion-panel[open]) {
+        margin-block: rem(1px);
+    }
+
+    ::slotted(igc-expansion-panel:first-of-type) {
+        margin-top: 0;
+    }
+
+    ::slotted(igc-expansion-panel:last-of-type) {
+        margin-bottom: 0;
+    }
+}
