@@ -17,6 +17,8 @@ import {
 import { registerComponent } from '#internals/definitions/register.js';
 import { firstOf, lastOf } from '#internals/utils/arrays.js';
 import { addSafeEventListener } from '#internals/utils/events.js';
+import { all } from '#themes/accordion/themes/themes.js';
+import { addThemingController } from '#theming/theming-controller.js';
 import IgcExpansionPanelComponent from '../expansion-panel/expansion-panel.js';
 import { styles } from './themes/accordion.base.css.js';
 
@@ -82,6 +84,7 @@ export default class IgcAccordionComponent extends LitElement {
 
   constructor() {
     super();
+    addThemingController(this, all);
 
     addSafeEventListener(this, 'igcOpening' as any, this._handlePanelOpening);
 
